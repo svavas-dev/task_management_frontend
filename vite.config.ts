@@ -11,20 +11,22 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'masked-icon.svg'],
       manifest: {
-        name: 'TaskFlow',
-        short_name: 'TaskFlow',
-        description: 'Modern Task Management System',
+        name: 'STHITIH',
+        short_name: 'STHITIH',
+        description: 'Project Management System',
         theme_color: '#3b82f6',
         icons: [
           {
-            src: 'pwa-192x192.png',
+            src: '/icon-192x192.png',  // Changed from pwa-192x192.png
             sizes: '192x192',
-            type: 'image/png'
+            type: 'image/png',
+            purpose: 'any maskable'
           },
           {
-            src: 'pwa-512x512.png',
+            src: '/icon-512x512.png',  // Changed from pwa-512x512.png
             sizes: '512x512',
-            type: 'image/png'
+            type: 'image/png',
+            purpose: 'any maskable'
           }
         ]
       },
@@ -38,7 +40,7 @@ export default defineConfig({
               cacheName: 'google-fonts-cache',
               expiration: {
                 maxEntries: 10,
-                maxAgeSeconds: 60 * 60 * 24 * 365 // 1 year
+                maxAgeSeconds: 60 * 60 * 24 * 365
               }
             }
           }
