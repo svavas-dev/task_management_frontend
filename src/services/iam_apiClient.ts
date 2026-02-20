@@ -1,18 +1,19 @@
 import axios from "axios";
 
-const iam_apiClient = axios.create({
-  baseURL: `${import.meta.env.VITE_IAM_BASE_URL}/api`, // http://localhost:4000/api
+const apiClient = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL, // gateway URL
   withCredentials: true,
   headers: {
     "Content-Type": "application/json",
   },
 });
-iam_apiClient.interceptors.request.use((config) => {
+
+apiClient.interceptors.request.use((config) => {
   const token = localStorage.getItem("accessToken");
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
-export default iam_apiClient;
 
+export default apiClient;

@@ -1,7 +1,5 @@
 // @/services/tms.service.ts
-import axios from "axios";
-
-const API_BASE_URL = `${import.meta.env.VITE_TMS_BASE_URL}/api`;
+import { tmsClient } from "./tmsclient";
 
 // ==============================
 // TASK MANAGEMENT APIs
@@ -12,11 +10,7 @@ const API_BASE_URL = `${import.meta.env.VITE_TMS_BASE_URL}/api`;
  * POST /api/tasks
  */
 export const createTask = (payload: any) => {
-  return axios.post(`${API_BASE_URL}/tasks`, payload, {
-    headers: {
-      Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-    },
-  });
+  return tmsClient.post(`/tasks`, payload);
 };
 
 /**
@@ -25,14 +19,7 @@ export const createTask = (payload: any) => {
  */
 export const getAllProjectTasks = async (projectId: string) => {
   try {
-    const response = await axios.get(
-      `${API_BASE_URL}/tasks/project/${projectId}/all`,
-      {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-        },
-      },
-    );
+    const response = await tmsClient.get(`/tasks/project/${projectId}/all`);
     return response;
   } catch (error) {
     console.error("Failed to fetch tasks:", error);
@@ -46,19 +33,11 @@ export const getAllProjectTasks = async (projectId: string) => {
  * GET /api/tasks/project/:projectId/my
  */
 export const getMyTasks = (projectId: string) => {
-  return axios.get(`${API_BASE_URL}/tasks/project/${projectId}/my`, {
-    headers: {
-      Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-    },
-  });
+  return tmsClient.get(`/tasks/project/${projectId}/my`);
 };
 /** */
 export const getMypersonalTasks = ()=> {
-  return axios.get(`${API_BASE_URL}/tasks/my`, {
-    headers: {
-      Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-    },
-  });
+  return tmsClient.get(`/tasks/my`);
 };
 
 /**
@@ -66,14 +45,7 @@ export const getMypersonalTasks = ()=> {
  * GET /api/tasks/project/:projectId/status/:status
  */
 export const getTasksByStatus = (projectId: string, status: string) => {
-  return axios.get(
-    `${API_BASE_URL}/tasks/project/${projectId}/status/${status}`,
-    {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-      },
-    },
-  );
+  return tmsClient.get(`/tasks/project/${projectId}/status/${status}`);
 };
 
 /**
@@ -81,11 +53,7 @@ export const getTasksByStatus = (projectId: string, status: string) => {
  * GET /api/tasks/:taskId
  */
 export const getTaskDetail = (taskId: string) => {
-  return axios.get(`${API_BASE_URL}/tasks/detail/${taskId}`, {
-    headers: {
-      Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-    },
-  });
+  return tmsClient.get(`/tasks/detail/${taskId}`);
 };
 
 export const performTaskAction = (
@@ -93,8 +61,6 @@ export const performTaskAction = (
   action: string,
   payload?: any
 ) => {
-  const token = localStorage.getItem("accessToken");
-
   // 🔥 If submitting work, use FormData
   if (action === "SUBMIT_WORK") {
     const formData = new FormData();
@@ -108,133 +74,54 @@ export const performTaskAction = (
       });
     }
 
-    return axios.post(
-      `${API_BASE_URL}/tasks/${taskId}/action`,
-      formData,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-         
-        },
-      }
-    );
+    return tmsClient.post(`/tasks/${taskId}/action`, formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    });
   }
 
   // Normal actions
-  return axios.post(
-    `${API_BASE_URL}/tasks/${taskId}/action`,
-    { action, payload },
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    }
-  );
+  return tmsClient.post(`/tasks/${taskId}/action`, { action, payload });
 };
-
-
 
 export const uploadTaskAttachment = (taskId: string, file: File) => {
   const formData = new FormData();
   formData.append("file", file);
 
-  return axios.post(
-    `${API_BASE_URL}/tasks/${taskId}/attachments`,
-    formData,
-    {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-        "Content-Type": "multipart/form-data",
-      },
-    }
-  );
+  return tmsClient.post(`/tasks/${taskId}/attachments`, formData, {
+    headers: {
+      "Content-Type": "multipart/form-data",
+    },
+  });
 };
 
 export const getTaskAttachments = (taskId: string) => {
-  return axios.get(`${API_BASE_URL}/tasks/${taskId}/attachments`, {
-    headers: {
-      Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-    },
-  });
+  return tmsClient.get(`/tasks/${taskId}/attachments`);
 };
 
 export const deleteTaskAttachment = (taskId: string, fileId: string) => {
-  return axios.delete(
-    `${API_BASE_URL}/tasks/${taskId}/attachments/${fileId}`,
-    {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-      },
-    }
-  );
+  return tmsClient.delete(`/tasks/${taskId}/attachments/${fileId}`);
 };
+
 export const addTaskComment = (taskId: string, message: string) => {
-  return axios.post(
-    `${API_BASE_URL}/tasks/${taskId}/comments`,
-    { message },
-    {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-      },
-    }
-  );
+  return tmsClient.post(`/tasks/${taskId}/comments`, { message });
 };
 
 export const getTaskComments = (taskId: string) => {
-  return axios.get(`${API_BASE_URL}/tasks/${taskId}/comments`, {
-    headers: {
-      Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-    },
-  });
+  return tmsClient.get(`/tasks/${taskId}/comments`);
 };
-// export const getTaskHistory = async (taskId: string) => {
-//   try {
-//     const response = await axios.get(
-//       `${API_BASE_URL}/tasks/${taskId}/history`,
-//       {
-//         headers: {
-//           Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-//         },
-//       }
-//     );
-
-//     return response;
-//   } catch (error) {
-//     console.error("Failed to fetch task history:", error);
-
-//     return {
-//       data: {
-//         success: false,
-//         data: [],
-//       },
-//     };
-//   }
-// };
-
 
 export const getSubtasks = (taskId: string) => {
-  return axios.get(`${API_BASE_URL}/tasks/${taskId}/subtasks`, {
-    headers: {
-      Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-    },
-  });
+  return tmsClient.get(`/tasks/${taskId}/subtasks`);
 };
-
 
 /**
  * Convert Expected Outcome into Subtask
  * POST /api/tasks/:taskId/outcomes/:index/convert
  */
 export const convertOutcomeToSubtask = (taskId: string, index: number) => {
-  return axios.post(
-    `${API_BASE_URL}/tasks/${taskId}/outcomes/${index}/convert`,
-    {}, // no body required
-    {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-      },
-    }
-  );
+  return tmsClient.post(`/tasks/${taskId}/outcomes/${index}/convert`, {});
 };
 
 /**
@@ -242,15 +129,9 @@ export const convertOutcomeToSubtask = (taskId: string, index: number) => {
  * GET /api/tasks/:taskId/submissions
  */
 export const getTaskSubmissions = (taskId: string) => {
-  return axios.get(
-    `${API_BASE_URL}/tasks/${taskId}/submissions`,
-    {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-      },
-    }
-  );
+  return tmsClient.get(`/tasks/${taskId}/submissions`);
 };
+
 /**
  * Get single submission details
  * GET /api/tasks/:taskId/submissions/:submissionId
@@ -259,30 +140,16 @@ export const getSingleSubmission = (
   taskId: string,
   submissionId: string
 ) => {
-  return axios.get(
-    `${API_BASE_URL}/tasks/${taskId}/submissions/${submissionId}`,
-    {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-      },
-    }
-  );
+  return tmsClient.get(`/tasks/${taskId}/submissions/${submissionId}`);
 };
+
 /**
  * Project Task Completion Trend (Last 6 Weeks)
  * GET /api/projects/:projectId/task-trend
  */
 export const getProjectTaskTrend = async (projectId: string) => {
   try {
-    const response = await axios.get(
-      `${API_BASE_URL}/tasks/projects/${projectId}/task-trend`,
-      {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-        },
-      }
-    );
-
+    const response = await tmsClient.get(`/tasks/projects/${projectId}/task-trend`);
     return response;
   } catch (error) {
     console.error("Failed to fetch project task trend:", error);
@@ -300,22 +167,13 @@ export const getProjectTaskTrend = async (projectId: string) => {
   }
 };
 
-
 /**
  * Upcoming Milestones (Tasks due in next 5 days)
  * GET /api/tasks/upcoming-milestones
  */
 export const getUpcomingMilestones = async () => {
   try {
-    const response = await axios.get(
-      `${API_BASE_URL}/tasks/upcoming`,
-      {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-        },
-      }
-    );
-
+    const response = await tmsClient.get(`/tasks/upcoming`);
     return response;
   } catch (error) {
     console.error("Failed to fetch upcoming milestones:", error);
@@ -330,63 +188,33 @@ export const getUpcomingMilestones = async () => {
   }
 };
 
-
 /**
  * Get Task Rejections
  * GET /api/tasks/:taskId/rejections
  */
 export const getTaskRejections = (taskId: string) => {
-  return axios.get(
-    `${API_BASE_URL}/tasks/${taskId}/rejections`,
-    {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-      },
-    }
-  );
+  return tmsClient.get(`/tasks/${taskId}/rejections`);
 };
+
 /**
  * Get Task Negotiations
  * GET /api/tasks/:taskId/negotiations
  */
 export const getTaskNegotiations = (taskId: string) => {
-  return axios.get(
-    `${API_BASE_URL}/tasks/${taskId}/negotiations`,
-    {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-      },
-    }
-  );
+  return tmsClient.get(`/tasks/${taskId}/negotiations`);
 };
-
 
 /**
  * Edit Task
  * PUT /api/tasks/:taskId
  */
 export const editTask = (taskId: string, updates: any) => {
-  return axios.put(
-    `${API_BASE_URL}/tasks/${taskId}`,
-    updates,
-    {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-      },
-    }
-  );
-};
-export const getTaskVersions = (taskId: string) => {
-  return axios.get(
-    `${API_BASE_URL}/tasks/${taskId}/versions`,
-    {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-      },
-    }
-  );
+  return tmsClient.put(`/tasks/${taskId}`, updates);
 };
 
+export const getTaskVersions = (taskId: string) => {
+  return tmsClient.get(`/tasks/${taskId}/versions`);
+};
 
 /**
  * Get Task Activity Logs
@@ -394,15 +222,7 @@ export const getTaskVersions = (taskId: string) => {
  */
 export const getTaskActivity = async (taskId: string) => {
   try {
-    const response = await axios.get(
-      `${API_BASE_URL}/tasks/${taskId}/activity`,
-      {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-        },
-      }
-    );
-
+    const response = await tmsClient.get(`/tasks/${taskId}/activity`);
     return response;
   } catch (error) {
     console.error("Failed to fetch task activity:", error);
@@ -415,21 +235,15 @@ export const getTaskActivity = async (taskId: string) => {
     };
   }
 };
+
 export const getProjectActivity = async (
   projectId: string,
   limit?: number
 ) => {
   try {
-    const response = await axios.get(
-      `${API_BASE_URL}/tasks/projects/${projectId}/activity`,
-      {
-        params: limit ? { limit } : {},   // 👈 add this
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-        },
-      }
-    );
-
+    const response = await tmsClient.get(`/tasks/projects/${projectId}/activity`, {
+      params: limit ? { limit } : {},
+    });
     return response;
   } catch (error) {
     console.error("Failed to fetch project activity:", error);
