@@ -1,0 +1,1405 @@
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  CheckSquare,
+  Search,
+  X,
+  FileText,
+  AlertCircle,
+  ArrowUpCircle,
+  Loader2,
+  Upload,
+  XCircle,
+  Paperclip,
+  MessageSquareText,
+  ChevronDown,
+  ChevronRight,
+  Check,
+  Clock,
+  ListTodo,
+  Play,
+  Trash2,
+  PlusCircle,
+  Flag,
+  Filter,
+  Calendar,
+  GanttChartSquare
+} from 'lucide-react';
+import { Task, TaskAction, TaskSubmissionData, TaskBlockNegotiateData, ModalType, SubTask } from '@/pages/ProjectMember/Dashboard/types';
+
+// Professional color palette
+const colors = {
+  primary: "rgb(139, 105, 73)",
+  primaryLight: "rgb(168, 135, 105)",
+  primaryDark: "rgb(109, 84, 60)",
+  secondary: "rgb(181, 153, 127)",
+  tertiary: "rgb(198, 175, 154)",
+  background: "rgb(245, 240, 233)",
+  surface: "rgb(255, 255, 255)",
+  cardBg: "rgb(255, 255, 255)",
+  textPrimary: "rgb(30, 30, 30)",
+  textSecondary: "rgb(102, 102, 102)",
+  textTertiary: "rgb(153, 153, 153)",
+  success: "rgb(135, 157, 115)",
+  warning: "rgb(204, 160, 85)",
+  danger: "rgb(200, 130, 120)",
+  info: "rgb(138, 158, 188)",
+  border: "rgba(0, 0, 0, 0.06)",
+  divider: "rgba(0, 0, 0, 0.03)",
+  shadow: "0 4px 12px rgba(0, 0, 0, 0.03)",
+  shadowHover: "0 8px 24px rgba(0, 0, 0, 0.06)",
+  
+  // Status colors
+  submitted: "rgb(135, 157, 115)",
+  review: "rgb(204, 160, 85)",
+  blocked: "rgb(200, 130, 120)",
+  progress: "rgb(139, 105, 73)",
+};
+
+// Types
+interface TimelineItem {
+  id: string;
+  title: string;
+  startDate: Date;
+  deadline: Date;
+  progress: number;
+  status: Task['status'];
+  priority: Task['priority'];
+  level: number;
+}
+
+// Props interface
+interface TasksTabProps {
+  tasks: Task[];
+  completedTasks: number;
+  pendingTasks: number;
+  atRiskTasks: number;
+  currentTaskFilter: string;
+  searchQuery: string;
+  isLoading: boolean;
+  selectedTask: Task | null;
+  activeModal: ModalType;
+  submissionData: TaskSubmissionData;
+  blockNegotiateData: TaskBlockNegotiateData;
+  isSubmitting: boolean;
+  fileInputRef: React.RefObject<HTMLInputElement>;
+  
+  getAvailableActionsForTask?: (task: Task) => TaskAction[];
+  getTaskStatus: (taskId: string) => Task['status'];
+  
+  expandedTasks: string[];
+  expandedSubTasks: string[];
+  onToggleTaskExpansion: (taskId: string) => void;
+  onToggleSubTaskExpansion: (subTaskId: string) => void;
+  onAddSubTask: (taskId: string, parentTaskId: string | null, title: string, description?: string) => Promise<void>;
+  onUpdateSubTaskStatus: (taskId: string, subTaskId: string, status: SubTask['status']) => Promise<void>;
+  onDeleteSubTask: (taskId: string, subTaskId: string) => Promise<void>;
+  
+  onSetCurrentTaskFilter: (filter: string) => void;
+  onSetSearchQuery: (query: string) => void;
+  onOpenTaskDetailModal: (task: Task) => void;
+  onOpenSubmissionModal: (task: Task) => void;
+  onOpenSubtaskSubmissionModal: (task: Task, subtask: SubTask) => void;
+  onOpenBlockNegotiateModal: (task: Task, action: 'RAISE_BLOCKER' | 'NEGOTIATE' | 'REJECT_TASK') => void;
+  onTaskAction: (taskId: string, action: TaskAction, data?: Record<string, unknown>) => Promise<void>;
+  onCloseModal: () => void;
+  onFileUpload: (event: React.ChangeEvent<HTMLInputElement>, isSubmission: boolean) => void;
+  onRemoveAttachment: (index: number, isSubmission: boolean) => void;
+  onSubmitWork: () => Promise<void>;
+  onBlockNegotiateSubmit: (action: 'RAISE_BLOCKER' | 'NEGOTIATE' | 'REJECT_TASK') => Promise<void>;
+  onSetSubmissionData: React.Dispatch<React.SetStateAction<TaskSubmissionData>>;
+  onSetBlockNegotiateData: React.Dispatch<React.SetStateAction<TaskBlockNegotiateData>>;
+  onMarkTaskAsDone: (taskId: string) => Promise<void>;
+  
+  getStatusIcon: (status: Task['status']) => React.ReactNode;
+  getStatusColor: (status: Task['status']) => string;
+  getStatusLabel: (status: Task['status']) => string;
+  getPriorityColor: (priority: Task['priority']) => string;
+  getAvailableActions: (status: Task['status']) => TaskAction[];
+  areAllSubtasksCompleted: (task: Task) => boolean;
+}
+
+const TasksTab: React.FC<TasksTabProps> = (props) => {
+  const {
+    tasks = [],
+    completedTasks = 0,
+    pendingTasks = 0,
+    atRiskTasks = 0,
+    currentTaskFilter = 'all',
+    searchQuery = '',
+    isLoading = false,
+    activeModal = null,
+    submissionData,
+    blockNegotiateData,
+    isSubmitting = false,
+    fileInputRef,
+    
+    expandedTasks = [],
+    expandedSubTasks = [],
+    onToggleTaskExpansion,
+    onToggleSubTaskExpansion,
+    onAddSubTask,
+    onUpdateSubTaskStatus,
+    onDeleteSubTask,
+    
+    onSetCurrentTaskFilter,
+    onSetSearchQuery,
+    onOpenSubtaskSubmissionModal,
+    onOpenBlockNegotiateModal,
+    onTaskAction,
+    onCloseModal,
+    onFileUpload,
+    onRemoveAttachment,
+    onSubmitWork,
+    onBlockNegotiateSubmit,
+    onSetSubmissionData,
+    onSetBlockNegotiateData,
+    onMarkTaskAsDone,
+    
+    getStatusIcon,
+    getStatusColor,
+    getPriorityColor,
+    areAllSubtasksCompleted
+  } = props;
+
+  const [showFilters, setShowFilters] = useState(false);
+  const [viewMode, setViewMode] = useState<'list' | 'board' | 'gantt'>('list');
+  const [ganttZoom, setGanttZoom] = useState<'week' | 'month' | 'quarter'>('week');
+  
+  // EXISTING SUBTASK STATE - PRESERVED EXACTLY
+  const [newSubTaskInput, setNewSubTaskInput] = useState<Record<string, string>>({});
+  const [addingSubTaskFor, setAddingSubTaskFor] = useState<string | null>(null);
+  const [newSubTaskDescription, setNewSubTaskDescription] = useState<Record<string, string>>({});
+
+  const filteredTasks = tasks.filter((task) => {
+    if (currentTaskFilter !== 'all' && task.status !== currentTaskFilter) return false;
+    if (searchQuery && !task.title.toLowerCase().includes(searchQuery.toLowerCase()) && 
+        !task.description?.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+    return true;
+  });
+
+  // EXISTING FUNCTIONS - PRESERVED EXACTLY
+  const getSubtasks = React.useCallback((task: Task): SubTask[] => {
+    if (!task) return [];
+    const subtasks = (task as { subtasks?: SubTask[] }).subtasks || [];
+    return Array.isArray(subtasks) ? subtasks : [];
+  }, []);
+
+  const handleAddSubTask = async (taskId: string, parentTaskId: string | null = null): Promise<void> => {
+    const inputKey = `${taskId}-${parentTaskId || 'main'}`;
+    const input = newSubTaskInput[inputKey]?.trim();
+    const description = newSubTaskDescription[inputKey]?.trim();
+    
+    if (!input) return;
+    
+    await onAddSubTask(taskId, parentTaskId, input, description);
+    setNewSubTaskInput(prev => ({ ...prev, [inputKey]: '' }));
+    setNewSubTaskDescription(prev => ({ ...prev, [inputKey]: '' }));
+    setAddingSubTaskFor(null);
+  };
+
+  // ========== SUBTASK RENDERER (WITH BUTTONS) - Only for IN_PROGRESS state ==========
+  const renderSubTaskAccordion = (task: Task, subtask: SubTask, depth: number = 0): React.ReactNode => {
+    const allSubtasks = getSubtasks(task);
+    const childSubtasks = allSubtasks.filter(st => st.parentTaskId === subtask.id);
+    const isExpanded = expandedSubTasks.includes(subtask.id);
+    const hasChildren = childSubtasks.length > 0;
+    
+    const parentTask = tasks.find(t => t.id === task.id);
+    const parentTaskStatus = parentTask?.status || 'ASSIGNED';
+    
+    const isMainSubTask = depth === 0;
+    const isSubSubTask = depth >= 1;
+    
+    const isSubmitted = subtask.status === 'SUBMITTED';
+    const isCompleted = subtask.status === 'COMPLETED';
+    
+    // Only show buttons when task is IN_PROGRESS
+    const showSubmitButton = isMainSubTask && 
+                           parentTaskStatus === 'IN_PROGRESS' && 
+                           subtask.status === 'IN_PROGRESS' && 
+                           !subtask.isExpectedOutcome;
+    
+    const showMarkCompleteButton = isSubSubTask && 
+                                 parentTaskStatus === 'IN_PROGRESS' && 
+                                 subtask.status === 'IN_PROGRESS';
+    
+    const canAddSubSubTasks = isMainSubTask && 
+                            !subtask.isExpectedOutcome && 
+                            parentTaskStatus === 'IN_PROGRESS' && 
+                            subtask.status === 'IN_PROGRESS';
+    
+    const canDelete = isSubSubTask && !subtask.isExpectedOutcome && subtask.status === 'IN_PROGRESS';
+
+    const getStatusStyle = () => {
+      if (isSubmitted) return { bg: 'rgba(135, 157, 115, 0.08)', border: colors.submitted };
+      if (isCompleted) return { bg: 'rgba(139, 105, 73, 0.08)', border: colors.primary };
+      if (subtask.status === 'IN_PROGRESS') return { bg: 'rgba(139, 105, 73, 0.08)', border: colors.progress };
+      return { bg: 'rgba(0, 0, 0, 0.02)', border: colors.border };
+    };
+
+    const style = getStatusStyle();
+
+    return (
+      <div className="mt-2" key={subtask.id}>
+        {/* Subtask Header */}
+        <div 
+          className="flex items-center gap-2 p-3 rounded-xl transition-all hover:shadow-sm"
+          style={{ 
+            backgroundColor: style.bg,
+            borderLeft: `3px solid ${style.border}`,
+          }}
+        >
+          {/* Expand/Collapse */}
+          {hasChildren && (
+            <button
+              onClick={() => onToggleSubTaskExpansion(subtask.id)}
+              className="p-1 hover:bg-white/50 rounded transition-colors flex-shrink-0"
+              type="button"
+            >
+              {isExpanded ? (
+                <ChevronDown className="w-4 h-4" style={{ color: colors.textSecondary }} />
+              ) : (
+                <ChevronRight className="w-4 h-4" style={{ color: colors.textSecondary }} />
+              )}
+            </button>
+          )}
+          
+          {/* Status Indicator */}
+          <div 
+            className="p-1.5 rounded-lg flex-shrink-0"
+            style={{ backgroundColor: 'rgba(255,255,255,0.5)' }}
+          >
+            {isSubmitted && <ArrowUpCircle className="w-4 h-4" style={{ color: colors.submitted }} />}
+            {isCompleted && <Check className="w-4 h-4" style={{ color: colors.primary }} />}
+            {subtask.status === 'IN_PROGRESS' && <Loader2 className="w-4 h-4 animate-spin" style={{ color: colors.progress }} />}
+          </div>
+          
+          {/* Subtask Info */}
+          <div 
+            className="flex-1 min-w-0 cursor-pointer"
+            onClick={() => hasChildren && onToggleSubTaskExpansion(subtask.id)}
+          >
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-sm font-medium" style={{ color: colors.textPrimary }}>
+                {subtask.title}
+              </span>
+              {subtask.isExpectedOutcome && (
+                <span 
+                  className="px-2 py-0.5 text-xs rounded-full"
+                  style={{ 
+                    backgroundColor: 'rgba(139, 105, 73, 0.1)',
+                    color: colors.primary
+                  }}
+                >
+                  Expected
+                </span>
+              )}
+              
+              {/* Status Badges */}
+              {isSubmitted && (
+                <span className="px-2 py-0.5 text-xs rounded-full" style={{ backgroundColor: 'rgba(135, 157, 115, 0.1)', color: colors.submitted }}>
+                  Submitted
+                </span>
+              )}
+              {isCompleted && (
+                <span className="px-2 py-0.5 text-xs rounded-full" style={{ backgroundColor: 'rgba(139, 105, 73, 0.1)', color: colors.primary }}>
+                  Completed
+                </span>
+              )}
+            </div>
+            {subtask.description && (
+              <p className="text-xs mt-1 truncate" style={{ color: colors.textSecondary }}>{subtask.description}</p>
+            )}
+          </div>
+          
+          {/* Actions - Only shown when task is IN_PROGRESS */}
+          {parentTaskStatus === 'IN_PROGRESS' && (
+            <div className="flex items-center gap-1 flex-shrink-0">
+              {showSubmitButton && (
+                <button
+                  onClick={() => onOpenSubtaskSubmissionModal(task, subtask)}
+                  className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+                  style={{ 
+                    backgroundColor: colors.submitted,
+                    color: 'white'
+                  }}
+                  type="button"
+                >
+                  <ArrowUpCircle className="w-3 h-3" />
+                  Submit
+                </button>
+              )}
+              
+              {showMarkCompleteButton && (
+                <button
+                  onClick={() => onUpdateSubTaskStatus(task.id, subtask.id, 'SUBMITTED')}
+                  className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+                  style={{ 
+                    backgroundColor: colors.primary,
+                    color: 'white'
+                  }}
+                  type="button"
+                >
+                  <Check className="w-3 h-3" />
+                  Complete
+                </button>
+              )}
+              
+              {canAddSubSubTasks && (
+                <button
+                  onClick={() => {
+                    setAddingSubTaskFor(subtask.id);
+                    setNewSubTaskInput(prev => ({ ...prev, [`${task.id}-${subtask.id}`]: '' }));
+                  }}
+                  className="p-1.5 rounded-lg transition-colors"
+                  style={{ color: colors.primary }}
+                  title="Add sub-task"
+                  type="button"
+                >
+                  <PlusCircle className="w-4 h-4" />
+                </button>
+              )}
+              
+              {canDelete && (
+                <button
+                  onClick={() => onDeleteSubTask(task.id, subtask.id)}
+                  className="p-1.5 rounded-lg transition-colors"
+                  style={{ color: colors.danger }}
+                  title="Delete"
+                  type="button"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Add Sub-Sub Task Form */}
+        <AnimatePresence>
+          {addingSubTaskFor === subtask.id && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="ml-12 mt-2 overflow-hidden"
+            >
+              <div 
+                className="p-4 rounded-xl space-y-3"
+                style={{ 
+                  backgroundColor: colors.background,
+                  border: `1px solid ${colors.border}`
+                }}
+              >
+                <input
+                  type="text"
+                  value={newSubTaskInput[`${task.id}-${subtask.id}`] || ''}
+                  onChange={(e) => setNewSubTaskInput(prev => ({
+                    ...prev,
+                    [`${task.id}-${subtask.id}`]: e.target.value
+                  }))}
+                  placeholder="Enter sub-task title..."
+                  className="w-full px-3 py-2 text-sm rounded-lg transition-all"
+                  style={{ 
+                    backgroundColor: colors.surface,
+                    border: `1px solid ${colors.border}`,
+                    color: colors.textPrimary
+                  }}
+                  onKeyPress={(e) => e.key === 'Enter' && handleAddSubTask(task.id, subtask.id)}
+                />
+                <textarea
+                  value={newSubTaskDescription[`${task.id}-${subtask.id}`] || ''}
+                  onChange={(e) => setNewSubTaskDescription(prev => ({
+                    ...prev,
+                    [`${task.id}-${subtask.id}`]: e.target.value
+                  }))}
+                  placeholder="Description (optional)"
+                  className="w-full px-3 py-2 text-sm rounded-lg resize-none h-20"
+                  style={{ 
+                    backgroundColor: colors.surface,
+                    border: `1px solid ${colors.border}`,
+                    color: colors.textPrimary
+                  }}
+                />
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => handleAddSubTask(task.id, subtask.id)}
+                    disabled={!newSubTaskInput[`${task.id}-${subtask.id}`]?.trim()}
+                    className="flex-1 px-3 py-2 text-sm rounded-lg transition-all hover:shadow-sm disabled:opacity-50"
+                    style={{ 
+                      backgroundColor: colors.primary,
+                      color: 'white'
+                    }}
+                    type="button"
+                  >
+                    Add Sub-task
+                  </button>
+                  <button
+                    onClick={() => {
+                      setAddingSubTaskFor(null);
+                      setNewSubTaskInput(prev => ({ ...prev, [`${task.id}-${subtask.id}`]: '' }));
+                    }}
+                    className="flex-1 px-3 py-2 text-sm rounded-lg transition-colors"
+                    style={{ 
+                      backgroundColor: 'transparent',
+                      border: `1px solid ${colors.border}`,
+                      color: colors.textSecondary
+                    }}
+                    type="button"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Child Subtasks */}
+        <AnimatePresence>
+          {isExpanded && hasChildren && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="ml-8 mt-2 pl-4 border-l-2 overflow-hidden"
+              style={{ borderColor: colors.divider }}
+            >
+              {childSubtasks.map(child => (
+                <div key={child.id} className="mb-2">
+                  {renderSubTaskAccordion(task, child, depth + 1)}
+                </div>
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  };
+
+  // ========== TASK ACCORDION - Click on whole row toggles expansion ==========
+  const renderTaskAccordion = (task: Task): React.ReactNode => {
+    const isExpanded = expandedTasks.includes(task.id);
+    const subtasks = getSubtasks(task);
+    const rootSubtasks = subtasks.filter(st => !st.parentTaskId || st.parentTaskId === task.id);
+    
+    const allSubtasksSubmitted = areAllSubtasksCompleted(task);
+    const totalSubtasks = subtasks.length;
+    const progress = task.progress || 0;
+    
+    const showMarkAsDoneButton = task.status === 'IN_PROGRESS' && 
+                               task.level === 0 && 
+                               allSubtasksSubmitted && 
+                               totalSubtasks > 0;
+
+    // Determine which buttons to show based on task status
+    const renderTaskButtons = () => {
+      switch(task.status) {
+        case 'ASSIGNED':
+          return (
+            <>
+              <button
+                onClick={(e) => { e.stopPropagation(); onTaskAction(task.id, 'ACCEPT_TASK'); }}
+                className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+                style={{ 
+                  backgroundColor: colors.success,
+                  color: 'white'
+                }}
+                type="button"
+              >
+                <Check className="w-3 h-3" />
+                Accept
+              </button>
+              <button
+                onClick={(e) => { e.stopPropagation(); onOpenBlockNegotiateModal(task, 'REJECT_TASK'); }}
+                className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+                style={{ 
+                  backgroundColor: colors.danger,
+                  color: 'white'
+                }}
+                type="button"
+              >
+                <X className="w-3 h-3" />
+                Reject
+              </button>
+              <button
+                onClick={(e) => { e.stopPropagation(); onOpenBlockNegotiateModal(task, 'NEGOTIATE'); }}
+                className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+                style={{ 
+                  backgroundColor: colors.warning,
+                  color: 'white'
+                }}
+                type="button"
+              >
+                <MessageSquareText className="w-3 h-3" />
+                Negotiate
+              </button>
+            </>
+          );
+        
+        case 'ACCEPTED':
+          return (
+            <>
+              <button
+                onClick={(e) => { e.stopPropagation(); onTaskAction(task.id, 'START_WORK'); }}
+                className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+                style={{ 
+                  backgroundColor: colors.primary,
+                  color: 'white'
+                }}
+                type="button"
+              >
+                <Play className="w-3 h-3" />
+                Start Task
+              </button>
+              <button
+                onClick={(e) => { e.stopPropagation(); onOpenBlockNegotiateModal(task, 'NEGOTIATE'); }}
+                className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+                style={{ 
+                  backgroundColor: colors.warning,
+                  color: 'white'
+                }}
+                type="button"
+              >
+                <MessageSquareText className="w-3 h-3" />
+                Negotiate
+              </button>
+            </>
+          );
+        
+        case 'IN_PROGRESS':
+          if (showMarkAsDoneButton) {
+            return (
+              <button
+                onClick={(e) => { e.stopPropagation(); onMarkTaskAsDone(task.id); }}
+                className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+                style={{ 
+                  backgroundColor: colors.primary,
+                  color: 'white'
+                }}
+                type="button"
+              >
+                <Flag className="w-3 h-3" />
+                Mark as Done
+              </button>
+            );
+          }
+          return null;
+        
+        default:
+          return null;
+      }
+    };
+
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="rounded-xl overflow-hidden mb-4 shadow-sm hover:shadow-md transition-all cursor-pointer"
+        style={{ 
+          backgroundColor: colors.surface,
+          border: `1px solid ${colors.border}`
+        }}
+        onClick={() => onToggleTaskExpansion(task.id)}
+      >
+        {/* Task Header */}
+        <div className="p-5">
+          <div className="flex items-start gap-4">
+            {/* Expand/Collapse Icon */}
+            <div className="p-2 rounded-lg transition-colors mt-1" style={{ backgroundColor: colors.divider }}>
+              {isExpanded ? (
+                <ChevronDown className="w-5 h-5" style={{ color: colors.primary }} />
+              ) : (
+                <ChevronRight className="w-5 h-5" style={{ color: colors.primary }} />
+              )}
+            </div>
+            
+            {/* Task Info */}
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 mb-2">
+                <div className="p-1.5 rounded-lg" style={{ backgroundColor: colors.divider }}>
+                  {getStatusIcon(task.status)}
+                </div>
+                <h3 className="font-semibold text-lg" style={{ color: colors.textPrimary }}>
+                  {task.title}
+                </h3>
+                {task.level === 0 && (
+                  <span 
+                    className="px-2 py-0.5 text-xs rounded-full"
+                    style={{ 
+                      backgroundColor: 'rgba(139, 105, 73, 0.1)',
+                      color: colors.primary
+                    }}
+                  >
+                    Parent
+                  </span>
+                )}
+              </div>
+              
+              {task.description && (
+                <p className="text-sm mb-3 line-clamp-2" style={{ color: colors.textSecondary }}>
+                  {task.description}
+                </p>
+              )}
+              
+              <div className="flex flex-wrap items-center gap-3">
+                <span 
+                  className="px-2 py-1 text-xs rounded-lg font-medium"
+                  style={{ 
+                    backgroundColor: getPriorityColor(task.priority).replace(')', ', 0.1)').replace('rgb', 'rgba'),
+                    color: getPriorityColor(task.priority)
+                  }}
+                >
+                  {task.priority}
+                </span>
+                <span 
+                  className="px-2 py-1 text-xs rounded-lg font-medium"
+                  style={{ 
+                    backgroundColor: getStatusColor(task.status).replace(')', ', 0.1)').replace('rgb', 'rgba'),
+                    color: getStatusColor(task.status)
+                  }}
+                >
+                  {task.status.replace(/_/g, ' ')}
+                </span>
+                {task.isAtRisk && (
+                  <span 
+                    className="px-2 py-1 text-xs rounded-lg font-medium flex items-center gap-1"
+                    style={{ 
+                      backgroundColor: 'rgba(200, 130, 120, 0.1)',
+                      color: colors.danger
+                    }}
+                  >
+                    <AlertCircle className="w-3 h-3" />
+                    At Risk
+                  </span>
+                )}
+                <span className="text-xs flex items-center gap-1" style={{ color: colors.textTertiary }}>
+                  <Calendar className="w-3 h-3" />
+                  {task.deadline ? new Date(task.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'No deadline'}
+                </span>
+              </div>
+            </div>
+            
+            {/* Progress and Actions */}
+            <div className="flex flex-col items-end gap-3 flex-shrink-0 w-48" onClick={(e) => e.stopPropagation()}>
+              <div className="w-full">
+                <div className="flex justify-between text-xs mb-1">
+                  <span style={{ color: colors.textSecondary }}>Progress</span>
+                  <span className="font-medium" style={{ color: colors.textPrimary }}>{progress}%</span>
+                </div>
+                <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: colors.divider }}>
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${progress}%` }}
+                    className="h-full rounded-full"
+                    style={{ 
+                      background: progress >= 80 ? `linear-gradient(90deg, ${colors.success}, ${colors.primary})` :
+                                 progress >= 50 ? `linear-gradient(90deg, ${colors.warning}, ${colors.secondary})` :
+                                 `linear-gradient(90deg, ${colors.danger}, ${colors.warning})`
+                    }}
+                  />
+                </div>
+              </div>
+              
+              <div className="flex flex-wrap gap-2 justify-end">
+                {renderTaskButtons()}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Expanded Content */}
+        <AnimatePresence>
+          {isExpanded && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="overflow-hidden border-t"
+              style={{ borderColor: colors.divider }}
+            >
+              <div className="p-5" style={{ backgroundColor: colors.background }}>
+                {/* Subtasks Header */}
+                <div className="flex items-center gap-2 mb-4">
+                  <ListTodo className="w-4 h-4" style={{ color: colors.primary }} />
+                  <h4 className="font-medium" style={{ color: colors.textPrimary }}>
+                    Task Breakdown
+                  </h4>
+                </div>
+                
+                {/* Subtasks List */}
+                {rootSubtasks.length > 0 ? (
+                  <div className="space-y-3">
+                    {rootSubtasks.map(subtask => (
+                      <div key={subtask.id}>
+                        {renderSubTaskAccordion(task, subtask, 0)}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-12 rounded-xl border-2 border-dashed"
+                    style={{ borderColor: colors.divider }}
+                  >
+                    <ListTodo className="w-12 h-12 mx-auto mb-3" style={{ color: colors.textTertiary }} />
+                    <p style={{ color: colors.textSecondary }}>No subtasks yet</p>
+                    <p className="text-sm mt-1" style={{ color: colors.textTertiary }}>
+                      Subtasks will appear here once the task is accepted
+                    </p>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.div>
+    );
+  };
+
+  // ========== BOARD VIEW ==========
+  const renderBoardView = () => {
+    const columns = [
+      { id: 'assigned', label: 'Assigned', statuses: ['ASSIGNED'], color: colors.textTertiary },
+      { id: 'accepted', label: 'Accepted', statuses: ['ACCEPTED'], color: colors.warning },
+      { id: 'progress', label: 'In Progress', statuses: ['IN_PROGRESS'], color: colors.progress },
+      { id: 'done', label: 'Done', statuses: ['COMPLETED', 'MARK_AS_DONE'], color: colors.success }
+    ];
+
+    return (
+      <div className="grid grid-cols-4 gap-4 h-[calc(100vh-280px)]">
+        {columns.map(column => {
+          const columnTasks = filteredTasks.filter(t => column.statuses.includes(t.status));
+          
+          return (
+            <div key={column.id} className="flex flex-col h-full">
+              <div className="flex items-center justify-between mb-3 px-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full" style={{ backgroundColor: column.color }} />
+                  <span className="text-sm font-medium" style={{ color: colors.textPrimary }}>{column.label}</span>
+                </div>
+                <span className="text-xs px-2 py-1 rounded-full" style={{ backgroundColor: colors.divider, color: colors.textSecondary }}>
+                  {columnTasks.length}
+                </span>
+              </div>
+              
+              <div className="flex-1 overflow-y-auto space-y-2 pr-2">
+                {columnTasks.map(task => (
+                  <motion.div
+                    key={task.id}
+                    layout
+                    className="p-4 rounded-xl cursor-pointer transition-all hover:shadow-lg"
+                    style={{ 
+                      backgroundColor: colors.surface,
+                      border: `1px solid ${colors.border}`,
+                      boxShadow: colors.shadow
+                    }}
+                    onClick={() => onToggleTaskExpansion(task.id)}
+                  >
+                    <div className="flex items-start justify-between mb-3">
+                      <div className="p-2 rounded-lg" style={{ backgroundColor: `${colors.primary}08` }}>
+                        {getStatusIcon(task.status)}
+                      </div>
+                    </div>
+                    
+                    <h4 className="text-sm font-medium mb-2" style={{ color: colors.textPrimary }}>
+                      {task.title}
+                    </h4>
+                    
+                    {task.description && (
+                      <p className="text-xs mb-3 line-clamp-2" style={{ color: colors.textTertiary }}>
+                        {task.description}
+                      </p>
+                    )}
+                    
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-[10px] px-2 py-1 rounded-full" style={{ 
+                        backgroundColor: getPriorityColor(task.priority).replace(')', ', 0.1)').replace('rgb', 'rgba'),
+                        color: getPriorityColor(task.priority)
+                      }}>
+                        {task.priority}
+                      </span>
+                      {task.deadline && (
+                        <span className="text-[10px] flex items-center gap-1" style={{ color: colors.textTertiary }}>
+                          <Calendar size={10} />
+                          {new Date(task.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                        </span>
+                      )}
+                    </div>
+                    
+                    <div className="h-1 rounded-full overflow-hidden" style={{ backgroundColor: colors.divider }}>
+                      <div className="h-full rounded-full" style={{ 
+                        width: `${task.progress || 0}%`,
+                        background: `linear-gradient(90deg, ${colors.primary}, ${colors.primaryLight})`
+                      }} />
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  // ========== GANTT VIEW ==========
+  const renderGanttView = () => {
+    const timelineData: TimelineItem[] = [];
+    filteredTasks.forEach(task => {
+      if (task.deadline) {
+        const deadline = new Date(task.deadline);
+        const startDate = task.createdAt ? new Date(task.createdAt) : new Date(deadline.getTime() - 7 * 24 * 60 * 60 * 1000);
+        timelineData.push({ 
+          id: task.id, 
+          title: task.title, 
+          startDate, 
+          deadline, 
+          progress: task.progress || 0, 
+          status: task.status, 
+          priority: task.priority, 
+          level: task.level || 0 
+        });
+      }
+    });
+    timelineData.sort((a, b) => a.startDate.getTime() - b.startDate.getTime());
+
+    if (timelineData.length === 0) {
+      return (
+        <div className="py-16 text-center rounded-xl" style={{ backgroundColor: colors.surface }}>
+          <GanttChartSquare size={32} className="mx-auto mb-3" color={colors.textTertiary} />
+          <p className="text-sm" style={{ color: colors.textSecondary }}>No timeline data available</p>
+        </div>
+      );
+    }
+
+    const dateRange = { 
+      start: timelineData[0].startDate, 
+      end: timelineData[timelineData.length - 1].deadline 
+    };
+    const today = new Date();
+    
+    const days: Date[] = [];
+    const start = new Date(dateRange.start);
+    const end = new Date(dateRange.end);
+    start.setDate(start.getDate() - 3);
+    end.setDate(end.getDate() + 3);
+    
+    const current = new Date(start);
+    while (current <= end) {
+      days.push(new Date(current));
+      current.setDate(current.getDate() + 1);
+    }
+    
+    const dayWidth = ganttZoom === 'week' ? 28 : ganttZoom === 'month' ? 20 : 14;
+
+    return (
+      <div className="rounded-xl border overflow-hidden" style={{ borderColor: colors.border }}>
+        <div className="overflow-x-auto">
+          <div style={{ minWidth: `${days.length * dayWidth + 240}px` }}>
+            {/* Header */}
+            <div className="flex border-b" style={{ borderColor: colors.divider }}>
+              <div className="w-[240px] flex-shrink-0 p-3 text-sm font-medium" style={{ color: colors.textSecondary }}>
+                Tasks
+              </div>
+              <div className="flex">
+                {days.map((day, i) => (
+                  <div 
+                    key={i}
+                    className="flex-shrink-0 p-2 text-center border-l text-xs"
+                    style={{ 
+                      width: dayWidth,
+                      borderColor: colors.divider,
+                      backgroundColor: day.toDateString() === today.toDateString() ? `${colors.primary}08` : 'transparent',
+                      color: day.toDateString() === today.toDateString() ? colors.primary : colors.textTertiary
+                    }}
+                  >
+                    <div>{day.getDate()}</div>
+                    <div className="text-[9px]">{day.toLocaleDateString('en-US', { month: 'short' })}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Rows */}
+            {timelineData.map((item) => {
+              const startX = days.findIndex(d => d.toDateString() === item.startDate.toDateString());
+              const endX = days.findIndex(d => d.toDateString() === item.deadline.toDateString());
+              if (startX === -1 || endX === -1) return null;
+              
+              return (
+                <div key={item.id} className="flex border-b" style={{ borderColor: colors.divider }}>
+                  <div className="w-[240px] flex-shrink-0 p-3 flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full" style={{ 
+                      backgroundColor: 
+                        item.status === 'COMPLETED' ? colors.success :
+                        item.status === 'IN_PROGRESS' ? colors.primary :
+                        colors.warning
+                    }} />
+                    <span className="text-sm truncate" style={{ 
+                      color: colors.textPrimary,
+                      marginLeft: item.level * 16
+                    }}>
+                      {item.title}
+                    </span>
+                  </div>
+                  
+                  <div className="flex relative">
+                    <div style={{ width: startX * dayWidth }} />
+                    
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: (endX - startX) * dayWidth }}
+                      className="relative h-8 rounded cursor-pointer group"
+                      style={{ 
+                        backgroundColor: `${colors.primary}08`,
+                        border: `1px solid ${colors.primary}20`,
+                        marginTop: 4
+                      }}
+                      onClick={() => onToggleTaskExpansion(item.id)}
+                    >
+                      <div 
+                        className="absolute inset-y-0 left-0 rounded-l"
+                        style={{ 
+                          width: `${item.progress}%`,
+                          background: `linear-gradient(90deg, ${colors.primary}, ${colors.primaryLight})`,
+                          opacity: 0.8
+                        }} 
+                      />
+                      
+                      {/* Tooltip */}
+                      <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 hidden group-hover:block z-10">
+                        <div className="px-2 py-1 rounded text-xs whitespace-nowrap" style={{ 
+                          backgroundColor: colors.primaryDark,
+                          color: 'white'
+                        }}>
+                          {item.progress}% complete
+                        </div>
+                      </div>
+                    </motion.div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // ========== MAIN LAYOUT ==========
+  return (
+    <div className="min-h-screen" style={{ backgroundColor: colors.background }}>
+      {/* Header Section */}
+      <div className="border-b" style={{ borderColor: colors.divider, backgroundColor: colors.surface }}>
+        <div className="px-6 py-4">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h1 className="text-xl font-semibold" style={{ color: colors.textPrimary }}>Tasks</h1>
+              <p className="text-sm mt-1" style={{ color: colors.textSecondary }}>
+                Manage and track your work
+              </p>
+            </div>
+            
+            {/* View Toggle */}
+            <div className="flex items-center gap-2 p-1 rounded-lg" style={{ backgroundColor: colors.background }}>
+              <button
+                onClick={() => setViewMode('list')}
+                className={`px-3 py-1.5 rounded-md text-sm transition-all ${
+                  viewMode === 'list' ? 'bg-white shadow-sm' : ''
+                }`}
+                style={{ color: viewMode === 'list' ? colors.primary : colors.textSecondary }}
+              >
+                List
+              </button>
+              <button
+                onClick={() => setViewMode('board')}
+                className={`px-3 py-1.5 rounded-md text-sm transition-all ${
+                  viewMode === 'board' ? 'bg-white shadow-sm' : ''
+                }`}
+                style={{ color: viewMode === 'board' ? colors.primary : colors.textSecondary }}
+              >
+                Board
+              </button>
+              <button
+                onClick={() => setViewMode('gantt')}
+                className={`px-3 py-1.5 rounded-md text-sm transition-all ${
+                  viewMode === 'gantt' ? 'bg-white shadow-sm' : ''
+                }`}
+                style={{ color: viewMode === 'gantt' ? colors.primary : colors.textSecondary }}
+              >
+                Timeline
+              </button>
+            </div>
+          </div>
+
+          {/* Stats Grid */}
+          <div className="grid grid-cols-4 gap-4">
+            <div className="p-4 rounded-lg" style={{ backgroundColor: colors.background }}>
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg" style={{ backgroundColor: `${colors.primary}10` }}>
+                  <ListTodo size={18} color={colors.primary} />
+                </div>
+                <div>
+                  <p className="text-xs" style={{ color: colors.textTertiary }}>Total Tasks</p>
+                  <p className="text-xl font-semibold" style={{ color: colors.textPrimary }}>{tasks.length}</p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="p-4 rounded-lg" style={{ backgroundColor: colors.background }}>
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg" style={{ backgroundColor: `${colors.warning}10` }}>
+                  <Clock size={18} color={colors.warning} />
+                </div>
+                <div>
+                  <p className="text-xs" style={{ color: colors.textTertiary }}>In Progress</p>
+                  <p className="text-xl font-semibold" style={{ color: colors.textPrimary }}>{pendingTasks}</p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="p-4 rounded-lg" style={{ backgroundColor: colors.background }}>
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg" style={{ backgroundColor: `${colors.success}10` }}>
+                  <Check size={18} color={colors.success} />
+                </div>
+                <div>
+                  <p className="text-xs" style={{ color: colors.textTertiary }}>Completed</p>
+                  <p className="text-xl font-semibold" style={{ color: colors.textPrimary }}>{completedTasks}</p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="p-4 rounded-lg" style={{ backgroundColor: colors.background }}>
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg" style={{ backgroundColor: `${colors.danger}10` }}>
+                  <AlertCircle size={18} color={colors.danger} />
+                </div>
+                <div>
+                  <p className="text-xs" style={{ color: colors.textTertiary }}>At Risk</p>
+                  <p className="text-xl font-semibold" style={{ color: colors.textPrimary }}>{atRiskTasks}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Search & Filters */}
+          <div className="flex items-center gap-3 mt-4">
+            <div className="flex-1 relative">
+              <Search size={16} className="absolute left-3 top-1/2 transform -translate-y-1/2" color={colors.textTertiary} />
+              <input
+                type="text"
+                placeholder="Search tasks..."
+                value={searchQuery}
+                onChange={(e) => onSetSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 text-sm rounded-lg"
+                style={{ backgroundColor: colors.background, border: `1px solid ${colors.border}` }}
+              />
+            </div>
+            
+            <button
+              onClick={() => setShowFilters(!showFilters)}
+              className="px-4 py-2 text-sm rounded-lg flex items-center gap-2"
+              style={{ backgroundColor: colors.background, border: `1px solid ${colors.border}` }}
+            >
+              <Filter size={16} color={colors.textSecondary} />
+              Filters
+              {currentTaskFilter !== 'all' && (
+                <span className="w-5 h-5 rounded-full text-xs flex items-center justify-center" style={{ 
+                  backgroundColor: colors.primary,
+                  color: 'white'
+                }}>
+                  1
+                </span>
+              )}
+            </button>
+          </div>
+
+          {/* Filter Chips */}
+          <AnimatePresence>
+            {showFilters && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                className="overflow-hidden"
+              >
+                <div className="flex flex-wrap gap-2 pt-4">
+                  {['all', 'ASSIGNED', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED'].map(filter => (
+                    <button
+                      key={filter}
+                      onClick={() => onSetCurrentTaskFilter(filter)}
+                      className={`px-3 py-1.5 text-xs rounded-lg transition-all ${
+                        currentTaskFilter === filter ? 'bg-white shadow-sm' : ''
+                      }`}
+                      style={{ 
+                        backgroundColor: currentTaskFilter === filter ? 'white' : colors.background,
+                        color: currentTaskFilter === filter ? colors.primary : colors.textSecondary,
+                        border: `1px solid ${colors.border}`
+                      }}
+                    >
+                      {filter === 'all' ? 'All Tasks' : filter.replace('_', ' ')}
+                    </button>
+                  ))}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+
+      {/* Content Area */}
+      <div className="p-6">
+        {viewMode === 'gantt' && (
+          <div className="flex justify-end mb-4">
+            <div className="flex gap-1 p-1 rounded-lg" style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
+              {(['week', 'month', 'quarter'] as const).map(zoom => (
+                <button
+                  key={zoom}
+                  onClick={() => setGanttZoom(zoom)}
+                  className={`px-3 py-1 text-xs rounded-md transition-all ${
+                    ganttZoom === zoom ? 'bg-white shadow-sm' : ''
+                  }`}
+                  style={{ color: ganttZoom === zoom ? colors.primary : colors.textSecondary }}
+                >
+                  {zoom}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {isLoading ? (
+          <div className="flex justify-center py-12">
+            <Loader2 size={24} className="animate-spin" color={colors.primary} />
+          </div>
+        ) : filteredTasks.length === 0 ? (
+          <div className="py-16 text-center rounded-xl" style={{ backgroundColor: colors.surface }}>
+            <CheckSquare size={40} className="mx-auto mb-4" color={colors.textTertiary} />
+            <h3 className="text-lg font-medium mb-2" style={{ color: colors.textPrimary }}>No tasks found</h3>
+            <p className="text-sm mb-4" style={{ color: colors.textSecondary }}>Try adjusting your filters</p>
+            <button
+              onClick={() => {
+                onSetCurrentTaskFilter('all');
+                onSetSearchQuery('');
+              }}
+              className="px-4 py-2 text-sm rounded-lg"
+              style={{ backgroundColor: colors.primary, color: 'white' }}
+            >
+              Clear filters
+            </button>
+          </div>
+        ) : (
+          <>
+            {viewMode === 'list' && (
+              <div className="space-y-4">
+                {filteredTasks.map(task => renderTaskAccordion(task))}
+              </div>
+            )}
+            {viewMode === 'board' && renderBoardView()}
+            {viewMode === 'gantt' && renderGanttView()}
+          </>
+        )}
+      </div>
+
+      {/* Modals */}
+      <AnimatePresence>
+        {activeModal === 'subtaskSubmission' && (
+          <div 
+            className="fixed inset-0 flex items-center justify-center p-4 z-[100]"
+            style={{ backgroundColor: 'rgba(0, 0, 0, 0.3)' }}
+            onClick={onCloseModal}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="rounded-lg shadow-xl w-full max-w-md overflow-hidden"
+              style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-4 py-3 border-b flex items-center justify-between" style={{ borderColor: colors.divider }}>
+                <h3 className="text-sm font-medium" style={{ color: colors.textPrimary }}>Submit Work</h3>
+                <button onClick={onCloseModal} className="p-1 rounded hover:bg-black/5">
+                  <X size={14} color={colors.textTertiary} />
+                </button>
+              </div>
+
+              <div className="p-4 space-y-3">
+                <div>
+                  <label className="block text-[10px] font-medium mb-1" style={{ color: colors.textSecondary }}>
+                    Description <span style={{ color: colors.danger }}>*</span>
+                  </label>
+                  <textarea
+                    value={submissionData?.workDescription || ''}
+                    onChange={(e) => onSetSubmissionData(prev => ({ ...prev, workDescription: e.target.value }))}
+                    placeholder="What did you complete?"
+                    rows={3}
+                    className="w-full px-2 py-1.5 text-xs rounded"
+                    style={{ backgroundColor: colors.background, border: `1px solid ${colors.border}` }}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-medium mb-1" style={{ color: colors.textSecondary }}>Notes</label>
+                  <textarea
+                    value={submissionData?.notes || ''}
+                    onChange={(e) => onSetSubmissionData(prev => ({ ...prev, notes: e.target.value }))}
+                    placeholder="Additional notes..."
+                    rows={2}
+                    className="w-full px-2 py-1.5 text-xs rounded"
+                    style={{ backgroundColor: colors.background, border: `1px solid ${colors.border}` }}
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[10px] font-medium" style={{ color: colors.textSecondary }}>Attachments</span>
+                    <button
+                      onClick={() => fileInputRef.current?.click()}
+                      className="text-[10px] flex items-center gap-1"
+                      style={{ color: colors.primary }}
+                    >
+                      <Upload size={10} />
+                      Add
+                    </button>
+                  </div>
+                  <input type="file" ref={fileInputRef} multiple onChange={(e) => onFileUpload(e, true)} className="hidden" />
+                  
+                  {submissionData?.attachments?.length > 0 ? (
+                    <div className="space-y-1">
+                      {submissionData.attachments.map((file, i) => (
+                        <div key={i} className="flex items-center justify-between p-2 rounded" style={{ backgroundColor: colors.background }}>
+                          <div className="flex items-center gap-2">
+                            <FileText size={10} color={colors.primary} />
+                            <span className="text-[10px]" style={{ color: colors.textPrimary }}>{file.name}</span>
+                          </div>
+                          <button onClick={() => onRemoveAttachment(i, true)} className="p-0.5">
+                            <XCircle size={10} color={colors.danger} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-3 rounded" style={{ backgroundColor: colors.background }}>
+                      <Paperclip size={14} className="mx-auto mb-1" color={colors.textTertiary} />
+                      <p className="text-[10px]" style={{ color: colors.textTertiary }}>No files</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="px-4 py-3 border-t flex justify-end gap-1" style={{ borderColor: colors.divider }}>
+                <button onClick={onCloseModal} className="px-3 py-1.5 text-xs rounded" style={{ border: `1px solid ${colors.border}`, color: colors.textSecondary }}>
+                  Cancel
+                </button>
+                <button
+                  onClick={onSubmitWork}
+                  disabled={isSubmitting || !submissionData?.workDescription?.trim()}
+                  className="px-3 py-1.5 text-xs rounded disabled:opacity-50"
+                  style={{ backgroundColor: colors.success, color: 'white' }}
+                >
+                  {isSubmitting ? 'Submitting...' : 'Submit'}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+
+        {activeModal === 'blockNegotiate' && (
+          <div 
+            className="fixed inset-0 flex items-center justify-center p-4 z-[100]"
+            style={{ backgroundColor: 'rgba(0, 0, 0, 0.3)' }}
+            onClick={onCloseModal}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="rounded-lg shadow-xl w-full max-w-md overflow-hidden"
+              style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-4 py-3 border-b flex items-center justify-between" style={{ borderColor: colors.divider }}>
+                <h3 className="text-sm font-medium" style={{ color: colors.textPrimary }}>
+                  {blockNegotiateData?.action === 'REJECT_TASK' ? 'Reject Task' :
+                   blockNegotiateData?.action === 'NEGOTIATE' ? 'Negotiate' : 'Raise Blocker'}
+                </h3>
+                <button onClick={onCloseModal} className="p-1 rounded hover:bg-black/5">
+                  <X size={14} color={colors.textTertiary} />
+                </button>
+              </div>
+
+              <div className="p-4 space-y-3">
+                <div>
+                  <label className="block text-[10px] font-medium mb-1" style={{ color: colors.textSecondary }}>
+                    Reason <span style={{ color: colors.danger }}>*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={blockNegotiateData?.reason || ''}
+                    onChange={(e) => onSetBlockNegotiateData(prev => ({ ...prev, reason: e.target.value }))}
+                    placeholder="Brief reason..."
+                    className="w-full px-2 py-1.5 text-xs rounded"
+                    style={{ backgroundColor: colors.background, border: `1px solid ${colors.border}` }}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-medium mb-1" style={{ color: colors.textSecondary }}>
+                    Details <span style={{ color: colors.danger }}>*</span>
+                  </label>
+                  <textarea
+                    value={blockNegotiateData?.details || ''}
+                    onChange={(e) => onSetBlockNegotiateData(prev => ({ ...prev, details: e.target.value }))}
+                    placeholder="Detailed explanation..."
+                    rows={3}
+                    className="w-full px-2 py-1.5 text-xs rounded"
+                    style={{ backgroundColor: colors.background, border: `1px solid ${colors.border}` }}
+                  />
+                </div>
+
+                {blockNegotiateData?.action === 'NEGOTIATE' && (
+                  <div>
+                    <label className="block text-[10px] font-medium mb-1" style={{ color: colors.textSecondary }}>
+                      Suggested Deadline
+                    </label>
+                    <input
+                      type="date"
+                      value={blockNegotiateData?.suggestedDeadline?.split('T')[0] || ''}
+                      onChange={(e) => onSetBlockNegotiateData(prev => ({ 
+                        ...prev, 
+                        suggestedDeadline: e.target.value ? new Date(e.target.value).toISOString() : ''
+                      }))}
+                      className="w-full px-2 py-1.5 text-xs rounded"
+                      style={{ backgroundColor: colors.background, border: `1px solid ${colors.border}` }}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="px-4 py-3 border-t flex justify-end gap-1" style={{ borderColor: colors.divider }}>
+                <button onClick={onCloseModal} className="px-3 py-1.5 text-xs rounded" style={{ border: `1px solid ${colors.border}`, color: colors.textSecondary }}>
+                  Cancel
+                </button>
+                <button
+                  onClick={() => onBlockNegotiateSubmit(blockNegotiateData?.action as 'RAISE_BLOCKER' | 'NEGOTIATE' | 'REJECT_TASK')}
+                  disabled={isSubmitting || !blockNegotiateData?.reason?.trim() || !blockNegotiateData?.details?.trim()}
+                  className="px-3 py-1.5 text-xs rounded disabled:opacity-50"
+                  style={{ 
+                    backgroundColor: blockNegotiateData?.action === 'REJECT_TASK' ? colors.danger : colors.warning,
+                    color: 'white'
+                  }}
+                >
+                  {isSubmitting ? 'Processing...' : 'Submit'}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};
+
+export default TasksTab;

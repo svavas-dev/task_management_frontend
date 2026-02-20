@@ -1,0 +1,590 @@
+/* @/index.css */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --sidebar-width: 280px;
+
+  /* Savanna Color Palette */
+  --sunrise: #ff8c42;
+  --clay: #e76f51;
+  --sand: #e9c46a;
+  --sage: #2a9d8f;
+  --earth: #264653;
+  --cream: #f4f1de;
+  --terracotta: #bc6c25;
+  --olive: #606c38;
+}
+
+@layer base {
+  body {
+    @apply bg-gradient-to-br from-cream to-sand/30 text-earth dark:from-gray-900 dark:to-gray-800 dark:text-gray-100;
+    font-family:
+      "Inter",
+      system-ui,
+      -apple-system,
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Dark mode overrides */
+  .dark body {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  }
+}
+
+@layer components {
+  .glass-card {
+    @apply bg-white/80 backdrop-blur-md border border-white/20 shadow-lg 
+           dark:bg-gray-800/80 dark:border-gray-700/30;
+  }
+
+  .glass-sidebar {
+    @apply bg-earth/90 backdrop-blur-md border-r border-white/10 
+           dark:bg-gray-900/95 dark:border-gray-800/50;
+  }
+
+  .btn-primary {
+    @apply bg-gradient-to-r from-orange-500 to-red-500 text-white px-4 py-2.5 rounded-lg font-semibold 
+           hover:shadow-lg hover:scale-105 transition-all duration-300 
+           dark:from-orange-600 dark:to-red-600;
+  }
+
+  .btn-secondary {
+    @apply bg-white/80 text-earth border border-gray-200 px-4 py-2.5 rounded-lg font-medium
+           hover:bg-white hover:border-orange-300 transition-all duration-200
+           dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700 dark:hover:bg-gray-700;
+  }
+
+  .input-field {
+    @apply w-full px-4 py-2.5 bg-white/50 border border-gray-200 rounded-lg 
+           focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent
+           dark:bg-gray-800/50 dark:border-gray-700 dark:text-white;
+  }
+
+  .status-badge {
+    @apply inline-flex items-center px-3 py-1 rounded-full text-xs font-medium;
+  }
+
+  .gradient-border {
+    @apply relative;
+  }
+
+  .gradient-border::before {
+    content: "";
+    @apply absolute -inset-1 bg-gradient-to-r from-orange-400 to-red-500 rounded-xl -z-10 opacity-20;
+  }
+}
+
+/* Custom animations */
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse-glow {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200px 0;
+  }
+  100% {
+    background-position: 200px 0;
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-float {
+  animation: float 6s ease-in-out infinite;
+}
+
+.animate-fadeInUp {
+  animation: fadeInUp 0.6s ease-out;
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+.animate-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.2) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  background-size: 200px 100%;
+  animation: shimmer 2s infinite;
+}
+
+.animate-slideInRight {
+  animation: slideInRight 0.4s ease-out;
+}
+
+/* Progress ring animation */
+.progress-ring {
+  transition: stroke-dashoffset 0.5s ease-out;
+}
+
+/* Loading spinner */
+.spinner {
+  border-top-color: #ff8c42;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-sand/20 dark:bg-gray-800/50 rounded-full;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-gradient-to-b from-sand to-terracotta dark:from-orange-500 dark:to-purple-600 rounded-full;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-gradient-to-b from-terracotta to-clay dark:from-orange-600 dark:to-purple-700;
+}
+
+/* Selection color */
+::selection {
+  @apply bg-orange-500/30 text-earth dark:bg-orange-600/50 dark:text-white;
+}
+
+/* Smooth transitions */
+* {
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease,
+    transform 0.3s ease,
+    opacity 0.3s ease;
+}
+
+/* Focus styles */
+:focus-visible {
+  @apply outline-none ring-2 ring-orange-500 ring-offset-2 ring-offset-cream dark:ring-offset-gray-900;
+}
+
+/* Utility classes */
+.text-gradient {
+  @apply bg-gradient-to-r from-orange-500 to-red-500 bg-clip-text text-transparent;
+}
+
+.bg-gradient-savanna {
+  background: linear-gradient(
+    135deg,
+    #ff8c42 0%,
+    #e76f51 25%,
+    #e9c46a 50%,
+    #2a9d8f 75%,
+    #264653 100%
+  );
+}
+
+.bg-grid-pattern {
+  background-image:
+    linear-gradient(to right, rgba(0, 0, 0, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.03) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.dark .bg-grid-pattern {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+}
+
+/* Tooltip styles */
+.tooltip {
+  @apply invisible absolute;
+}
+
+.has-tooltip:hover .tooltip {
+  @apply visible z-50;
+}
+
+/* Notification dot */
+.notification-dot {
+  @apply absolute top-0 right-0 w-2 h-2 bg-red-500 rounded-full animate-pulse;
+}
+
+.dark .notification-dot {
+  @apply bg-red-400;
+}
+
+/* Calendar day hover effect */
+.calendar-day {
+  @apply transition-all duration-200 hover:scale-110;
+}
+
+/* Task card hover effect */
+.task-card {
+  @apply transition-all duration-300 hover:translate-x-1;
+}
+
+/* Glass effect for modals */
+.glass-modal {
+  @apply bg-white/90 backdrop-blur-xl border border-white/30 shadow-2xl
+         dark:bg-gray-900/90 dark:border-gray-700/30;
+}
+
+/* Shimmer loading effect */
+.shimmer {
+  @apply relative overflow-hidden;
+}
+
+.shimmer::after {
+  content: "";
+  @apply absolute inset-0 -translate-x-full;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.2) 50%,
+    transparent 100%
+  );
+  animation: shimmer 2s infinite;
+}
+
+.dark .shimmer::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.1) 50%,
+    transparent 100%
+  );
+}
+
+/* Responsive typography */
+@media (max-width: 640px) {
+  .text-responsive {
+    font-size: calc(1rem + 0.5vw);
+  }
+}
+
+/* Print styles */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: white !important;
+    color: black !important;
+  }
+}
+
+/* Accessibility improvements */
+.visually-hidden {
+  @apply absolute w-px h-px p-0 -m-px overflow-hidden whitespace-nowrap border-0;
+}
+
+/* Smooth page transitions */
+.page-transition-enter {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.page-transition-enter-active {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 300ms,
+    transform 300ms;
+}
+
+.page-transition-exit {
+  opacity: 1;
+}
+
+.page-transition-exit-active {
+  opacity: 0;
+  transform: translateY(-10px);
+  transition:
+    opacity 300ms,
+    transform 300ms;
+}
+
+/* react-select.css */
+.react-select-container {
+  width: 100%;
+}
+
+.react-select__control {
+  min-height: 48px !important;
+  background-color: rgba(255, 255, 255, 0.8) !important;
+  border: 1px solid rgba(210, 105, 30, 0.3) !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  padding: 2px 8px !important;
+  cursor: pointer !important;
+}
+
+.react-select__control:hover {
+  border-color: rgba(139, 69, 19, 0.5) !important;
+}
+
+.react-select__control--is-focused {
+  border-color: rgba(139, 69, 19, 0.5) !important;
+  box-shadow: 0 0 0 2px rgba(139, 69, 19, 0.1) !important;
+}
+
+.react-select__control--is-disabled {
+  background-color: #f5f5f5 !important;
+  opacity: 0.6 !important;
+}
+
+.react-select__menu {
+  border-radius: 12px !important;
+  border: 1px solid rgba(210, 105, 30, 0.2) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1) !important;
+  background-color: white !important;
+  z-index: 60 !important;
+}
+
+.react-select__option {
+  padding: 10px 12px !important;
+  cursor: pointer !important;
+}
+
+.react-select__option--is-focused {
+  background-color: rgba(250, 235, 215, 0.5) !important;
+}
+
+.react-select__option--is-selected {
+  background-color: rgba(139, 69, 19, 0.1) !important;
+  color: #2c1810 !important;
+}
+
+.react-select__multi-value {
+  background-color: transparent !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.react-select__value-container {
+  padding: 0 !important;
+  gap: 4px !important;
+  flex-wrap: wrap !important;
+}
+
+.react-select__placeholder {
+  color: #9ca3af !important;
+  font-size: 14px !important;
+}
+
+.react-select__input-container {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.react-select__indicator-separator {
+  display: none !important;
+}
+
+/* Enhanced scrollbar styling */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(139, 69, 19, 0.4) transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: rgba(139, 69, 19, 0.1);
+  border-radius: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(139, 69, 19, 0.4);
+  border-radius: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(139, 69, 19, 0.6);
+}
+
+/* Prevent text selection on kanban cards */
+.kanban-scroll-container * {
+  user-select: none;
+}
+
+/* Bounce animation */
+@keyframes bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+.animate-bounce {
+  animation: bounce 1.5s infinite;
+}
+
+/* Add this to the END of your existing index.css file, with proper CSS syntax */
+
+/* COMPREHENSIVE FIX FOR FAINT WHITE LINES */
+
+/* 1. Fix for box-shadow artifacts on rounded corners */
+.rounded-2xl {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05) !important;
+}
+
+/* 2. Ensure cards create their own stacking context */
+.bg-white\/80,
+.bg-white\/60,
+.bg-gradient-to-br {
+  isolation: isolate;
+  position: relative;
+}
+
+/* 3. Fix for gradient backgrounds showing through */
+.bg-gradient-to-br {
+  background-attachment: fixed !important;
+}
+
+/* 4. Reduce shadow intensity to prevent bleed-through */
+.glass-card,
+.bg-white\/80,
+.bg-white\/60 {
+  box-shadow:
+    0 4px 6px -1px rgba(0, 0, 0, 0.05),
+    0 2px 4px -1px rgba(0, 0, 0, 0.03) !important;
+}
+
+/* 5. Fix for the gradient-border pseudo-element */
+.gradient-border::before {
+  display: none; /* Disable temporarily to test if this is the cause */
+}
+
+/* 6. Fix for any hr or border elements that might be invisible */
+hr,
+[class*="border-"] {
+  border-color: transparent !important;
+}
+
+/* 7. Add a background mask between stacked cards */
+.fix-card-gap::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: inherit;
+  z-index: 1;
+}
+
+/* Add this to your global CSS file for custom scrollbar */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: var(--highlight);
+  border-radius: 3px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--text-tertiary);
+  border-radius: 3px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--text-secondary);
+}
+
+/* Animation classes */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slide-in-from-top {
+  from {
+    transform: translateY(-10px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-in {
+  animation-duration: 0.3s;
+  animation-fill-mode: both;
+}
+
+.fade-in {
+  animation-name: fade-in;
+}
+
+.slide-in-from-top {
+  animation-name: slide-in-from-top;
+}
+
+/* Line clamp utility */
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

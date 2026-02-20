@@ -1,0 +1,39 @@
+/* @/styles/theme.css */
+:root {
+  /* Primary colors - Earthy, sophisticated browns */
+  --primary: rgb(139, 105, 73);
+  --primary-light: rgb(168, 135, 105);
+  --primary-dark: rgb(109, 84, 60);
+
+  /* Secondary colors - Warm neutrals */
+  --secondary: rgb(181, 153, 127);
+  --tertiary: rgb(198, 175, 154);
+
+  /* Background colors */
+  --background: rgb(245, 240, 233);
+  --surface: rgb(255, 253, 250);
+  --card-bg: rgb(251, 247, 242);
+
+  /* Text colors */
+  --text-primary: rgb(79, 60, 42);
+  --text-secondary: rgb(124, 94, 66);
+  --text-tertiary: rgb(156, 133, 109);
+  --text-light: rgb(198, 175, 154);
+
+  /* Accent colors */
+  --accent-warm: rgb(206, 158, 106);
+  --accent-cool: rgb(156, 141, 124);
+  --success: rgb(135, 157, 115);
+  --warning: rgb(204, 160, 85);
+  --danger: rgb(200, 130, 120);
+
+  /* UI elements */
+  --border: rgba(139, 105, 73, 0.15);
+  --divider: rgba(139, 105, 73, 0.08);
+  --shadow: rgba(0, 0, 0, 0.05);
+  --highlight: rgba(139, 105, 73, 0.08);
+
+  /* Gradients */
+  --gradient-primary: linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127));
+  --gradient-secondary: linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106));
+}

@@ -1,0 +1,100 @@
+// src/components/RoutesProtection/protectedRoute.tsx
+import React, { useEffect, useState } from "react";
+import { Navigate, useLocation } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
+import { routes, getProjectDetailUrl } from "@/config/routes";
+import LoadingSpinner from "@/components/loadingSpinner";
+import { getMyProjects } from "@/services/pis.service";
+
+interface ProtectedRouteProps {
+  children: React.ReactNode;
+}
+
+const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
+  const auth = useAuth();
+  const location = useLocation();
+  const [isRedirecting, setIsRedirecting] = useState(false);
+  const [singleProjectId, setSingleProjectId] = useState<string | null>(null);
+  const [isCheckingProject, setIsCheckingProject] = useState(false);
+
+  // Refresh projects count when component mounts
+  useEffect(() => {
+    if (auth.isAuthenticated) {
+      auth.refreshUserProjectsCount();
+    }
+  }, [auth, auth.isAuthenticated, auth.refreshUserProjectsCount]);
+
+  // If user has exactly one project and is trying to access dashboard, get the project ID and redirect
+  useEffect(() => {
+    const checkAndRedirect = async () => {
+      // Only run this effect if:
+      // 1. User is authenticated
+      // 2. Auth is done loading
+      // 3. We have the projects count
+      // 4. User has exactly one project
+      // 5. Current path is the dashboard
+      // 6. We're not already redirecting or checking
+      if (
+        auth.isAuthenticated && 
+        !auth.isLoading && 
+        auth.userProjectsCount === 1 && 
+        location.pathname === routes.dashboard &&
+        !isRedirecting &&
+        !isCheckingProject
+      ) {
+        setIsCheckingProject(true);
+        
+        try {
+          // Fetch the projects to get the first project's ID
+          const response = await getMyProjects();
+          const projects = response.data.data || [];
+          
+          if (projects.length === 1 && projects[0]?.id) {
+            setSingleProjectId(projects[0].id);
+            setIsRedirecting(true);
+          } else {
+            // If something went wrong, just show the dashboard
+            setIsRedirecting(false);
+            setSingleProjectId(null);
+          }
+        } catch (error) {
+          console.error("Failed to fetch projects for redirect:", error);
+          setIsRedirecting(false);
+          setSingleProjectId(null);
+        } finally {
+          setIsCheckingProject(false);
+        }
+      }
+    };
+
+    checkAndRedirect();
+  }, [auth.isAuthenticated, auth.isLoading, auth.userProjectsCount, location.pathname, isRedirecting, isCheckingProject]);
+
+  // Show loading spinner while checking authentication or loading projects count or checking for redirect
+  if (auth.isLoading || (auth.isAuthenticated && auth.userProjectsCount === null) || isCheckingProject) {
+    return <LoadingSpinner />;
+  }
+
+  // If not authenticated, redirect to login with return URL
+  if (!auth.isAuthenticated) {
+    return (
+      <Navigate
+        to={routes.login}
+        replace
+        state={{
+          from: location.pathname,
+          message: "Please login or sign up to access this page",
+        }}
+      />
+    );
+  }
+
+  // If we have a single project ID and we're on the dashboard, redirect to project dashboard
+  if (isRedirecting && singleProjectId && location.pathname === routes.dashboard) {
+    return <Navigate to={getProjectDetailUrl(singleProjectId)} replace />;
+  }
+
+  return <>{children}</>;
+};
+
+export default ProtectedRoute;

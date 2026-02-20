@@ -1,0 +1,176 @@
+// @/context/authProvider.tsx
+import React, { useEffect, useState, useCallback, useRef } from "react";
+import { AuthContext } from "@/context/authContext";
+import { User, UserDataFromAPI } from "@/context/types";
+import { getMyProjects } from "@/services/pis.service";
+
+export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
+  // 🔹 Initialize state from localStorage
+  const [user, setUserState] = useState<User | null>(() => {
+    try {
+      const stored = localStorage.getItem("user");
+      return stored ? (JSON.parse(stored) as User) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const [token, setTokenState] = useState<string | null>(() => {
+    return localStorage.getItem("accessToken");
+  });
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [userProjectsCount, setUserProjectsCount] = useState<number | null>(null);
+
+  // Use refs to track mounted state and prevent infinite loops
+  const isMounted = useRef(true);
+  const isRefreshingProjects = useRef(false);
+
+  // 🔹 Combined logout function (declared first to avoid reference error)
+  const logout = useCallback(() => {
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("user");
+    setTokenState(null);
+    setUserState(null);
+    setUserProjectsCount(null);
+  }, []);
+
+  // 🔹 Set user with localStorage sync
+  const setUser = useCallback((newUser: User | null) => {
+    if (newUser) {
+      localStorage.setItem("user", JSON.stringify(newUser));
+    } else {
+      localStorage.removeItem("user");
+    }
+    setUserState(newUser);
+  }, []);
+
+  // 🔹 Set token with localStorage sync
+  const setToken = useCallback((newToken: string | null) => {
+    if (newToken) {
+      localStorage.setItem("accessToken", newToken);
+    } else {
+      localStorage.removeItem("accessToken");
+    }
+    setTokenState(newToken);
+  }, []);
+
+  // 🔹 Function to fetch user's projects count
+  const refreshUserProjectsCount = useCallback(async () => {
+    // Prevent concurrent refreshes
+    if (isRefreshingProjects.current) return;
+    
+    if (!token) {
+      setUserProjectsCount(null);
+      return;
+    }
+
+    isRefreshingProjects.current = true;
+
+    try {
+      const response = await getMyProjects();
+      const projects = response.data.data || [];
+      if (isMounted.current) {
+        setUserProjectsCount(projects.length);
+      }
+    } catch (error) {
+      console.error("Failed to fetch user projects count:", error);
+      if (isMounted.current) {
+        setUserProjectsCount(null);
+      }
+    } finally {
+      isRefreshingProjects.current = false;
+    }
+  }, [token]);
+
+  // 🔹 Combined login function - handles any API response format
+  const login = useCallback((newToken: string, userData: UserDataFromAPI) => {
+    setToken(newToken);
+    
+    // Transform API response to match User interface
+    const user: User = {
+      id: userData.id || userData.userId || userData._id || "",
+      email: userData.email || "",
+      name: userData.name || userData.username || null,
+      role: userData.role || null
+    };
+    
+    setUser(user);
+  }, [setToken, setUser]);
+
+  // 🔹 Auto-login on mount
+  useEffect(() => {
+    isMounted.current = true;
+
+    const checkAuth = async () => {
+      const storedToken = localStorage.getItem("accessToken");
+      const storedUser = localStorage.getItem("user");
+      
+      if (storedToken && storedUser) {
+        try {
+          const parsedUser = JSON.parse(storedUser);
+          if (isMounted.current) {
+            setUserState(parsedUser);
+            setTokenState(storedToken);
+            
+            // Fetch projects count after restoring session
+            await refreshUserProjectsCount();
+          }
+        } catch (error) {
+          console.error("Failed to parse stored user:", error);
+          if (isMounted.current) {
+            logout();
+          }
+        }
+      }
+      if (isMounted.current) {
+        setIsLoading(false);
+      }
+    };
+
+    checkAuth();
+
+    return () => {
+      isMounted.current = false;
+    };
+  }, [logout, refreshUserProjectsCount]);
+
+  // 🔹 Fetch projects count when token/user changes - using a debounced effect
+  useEffect(() => {
+    // Don't run if still loading or if no token/user
+    if (isLoading || !token || !user) {
+      setUserProjectsCount(null);
+      return;
+    }
+
+    // Use a timeout to debounce the refresh call
+    const timeoutId = setTimeout(() => {
+      refreshUserProjectsCount();
+    }, 100);
+
+    return () => {
+      clearTimeout(timeoutId);
+    };
+  }, [token, user, isLoading, refreshUserProjectsCount]);
+
+  const isAuthenticated = !!token && !!user;
+
+  const value = {
+    user,
+    token,
+    isAuthenticated,
+    isLoading,
+    userProjectsCount,
+    setUser,
+    setToken,
+    login,
+    logout,
+    refreshUserProjectsCount
+  };
+
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  );
+};

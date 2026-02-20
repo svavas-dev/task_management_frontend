@@ -1,0 +1,791 @@
+// @/components/sidebar/sidebar.tsx
+import React, { useState, useEffect, useRef } from "react";
+import { NavLink, useNavigate, useParams } from "react-router-dom";
+import {
+  CheckSquare,
+  Folder,
+  MessageSquare,
+  Settings,
+  HelpCircle,
+  LogOut,
+  User,
+  Sparkles,
+  LayoutGrid,
+  FolderOpen,
+  Pin,
+} from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { routes } from "@/config/routes";
+import { getMyProjects } from "@/services/pis.service";
+import { useAuth } from "@/hooks/useAuth";
+
+interface Project {
+  id: string;
+  projectTitle: string;
+}
+
+const Sidebar: React.FC = () => {
+  const navigate = useNavigate();
+  const { projectId } = useParams();
+  const { user, logout } = useAuth();
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showProjectsDropdown, setShowProjectsDropdown] = useState(false);
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(
+    projectId || null,
+  );
+  const [hoverTimeout, setHoverTimeout] = useState<ReturnType<
+    typeof setTimeout
+  > | null>(null);
+  const [tooltipVisible, setTooltipVisible] = useState<string | null>(null);
+  const tooltipTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [loadingProjects, setLoadingProjects] = useState(false);
+
+  // Refs for position calculation
+  const projectsButtonRef = useRef<HTMLDivElement>(null);
+  const userButtonRef = useRef<HTMLDivElement>(null);
+  const projectsDropdownRef = useRef<HTMLDivElement>(null);
+  const userDropdownRef = useRef<HTMLDivElement>(null);
+  const [projectsDropdownPosition, setProjectsDropdownPosition] = useState({
+    top: 0,
+    left: 0,
+  });
+  const [userDropdownPosition, setUserDropdownPosition] = useState({
+    top: 0,
+    left: 0,
+  });
+
+  // Refs for tooltip positions
+  const tooltipRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const [tooltipPositions, setTooltipPositions] = useState<
+    Record<string, { top: number; left: number }>
+  >({});
+
+  // Elegant, harmonious color palette for cream/beige backgrounds
+  const colors = {
+    // Primary colors - Earthy, sophisticated browns
+    primary: "rgb(139, 105, 73)", // Rich cocoa brown
+    primaryLight: "rgb(168, 135, 105)", // Lighter cocoa
+    primaryDark: "rgb(109, 84, 60)", // Dark chocolate
+
+    // Secondary colors - Warm neutrals
+    secondary: "rgb(181, 153, 127)", // Warm taupe
+    tertiary: "rgb(198, 175, 154)", // Soft beige
+
+    // Background colors
+    background: "rgb(245, 240, 233)", // Warm cream background
+    surface: "rgb(255, 253, 250)", // Almost white surface
+    cardBg: "rgb(251, 247, 242)", // Slightly tinted card background
+
+    // Text colors - All from the brown family
+    textPrimary: "rgb(79, 60, 42)", // Deep brown for primary text
+    textSecondary: "rgb(124, 94, 66)", // Medium brown
+    textTertiary: "rgb(156, 133, 109)", // Light brown for subtle text
+    textLight: "rgb(198, 175, 154)", // Very light brown for disabled
+
+    // Accent colors - Subtle, harmonious
+    accentWarm: "rgb(206, 158, 106)", // Warm amber-brown
+    accentCool: "rgb(156, 141, 124)", // Cool taupe
+    success: "rgb(135, 157, 115)", // Muted sage green
+    warning: "rgb(204, 160, 85)", // Golden amber
+    danger: "rgb(200, 130, 120)", // Muted coral
+
+    // UI elements
+    border: "rgba(139, 105, 73, 0.15)", // Subtle cocoa borders
+    divider: "rgba(139, 105, 73, 0.08)", // Very subtle dividers
+    shadow: "rgba(0, 0, 0, 0.05)", // Soft shadow
+    highlight: "rgba(139, 105, 73, 0.08)", // Cocoa highlight
+
+    // Gradients using the earthy palette
+    gradientPrimary:
+      "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
+    gradientSecondary:
+      "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
+  };
+
+  useEffect(() => {
+    const fetchProjects = async () => {
+      try {
+        setLoadingProjects(true);
+        const res = await getMyProjects();
+        const fetchedProjects = res.data.data || [];
+        setProjects(fetchedProjects);
+      } catch (err) {
+        console.error("Failed to fetch projects", err);
+      } finally {
+        setLoadingProjects(false);
+      }
+    };
+
+    fetchProjects();
+  }, []);
+
+  useEffect(() => {
+    if (projectId) {
+      setActiveProjectId(projectId);
+    }
+  }, [projectId]);
+
+  // Update projects dropdown position when it opens
+  useEffect(() => {
+    if (showProjectsDropdown && projectsButtonRef.current) {
+      const rect = projectsButtonRef.current.getBoundingClientRect();
+      setProjectsDropdownPosition({
+        top: rect.top,
+        left: rect.right + 8,
+      });
+    }
+  }, [showProjectsDropdown]);
+
+  // Update user dropdown position when it opens
+  useEffect(() => {
+    if (showUserMenu && userButtonRef.current) {
+      const rect = userButtonRef.current.getBoundingClientRect();
+      setUserDropdownPosition({
+        top: rect.top - 240, // Position from top of button instead of bottom
+        left: rect.right + 8,
+      });
+    }
+  }, [showUserMenu]);
+
+  // Handle resize events to reposition dropdowns
+  useEffect(() => {
+    const handleResize = () => {
+      if (showProjectsDropdown && projectsButtonRef.current) {
+        const rect = projectsButtonRef.current.getBoundingClientRect();
+        setProjectsDropdownPosition({
+          top: rect.top,
+          left: rect.right + 8,
+        });
+      }
+      if (showUserMenu && userButtonRef.current) {
+        const rect = userButtonRef.current.getBoundingClientRect();
+        setUserDropdownPosition({
+          top: rect.top - 240,
+          left: rect.right + 8,
+        });
+      }
+    };
+
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, [showProjectsDropdown, showUserMenu]);
+
+  // Handle click outside for user menu
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      // Check if click is outside user button and user dropdown
+      if (
+        showUserMenu &&
+        userButtonRef.current &&
+        userDropdownRef.current &&
+        !userButtonRef.current.contains(event.target as Node) &&
+        !userDropdownRef.current.contains(event.target as Node)
+      ) {
+        setShowUserMenu(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [showUserMenu]);
+
+  // Handle click outside for projects dropdown
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      // Check if click is outside projects button and projects dropdown
+      if (
+        showProjectsDropdown &&
+        projectsButtonRef.current &&
+        projectsDropdownRef.current &&
+        !projectsButtonRef.current.contains(event.target as Node) &&
+        !projectsDropdownRef.current.contains(event.target as Node)
+      ) {
+        setShowProjectsDropdown(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [showProjectsDropdown]);
+
+  const navigation = [
+    { name: "Dashboard", href: routes.dashboard, icon: LayoutGrid },
+    { name: "Tasks", href: routes.tasks, icon: CheckSquare },
+    {
+      name: "Projects",
+      href: routes.projects, // Changed from "#" to routes.projects
+      icon: Folder,
+      hasDropdown: true,
+    },
+    { name: "Messages", href: routes.messages, icon: MessageSquare },
+  ];
+
+  const userMenuItems = [
+    { name: "Profile", href: routes.profile, icon: User },
+    { name: "Settings", href: routes.settings, icon: Settings },
+    { name: "Help & Support", href: routes.help, icon: HelpCircle },
+    { name: "Sign Out", href: "/login", icon: LogOut, isSignOut: true },
+  ];
+
+  const handleSignOut = () => {
+    logout();
+    navigate(routes.login);
+  };
+
+  const handleProjectClick = (projectId: string) => {
+    navigate(`/projects/${projectId}`);
+    setActiveProjectId(projectId);
+    setShowProjectsDropdown(false);
+  };
+
+  const handleProjectsButtonClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    // Navigate to projects page
+    navigate(routes.projects);
+
+    // Toggle projects dropdown
+    setShowProjectsDropdown(!showProjectsDropdown);
+    // Close user menu if open
+    if (showUserMenu) setShowUserMenu(false);
+    // Clear any hover timeout
+    if (hoverTimeout) {
+      clearTimeout(hoverTimeout);
+      setHoverTimeout(null);
+    }
+  };
+
+  const handleProjectsMouseEnter = () => {
+    // Only handle hover if dropdown is NOT open
+    if (!showProjectsDropdown) {
+      if (hoverTimeout) {
+        clearTimeout(hoverTimeout);
+        setHoverTimeout(null);
+      }
+      setShowProjectsDropdown(true);
+    }
+  };
+
+  const handleProjectsMouseLeave = () => {
+    const timeout = setTimeout(() => {
+      setShowProjectsDropdown(false);
+    }, 200); // delay
+    setHoverTimeout(timeout);
+  };
+
+  const handleDropdownMouseEnter = () => {
+    if (hoverTimeout) {
+      clearTimeout(hoverTimeout);
+      setHoverTimeout(null);
+    }
+  };
+
+  const handleDropdownMouseLeave = () => {
+    // Set a 1 second delay before closing when mouse leaves dropdown
+    const timeout = setTimeout(() => {
+      setShowProjectsDropdown(false);
+    }, 1000); // 1 second delay
+    setHoverTimeout(timeout);
+  };
+
+  const handleUserMenuClick = () => {
+    setShowUserMenu(!showUserMenu);
+    // Close projects dropdown
+    if (showProjectsDropdown) setShowProjectsDropdown(false);
+    // Clear any hover timeout
+    if (hoverTimeout) {
+      clearTimeout(hoverTimeout);
+      setHoverTimeout(null);
+    }
+  };
+
+  // Tooltip handlers
+  const handleTooltipMouseEnter = (
+    itemName: string,
+    ref: HTMLDivElement | null,
+  ) => {
+    if (tooltipTimeoutRef.current) clearTimeout(tooltipTimeoutRef.current);
+
+    if (ref) {
+      const rect = ref.getBoundingClientRect();
+      setTooltipPositions((prev) => ({
+        ...prev,
+        [itemName]: {
+          top: rect.top + rect.height / 2,
+          left: rect.right + 8,
+        },
+      }));
+    }
+    setTooltipVisible(itemName);
+  };
+
+  const handleTooltipMouseLeave = () => {
+    tooltipTimeoutRef.current = setTimeout(() => {
+      setTooltipVisible(null);
+    }, 50);
+  };
+
+  // Get user initials safely
+  const getUserInitials = () => {
+    if (!user?.name) return "?";
+    return user.name
+      .split(" ")
+      .map((n: string) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2);
+  };
+
+  // Mock pinned projects - first 3 projects as pinned
+  const pinnedProjects = projects.slice(0, 3);
+
+  return (
+    <>
+      {/* Sidebar - Normal */}
+      <aside
+        className="fixed inset-y-0 left-0 z-50 w-20 shadow-xl overflow-visible"
+        style={{
+          backgroundColor: colors.background,
+          borderRight: `1px solid ${colors.border}`,
+        }}
+      >
+        <div className="flex flex-col h-full overflow-visible">
+          {/* Logo - Centered */}
+          <div className="flex items-center justify-center h-16">
+            <div className="relative">
+              <div
+                className="w-10 h-10 rounded-xl flex items-center justify-center shadow-lg"
+                style={{
+                  background: colors.gradientPrimary,
+                }}
+              >
+                <Sparkles className="w-5 h-5 text-amber-50" />
+              </div>
+              <div
+                className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center"
+                style={{
+                  background: colors.gradientSecondary,
+                }}
+              >
+                <Sparkles className="w-2 h-2 text-white" />
+              </div>
+            </div>
+          </div>
+
+          {/* Main Navigation - NO SCROLLBAR, NO SCROLLING */}
+          <nav className="flex-1 px-2 py-6 space-y-1 overflow-x-hidden">
+            {navigation.map((item) => {
+              const Icon = item.icon;
+              const isProjects = item.name === "Projects";
+
+              if (isProjects) {
+                return (
+                  <div
+                    key={item.name}
+                    ref={projectsButtonRef}
+                    className="relative overflow-visible"
+                    onMouseEnter={handleProjectsMouseEnter}
+                    onMouseLeave={handleProjectsMouseLeave}
+                  >
+                    <button
+                      onClick={handleProjectsButtonClick}
+                      className="flex items-center justify-center w-full px-3 py-3 text-sm font-medium rounded-xl transition-all duration-200 group"
+                      style={{
+                        color: colors.textPrimary,
+                        backgroundColor: showProjectsDropdown
+                          ? colors.highlight
+                          : "transparent",
+                      }}
+                    >
+                      <div className="relative">
+                        <Icon
+                          className="w-5 h-5"
+                          style={{ color: colors.primary }}
+                        />
+                        <div
+                          className="absolute -top-1 -right-1 w-2 h-2 rounded-full animate-pulse"
+                          style={{
+                            backgroundColor: colors.accentWarm,
+                          }}
+                        />
+                      </div>
+                    </button>
+
+                    {/* Tooltip trigger div for positioning */}
+                    <div
+                      ref={(el) => {
+                        tooltipRefs.current[item.name] = el;
+                      }}
+                      className="absolute inset-0 pointer-events-none"
+                    />
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  key={item.name}
+                  className="relative group overflow-visible"
+                  onMouseEnter={() =>
+                    handleTooltipMouseEnter(
+                      item.name,
+                      tooltipRefs.current[item.name],
+                    )
+                  }
+                  onMouseLeave={handleTooltipMouseLeave}
+                >
+                  <NavLink
+                    to={item.href}
+                    className="flex items-center justify-center px-3 py-3 rounded-xl transition-all duration-200"
+                    style={({ isActive }) => ({
+                      backgroundColor: isActive
+                        ? colors.highlight
+                        : "transparent",
+                      color: isActive ? colors.primaryDark : colors.textPrimary,
+                    })}
+                  >
+                    <div className="relative">
+                      <Icon className="w-5 h-5" />
+                      <div
+                        className="absolute -top-1 -right-1 w-2 h-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                        style={{
+                          backgroundColor: colors.accentWarm,
+                        }}
+                      />
+                    </div>
+                  </NavLink>
+
+                  {/* Tooltip trigger div for positioning */}
+                  <div
+                    ref={(el) => {
+                      tooltipRefs.current[item.name] = el;
+                    }}
+                    className="absolute inset-0 pointer-events-none"
+                  />
+                </div>
+              );
+            })}
+          </nav>
+
+          {/* User Profile Section */}
+          <div
+            className="p-2 border-t relative overflow-visible"
+            style={{ borderColor: colors.divider }}
+          >
+            <div
+              ref={userButtonRef}
+              className="relative group overflow-visible"
+              onMouseEnter={() =>
+                handleTooltipMouseEnter("user", tooltipRefs.current["user"])
+              }
+              onMouseLeave={handleTooltipMouseLeave}
+            >
+              <button
+                onClick={handleUserMenuClick}
+                className="flex items-center justify-center w-full p-2 rounded-xl transition-all duration-200"
+                style={{
+                  backgroundColor: showUserMenu
+                    ? colors.highlight
+                    : "transparent",
+                }}
+              >
+                <div className="relative">
+                  <div
+                    className="w-10 h-10 rounded-xl flex items-center justify-center font-medium shadow-lg"
+                    style={{
+                      background: colors.gradientPrimary,
+                      color: "rgb(255, 253, 245)",
+                    }}
+                  >
+                    {getUserInitials()}
+                  </div>
+                  <div
+                    className="absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 shadow-sm"
+                    style={{
+                      backgroundColor: colors.success,
+                      borderColor: colors.background,
+                    }}
+                  />
+                </div>
+              </button>
+
+              {/* Tooltip trigger div for positioning */}
+              <div
+                ref={(el) => {
+                  tooltipRefs.current["user"] = el;
+                }}
+                className="absolute inset-0 pointer-events-none"
+              />
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* Global Tooltips - Rendered outside sidebar */}
+      <AnimatePresence>
+        {tooltipVisible &&
+          !showProjectsDropdown &&
+          !showUserMenu &&
+          tooltipPositions[tooltipVisible] && (
+            <motion.div
+              initial={{ opacity: 0, x: -5 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -5 }}
+              transition={{ duration: 0.15 }}
+              className="fixed px-3 py-1.5 rounded-lg text-sm whitespace-nowrap pointer-events-none z-[999999] shadow-lg"
+              style={{
+                backgroundColor: colors.surface,
+                color: colors.textPrimary,
+                border: `1px solid ${colors.border}`,
+                top: tooltipPositions[tooltipVisible].top,
+                left: tooltipPositions[tooltipVisible].left,
+                transform: "translateY(-50%)",
+              }}
+            >
+              {tooltipVisible === "user"
+                ? user?.name || "Profile"
+                : tooltipVisible}
+            </motion.div>
+          )}
+      </AnimatePresence>
+
+      {/* Projects Dropdown - RENDERED OUTSIDE SIDEBAR at root level */}
+      <AnimatePresence>
+        {showProjectsDropdown && (
+          <motion.div
+            ref={projectsDropdownRef}
+            initial={{ opacity: 0, x: -10 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -10 }}
+            transition={{ duration: 0.15 }}
+            className="fixed rounded-xl shadow-lg py-3"
+            style={{
+              backgroundColor: colors.surface,
+              border: `1px solid ${colors.border}`,
+              boxShadow: `0 8px 32px rgba(0, 0, 0, 0.12)`,
+              zIndex: 999999,
+              top: projectsDropdownPosition.top,
+              left: projectsDropdownPosition.left,
+              width: "16rem",
+            }}
+            onMouseEnter={handleDropdownMouseEnter}
+            onMouseLeave={handleDropdownMouseLeave}
+          >
+            <div className="px-3">
+              <div className="flex items-center justify-between mb-2">
+                <p
+                  className="text-xs font-semibold uppercase tracking-wider"
+                  style={{ color: colors.textTertiary }}
+                >
+                  Pinned Projects
+                </p>
+                <Pin className="w-3 h-3" style={{ color: colors.accentWarm }} />
+              </div>
+
+              {loadingProjects && (
+                <div className="space-y-1.5 py-1">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="flex items-center px-3 py-2">
+                      <div
+                        className="w-4 h-4 rounded animate-pulse mr-3"
+                        style={{
+                          backgroundColor: colors.highlight,
+                        }}
+                      />
+                      <div
+                        className="h-4 rounded animate-pulse flex-1"
+                        style={{
+                          backgroundColor: colors.highlight,
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {!loadingProjects && pinnedProjects.length === 0 && (
+                <div className="px-3 py-4 text-center">
+                  <Folder
+                    className="w-8 h-8 mx-auto mb-2"
+                    style={{ color: colors.textTertiary }}
+                  />
+                  <p className="text-sm" style={{ color: colors.textTertiary }}>
+                    No pinned projects
+                  </p>
+                  <p
+                    className="text-xs mt-1"
+                    style={{ color: colors.textLight }}
+                  >
+                    Pin projects to access them quickly
+                  </p>
+                </div>
+              )}
+
+              {pinnedProjects.map((project) => (
+                <button
+                  key={project.id}
+                  onClick={() => handleProjectClick(project.id)}
+                  className="flex items-center w-full px-3 py-2.5 text-sm rounded-lg transition-all duration-200 hover:bg-opacity-20 mb-0.5"
+                  style={{
+                    backgroundColor:
+                      activeProjectId === project.id
+                        ? colors.highlight
+                        : "transparent",
+                    color:
+                      activeProjectId === project.id
+                        ? colors.primaryDark
+                        : colors.textPrimary,
+                    borderLeft:
+                      activeProjectId === project.id
+                        ? `2px solid ${colors.primary}`
+                        : "none",
+                  }}
+                >
+                  <FolderOpen
+                    className="w-4 h-4 mr-3 flex-shrink-0"
+                    style={{
+                      color:
+                        activeProjectId === project.id
+                          ? colors.primaryDark
+                          : colors.textSecondary,
+                    }}
+                  />
+                  <span className="truncate flex-1 text-left">
+                    {project.projectTitle}
+                  </span>
+                  <Pin
+                    className="w-3 h-3 ml-2 flex-shrink-0"
+                    style={{ color: colors.accentWarm }}
+                  />
+                </button>
+              ))}
+
+              <div
+                className="mt-2 pt-2 border-t"
+                style={{ borderColor: colors.divider }}
+              >
+                <NavLink
+                  to={routes.projects}
+                  className="flex items-center justify-center w-full px-3 py-2 text-xs font-medium rounded-lg transition-all duration-200 hover:bg-opacity-20"
+                  style={{
+                    color: colors.primary,
+                    backgroundColor: "transparent",
+                  }}
+                  onClick={() => setShowProjectsDropdown(false)}
+                >
+                  View All Projects
+                </NavLink>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* User Dropdown Menu - RENDERED OUTSIDE SIDEBAR at root level */}
+      <AnimatePresence>
+        {showUserMenu && (
+          <motion.div
+            ref={userDropdownRef}
+            initial={{ opacity: 0, x: -10 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -10 }}
+            transition={{ duration: 0.15 }}
+            className="fixed rounded-xl shadow-lg py-3"
+            style={{
+              backgroundColor: colors.surface,
+              border: `1px solid ${colors.border}`,
+              boxShadow: `0 8px 32px rgba(0, 0, 0, 0.12)`,
+              zIndex: 999999,
+              top: userDropdownPosition.top,
+              left: userDropdownPosition.left,
+              width: "16rem",
+            }}
+          >
+            {/* User Info Header */}
+            <div
+              className="px-4 pb-3 mb-2 border-b"
+              style={{ borderColor: colors.divider }}
+            >
+              <div className="flex items-center">
+                <div
+                  className="w-10 h-10 rounded-xl flex items-center justify-center font-medium shadow-md mr-3"
+                  style={{
+                    background: colors.gradientPrimary,
+                    color: "rgb(255, 253, 245)",
+                  }}
+                >
+                  {getUserInitials()}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p
+                    className="text-sm font-semibold truncate"
+                    style={{ color: colors.textPrimary }}
+                  >
+                    {user?.name || "User"}
+                  </p>
+                  <p
+                    className="text-xs truncate"
+                    style={{ color: colors.textTertiary }}
+                  >
+                    {user?.email || "user@example.com"}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Menu Items */}
+            {userMenuItems.map((item) => {
+              const Icon = item.icon;
+              if (item.isSignOut) {
+                return (
+                  <button
+                    key={item.name}
+                    onClick={handleSignOut}
+                    className="flex items-center w-full px-4 py-3 text-sm transition-all duration-150 group hover:bg-opacity-20"
+                    style={{
+                      color: colors.danger,
+                      backgroundColor: "transparent",
+                    }}
+                  >
+                    <Icon
+                      className="w-4 h-4 mr-3 group-hover:scale-110 transition-transform duration-200"
+                      style={{ color: colors.danger }}
+                    />
+                    <span className="font-medium">{item.name}</span>
+                  </button>
+                );
+              }
+              return (
+                <NavLink
+                  key={item.name}
+                  to={item.href}
+                  onClick={() => setShowUserMenu(false)}
+                  className="flex items-center px-4 py-3 text-sm transition-all duration-150 group hover:bg-opacity-20"
+                  style={{
+                    color: colors.textPrimary,
+                    backgroundColor: "transparent",
+                  }}
+                >
+                  <Icon
+                    className="w-4 h-4 mr-3 group-hover:scale-110 transition-transform duration-200"
+                    style={{ color: colors.primary }}
+                  />
+                  <span className="font-medium">{item.name}</span>
+                </NavLink>
+              );
+            })}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
+  );
+};
+
+export default Sidebar;
