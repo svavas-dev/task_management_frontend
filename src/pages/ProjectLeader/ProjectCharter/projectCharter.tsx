@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   AlertCircle,
-  UserCheck,
   CheckCircle,
   Edit,
   Plus,
@@ -13,7 +12,6 @@ import {
   ArrowLeft,
   History,
   Shield,
-  BarChart,
   Eye,
   Calendar,
   Clock,
