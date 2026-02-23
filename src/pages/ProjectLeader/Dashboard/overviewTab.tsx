@@ -1,3 +1,13 @@
+export const getProjectCSFs = async (projectId: string) => {
+  try {
+    const res = await pisClient.get(`/charter/project/${projectId}/csfs`);
+    return res.data.data || [];
+  } catch (error) {
+    console.error("Failed to fetch CSFs:", error);
+    return [];
+  }
+};
+
 import React from 'react';
 import { motion } from 'framer-motion';
 import { 
@@ -23,6 +33,7 @@ import { getUpcomingMilestones } from "@/services/tms.service";
 import { getProjectInfoCard } from '@/services/pis.service';
 import { useParams } from "react-router-dom";
 import { getProjectActivity } from '@/services/tms.service';
+import { getProjectCSFs } from '@/services/pis.service';
 
 interface OverviewTabProps {
   projectName: string;
@@ -85,6 +96,10 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ }) => {
   const [projectInfo, setProjectInfo] = useState<any>(null);
   const [loadingProjectInfo, setLoadingProjectInfo] = useState(false);
 
+  // New state for CSFs
+  const [csfs, setCsfs] = useState<any[]>([]);
+  const [loadingCsfs, setLoadingCsfs] = useState(false);
+
   const colors = {
     primary: "rgb(67, 97, 73)",
     secondary: "rgb(125, 110, 89)",
@@ -120,13 +135,53 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ }) => {
     SUBTASK_SUBMITTED: colors.primary,
   };
 
-  const csfs = [
-    { name: 'Quality', value: 85, color: colors.primary },
-    { name: 'Budget', value: 65, color: colors.secondary },
-    { name: 'Timeline', value: 72, color: colors.warning },
-    { name: 'Scope', value: 90, color: 'rgb(105, 88, 67)' },
-    { name: 'Team Sat.', value: 78, color: colors.danger }
-  ];
+  // Fetch project CSFs
+  useEffect(() => {
+    const fetchProjectCSFs = async () => {
+      if (!projectId) return;
+
+      try {
+        setLoadingCsfs(true);
+        const data = await getProjectCSFs(projectId);
+        
+        if (data && data.length > 0) {
+          // Transform API data to match the expected format
+          const transformedCsfs = data.map((csf: any, index: number) => ({
+            name: csf.name || csf.title || `CSF ${index + 1}`,
+            value: csf.weight || csf.progress || csf.value || 75,
+            color: index === 0 ? colors.primary : 
+                   index === 1 ? colors.secondary :
+                   index === 2 ? colors.warning :
+                   index === 3 ? 'rgb(105, 88, 67)' : colors.danger
+          }));
+          setCsfs(transformedCsfs);
+        } else {
+          // Fallback to default CSFs if no data
+          setCsfs([
+            { name: 'Quality', value: 85, color: colors.primary },
+            { name: 'Budget', value: 65, color: colors.secondary },
+            { name: 'Timeline', value: 72, color: colors.warning },
+            { name: 'Scope', value: 90, color: 'rgb(105, 88, 67)' },
+            { name: 'Team Sat.', value: 78, color: colors.danger }
+          ]);
+        }
+      } catch (err) {
+        console.error("Failed to fetch CSFs:", err);
+        // Fallback to default CSFs on error
+        setCsfs([
+          { name: 'Quality', value: 85, color: colors.primary },
+          { name: 'Budget', value: 65, color: colors.secondary },
+          { name: 'Timeline', value: 72, color: colors.warning },
+          { name: 'Scope', value: 90, color: 'rgb(105, 88, 67)' },
+          { name: 'Team Sat.', value: 78, color: colors.danger }
+        ]);
+      } finally {
+        setLoadingCsfs(false);
+      }
+    };
+
+    fetchProjectCSFs();
+  }, [projectId, colors.primary, colors.secondary, colors.warning, colors.danger]);
 
   // Fetch project info
   useEffect(() => {
@@ -248,7 +303,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ }) => {
       { 
         icon: <GitBranch size={14} />, 
         label: 'CSFs', 
-        value: projectInfo.csfs?.toString() || '0', 
+        value: projectInfo.csfs?.toString() || csfs.length.toString() || '0', 
         color: 'rgb(105, 88, 67)' 
       },
       { 
@@ -443,44 +498,48 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ }) => {
                 <ChevronRight size={14} style={{ color: colors.textTertiary }} />
               </div>
               
-              <div className="flex items-center">
-                {/* Mini Donut Chart */}
-                <div className="relative w-20 h-20 mr-4">
-                  {csfs.map((csf, index) => {
-                    const total = csfs.reduce((sum, c) => sum + c.value, 0);
-                    const percentage = (csf.value / total) * 100;
-                    const angle = (index / csfs.length) * 360;
-                    
-                    return (
-                      <div
-                        key={index}
-                        className="absolute inset-0 rounded-full"
-                        style={{
-                          background: `conic-gradient(${csf.color} 0% ${percentage}%, transparent ${percentage}% 100%)`,
-                          transform: `rotate(${angle}deg)`,
-                        }}
-                      />
-                    );
-                  })}
-                  <div className="absolute inset-4 rounded-full" style={{ backgroundColor: colors.background }} />
-                </div>
-                
-                {/* CSF List */}
-                <div className="flex-1">
-                  <div className="grid grid-cols-2 gap-2">
-                    {csfs.map((csf, index) => (
-                      <div key={index} className="flex items-center gap-1.5">
-                        <div 
-                          className="w-2 h-2 rounded-full" 
-                          style={{ backgroundColor: csf.color }}
+              {loadingCsfs ? (
+                <p className="text-xs" style={{ color: colors.textSecondary }}>Loading CSFs...</p>
+              ) : (
+                <div className="flex items-center">
+                  {/* Mini Donut Chart */}
+                  <div className="relative w-20 h-20 mr-4">
+                    {csfs.map((csf, index) => {
+                      const total = csfs.reduce((sum, c) => sum + c.value, 0);
+                      const percentage = (csf.value / total) * 100;
+                      const angle = (index / csfs.length) * 360;
+                      
+                      return (
+                        <div
+                          key={index}
+                          className="absolute inset-0 rounded-full"
+                          style={{
+                            background: `conic-gradient(${csf.color} 0% ${percentage}%, transparent ${percentage}% 100%)`,
+                            transform: `rotate(${angle}deg)`,
+                          }}
                         />
-                        <span className="text-xs" style={{ color: colors.textSecondary }}>{csf.name}</span>
-                        <span className="ml-auto text-xs font-semibold" style={{ color: colors.textPrimary }}>{csf.value}%</span>
-                      </div>
-                    ))}
+                      );
+                    })}
+                    <div className="absolute inset-4 rounded-full" style={{ backgroundColor: colors.background }} />
+                  </div>
+                  
+                  {/* CSF List */}
+                  <div className="flex-1">
+                    <div className="grid grid-cols-2 gap-2">
+                      {csfs.map((csf, index) => (
+                        <div key={index} className="flex items-center gap-1.5">
+                          <div 
+                            className="w-2 h-2 rounded-full" 
+                            style={{ backgroundColor: csf.color }}
+                          />
+                          <span className="text-xs" style={{ color: colors.textSecondary }}>{csf.name}</span>
+                          <span className="ml-auto text-xs font-semibold" style={{ color: colors.textPrimary }}>{csf.value}%</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
             </motion.div>
 
             {/* Recent Activity Card */}
