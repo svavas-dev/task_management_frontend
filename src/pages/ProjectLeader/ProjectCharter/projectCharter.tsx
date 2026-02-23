@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Target,
   AlertCircle,
   UserCheck,
   CheckCircle,
@@ -15,7 +14,19 @@ import {
   History,
   Shield,
   BarChart,
-  Eye} from 'lucide-react';
+  Eye,
+  Calendar,
+  Clock,
+  Users,
+  DollarSign,
+  GitBranch,
+  ChevronRight,
+  Award,
+  TrendingUp,
+  Copy,
+  RotateCcw,
+  PenLine
+} from 'lucide-react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   getProjectById,
@@ -28,7 +39,7 @@ import {
 } from "@/services/pis.service";
 
 // Types
-export type CharterStatus = 'DRAFT' | 'SUBMITTED' | 'NEEDS_REVISION' | 'REJECTED' | 'ACCEPTED';
+export type CharterStatus = 'DRAFT' | 'SUBMITTED' | 'NEEDS_REVISION' | 'REJECTED' | 'ACCEPTED' | 'ARCHIVED';
 export type UserRole = 'LEADER' | 'CO_LEADER' | 'MEMBER';
 
 export interface Stakeholder {
@@ -42,11 +53,12 @@ export interface Stakeholder {
 export interface CriticalSuccessFactor {
   id: string;
   objective: string;
-  keyDeliverables: string;
+  keyDeliverables: string;  // Maps to targetOutcome in backend
   weight: number;
+  trl: number;  // Maps to projectedTRL in backend
   startDate: string;
-  deadline: string;
-  budget: number;
+  deadline: string;  // Maps to endDate in backend
+  budget: number;  // Maps to projectedBudget in backend
 }
 
 export interface CharterVersion {
@@ -65,6 +77,8 @@ export interface CharterVersion {
   updatedAt: string;
   versionDate?: string;
   isActive?: boolean;
+  projectstart?: string;  // Maps to startDate in backend
+  projectend?: string;    // Maps to endDate in backend
 }
 
 export interface ProjectCharterState {
@@ -74,88 +88,272 @@ export interface ProjectCharterState {
   error: string | null;
 }
 
-// Colors from your palette
+// Enhanced Color Palette - Earthy & Sophisticated
 const colors = {
-  primary: "rgb(67, 97, 73)",
-  secondary: "rgb(125, 110, 89)",
-  tertiary: "rgb(181, 170, 149)",
-  background: "rgb(242, 237, 228)",
-  
-  success: "rgb(76, 125, 80)",
-  warning: "rgb(178, 134, 86)",
-  danger: "rgb(183, 84, 87)",
-  
-  textPrimary: "rgb(51, 51, 51)",
-  textSecondary: "rgb(102, 102, 102)",
-  textTertiary: "rgb(153, 153, 153)",
-  
-  surface: "rgb(255, 255, 255)",
-  border: "rgba(125, 110, 89, 0.12)",
-  divider: "rgba(125, 110, 89, 0.06)",
-  shadow: "rgba(0, 0, 0, 0.05)",
-  highlight: "rgba(242, 237, 228, 0.6)",
+  primary: {
+    DEFAULT: "#2C3E4F",
+    light: "#3E5A6F",
+    dark: "#1E2C38",
+    soft: "#E8EEF2"
+  },
+  secondary: {
+    DEFAULT: "#8B6B4D",
+    light: "#A88B6F",
+    dark: "#6F4F37",
+    soft: "#F5EFE9"
+  },
+  accent: {
+    DEFAULT: "#C17B4B",
+    light: "#D49C72",
+    dark: "#9E5F34",
+    soft: "#FCF4EC"
+  },
+  success: {
+    DEFAULT: "#2E5C4E",
+    light: "#3E7A68",
+    soft: "#E8F3EF"
+  },
+  warning: {
+    DEFAULT: "#C17B4B",
+    light: "#D49C72",
+    soft: "#FEF3E9"
+  },
+  danger: {
+    DEFAULT: "#B4433C",
+    light: "#C96A64",
+    soft: "#FDEFEE"
+  },
+  neutral: {
+    50: "#FAF9F7",
+    100: "#F2F0ED",
+    200: "#E5E1DB",
+    300: "#D1CBC2",
+    400: "#B1A99D",
+    500: "#92897B",
+    600: "#736B5F",
+    700: "#5A5349",
+    800: "#423D35",
+    900: "#2B2822"
+  },
+  background: "#F9F7F4",
+  surface: "#FFFFFF",
+  border: "rgba(44, 62, 79, 0.08)",
+  divider: "rgba(44, 62, 79, 0.05)",
 };
 
-// Helper Components
-const ValidationPanel: React.FC<{ validation: any | null }> = ({ validation }) => {
-  if (!validation) return null;
-  const hasIssues = validation.issues && validation.issues.length > 0;
-  const smartScore = validation.smartScore || 0;
+// ==================== Enhanced Components ====================
+
+// Modern Badge Component
+const StatusBadge: React.FC<{ status: CharterStatus; isActive?: boolean }> = ({ status, isActive }) => {
+  const getStatusConfig = (status: CharterStatus) => {
+    switch (status) {
+      case 'ACCEPTED':
+        return { color: colors.success.DEFAULT, bg: colors.success.soft, icon: CheckCircle, label: 'Accepted' };
+      case 'DRAFT':
+        return { color: colors.neutral[600], bg: colors.neutral[100], icon: Edit, label: 'Draft' };
+      case 'NEEDS_REVISION':
+        return { color: colors.warning.DEFAULT, bg: colors.warning.soft, icon: RotateCcw, label: 'Needs Revision' };
+      case 'REJECTED':
+        return { color: colors.danger.DEFAULT, bg: colors.danger.soft, icon: X, label: 'Rejected' };
+      case 'SUBMITTED':
+        return { color: colors.accent.DEFAULT, bg: colors.accent.soft, icon: Check, label: 'Submitted' };
+      case 'ARCHIVED':
+        return { color: colors.neutral[400], bg: colors.neutral[100], icon: History, label: 'Archived' };
+      default:
+        return { color: colors.neutral[400], bg: colors.neutral[100], icon: FileText, label: status };
+    }
+  };
+
+  const config = getStatusConfig(status);
+  const Icon = config.icon;
 
   return (
-    <div className={`rounded-xl p-4 ${hasIssues ? 'border border-red-200' : 'border border-green-200'}`}
-      style={{
-        backgroundColor: hasIssues ? `${colors.danger}15` : `${colors.success}15`,
-        borderColor: hasIssues ? `${colors.danger}30` : `${colors.success}30`
-      }}
+    <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium"
+      style={{ backgroundColor: config.bg, color: config.color }}
     >
-      <div className="flex items-start mb-3">
-        <div className={`p-1.5 rounded-lg mr-3 ${hasIssues ? 'bg-red-100' : 'bg-green-100'}`}
-          style={{ 
-            backgroundColor: hasIssues ? `${colors.danger}20` : `${colors.success}20`,
-            color: hasIssues ? colors.danger : colors.success
-          }}
+      <Icon size={12} />
+      <span>{config.label}</span>
+      {isActive && (
+        <>
+          <span className="mx-1">•</span>
+          <Check size={10} />
+        </>
+      )}
+    </div>
+  );
+};
+
+// Modern Stat Card
+const StatCard: React.FC<{ icon: React.ReactNode; label: string; value: string | number }> = ({ icon, label, value }) => (
+  <div className="bg-white rounded-xl p-4 border transition-all hover:shadow-md"
+    style={{ borderColor: colors.divider }}
+  >
+    <div className="flex items-start justify-between">
+      <div>
+        <p className="text-xs font-medium mb-1" style={{ color: colors.neutral[500] }}>{label}</p>
+        <p className="text-2xl font-light" style={{ color: colors.primary.DEFAULT }}>{value}</p>
+      </div>
+      <div className="p-2 rounded-lg" style={{ backgroundColor: colors.neutral[100] }}>
+        <div style={{ color: colors.secondary.DEFAULT }}>{icon}</div>
+      </div>
+    </div>
+  </div>
+);
+
+// Modern Timeline Component
+const TimelineSection: React.FC<{ projectstart?: string; projectend?: string }> = ({ projectstart, projectend }) => {
+  if (!projectstart && !projectend) return null;
+
+  const formatDate = (date?: string) => {
+    if (!date) return 'Not set';
+    return new Date(date).toLocaleDateString('en-US', { 
+      month: 'short', 
+      day: 'numeric',
+      year: 'numeric'
+    });
+  };
+
+  const getDuration = () => {
+    if (!projectstart || !projectend) return null;
+    const start = new Date(projectstart).getTime();
+    const end = new Date(projectend).getTime();
+    const days = Math.ceil((end - start) / (1000 * 60 * 60 * 24));
+    return days;
+  };
+
+  const duration = getDuration();
+
+  return (
+    <div className="bg-white rounded-xl border p-5" style={{ borderColor: colors.divider }}>
+      <h3 className="text-sm font-medium mb-4 flex items-center gap-2" style={{ color: colors.neutral[700] }}>
+        <Calendar size={16} style={{ color: colors.primary.DEFAULT }} />
+        Project Timeline
+      </h3>
+      <div className="flex items-center gap-4">
+        <div className="flex-1">
+          <div className="flex items-center justify-between mb-2">
+            <div>
+              <p className="text-xs font-medium mb-1" style={{ color: colors.neutral[500] }}>Start</p>
+              <p className="text-base font-light" style={{ color: colors.neutral[800] }}>{formatDate(projectstart)}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-xs font-medium mb-1" style={{ color: colors.neutral[500] }}>End</p>
+              <p className="text-base font-light" style={{ color: colors.neutral[800] }}>{formatDate(projectend)}</p>
+            </div>
+          </div>
+          {duration && (
+            <div className="mt-3 pt-3 border-t" style={{ borderColor: colors.divider }}>
+              <div className="flex items-center gap-2">
+                <Clock size={14} style={{ color: colors.accent.DEFAULT }} />
+                <span className="text-sm" style={{ color: colors.neutral[600] }}>
+                  Duration: <span className="font-medium" style={{ color: colors.neutral[800] }}>{duration} days</span>
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Modern Stakeholder Card
+const StakeholderCard: React.FC<{ stakeholder: Stakeholder }> = ({ stakeholder }) => (
+  <div className="flex items-center gap-3 p-3 rounded-lg bg-white border" 
+    style={{ borderColor: colors.divider }}
+  >
+    <div className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-medium"
+      style={{ backgroundColor: colors.secondary.soft, color: colors.secondary.DEFAULT }}
+    >
+      {stakeholder.name.charAt(0).toUpperCase()}
+    </div>
+    <div className="flex-1 min-w-0">
+      <p className="text-sm font-medium truncate" style={{ color: colors.neutral[800] }}>{stakeholder.name}</p>
+      <p className="text-xs truncate" style={{ color: colors.neutral[500] }}>{stakeholder.role}</p>
+      <p className="text-xs truncate" style={{ color: colors.neutral[400] }}>{stakeholder.organization}</p>
+    </div>
+  </div>
+);
+
+// Modern CSF Item
+const CSFItem: React.FC<{ csf: CriticalSuccessFactor; index: number }> = ({ csf, index }) => {
+  const formatBudget = (amount: number) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      notation: 'compact',
+      maximumFractionDigits: 1
+    }).format(amount);
+  };
+
+  const formatDate = (date: string) => {
+    if (!date) return 'TBD';
+    return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  };
+
+  return (
+    <div className="group relative p-4 rounded-xl border bg-white hover:shadow-md transition-all"
+      style={{ borderColor: colors.divider }}
+    >
+      <div className="flex items-start gap-4">
+        <div className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-medium shrink-0"
+          style={{ backgroundColor: colors.primary.soft, color: colors.primary.DEFAULT }}
         >
-          {hasIssues ? <AlertCircle size={14} /> : <CheckCircle size={14} />}
+          {index + 1}
+        </div>
+        <div className="flex-1 min-w-0">
+          <h4 className="text-base font-medium mb-1" style={{ color: colors.neutral[800] }}>{csf.objective}</h4>
+          <p className="text-sm mb-3" style={{ color: colors.neutral[600] }}>{csf.keyDeliverables}</p>
+          <div className="flex items-center gap-4 text-xs">
+            <span className="flex items-center gap-1" style={{ color: colors.neutral[500] }}>
+              <Calendar size={12} />
+              {formatDate(csf.startDate)} - {formatDate(csf.deadline)}
+            </span>
+            <span className="flex items-center gap-1" style={{ color: colors.neutral[500] }}>
+              <DollarSign size={12} />
+              {formatBudget(csf.budget)}
+            </span>
+            <span className="flex items-center gap-1" style={{ color: colors.neutral[500] }}>
+              <TrendingUp size={12} />
+              TRL: {csf.trl}
+            </span>
+          </div>
+        </div>
+        <div className="flex flex-col items-end">
+          <div className="text-lg font-light" style={{ color: colors.primary.DEFAULT }}>{csf.weight}%</div>
+          <div className="w-16 h-1 mt-1 rounded-full overflow-hidden bg-gray-100">
+            <div className="h-full rounded-full" style={{ width: `${csf.weight}%`, backgroundColor: colors.accent.DEFAULT }} />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ==================== Main Components ====================
+
+const ValidationPanel: React.FC<{ validation: any | null }> = ({ validation }) => {
+  if (!validation) return null;
+
+  return (
+    <div className="bg-white rounded-xl border p-5" style={{ borderColor: colors.divider }}>
+      <div className="flex items-start gap-4">
+        <div className="p-2 rounded-lg" style={{ backgroundColor: colors.success.soft }}>
+          <CheckCircle size={20} style={{ color: colors.success.DEFAULT }} />
         </div>
         <div className="flex-1">
-          <h3 className="text-sm font-semibold mb-1" style={{ color: colors.textPrimary }}>
-            {hasIssues ? 'Issues Found' : 'All Good'}
+          <h3 className="text-sm font-medium mb-1" style={{ color: colors.neutral[800] }}>
+            Validation Passed
           </h3>
-          <p className="text-xs" style={{ color: colors.textTertiary }}>
+          <p className="text-xs" style={{ color: colors.neutral[500] }}>
             Validated on {new Date(validation.validatedAt).toLocaleDateString()}
           </p>
         </div>
         <div className="text-right">
-          <div className="text-xs mb-1" style={{ color: colors.textTertiary }}>Score</div>
-          <div className={`text-lg font-bold ${
-            smartScore >= 80 ? 'text-green-600' :
-            smartScore >= 60 ? 'text-yellow-600' :
-            'text-red-600'
-          }`}>
-            {smartScore}
-          </div>
+          <p className="text-xs mb-1" style={{ color: colors.neutral[500] }}>SMART Score</p>
+          <p className="text-2xl font-light" style={{ color: colors.success.DEFAULT }}>{validation.smartScore}</p>
         </div>
       </div>
-
-      {hasIssues && validation.issues.slice(0, 2).map((issue: string, index: number) => (
-        <div key={index} className="flex items-start text-sm mb-2 last:mb-0">
-          <div className="w-1.5 h-1.5 rounded-full mt-1.5 mr-2" style={{ backgroundColor: colors.danger }}></div>
-          <span style={{ color: colors.textSecondary }}>{issue}</span>
-        </div>
-      ))}
-
-      {!hasIssues && (
-        <div className="p-2 rounded-lg text-sm" style={{ 
-          backgroundColor: `${colors.success}10`,
-          color: colors.success
-        }}>
-          <div className="flex items-center">
-            <CheckCircle size={14} className="mr-1.5" />
-            Charter meets all validation criteria
-          </div>
-        </div>
-      )}
     </div>
   );
 };
@@ -166,126 +364,109 @@ const VersionList: React.FC<{
   userRole: UserRole;
   onViewVersion: (versionId: string) => void;
   onEditVersion: (versionId: string) => void;
+  onAcceptVersion: (versionId: string) => void;
   onMakeActive: (versionId: string) => void;
   onDeleteVersion: (versionId: string) => void;
-}> = ({ versions, activeVersionId, userRole, onViewVersion, onEditVersion, onMakeActive, onDeleteVersion }) => {
+}> = ({ versions, activeVersionId, userRole, onViewVersion, onEditVersion, onAcceptVersion, onMakeActive, onDeleteVersion }) => {
   const isLeader = userRole === 'LEADER' || userRole === 'CO_LEADER';
-
-  const getStatusColor = (status: CharterStatus) => {
-    switch (status) {
-      case 'ACCEPTED': return colors.success;
-      case 'DRAFT': return 'rgb(59, 130, 246)';
-      case 'NEEDS_REVISION': return colors.warning;
-      case 'REJECTED': return colors.danger;
-      case 'SUBMITTED': return 'rgb(147, 51, 234)';
-      default: return colors.textTertiary;
-    }
-  };
+  const sortedVersions = [...versions].sort((a, b) => b.versionNumber - a.versionNumber);
 
   return (
     <div className="space-y-2">
-      {versions.slice(0, 5).map((version) => (
-        <div 
-          key={version.id} 
-          className={`p-3 rounded-lg ${version.id === activeVersionId 
-            ? 'border-l-4' 
-            : 'border'}`}
-          style={{ 
-            backgroundColor: version.id === activeVersionId ? `${colors.primary}08` : colors.surface,
-            borderColor: version.id === activeVersionId ? colors.primary : colors.border,
-            borderLeftColor: version.id === activeVersionId ? colors.primary : colors.border
-          }}
-        >
-          <div className="flex items-center justify-between mb-1.5">
-            <div className="flex items-center space-x-2">
-              <span className="text-sm font-medium" style={{ color: colors.textPrimary }}>
-                {version.version}
-              </span>
-              {version.id === activeVersionId && (
-                <span className="text-xs px-1.5 py-0.5 rounded" style={{ 
-                  backgroundColor: `${colors.primary}15`,
-                  color: colors.primary
-                }}>
-                  Active
+      {sortedVersions.map((version) => {
+        const isActive = version.id === activeVersionId;
+        
+        return (
+          <div 
+            key={version.id} 
+            className="group relative p-4 rounded-xl border bg-white hover:shadow-md transition-all"
+            style={{ 
+              borderColor: isActive ? colors.primary.DEFAULT : colors.divider,
+              boxShadow: isActive ? `0 0 0 2px ${colors.primary.soft}` : 'none'
+            }}
+          >
+            <div className="flex items-start justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium" style={{ color: colors.neutral[800] }}>
+                  Version {version.versionNumber}
                 </span>
-              )}
-              <span className="text-xs px-1.5 py-0.5 rounded" style={{ 
-                backgroundColor: `${getStatusColor(version.status)}15`,
-                color: getStatusColor(version.status)
-              }}>
-                {version.status.replace('_', ' ')}
+                <StatusBadge status={version.status} isActive={isActive} />
+              </div>
+              <span className="text-xs" style={{ color: colors.neutral[400] }}>
+                {new Date(version.createdAt).toLocaleDateString()}
               </span>
-            </div>
-            <div className="text-xs" style={{ color: colors.textTertiary }}>
-              {version.versionDate}
-            </div>
-          </div>
-          
-          <div className="text-xs mb-2 truncate" style={{ color: colors.textSecondary }}>
-            {version.projectAim.substring(0, 60)}...
-          </div>
-          
-          <div className="flex items-center justify-between">
-            <div className="text-xs" style={{ color: colors.textTertiary }}>
-              {version.successFactors.length} CSFs • {version.stakeholders.length} Stakeholders
             </div>
             
-            <div className="flex items-center space-x-1">
-              <button
-                onClick={() => onViewVersion(version.id)}
-                className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
-                style={{ color: colors.textSecondary }}
-                title="View"
-              >
-                <Eye size={12} />
-              </button>
+            <p className="text-sm line-clamp-2 mb-3" style={{ color: colors.neutral[600] }}>
+              {version.projectAim}
+            </p>
+            
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3 text-xs" style={{ color: colors.neutral[400] }}>
+                <span className="flex items-center gap-1">
+                  <GitBranch size={12} />
+                  {version.successFactors.length} CSFs
+                </span>
+                <span className="flex items-center gap-1">
+                  <Users size={12} />
+                  {version.stakeholders.length}
+                </span>
+              </div>
               
-              {isLeader && (
-                <>
-                  {version.status === 'DRAFT' && (
+              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <button
+                  onClick={() => onViewVersion(version.id)}
+                  className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
+                  style={{ color: colors.neutral[500] }}
+                  title="View Version"
+                >
+                  <Eye size={14} />
+                </button>
+                
+                {isLeader && version.status === 'DRAFT' && (
+                  <>
+                    <button
+                      onClick={() => onAcceptVersion(version.id)}
+                      className="p-1.5 rounded-lg hover:bg-green-50 transition-colors"
+                      style={{ color: colors.success.DEFAULT }}
+                      title="Accept Version"
+                    >
+                      <CheckCircle size={14} />
+                    </button>
                     <button
                       onClick={() => onEditVersion(version.id)}
-                      className="p-1 hover:bg-blue-50 rounded"
-                      style={{ color: colors.primary }}
-                      title="Edit"
+                      className="p-1.5 rounded-lg hover:bg-blue-50 transition-colors"
+                      style={{ color: colors.primary.DEFAULT }}
+                      title="Edit Version"
                     >
-                      <Edit size={12} />
+                      <Edit size={14} />
                     </button>
-                  )}
-                  
-                  {version.status === 'ACCEPTED' && version.id !== activeVersionId && (
-                    <button
-                      onClick={() => onMakeActive(version.id)}
-                      className="p-1 hover:bg-green-50 rounded"
-                      style={{ color: colors.success }}
-                      title="Make Active"
-                    >
-                      <Check size={12} />
-                    </button>
-                  )}
-                  
-                  {version.status === 'DRAFT' && (
                     <button
                       onClick={() => onDeleteVersion(version.id)}
-                      className="p-1 hover:bg-red-50 rounded"
-                      style={{ color: colors.danger }}
-                      title="Delete"
+                      className="p-1.5 rounded-lg hover:bg-red-50 transition-colors"
+                      style={{ color: colors.danger.DEFAULT }}
+                      title="Delete Version"
                     >
-                      <Trash2 size={12} />
+                      <Trash2 size={14} />
                     </button>
-                  )}
-                </>
-              )}
+                  </>
+                )}
+                
+                {isLeader && version.status === 'ACCEPTED' && !isActive && (
+                  <button
+                    onClick={() => onMakeActive(version.id)}
+                    className="p-1.5 rounded-lg hover:bg-green-50 transition-colors"
+                    style={{ color: colors.success.DEFAULT }}
+                    title="Make Active"
+                  >
+                    <Check size={14} />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      ))}
-      
-      {versions.length === 0 && (
-        <div className="text-center py-4 text-sm" style={{ color: colors.textTertiary }}>
-          No versions yet
-        </div>
-      )}
+        );
+      })}
     </div>
   );
 };
@@ -295,171 +476,88 @@ const CharterHeader: React.FC<{
   userRole: UserRole;
   onCreateNewVersion: () => void;
   onEditDraft: () => void;
-  onStatusChange?: (newStatus: CharterStatus) => void;
-}> = ({ charter, userRole, onCreateNewVersion, onEditDraft, onStatusChange }) => {
+}> = ({ charter, userRole, onCreateNewVersion, onEditDraft }) => {
   const isLeader = userRole === 'LEADER' || userRole === 'CO_LEADER';
-  const isDraft = charter.status === 'DRAFT';
-  const isActive = charter.isActive;
-  const canAccept = isLeader && (isDraft || charter.status === 'SUBMITTED');
-  
-  const getStatusColor = (status: CharterStatus) => {
-    switch (status) {
-      case 'ACCEPTED': return colors.success;
-      case 'DRAFT': return 'rgb(59, 130, 246)';
-      case 'NEEDS_REVISION': return colors.warning;
-      case 'REJECTED': return colors.danger;
-      case 'SUBMITTED': return 'rgb(147, 51, 234)';
-      default: return colors.textTertiary;
-    }
-  };
-  
-  const handleAcceptCharter = async () => {
-    if (!canAccept) return;
-    
-    try {
-      const confirmed = window.confirm(
-        `Accept version ${charter.version} as active charter?`
-      );
-      
-      if (!confirmed) return;
-      
-      await acceptCharterVersion(charter.id);
-      
-      if (onStatusChange) {
-        onStatusChange('ACCEPTED');
-      }
-      
-      alert(`Version ${charter.version} accepted!`);
-      
-    } catch (error) {
-      console.error('Failed to accept:', error);
-      alert('Failed to accept. Please try again.');
-    }
-  };
   
   return (
-    <div className="rounded-xl p-4 mb-4" style={{ 
-      backgroundColor: colors.surface,
-      border: `1px solid ${colors.border}`,
-    }}>
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
-        <div className="flex items-center space-x-3">
-          <div className="p-2 rounded-lg" style={{ backgroundColor: `${colors.primary}15` }}>
-            <FileText size={20} style={{ color: colors.primary }} />
-          </div>
-          <div>
-            <h2 className="text-lg font-bold" style={{ color: colors.textPrimary }}>Project Charter</h2>
-            <div className="flex flex-wrap items-center gap-2 mt-1">
-              <span className="text-xs" style={{ color: colors.textSecondary }}>v{charter.versionNumber}</span>
-              <span className="text-xs" style={{ color: colors.textTertiary }}>{charter.versionDate}</span>
-              <span className="text-xs px-1.5 py-0.5 rounded" style={{ 
-                backgroundColor: `${getStatusColor(charter.status)}15`,
-                color: getStatusColor(charter.status)
-              }}>
-                {charter.status.replace('_', ' ')}
-              </span>
-              {isActive && (
-                <span className="text-xs px-1.5 py-0.5 rounded" style={{ 
-                  backgroundColor: `${colors.primary}15`,
-                  color: colors.primary
-                }}>
-                  Active
-                </span>
-              )}
-            </div>
-          </div>
+    <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: colors.divider }}>
+      {/* Hero Section */}
+      <div className="relative px-6 py-8" style={{ background: `linear-gradient(135deg, ${colors.primary.soft} 0%, ${colors.surface} 100%)` }}>
+        <div className="absolute top-0 right-0 w-64 h-64 opacity-5">
+          <Award size={256} style={{ color: colors.primary.DEFAULT }} />
         </div>
+        
+        <div className="relative">
+          <div className="flex items-start justify-between mb-4">
+            <div>
+              <div className="flex items-center gap-3 mb-3">
+                <div className="p-2.5 rounded-xl bg-white shadow-sm">
+                  <FileText size={24} style={{ color: colors.primary.DEFAULT }} />
+                </div>
+                <div>
+                  <h1 className="text-2xl font-light tracking-tight" style={{ color: colors.neutral[800] }}>
+                    Project Charter
+                  </h1>
+                  <div className="flex items-center gap-2 mt-1">
+                    <StatusBadge status={charter.status} isActive={charter.isActive} />
+                    <span className="text-xs" style={{ color: colors.neutral[400] }}>
+                      Last updated {new Date(charter.updatedAt).toLocaleDateString()}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
 
-        {isLeader && (
-          <div className="flex flex-wrap gap-2">
-            {isDraft || charter.status === 'NEEDS_REVISION' ? (
-              <>
-                {canAccept && (
+            {isLeader && (
+              <div className="flex gap-2">
+                {(charter.status === 'DRAFT' || charter.status === 'NEEDS_REVISION') ? (
                   <button
-                    onClick={handleAcceptCharter}
-                    className="px-3 py-1.5 text-xs font-medium rounded-lg flex items-center gap-1"
+                    onClick={onEditDraft}
+                    className="px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-all hover:shadow-md"
                     style={{ 
-                      backgroundColor: colors.success,
+                      backgroundColor: colors.primary.DEFAULT,
                       color: 'white'
                     }}
                   >
-                    <Check size={12} />
-                    Accept
+                    <PenLine size={16} />
+                    Edit Charter
                   </button>
-                )}
-                <button
-                  onClick={onEditDraft}
-                  className="px-3 py-1.5 text-xs font-medium rounded-lg flex items-center gap-1"
-                  style={{ 
-                    backgroundColor: colors.primary,
-                    color: 'white'
-                  }}
-                >
-                  <Edit size={12} />
-                  Edit
-                </button>
-              </>
-            ) : (
-              <>
-                {!isActive && canAccept && (
+                ) : (
                   <button
-                    onClick={handleAcceptCharter}
-                    className="px-3 py-1.5 text-xs font-medium rounded-lg flex items-center gap-1"
+                    onClick={onCreateNewVersion}
+                    className="px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-all hover:shadow-md"
                     style={{ 
-                      backgroundColor: colors.success,
+                      backgroundColor: colors.secondary.DEFAULT,
                       color: 'white'
                     }}
                   >
-                    <Check size={12} />
-                    Accept
+                    <Copy size={16} />
+                    New Version
                   </button>
                 )}
-                <button
-                  onClick={onCreateNewVersion}
-                  className="px-3 py-1.5 text-xs font-medium rounded-lg flex items-center gap-1"
-                  style={{ 
-                    backgroundColor: colors.secondary,
-                    color: 'white'
-                  }}
-                >
-                  <Plus size={12} />
-                  New Version
-                </button>
-              </>
+              </div>
             )}
           </div>
-        )}
-      </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-3 border-t" style={{ borderColor: colors.divider }}>
-        <div>
-          <div className="text-xs mb-1" style={{ color: colors.textTertiary }}>Created</div>
-          <div className="text-sm" style={{ color: colors.textPrimary }}>{new Date(charter.createdAt).toLocaleDateString()}</div>
-        </div>
-        <div>
-          <div className="text-xs mb-1" style={{ color: colors.textTertiary }}>Updated</div>
-          <div className="text-sm" style={{ color: colors.textPrimary }}>{new Date(charter.updatedAt).toLocaleDateString()}</div>
-        </div>
-        <div>
-          <div className="text-xs mb-1" style={{ color: colors.textTertiary }}>CSFs</div>
-          <div className="text-sm" style={{ color: colors.textPrimary }}>{charter.successFactors.length}</div>
-        </div>
-        <div>
-          <div className="text-xs mb-1" style={{ color: colors.textTertiary }}>Stakeholders</div>
-          <div className="text-sm" style={{ color: colors.textPrimary }}>{charter.stakeholders.length}</div>
+          {/* Project Aim - Featured */}
+          <div className="mt-6 p-5 rounded-xl bg-white/60 backdrop-blur-sm border" style={{ borderColor: colors.border }}>
+            <p className="text-lg font-light leading-relaxed" style={{ color: colors.neutral[700] }}>
+              {charter.projectAim}
+            </p>
+          </div>
         </div>
       </div>
     </div>
   );
 };
 
-const CharterContent: React.FC<{ charter: CharterVersion; readOnly?: boolean }> = ({ charter, readOnly = true }) => {
+const CharterContent: React.FC<{ charter: CharterVersion }> = ({ charter }) => {
   const formatBudget = (amount: number) => {
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency: 'INR',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0
+      notation: 'compact',
+      maximumFractionDigits: 1
     }).format(amount);
   };
 
@@ -471,112 +569,87 @@ const CharterContent: React.FC<{ charter: CharterVersion; readOnly?: boolean }> 
     : [];
 
   return (
-    <div className="space-y-4">
-      {/* Project Aim */}
-      <div className="rounded-xl p-4" style={{ 
-        backgroundColor: colors.surface,
-        border: `1px solid ${colors.border}`,
-      }}>
-        <div className="flex items-start mb-3">
-          <div className="p-2 rounded-lg mr-3" style={{ 
-            backgroundColor: `${colors.primary}15`
-          }}>
-            <Target size={16} style={{ color: colors.primary }} />
-          </div>
-          <div className="flex-1">
-            <h3 className="text-sm font-semibold mb-2" style={{ color: colors.textPrimary }}>Project Aim</h3>
-            <p className="text-sm" style={{ color: colors.textSecondary }}>
-              {charter.projectAim}
-            </p>
-          </div>
-        </div>
-      </div>
+    <div className="space-y-6">
+      {/* Timeline Section */}
+      {(charter.projectstart || charter.projectend) && (
+        <TimelineSection projectstart={charter.projectstart} projectend={charter.projectend} />
+      )}
 
-      {/* Stakeholders & Risks */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      {/* Stakeholders & Risks Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Stakeholders */}
-        <div className="rounded-xl p-4" style={{ 
-          backgroundColor: colors.surface,
-          border: `1px solid ${colors.border}`,
-        }}>
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-semibold" style={{ color: colors.textPrimary }}>Stakeholders</h3>
-            <span className="text-xs px-1.5 py-0.5 rounded" style={{ 
-              backgroundColor: `${colors.primary}15`,
-              color: colors.primary
-            }}>
+        <div className="bg-white rounded-xl border p-5" style={{ borderColor: colors.divider }}>
+          <h3 className="text-sm font-medium mb-4 flex items-center gap-2" style={{ color: colors.neutral[700] }}>
+            <Users size={16} style={{ color: colors.secondary.DEFAULT }} />
+            Key Stakeholders
+            <span className="ml-auto text-xs px-2 py-1 rounded-full" style={{ backgroundColor: colors.neutral[100] }}>
               {charter.stakeholders.length}
             </span>
-          </div>
-
+          </h3>
           <div className="space-y-2">
-            {charter.stakeholders.slice(0, 3).map(stakeholder => (
-              <div
-                key={stakeholder.id}
-                className="flex items-center justify-between p-2 rounded-lg"
-                style={{ backgroundColor: colors.highlight }}
-              >
-                <div className="flex items-center">
-                  <UserCheck size={12} className="mr-2" style={{ color: colors.textTertiary }} />
-                  <div>
-                    <div className="text-xs font-medium" style={{ color: colors.textPrimary }}>{stakeholder.name}</div>
-                    <div className="text-xs" style={{ color: colors.textSecondary }}>{stakeholder.role}</div>
-                  </div>
-                </div>
-                <div className="text-xs truncate" style={{ 
-                  color: colors.textTertiary,
-                  maxWidth: '40%'
-                }}>
-                  {stakeholder.organization}
-                </div>
-              </div>
+            {charter.stakeholders.slice(0, 4).map(stakeholder => (
+              <StakeholderCard key={stakeholder.id} stakeholder={stakeholder} />
             ))}
-            {charter.stakeholders.length > 3 && (
-              <div className="text-xs text-center pt-1" style={{ color: colors.textTertiary }}>
-                +{charter.stakeholders.length - 3} more
-              </div>
+            {charter.stakeholders.length > 4 && (
+              <p className="text-xs text-center mt-2" style={{ color: colors.neutral[400] }}>
+                +{charter.stakeholders.length - 4} more stakeholders
+              </p>
             )}
           </div>
         </div>
 
         {/* Risks */}
         {risksArray.length > 0 && (
-          <div className="rounded-xl p-4" style={{ 
-            backgroundColor: colors.surface,
-            border: `1px solid ${colors.border}`,
-          }}>
-            <h3 className="text-sm font-semibold mb-3" style={{ color: colors.textPrimary }}>Risks & Challenges</h3>
+          <div className="bg-white rounded-xl border p-5" style={{ borderColor: colors.divider }}>
+            <h3 className="text-sm font-medium mb-4 flex items-center gap-2" style={{ color: colors.neutral[700] }}>
+              <AlertCircle size={16} style={{ color: colors.warning.DEFAULT }} />
+              Risks & Challenges
+            </h3>
             <div className="space-y-2">
-              {risksArray.slice(0, 2).map((risk, i) => (
-                <div key={i} className="flex items-start">
-                  <div className="w-1.5 h-1.5 rounded-full mt-1 mr-2" style={{ backgroundColor: colors.warning }}></div>
-                  <p className="text-xs flex-1" style={{ color: colors.textSecondary }}>{risk}</p>
+              {risksArray.slice(0, 4).map((risk, i) => (
+                <div key={i} className="flex items-start gap-2 p-2 rounded-lg" style={{ backgroundColor: colors.neutral[50] }}>
+                  <div className="w-1.5 h-1.5 rounded-full mt-2" style={{ backgroundColor: colors.warning.DEFAULT }} />
+                  <p className="text-sm flex-1" style={{ color: colors.neutral[600] }}>{risk}</p>
                 </div>
               ))}
-              {risksArray.length > 2 && (
-                <div className="text-xs pt-1" style={{ color: colors.textTertiary }}>
-                  +{risksArray.length - 2} more risks
-                </div>
+              {risksArray.length > 4 && (
+                <p className="text-xs text-center mt-2" style={{ color: colors.neutral[400] }}>
+                  +{risksArray.length - 4} more risks
+                </p>
               )}
             </div>
           </div>
         )}
       </div>
 
-      {/* CSFs */}
-      <div className="rounded-xl p-4" style={{ 
-        backgroundColor: colors.surface,
-        border: `1px solid ${colors.border}`,
-      }}>
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-semibold" style={{ color: colors.textPrimary }}>Critical Success Factors</h3>
-          <div className="text-right">
-            <div className="text-xs" style={{ color: colors.textTertiary }}>{totalWeight}%</div>
-            <div className="text-sm font-medium" style={{ color: colors.textPrimary }}>{formatBudget(totalBudget)}</div>
+      {/* CSFs Section */}
+      <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: colors.divider }}>
+        <div className="px-5 py-4 border-b flex items-center justify-between" style={{ borderColor: colors.divider }}>
+          <h3 className="text-sm font-medium flex items-center gap-2" style={{ color: colors.neutral[700] }}>
+            <GitBranch size={16} style={{ color: colors.primary.DEFAULT }} />
+            Critical Success Factors
+          </h3>
+          <div className="flex items-center gap-4">
+            <div className="text-right">
+              <span className="text-xs block" style={{ color: colors.neutral[500] }}>Total Weight</span>
+              <span className={`text-lg font-light ${totalWeight === 100 ? 'text-green-600' : 'text-red-600'}`}>
+                {totalWeight}%
+              </span>
+            </div>
+            <div className="text-right">
+              <span className="text-xs block" style={{ color: colors.neutral[500] }}>Total Budget</span>
+              <span className="text-lg font-light" style={{ color: colors.neutral[800] }}>
+                {formatBudget(totalBudget)}
+              </span>
+            </div>
           </div>
         </div>
-
-        <CSFTable successFactors={charter.successFactors} readOnly={readOnly} />
+        
+        <div className="p-5 space-y-3">
+          {charter.successFactors.map((csf, index) => (
+            <CSFItem key={csf.id} csf={csf} index={index} />
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -597,6 +670,7 @@ const CSFTable: React.FC<CSFTableProps> = ({
     objective: '',
     keyDeliverables: '',
     weight: 0,
+    trl: 1,
     startDate: '',
     deadline: '',
     budget: 0,
@@ -608,37 +682,12 @@ const CSFTable: React.FC<CSFTableProps> = ({
       objective: csf.objective ?? "",
       keyDeliverables: csf.keyDeliverables ?? "",
       weight: Number(csf.weight) || 0,
+      trl: Number(csf.trl) || 1,
       startDate: csf.startDate ?? "",
       deadline: csf.deadline ?? "",
       budget: Number(csf.budget) || 0,
     }))
     : [];
-
-  const totalWeight = safeCSFs.reduce((sum, csf) => sum + csf.weight, 0);
-  const totalBudget = safeCSFs.reduce((sum, csf) => sum + csf.budget, 0);
-  const isWeightValid = safeCSFs.length > 0 && totalWeight === 100;
-
-  const formatBudget = (amount: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0
-    }).format(amount);
-  };
-
-  const formatDate = (dateString: string) => {
-    if (!dateString || dateString === '') return '-';
-    try {
-      return new Date(dateString).toLocaleDateString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: '2-digit'
-      });
-    } catch {
-      return dateString;
-    }
-  };
 
   const handleAddCSF = () => {
     if (!newCSF.objective || !newCSF.keyDeliverables) return;
@@ -649,6 +698,7 @@ const CSFTable: React.FC<CSFTableProps> = ({
       ...newCSF as CriticalSuccessFactor,
       id: generateId(),
       weight: Number(newCSF.weight) || 0,
+      trl: Number(newCSF.trl) || 1,
       budget: Number(newCSF.budget) || 0,
       startDate: newCSF.startDate || '',
       deadline: newCSF.deadline || '',
@@ -659,6 +709,7 @@ const CSFTable: React.FC<CSFTableProps> = ({
       objective: '',
       keyDeliverables: '',
       weight: 0,
+      trl: 1,
       startDate: '',
       deadline: '',
       budget: 0,
@@ -675,7 +726,7 @@ const CSFTable: React.FC<CSFTableProps> = ({
         ? {
           ...csf,
           [field]:
-            field === "weight" || field === "budget"
+            field === "weight" || field === "budget" || field === "trl"
               ? Number(value) || 0
               : value,
         }
@@ -692,312 +743,197 @@ const CSFTable: React.FC<CSFTableProps> = ({
 
   if (readOnly) {
     return (
-      <div className="overflow-x-auto -mx-4 px-4">
-        <div className="min-w-[600px]">
-          <div className="grid grid-cols-12 gap-2 mb-2 px-2 text-xs" style={{ color: colors.textTertiary }}>
-            <div className="col-span-4">Objective</div>
-            <div className="col-span-4">Key Deliverables</div>
-            <div className="col-span-1 text-center">Weight</div>
-            <div className="col-span-2">Timeline</div>
-            <div className="col-span-1 text-right">Budget</div>
-          </div>
-          
-          <div className="space-y-2">
-            {safeCSFs.map((csf) => (
-              <div key={csf.id} className="grid grid-cols-12 gap-2 p-2 rounded-lg hover:bg-gray-50"
-                style={{ backgroundColor: colors.highlight }}
-              >
-                <div className="col-span-4">
-                  <div className="text-xs font-medium truncate" style={{ color: colors.textPrimary }}>
-                    {csf.objective}
-                  </div>
-                </div>
-                <div className="col-span-4">
-                  <div className="text-xs truncate" style={{ color: colors.textSecondary }}>
-                    {csf.keyDeliverables}
-                  </div>
-                </div>
-                <div className="col-span-1">
-                  <div className="text-center">
-                    <span className="text-sm font-medium" style={{ color: colors.textPrimary }}>{csf.weight}%</span>
-                    <div className="w-full h-1 mt-0.5 rounded-full" style={{ backgroundColor: colors.divider }}>
-                      <div
-                        className="h-full rounded-full"
-                        style={{ 
-                          width: `${Math.min(csf.weight, 100)}%`,
-                          backgroundColor: colors.primary
-                        }}
-                      ></div>
-                    </div>
-                  </div>
-                </div>
-                <div className="col-span-2">
-                  <div className="text-xs space-y-0.5">
-                    <div style={{ color: colors.textSecondary }}>{formatDate(csf.startDate)}</div>
-                    <div style={{ color: colors.textSecondary }}>{formatDate(csf.deadline)}</div>
-                  </div>
-                </div>
-                <div className="col-span-1 text-right">
-                  <div className="text-xs font-medium" style={{ color: colors.textPrimary }}>
-                    {formatBudget(csf.budget)}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-          
-          {safeCSFs.length > 0 && (
-            <div className="grid grid-cols-12 gap-2 p-2 mt-3 text-xs border-t" style={{ borderColor: colors.divider }}>
-              <div className="col-span-8" style={{ color: colors.textPrimary }}>Total ({safeCSFs.length})</div>
-              <div className="col-span-1 text-center">
-                <span className={`font-medium ${isWeightValid ? 'text-green-600' : 'text-red-600'}`}>
-                  {totalWeight}%
-                </span>
-              </div>
-              <div className="col-span-2" style={{ color: colors.textSecondary }}>
-                {safeCSFs.length} items
-              </div>
-              <div className="col-span-1 text-right font-medium" style={{ color: colors.textPrimary }}>
-                {formatBudget(totalBudget)}
-              </div>
-            </div>
-          )}
-        </div>
+      <div className="space-y-3">
+        {safeCSFs.map((csf, index) => (
+          <CSFItem key={csf.id} csf={csf} index={index} />
+        ))}
       </div>
     );
   }
 
   return (
-    <div className="space-y-3">
-      <div className="overflow-x-auto -mx-4 px-4">
-        <div className="min-w-[700px]">
-          <div className="grid grid-cols-12 gap-2 mb-2 px-2 text-xs" style={{ color: colors.textTertiary }}>
-            <div className="col-span-4">Objective</div>
-            <div className="col-span-3">Deliverables</div>
-            <div className="col-span-1">Weight</div>
-            <div className="col-span-2">Timeline</div>
-            <div className="col-span-1">Budget</div>
-            <div className="col-span-1"></div>
-          </div>
-          
-          <div className="space-y-2">
-            {safeCSFs.map((csf) => (
-              <div key={csf.id} className="grid grid-cols-12 gap-2 p-2 rounded-lg"
-                style={{ backgroundColor: colors.highlight }}
-              >
-                <div className="col-span-4">
-                  <textarea
-                    value={csf.objective}
-                    onChange={(e) => handleUpdateCSF(csf.id, 'objective', e.target.value)}
-                    className="w-full text-xs p-1.5 border rounded"
-                    style={{ 
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                      color: colors.textPrimary
-                    }}
-                    rows={2}
-                    placeholder="Objective..."
-                  />
-                </div>
-                <div className="col-span-3">
-                  <textarea
-                    value={csf.keyDeliverables}
-                    onChange={(e) => handleUpdateCSF(csf.id, 'keyDeliverables', e.target.value)}
-                    className="w-full text-xs p-1.5 border rounded"
-                    style={{ 
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                      color: colors.textPrimary
-                    }}
-                    rows={2}
-                    placeholder="Deliverables..."
-                  />
-                </div>
-                <div className="col-span-1">
+    <div className="space-y-4">
+      {safeCSFs.map((csf, index) => (
+        <div key={csf.id} className="p-4 rounded-xl border bg-white" style={{ borderColor: colors.divider }}>
+          <div className="flex items-start gap-3">
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-medium shrink-0"
+              style={{ backgroundColor: colors.primary.soft, color: colors.primary.DEFAULT }}
+            >
+              {index + 1}
+            </div>
+            <div className="flex-1 space-y-3">
+              <input
+                type="text"
+                value={csf.objective}
+                onChange={(e) => handleUpdateCSF(csf.id, 'objective', e.target.value)}
+                className="w-full text-base p-2 border rounded-lg focus:outline-none focus:ring-2"
+                style={{ 
+                  borderColor: colors.border,
+                }}
+                placeholder="Objective"
+              />
+              <textarea
+                value={csf.keyDeliverables}
+                onChange={(e) => handleUpdateCSF(csf.id, 'keyDeliverables', e.target.value)}
+                className="w-full text-sm p-2 border rounded-lg focus:outline-none focus:ring-2"
+                style={{ 
+                  borderColor: colors.border,
+                }}
+                rows={2}
+                placeholder="Key deliverables..."
+              />
+              <div className="grid grid-cols-5 gap-3">
+                <div>
+                  <label className="block text-xs mb-1" style={{ color: colors.neutral[500] }}>Weight (%)</label>
                   <input
                     type="number"
                     value={csf.weight}
                     onChange={(e) => handleUpdateCSF(csf.id, 'weight', Number(e.target.value))}
-                    className="w-full text-xs p-1.5 border rounded text-center"
-                    style={{ 
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                      color: colors.textPrimary
-                    }}
+                    className="w-full text-sm p-2 border rounded-lg"
+                    style={{ borderColor: colors.border }}
                     min="0"
                     max="100"
                   />
                 </div>
-                <div className="col-span-2">
-                  <div className="space-y-1">
-                    <input
-                      type="date"
-                      value={csf.startDate || ''}
-                      onChange={(e) => handleUpdateCSF(csf.id, 'startDate', e.target.value)}
-                      className="w-full text-xs p-1 border rounded"
-                      style={{ 
-                        backgroundColor: colors.surface,
-                        borderColor: colors.border,
-                        color: colors.textPrimary
-                      }}
-                    />
-                    <input
-                      type="date"
-                      value={csf.deadline || ''}
-                      onChange={(e) => handleUpdateCSF(csf.id, 'deadline', e.target.value)}
-                      className="w-full text-xs p-1 border rounded"
-                      style={{ 
-                        backgroundColor: colors.surface,
-                        borderColor: colors.border,
-                        color: colors.textPrimary
-                      }}
-                    />
-                  </div>
-                </div>
-                <div className="col-span-1">
+                <div>
+                  <label className="block text-xs mb-1" style={{ color: colors.neutral[500] }}>Budget (₹)</label>
                   <input
                     type="number"
                     value={csf.budget}
                     onChange={(e) => handleUpdateCSF(csf.id, 'budget', Number(e.target.value))}
-                    className="w-full text-xs p-1.5 border rounded"
-                    style={{ 
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                      color: colors.textPrimary
-                    }}
+                    className="w-full text-sm p-2 border rounded-lg"
+                    style={{ borderColor: colors.border }}
                     min="0"
                   />
                 </div>
-                <div className="col-span-1 flex items-center justify-center">
-                  <button
-                    onClick={() => handleDeleteCSF(csf.id)}
-                    className="p-1 hover:bg-red-50 rounded"
-                    style={{ color: colors.danger }}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              </div>
-            ))}
-
-            {/* Add New CSF */}
-            <div className="grid grid-cols-12 gap-2 p-2 rounded-lg" style={{ backgroundColor: `${colors.primary}08` }}>
-              <div className="col-span-4">
-                <textarea
-                  value={newCSF.objective || ''}
-                  onChange={(e) => setNewCSF({ ...newCSF, objective: e.target.value })}
-                  className="w-full text-xs p-1.5 border rounded"
-                  style={{ 
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                    color: colors.textPrimary
-                  }}
-                  rows={2}
-                  placeholder="New objective..."
-                />
-              </div>
-              <div className="col-span-3">
-                <textarea
-                  value={newCSF.keyDeliverables || ''}
-                  onChange={(e) => setNewCSF({ ...newCSF, keyDeliverables: e.target.value })}
-                  className="w-full text-xs p-1.5 border rounded"
-                  style={{ 
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                    color: colors.textPrimary
-                  }}
-                  rows={2}
-                  placeholder="Deliverables..."
-                />
-              </div>
-              <div className="col-span-1">
-                <input
-                  type="number"
-                  value={newCSF.weight || ''}
-                  onChange={(e) => setNewCSF({ ...newCSF, weight: Number(e.target.value) })}
-                  className="w-full text-xs p-1.5 border rounded text-center"
-                  style={{ 
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                    color: colors.textPrimary
-                  }}
-                  placeholder="%"
-                  min="0"
-                  max="100"
-                />
-              </div>
-              <div className="col-span-2">
-                <div className="space-y-1">
+                <div>
+                  <label className="block text-xs mb-1" style={{ color: colors.neutral[500] }}>TRL (1-9)</label>
                   <input
-                    type="date"
-                    value={newCSF.startDate || ''}
-                    onChange={(e) => setNewCSF({ ...newCSF, startDate: e.target.value })}
-                    className="w-full text-xs p-1 border rounded"
-                    style={{ 
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                      color: colors.textPrimary
-                    }}
-                  />
-                  <input
-                    type="date"
-                    value={newCSF.deadline || ''}
-                    onChange={(e) => setNewCSF({ ...newCSF, deadline: e.target.value })}
-                    className="w-full text-xs p-1 border rounded"
-                    style={{ 
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                      color: colors.textPrimary
-                    }}
+                    type="number"
+                    value={csf.trl}
+                    onChange={(e) => handleUpdateCSF(csf.id, 'trl', Number(e.target.value))}
+                    className="w-full text-sm p-2 border rounded-lg"
+                    style={{ borderColor: colors.border }}
+                    min="1"
+                    max="9"
                   />
                 </div>
-              </div>
-              <div className="col-span-1">
-                <input
-                  type="number"
-                  value={newCSF.budget || ''}
-                  onChange={(e) => setNewCSF({ ...newCSF, budget: Number(e.target.value) })}
-                  className="w-full text-xs p-1.5 border rounded"
-                  style={{ 
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                    color: colors.textPrimary
-                  }}
-                  placeholder="Budget"
-                  min="0"
-                />
-              </div>
-              <div className="col-span-1 flex items-center justify-center">
-                <button
-                  onClick={handleAddCSF}
-                  className="p-1 rounded flex items-center justify-center"
-                  style={{ 
-                    backgroundColor: colors.primary,
-                    color: 'white'
-                  }}
-                  disabled={!newCSF.objective || !newCSF.keyDeliverables}
-                >
-                  <Plus size={14} />
-                </button>
+                <div>
+                  <label className="block text-xs mb-1" style={{ color: colors.neutral[500] }}>Start</label>
+                  <input
+                    type="date"
+                    value={csf.startDate || ''}
+                    onChange={(e) => handleUpdateCSF(csf.id, 'startDate', e.target.value)}
+                    className="w-full text-sm p-2 border rounded-lg"
+                    style={{ borderColor: colors.border }}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs mb-1" style={{ color: colors.neutral[500] }}>Deadline</label>
+                  <input
+                    type="date"
+                    value={csf.deadline || ''}
+                    onChange={(e) => handleUpdateCSF(csf.id, 'deadline', e.target.value)}
+                    className="w-full text-sm p-2 border rounded-lg"
+                    style={{ borderColor: colors.border }}
+                  />
+                </div>
               </div>
             </div>
+            <button
+              onClick={() => handleDeleteCSF(csf.id)}
+              className="p-1.5 rounded-lg hover:bg-red-50 transition-colors"
+              style={{ color: colors.danger.DEFAULT }}
+            >
+              <Trash2 size={16} />
+            </button>
           </div>
         </div>
-      </div>
+      ))}
 
-      <div className="flex items-center justify-between p-2 rounded-lg text-xs"
-        style={{ 
-          backgroundColor: isWeightValid ? `${colors.success}15` : `${colors.danger}15`
-        }}
-      >
-        <div className="flex items-center" style={{ 
-          color: isWeightValid ? colors.success : colors.danger
-        }}>
-          {isWeightValid ? <CheckCircle size={12} className="mr-1.5" /> : <AlertCircle size={12} className="mr-1.5" />}
-          {isWeightValid ? 'Weight valid' : `Weight must total 100% (Current: ${totalWeight}%)`}
-        </div>
-        <div className="font-medium" style={{ color: colors.textPrimary }}>
-          Total Budget: {formatBudget(totalBudget)}
+      {/* Add New CSF */}
+      <div className="p-4 rounded-xl border border-dashed" style={{ borderColor: colors.neutral[300] }}>
+        <div className="flex items-start gap-3">
+          <div className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-medium shrink-0"
+            style={{ backgroundColor: colors.neutral[100], color: colors.neutral[400] }}
+          >
+            <Plus size={16} />
+          </div>
+          <div className="flex-1 space-y-3">
+            <input
+              type="text"
+              value={newCSF.objective || ''}
+              onChange={(e) => setNewCSF({ ...newCSF, objective: e.target.value })}
+              className="w-full text-base p-2 border rounded-lg"
+              style={{ borderColor: colors.border }}
+              placeholder="New objective..."
+            />
+            <textarea
+              value={newCSF.keyDeliverables || ''}
+              onChange={(e) => setNewCSF({ ...newCSF, keyDeliverables: e.target.value })}
+              className="w-full text-sm p-2 border rounded-lg"
+              style={{ borderColor: colors.border }}
+              rows={2}
+              placeholder="Key deliverables..."
+            />
+            <div className="grid grid-cols-5 gap-3">
+              <input
+                type="number"
+                value={newCSF.weight || ''}
+                onChange={(e) => setNewCSF({ ...newCSF, weight: Number(e.target.value) })}
+                className="text-sm p-2 border rounded-lg"
+                style={{ borderColor: colors.border }}
+                placeholder="Weight %"
+                min="0"
+                max="100"
+              />
+              <input
+                type="number"
+                value={newCSF.budget || ''}
+                onChange={(e) => setNewCSF({ ...newCSF, budget: Number(e.target.value) })}
+                className="text-sm p-2 border rounded-lg"
+                style={{ borderColor: colors.border }}
+                placeholder="Budget ₹"
+                min="0"
+              />
+              <input
+                type="number"
+                value={newCSF.trl || 1}
+                onChange={(e) => setNewCSF({ ...newCSF, trl: Number(e.target.value) })}
+                className="text-sm p-2 border rounded-lg"
+                style={{ borderColor: colors.border }}
+                placeholder="TRL"
+                min="1"
+                max="9"
+              />
+              <input
+                type="date"
+                value={newCSF.startDate || ''}
+                onChange={(e) => setNewCSF({ ...newCSF, startDate: e.target.value })}
+                className="text-sm p-2 border rounded-lg"
+                style={{ borderColor: colors.border }}
+              />
+              <input
+                type="date"
+                value={newCSF.deadline || ''}
+                onChange={(e) => setNewCSF({ ...newCSF, deadline: e.target.value })}
+                className="text-sm p-2 border rounded-lg"
+                style={{ borderColor: colors.border }}
+              />
+            </div>
+          </div>
+          <button
+            onClick={handleAddCSF}
+            className="px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-all hover:shadow-md"
+            style={{ 
+              backgroundColor: colors.primary.DEFAULT,
+              color: 'white'
+            }}
+            disabled={!newCSF.objective || !newCSF.keyDeliverables}
+          >
+            <Plus size={16} />
+            Add
+          </button>
         </div>
       </div>
     </div>
@@ -1019,13 +955,14 @@ const CharterEditor: React.FC<CharterEditorProps> = ({
   onSubmit, 
   onCancel 
 }) => {
-  const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
     projectAim: initialData?.projectAim || '',
     approvalDate: initialData?.approvalDate || '',
     risksAndChallenges: initialData?.risksAndChallenges || '',
     stakeholders: initialData?.stakeholders || [],
-    successFactors: initialData?.successFactors || []
+    successFactors: initialData?.successFactors || [],
+    projectstart: initialData?.projectstart || '',
+    projectend: initialData?.projectend || '',
   });
 
   const [risks, setRisks] = useState<string[]>(
@@ -1045,22 +982,16 @@ const CharterEditor: React.FC<CharterEditorProps> = ({
 
   if (!isLeader) {
     return (
-      <div className="rounded-xl p-4 text-center" style={{ 
-        backgroundColor: colors.surface,
-        border: `1px solid ${colors.border}`,
-      }}>
-        <AlertCircle className="w-12 h-12 mx-auto mb-3" style={{ color: colors.danger }} />
-        <h3 className="text-sm font-semibold mb-2" style={{ color: colors.textPrimary }}>Access Denied</h3>
-        <p className="text-xs mb-4" style={{ color: colors.textSecondary }}>
+      <div className="text-center p-8" style={{ backgroundColor: colors.surface }}>
+        <Shield size={48} className="mx-auto mb-4" style={{ color: colors.danger.DEFAULT }} />
+        <h3 className="text-lg font-medium mb-2" style={{ color: colors.neutral[800] }}>Access Denied</h3>
+        <p className="text-sm mb-4" style={{ color: colors.neutral[500] }}>
           Only project leaders can edit charters.
         </p>
         <button
           onClick={onCancel}
-          className="px-4 py-1.5 text-xs font-medium rounded-lg"
-          style={{ 
-            border: `1px solid ${colors.border}`,
-            color: colors.textSecondary
-          }}
+          className="px-4 py-2 rounded-lg text-sm font-medium"
+          style={{ border: `1px solid ${colors.border}` }}
         >
           Go Back
         </button>
@@ -1123,11 +1054,15 @@ const CharterEditor: React.FC<CharterEditorProps> = ({
       approvalDate: formData.approvalDate,
       risksAndChallenges: risksText,
       stakeholders: formData.stakeholders,
+      projectstart: formData.projectstart,
+      projectend: formData.projectend,
       csfs: formData.successFactors.map(csf => ({
         objective: csf.objective,
         targetOutcome: csf.keyDeliverables,
         weight: csf.weight,
-        projectedTimeline: `${csf.startDate} to ${csf.deadline}`,
+        projectedTRL: csf.trl,
+        startDate: csf.startDate,
+        endDate: csf.deadline,
         projectedBudget: csf.budget
       }))
     };
@@ -1136,338 +1071,221 @@ const CharterEditor: React.FC<CharterEditorProps> = ({
   };
 
   const totalWeight = formData.successFactors.reduce((sum, csf) => sum + csf.weight, 0);
-  
   const isWeightValid = totalWeight === 100;
-  const isFormValid = formData.projectAim.trim() !== '' && 
-                     formData.stakeholders.length > 0 && 
-                     isWeightValid;
+  const isFormValid = formData.projectAim.trim() !== '' && formData.stakeholders.length > 0 && isWeightValid;
 
   return (
-    <div className="rounded-xl p-4" style={{ 
-      backgroundColor: colors.surface,
-      border: `1px solid ${colors.border}`,
-    }}>
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h2 className="text-sm font-bold" style={{ color: colors.textPrimary }}>
-            {isCreatingNewVersion ? 'New Charter Version' : 
-             initialData ? 'Edit Charter' : 'Create Charter'}
-          </h2>
-          {isCreatingNewVersion && (
-            <p className="text-xs mt-1" style={{ color: colors.textTertiary }}>
-              Creating a new version
-            </p>
-          )}
-        </div>
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h2 className="text-2xl font-light tracking-tight" style={{ color: colors.neutral[800] }}>
+          {isCreatingNewVersion ? 'Create New Version' : initialData ? 'Edit Charter' : 'Create Charter'}
+        </h2>
         <button
           onClick={onCancel}
-          className="p-1 hover:bg-gray-100 rounded"
-          style={{ color: colors.textTertiary }}
+          className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
         >
-          <X size={16} />
+          <X size={20} style={{ color: colors.neutral[400] }} />
         </button>
       </div>
 
-      {/* Step Indicator */}
-      <div className="flex items-center justify-center mb-6">
-        {[1, 2, 3].map((num) => (
-          <div key={num} className="flex items-center">
-            <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${
-              step >= num 
-                ? 'bg-indigo-500 text-white' 
-                : 'bg-gray-200 text-gray-500'
-            }`}>
-              {num}
-            </div>
-            {num < 3 && (
-              <div className={`w-8 h-0.5 mx-1 ${step > num ? 'bg-indigo-500' : 'bg-gray-300'}`}></div>
-            )}
-          </div>
-        ))}
+      {/* Project Aim */}
+      <div className="bg-white rounded-xl border p-5" style={{ borderColor: colors.divider }}>
+        <label className="block text-xs font-medium mb-2" style={{ color: colors.neutral[500] }}>
+          PROJECT AIM
+        </label>
+        <textarea
+          value={formData.projectAim}
+          onChange={(e) => setFormData(prev => ({ ...prev, projectAim: e.target.value }))}
+          className="w-full text-lg p-3 border rounded-lg focus:outline-none focus:ring-2"
+          style={{ 
+            borderColor: colors.border,
+            minHeight: '120px'
+          }}
+          placeholder="Describe the project's purpose and objectives..."
+        />
       </div>
 
-      {/* Step 1: Charter Metadata */}
-      {step === 1 && (
-        <div className="space-y-4">
-          <div>
-            <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textSecondary }}>
-              Project Aim *
-            </label>
-            <textarea
-              value={formData.projectAim}
-              onChange={(e) => setFormData(prev => ({ ...prev, projectAim: e.target.value }))}
-              className="w-full h-32 text-sm p-2 border rounded-lg"
-              style={{ 
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                color: colors.textPrimary
-              }}
-              placeholder="Describe the project's purpose and objectives..."
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textSecondary }}>
-              Approval Date
-            </label>
-            <input
-              type="date"
-              value={formData.approvalDate}
-              onChange={(e) => setFormData(prev => ({ ...prev, approvalDate: e.target.value }))}
-              className="w-full text-sm p-2 border rounded-lg"
-              style={{ 
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                color: colors.textPrimary
-              }}
-            />
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-medium" style={{ color: colors.textSecondary }}>
-                Stakeholders *
-              </label>
-              <span className="text-xs" style={{ color: colors.textTertiary }}>
-                {formData.stakeholders.length} added
-              </span>
-            </div>
-            
-            <div className="space-y-2 mb-3">
-              {formData.stakeholders.map((stakeholder) => (
-                <div key={stakeholder.id} className="flex items-center justify-between p-2 rounded-lg"
-                  style={{ backgroundColor: colors.highlight }}
-                >
-                  <div>
-                    <div className="text-xs font-medium" style={{ color: colors.textPrimary }}>{stakeholder.name}</div>
-                    <div className="text-xs" style={{ color: colors.textSecondary }}>{stakeholder.role} • {stakeholder.organization}</div>
-                  </div>
-                  <button
-                    onClick={() => handleRemoveStakeholder(stakeholder.id)}
-                    className="p-1 hover:bg-red-50 rounded"
-                    style={{ color: colors.danger }}
-                  >
-                    <Trash2 size={12} />
-                  </button>
-                </div>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 p-2 rounded-lg" style={{ backgroundColor: colors.highlight }}>
-              <input
-                type="text"
-                value={newStakeholder.name}
-                onChange={(e) => setNewStakeholder(prev => ({ ...prev, name: e.target.value }))}
-                className="text-xs p-1.5 border rounded"
-                style={{ 
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                  color: colors.textPrimary
-                }}
-                placeholder="Name *"
-              />
-              <input
-                type="text"
-                value={newStakeholder.role}
-                onChange={(e) => setNewStakeholder(prev => ({ ...prev, role: e.target.value }))}
-                className="text-xs p-1.5 border rounded"
-                style={{ 
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                  color: colors.textPrimary
-                }}
-                placeholder="Role *"
-              />
-              <input
-                type="email"
-                value={newStakeholder.email}
-                onChange={(e) => setNewStakeholder(prev => ({ ...prev, email: e.target.value }))}
-                className="text-xs p-1.5 border rounded"
-                style={{ 
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                  color: colors.textPrimary
-                }}
-                placeholder="Email *"
-              />
-              <input
-                type="text"
-                value={newStakeholder.organization}
-                onChange={(e) => setNewStakeholder(prev => ({ ...prev, organization: e.target.value }))}
-                className="text-xs p-1.5 border rounded"
-                style={{ 
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                  color: colors.textPrimary
-                }}
-                placeholder="Organization"
-              />
-              <button
-                onClick={handleAddStakeholder}
-                className="col-span-2 text-xs p-1.5 rounded font-medium flex items-center justify-center gap-1"
-                style={{ 
-                  backgroundColor: colors.primary,
-                  color: 'white'
-                }}
-                disabled={!newStakeholder.name || !newStakeholder.role || !newStakeholder.email}
-              >
-                <Plus size={12} />
-                Add Stakeholder
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-medium" style={{ color: colors.textSecondary }}>
-                Risks & Challenges
-              </label>
-              <button
-                onClick={handleAddRisk}
-                className="text-xs flex items-center gap-1"
-                style={{ color: colors.primary }}
-              >
-                <Plus size={12} />
-                Add
-              </button>
-            </div>
-            
-            <div className="space-y-2">
-              {risks.map((risk: string, index: number) => (
-                <div key={index} className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={risk}
-                    onChange={(e) => handleUpdateRisk(index, e.target.value)}
-                    className="flex-1 text-xs p-1.5 border rounded"
-                    style={{ 
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                      color: colors.textPrimary
-                    }}
-                    placeholder="Describe a risk..."
-                  />
-                  {risks.length > 1 && (
-                    <button
-                      onClick={() => handleRemoveRisk(index)}
-                      className="p-1 hover:bg-red-50 rounded"
-                      style={{ color: colors.danger }}
-                    >
-                      <Trash2 size={12} />
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Step 2: CSFs Editor */}
-      {step === 2 && (
-        <div>
-          <div className="mb-4">
-            <h3 className="text-sm font-semibold mb-1.5" style={{ color: colors.textPrimary }}>Critical Success Factors</h3>
-            <p className="text-xs" style={{ color: colors.textSecondary }}>
-              Define measurable factors for project success
-            </p>
-          </div>
-          
-          <CSFTable 
-            successFactors={formData.successFactors} 
-            readOnly={false}
-            onUpdate={handleUpdateCSFs}
+      {/* Timeline */}
+      <div className="grid grid-cols-2 gap-4">
+        <div className="bg-white rounded-xl border p-5" style={{ borderColor: colors.divider }}>
+          <label className="block text-xs font-medium mb-2" style={{ color: colors.neutral[500] }}>
+            START DATE
+          </label>
+          <input
+            type="date"
+            value={formData.projectstart}
+            onChange={(e) => setFormData(prev => ({ ...prev, projectstart: e.target.value }))}
+            className="w-full text-sm p-2 border rounded-lg"
+            style={{ borderColor: colors.border }}
           />
         </div>
-      )}
-
-      {/* Step 3: Review & Submit */}
-      {step === 3 && (
-        <div className="space-y-4">
-          <div className="p-3 rounded-lg" style={{ backgroundColor: colors.highlight }}>
-            <h3 className="text-sm font-semibold mb-3" style={{ color: colors.textPrimary }}>Review Summary</h3>
-            
-            <div className="grid grid-cols-3 gap-3 mb-4">
-              <div className="text-center p-2 rounded" style={{ backgroundColor: colors.surface }}>
-                <div className="text-base font-bold" style={{ color: colors.textPrimary }}>{formData.stakeholders.length}</div>
-                <div className="text-xs" style={{ color: colors.textTertiary }}>Stakeholders</div>
-              </div>
-              
-              <div className="text-center p-2 rounded" style={{ backgroundColor: colors.surface }}>
-                <div className="text-base font-bold" style={{ color: colors.textPrimary }}>{formData.successFactors.length}</div>
-                <div className="text-xs" style={{ color: colors.textTertiary }}>CSFs</div>
-              </div>
-              
-              <div className="text-center p-2 rounded" style={{ backgroundColor: colors.surface }}>
-                <div className={`text-base font-bold ${isWeightValid ? 'text-green-600' : 'text-red-600'}`}>
-                  {totalWeight}%
-                </div>
-                <div className="text-xs" style={{ color: colors.textTertiary }}>Total Weight</div>
-              </div>
-            </div>
-          </div>
-          
-          {!isFormValid && (
-            <div className="p-2 rounded-lg text-xs flex items-center"
-              style={{ 
-                backgroundColor: `${colors.danger}15`,
-                color: colors.danger
-              }}
-            >
-              <AlertCircle size={12} className="mr-1.5" />
-              Complete all required fields and ensure CSF weights total 100%.
-            </div>
-          )}
+        <div className="bg-white rounded-xl border p-5" style={{ borderColor: colors.divider }}>
+          <label className="block text-xs font-medium mb-2" style={{ color: colors.neutral[500] }}>
+            END DATE
+          </label>
+          <input
+            type="date"
+            value={formData.projectend}
+            onChange={(e) => setFormData(prev => ({ ...prev, projectend: e.target.value }))}
+            className="w-full text-sm p-2 border rounded-lg"
+            style={{ borderColor: colors.border }}
+          />
         </div>
-      )}
+      </div>
 
-      {/* Navigation Buttons */}
-      <div className="flex justify-between mt-6 pt-4 border-t" style={{ borderColor: colors.divider }}>
-        <div>
-          {step > 1 && (
-            <button
-              onClick={() => setStep(step - 1)}
-              className="px-4 py-1.5 text-xs font-medium rounded-lg"
-              style={{ 
-                border: `1px solid ${colors.border}`,
-                color: colors.textSecondary
-              }}
-            >
-              Previous
-            </button>
-          )}
+      {/* Stakeholders */}
+      <div className="bg-white rounded-xl border p-5" style={{ borderColor: colors.divider }}>
+        <label className="block text-xs font-medium mb-3" style={{ color: colors.neutral[500] }}>
+          STAKEHOLDERS
+        </label>
+        
+        <div className="space-y-2 mb-4">
+          {formData.stakeholders.map((stakeholder) => (
+            <div key={stakeholder.id} className="flex items-center justify-between p-2 rounded-lg" style={{ backgroundColor: colors.neutral[50] }}>
+              <div>
+                <p className="text-sm font-medium" style={{ color: colors.neutral[800] }}>{stakeholder.name}</p>
+                <p className="text-xs" style={{ color: colors.neutral[500] }}>{stakeholder.role} • {stakeholder.organization}</p>
+              </div>
+              <button
+                onClick={() => handleRemoveStakeholder(stakeholder.id)}
+                className="p-1 rounded hover:bg-red-50"
+                style={{ color: colors.danger.DEFAULT }}
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <input
+            type="text"
+            value={newStakeholder.name}
+            onChange={(e) => setNewStakeholder(prev => ({ ...prev, name: e.target.value }))}
+            className="text-sm p-2 border rounded-lg"
+            style={{ borderColor: colors.border }}
+            placeholder="Name *"
+          />
+          <input
+            type="text"
+            value={newStakeholder.role}
+            onChange={(e) => setNewStakeholder(prev => ({ ...prev, role: e.target.value }))}
+            className="text-sm p-2 border rounded-lg"
+            style={{ borderColor: colors.border }}
+            placeholder="Role *"
+          />
+          <input
+            type="email"
+            value={newStakeholder.email}
+            onChange={(e) => setNewStakeholder(prev => ({ ...prev, email: e.target.value }))}
+            className="text-sm p-2 border rounded-lg"
+            style={{ borderColor: colors.border }}
+            placeholder="Email *"
+          />
+          <input
+            type="text"
+            value={newStakeholder.organization}
+            onChange={(e) => setNewStakeholder(prev => ({ ...prev, organization: e.target.value }))}
+            className="text-sm p-2 border rounded-lg"
+            style={{ borderColor: colors.border }}
+            placeholder="Organization"
+          />
+        </div>
+        <button
+          onClick={handleAddStakeholder}
+          className="mt-3 w-full px-4 py-2 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-all hover:shadow-md"
+          style={{ 
+            backgroundColor: colors.primary.DEFAULT,
+            color: 'white'
+          }}
+          disabled={!newStakeholder.name || !newStakeholder.role || !newStakeholder.email}
+        >
+          <Plus size={16} />
+          Add Stakeholder
+        </button>
+      </div>
+
+      {/* Risks */}
+      <div className="bg-white rounded-xl border p-5" style={{ borderColor: colors.divider }}>
+        <div className="flex items-center justify-between mb-3">
+          <label className="text-xs font-medium" style={{ color: colors.neutral[500] }}>
+            RISKS & CHALLENGES
+          </label>
+          <button
+            onClick={handleAddRisk}
+            className="text-xs flex items-center gap-1"
+            style={{ color: colors.primary.DEFAULT }}
+          >
+            <Plus size={12} />
+            Add Risk
+          </button>
         </div>
         
-        <div className="flex gap-2">
-          {step < 3 ? (
-            <button
-              onClick={() => setStep(step + 1)}
-              className="px-4 py-1.5 text-xs font-medium rounded-lg"
-              style={{ 
-                backgroundColor: colors.primary,
-                color: 'white'
-              }}
-            >
-              Continue
-            </button>
-          ) : (
-            <button
-              onClick={handleSubmit}
-              disabled={!isFormValid}
-              className={`px-4 py-1.5 text-xs font-medium rounded-lg flex items-center gap-1 ${
-                isFormValid ? 'opacity-100' : 'opacity-50'
-              }`}
-              style={{ 
-                backgroundColor: colors.success,
-                color: 'white'
-              }}
-            >
-              <Save size={12} />
-              {isCreatingNewVersion ? 'Create Version' : 
-               initialData ? 'Save Changes' : 'Create Charter'}
-            </button>
-          )}
+        <div className="space-y-2">
+          {risks.map((risk, index) => (
+            <div key={index} className="flex items-center gap-2">
+              <input
+                type="text"
+                value={risk}
+                onChange={(e) => handleUpdateRisk(index, e.target.value)}
+                className="flex-1 text-sm p-2 border rounded-lg"
+                style={{ borderColor: colors.border }}
+                placeholder="Describe a risk..."
+              />
+              {risks.length > 1 && (
+                <button
+                  onClick={() => handleRemoveRisk(index)}
+                  className="p-2 rounded-lg hover:bg-red-50"
+                  style={{ color: colors.danger.DEFAULT }}
+                >
+                  <Trash2 size={14} />
+                </button>
+              )}
+            </div>
+          ))}
         </div>
+      </div>
+
+      {/* CSFs Editor */}
+      <div className="bg-white rounded-xl border p-5" style={{ borderColor: colors.divider }}>
+        <label className="block text-xs font-medium mb-3" style={{ color: colors.neutral[500] }}>
+          CRITICAL SUCCESS FACTORS
+        </label>
+        <CSFTable 
+          successFactors={formData.successFactors} 
+          readOnly={false}
+          onUpdate={handleUpdateCSFs}
+        />
+      </div>
+
+      {/* Validation & Submit */}
+      <div className="flex items-center justify-between p-4 rounded-xl" style={{ backgroundColor: colors.neutral[50] }}>
+        <div className="flex items-center gap-3">
+          {isWeightValid ? (
+            <CheckCircle size={20} style={{ color: colors.success.DEFAULT }} />
+          ) : (
+            <AlertCircle size={20} style={{ color: colors.danger.DEFAULT }} />
+          )}
+          <span className="text-sm" style={{ color: colors.neutral[600] }}>
+            {isWeightValid 
+              ? 'All good! CSF weights total 100%' 
+              : `CSF weights must total 100% (currently ${totalWeight}%)`}
+          </span>
+        </div>
+        <button
+          onClick={handleSubmit}
+          disabled={!isFormValid}
+          className={`px-6 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-all hover:shadow-md ${
+            isFormValid ? 'opacity-100' : 'opacity-50 cursor-not-allowed'
+          }`}
+          style={{ 
+            backgroundColor: colors.success.DEFAULT,
+            color: 'white'
+          }}
+        >
+          <Save size={16} />
+          {isCreatingNewVersion ? 'Create Version' : 'Save Charter'}
+        </button>
       </div>
     </div>
   );
@@ -1510,13 +1328,18 @@ const ProjectCharter: React.FC = () => {
           objective: string;
           targetOutcome: string;
           weight: number;
-          projectedTimeline?: { start: string; end: string };
+          projectedTRL: number;
+          startDate: string;
+          endDate: string;
           projectedBudget: number;
         }>;
         risksAndChallenges: string;
         approvalDate: string;
         createdBy: string;
         createdAt: string;
+        updatedAt: string;
+        projectstart?: string;
+        projectend?: string;
       }
 
       const versions = (versionsRes.data.versions as BackendVersion[]).map((v) => ({
@@ -1531,17 +1354,20 @@ const ProjectCharter: React.FC = () => {
           objective: csf.objective || "",
           keyDeliverables: csf.targetOutcome || "",
           weight: Number(csf.weight) || 0,
-          startDate: csf.projectedTimeline?.start || "",
-          deadline: csf.projectedTimeline?.end || "",
+          trl: Number(csf.projectedTRL) || 1,
+          startDate: csf.startDate || "",
+          deadline: csf.endDate || "",
           budget: Number(csf.projectedBudget) || 0,
         })),
         risksAndChallenges: v.risksAndChallenges || "",
         approvalDate: v.approvalDate || "",
         createdBy: v.createdBy || "",
         createdAt: v.createdAt,
+        updatedAt: v.updatedAt || v.createdAt,
         versionDate: new Date(v.createdAt).toLocaleDateString(),
         validationFeedback: [],
-        updatedAt: v.createdAt,
+        projectstart: v.projectstart,
+        projectend: v.projectend,
       }));
 
       setState({
@@ -1640,7 +1466,9 @@ const ProjectCharter: React.FC = () => {
           objective: string;
           targetOutcome: string;
           weight: number;
-          projectedTimeline?: { start: string; end: string };
+          projectedTRL: number;
+          startDate: string;
+          endDate: string;
           projectedBudget: number;
         }>;
         risksAndChallenges: string;
@@ -1648,6 +1476,8 @@ const ProjectCharter: React.FC = () => {
         createdBy: string;
         createdAt: string;
         updatedAt: string;
+        projectstart?: string;
+        projectend?: string;
       }
 
       const backendVersion = v as BackendVersion;
@@ -1664,8 +1494,9 @@ const ProjectCharter: React.FC = () => {
           objective: csf.objective || "",
           keyDeliverables: csf.targetOutcome || "",
           weight: Number(csf.weight) || 0,
-          startDate: csf.projectedTimeline?.start || "",
-          deadline: csf.projectedTimeline?.end || "",
+          trl: Number(csf.projectedTRL) || 1,
+          startDate: csf.startDate || "",
+          deadline: csf.endDate || "",
           budget: Number(csf.projectedBudget) || 0,
         })),
         risksAndChallenges: backendVersion.risksAndChallenges || "",
@@ -1675,6 +1506,8 @@ const ProjectCharter: React.FC = () => {
         updatedAt: backendVersion.updatedAt || backendVersion.createdAt,
         versionDate: new Date(backendVersion.createdAt).toLocaleDateString(),
         validationFeedback: [],
+        projectstart: backendVersion.projectstart,
+        projectend: backendVersion.projectend,
       };
 
       setState((prev): ProjectCharterState => ({
@@ -1703,6 +1536,24 @@ const ProjectCharter: React.FC = () => {
     }
   };
 
+  const handleAcceptVersion = async (versionId: string) => {
+    try {
+      setState(prev => ({ ...prev, isLoading: true }));
+      
+      await acceptCharterVersion(versionId);
+      
+      // Refresh data after accepting
+      await loadCharterData(projectId!);
+      setViewingVersionId(null);
+      
+    } catch (err) {
+      console.error("Failed to accept version", err);
+      alert("Failed to accept charter version");
+    } finally {
+      setState(prev => ({ ...prev, isLoading: false }));
+    }
+  };
+
   const handleMakeActive = (versionId: string) => {
     const version = state.versions.find(v => v.id === versionId);
     if (version?.status === 'ACCEPTED') {
@@ -1727,15 +1578,12 @@ const ProjectCharter: React.FC = () => {
     try {
       setState(prev => ({ ...prev, isLoading: true, error: null }));
 
-      // CASE 1: Editing an existing DRAFT
       if (editingVersionId && !isCreatingNewVersion) {
         await updatecharterVersion(editingVersionId, data);
       }
-      // CASE 2: First EVER charter (no versions exist)
       else if (!state.activeVersionId) {
         await createProjectCharter(projectId, data);
       }
-      // CASE 3: Creating NEW version from ACCEPTED version
       else if (isCreatingNewVersion) {
         const acceptedVersion = state.versions.find(v => v.status === "ACCEPTED");
 
@@ -1790,51 +1638,50 @@ const ProjectCharter: React.FC = () => {
     createdAt: displayVersion.createdAt || new Date().toISOString(),
     id: displayVersion.id,
     updatedAt: displayVersion.updatedAt || new Date().toISOString(),
+    projectstart: displayVersion.projectstart,
+    projectend: displayVersion.projectend,
+    isActive: displayVersion.id === state.activeVersionId,
   } : null;
 
   if (isLoading) {
     return (
       <div className="min-h-screen" style={{ backgroundColor: colors.background }}>
-        <div className="flex items-center justify-center p-8">
-          <div className="relative">
-            <div className="w-12 h-12 border-4 border-t-orange-500 rounded-full animate-spin"
-              style={{ borderColor: `${colors.tertiary} transparent transparent transparent` }}
-            ></div>
-            <p className="mt-4 text-sm" style={{ color: colors.textTertiary }}>Loading...</p>
+        <div className="flex items-center justify-center min-h-screen">
+          <div className="text-center">
+            <div className="relative">
+              <div className="w-16 h-16 border-3 rounded-full animate-spin"
+                style={{ 
+                  borderColor: `${colors.primary.DEFAULT}20`,
+                  borderTopColor: colors.primary.DEFAULT
+                }}
+              />
+            </div>
+            <p className="mt-4 text-sm" style={{ color: colors.neutral[500] }}>Loading charter...</p>
           </div>
         </div>
       </div>
     );
   }
 
-  // Check if user has permission to access charter
   if (userRole === 'MEMBER') {
     return (
-      <div className="min-h-screen p-4" style={{ backgroundColor: colors.background }}>
-        <div className="max-w-7xl mx-auto">
-          <button
-            onClick={handleBackToDashboard}
-            className="flex items-center text-sm mb-4"
-            style={{ color: colors.textTertiary }}
-          >
-            <ArrowLeft size={14} className="mr-1.5" />
-            Back
-          </button>
-          
-          <div className="rounded-xl p-4 text-center" style={{ 
-            backgroundColor: colors.surface,
-            border: `1px solid ${colors.border}`,
-          }}>
-            <FileText className="w-12 h-12 mx-auto mb-3" style={{ color: colors.tertiary }} />
-            <h2 className="text-sm font-bold mb-2" style={{ color: colors.textPrimary }}>Access Denied</h2>
-            <p className="text-xs mb-4" style={{ color: colors.textSecondary }}>
-              Only project leaders can access the project charter.
+      <div className="min-h-screen p-8" style={{ backgroundColor: colors.background }}>
+        <div className="max-w-md mx-auto mt-16">
+          <div className="bg-white rounded-2xl border p-8 text-center" style={{ borderColor: colors.divider }}>
+            <div className="w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center"
+              style={{ backgroundColor: colors.danger.soft }}
+            >
+              <Shield size={32} style={{ color: colors.danger.DEFAULT }} />
+            </div>
+            <h2 className="text-xl font-light mb-2" style={{ color: colors.neutral[800] }}>Access Restricted</h2>
+            <p className="text-sm mb-6" style={{ color: colors.neutral[500] }}>
+              Only project leaders and co-leaders can view the project charter.
             </p>
             <button
               onClick={handleBackToDashboard}
-              className="px-4 py-1.5 text-xs font-medium rounded-lg"
+              className="px-6 py-2 rounded-lg text-sm font-medium transition-all hover:shadow-md"
               style={{ 
-                backgroundColor: colors.primary,
+                backgroundColor: colors.primary.DEFAULT,
                 color: 'white'
               }}
             >
@@ -1846,17 +1693,16 @@ const ProjectCharter: React.FC = () => {
     );
   }
 
-  // 1. FIRST check if we're in editor mode
   if (showEditor) {
     return (
-      <div className="min-h-screen p-4" style={{ backgroundColor: colors.background }}>
+      <div className="min-h-screen p-8" style={{ backgroundColor: colors.background }}>
         <div className="max-w-4xl mx-auto">
           <button
             onClick={handleCancelEdit}
-            className="flex items-center text-sm mb-4"
-            style={{ color: colors.textTertiary }}
+            className="flex items-center text-sm mb-6 transition-colors hover:opacity-80"
+            style={{ color: colors.neutral[500] }}
           >
-            <ArrowLeft size={14} className="mr-1.5" />
+            <ArrowLeft size={16} className="mr-2" />
             Back to Charter
           </button>
           <CharterEditor
@@ -1871,125 +1717,66 @@ const ProjectCharter: React.FC = () => {
     );
   }
 
-  // 2. THEN check if no charter exists (empty state)
-  if (!safeDisplayVersion) {
-    return (
-      <div className="min-h-screen p-4" style={{ backgroundColor: colors.background }}>
-        <div className="max-w-7xl mx-auto">
+  return (
+    <div className="min-h-screen" style={{ backgroundColor: colors.background }}>
+      <div className="max-w-7xl mx-auto px-6 py-8">
+        {/* Breadcrumb */}
+        <div className="flex items-center gap-2 mb-6 text-sm">
           <button
             onClick={handleBackToDashboard}
-            className="flex items-center text-sm mb-4"
-            style={{ color: colors.textTertiary }}
+            className="transition-colors hover:opacity-80"
+            style={{ color: colors.neutral[500] }}
           >
-            <ArrowLeft size={14} className="mr-1.5" />
-            Back
+            Projects
           </button>
-          
-          <div className="rounded-xl p-4 text-center" style={{ 
-            backgroundColor: colors.surface,
-            border: `1px solid ${colors.border}`,
-          }}>
-            <FileText className="w-12 h-12 mx-auto mb-3" style={{ color: colors.tertiary }} />
-            <h2 className="text-sm font-bold mb-2" style={{ color: colors.textPrimary }}>No Charter Found</h2>
-            <p className="text-xs mb-4" style={{ color: colors.textSecondary }}>
-              This project doesn't have a charter yet.
-            </p>
-            {isLeader && (
-              <button
-                onClick={handleCreateNewVersion}
-                className="px-4 py-1.5 text-xs font-medium rounded-lg flex items-center gap-1 mx-auto"
-                style={{ 
-                  backgroundColor: colors.primary,
-                  color: 'white'
-                }}
-              >
-                <Plus size={12} />
-                Create Project Charter
-              </button>
-            )}
-          </div>
+          <ChevronRight size={14} style={{ color: colors.neutral[400] }} />
+          <span style={{ color: colors.neutral[700] }}>{projectName}</span>
+          <ChevronRight size={14} style={{ color: colors.neutral[400] }} />
+          <span style={{ color: colors.neutral[900] }}>Charter</span>
         </div>
-      </div>
-    );
-  }
 
-  // 3. Finally, render the normal charter view
-  return (
-    <div className="min-h-screen p-4" style={{ backgroundColor: colors.background }}>
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
-          <div>
-            <button
-              onClick={handleBackToDashboard}
-              className="flex items-center text-sm mb-2"
-              style={{ color: colors.textTertiary }}
-            >
-              <ArrowLeft size={14} className="mr-1.5" />
-              Back
-            </button>
-            <div className="flex items-center space-x-3">
-              <div className="p-2 rounded-lg" style={{ backgroundColor: `${colors.primary}15` }}>
-                <FileText size={18} style={{ color: colors.primary }} />
+        {!safeDisplayVersion ? (
+          <div className="max-w-2xl mx-auto mt-12">
+            <div className="bg-white rounded-2xl border p-12 text-center" style={{ borderColor: colors.divider }}>
+              <div className="w-20 h-20 rounded-full mx-auto mb-6 flex items-center justify-center"
+                style={{ backgroundColor: colors.primary.soft }}
+              >
+                <FileText size={40} style={{ color: colors.primary.DEFAULT }} />
               </div>
-              <div>
-                <h1 className="text-lg font-bold" style={{ color: colors.textPrimary }}>Project Charter</h1>
-                <p className="text-xs" style={{ color: colors.textTertiary }}>
-                  {projectName} • {viewingVersion ? `Viewing: ${safeDisplayVersion.version}` : 'Active'}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {isLeader && !viewingVersion && (
-            <div className="flex flex-wrap gap-2">
-              {safeDisplayVersion?.status === 'DRAFT' && (
+              <h2 className="text-2xl font-light mb-3" style={{ color: colors.neutral[800] }}>
+                No Charter Found
+              </h2>
+              <p className="text-base mb-8" style={{ color: colors.neutral[500] }}>
+                This project doesn't have a charter yet. Create one to define objectives and success factors.
+              </p>
+              {isLeader && (
                 <button
-                  onClick={handleEditDraft}
-                  className="px-3 py-1.5 text-xs font-medium rounded-lg flex items-center gap-1"
+                  onClick={handleCreateNewVersion}
+                  className="px-8 py-3 rounded-lg text-base font-medium flex items-center gap-2 mx-auto transition-all hover:shadow-lg"
                   style={{ 
-                    backgroundColor: colors.primary,
+                    backgroundColor: colors.primary.DEFAULT,
                     color: 'white'
                   }}
                 >
-                  <Edit size={12} />
-                  Edit Draft
+                  <Plus size={20} />
+                  Create Project Charter
                 </button>
               )}
-              <button
-                onClick={handleCreateNewVersion}
-                className="px-3 py-1.5 text-xs font-medium rounded-lg flex items-center gap-1"
-                style={{ 
-                  backgroundColor: colors.secondary,
-                  color: 'white'
-                }}
-              >
-                <Plus size={12} />
-                New Version
-              </button>
             </div>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {/* Left Column - Charter Content */}
-          <div className="lg:col-span-2 space-y-4">
-            <>
-              {/* Charter Header */}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            {/* Main Content */}
+            <div className="lg:col-span-2 space-y-8">
               <CharterHeader
                 charter={safeDisplayVersion}
                 userRole={userRole}
                 onCreateNewVersion={handleCreateNewVersion}
                 onEditDraft={handleEditDraft}
               />
-
-              {/* Charter Content */}
               <CharterContent 
                 charter={safeDisplayVersion} 
-                readOnly={!isLeader || safeDisplayVersion.status !== 'DRAFT'} 
               />
-
-              {/* Validation Feedback */}
               {safeDisplayVersion.validationFeedback && safeDisplayVersion.validationFeedback.length > 0 && (
                 <ValidationPanel 
                   validation={{
@@ -1997,106 +1784,94 @@ const ProjectCharter: React.FC = () => {
                     charterVersionId: safeDisplayVersion.id,
                     issues: safeDisplayVersion.validationFeedback,
                     smartScore: 65,
-                    recommendations: ['Increase specificity in objectives', 'Balance CSF weights more evenly'],
+                    recommendations: [],
                     validatedAt: new Date().toISOString(),
-                    validatedBy: 'System Validator'
+                    validatedBy: 'System'
                   }} 
                 />
               )}
-            </>
-          </div>
+            </div>
 
-          {/* Right Column - Version History & Stats */}
-          <div className="space-y-4">
-            {/* Quick Stats */}
-            <div className="rounded-xl p-4" style={{ 
-              backgroundColor: colors.surface,
-              border: `1px solid ${colors.border}`,
-            }}>
-              <h3 className="text-sm font-semibold mb-3 flex items-center gap-1.5"
-                style={{ color: colors.textPrimary }}
-              >
-                <BarChart size={14} style={{ color: colors.primary }} />
-                Charter Stats
-              </h3>
-              <div className="grid grid-cols-2 gap-3">
-                {[
-                  { label: 'Total Versions', value: state.versions.length, color: colors.primary },
-                  { label: 'Active Version', value: safeDisplayVersion.version, color: colors.success },
-                  { label: 'CSFs', value: safeDisplayVersion.successFactors.length, color: colors.secondary },
-                  { label: 'Stakeholders', value: safeDisplayVersion.stakeholders.length, color: colors.warning }
-                ].map((stat, index) => (
-                  <div key={index} className="text-center p-2 rounded"
-                    style={{ backgroundColor: colors.highlight }}
-                  >
-                    <div className="text-xs mb-0.5" style={{ color: colors.textTertiary }}>{stat.label}</div>
-                    <div className="text-sm font-semibold" style={{ color: stat.color }}>{stat.value}</div>
-                  </div>
-                ))}
+            {/* Sidebar */}
+            <div className="space-y-6">
+              {/* Stats Cards */}
+              <div className="grid grid-cols-2 gap-4">
+                <StatCard 
+                  icon={<GitBranch size={20} />}
+                  label="Total CSFs"
+                  value={safeDisplayVersion.successFactors.length}
+                />
+                <StatCard 
+                  icon={<Users size={20} />}
+                  label="Stakeholders"
+                  value={safeDisplayVersion.stakeholders.length}
+                />
+                <StatCard 
+                  icon={<FileText size={20} />}
+                  label="Versions"
+                  value={state.versions.length}
+                />
+                <StatCard 
+                  icon={<Clock size={20} />}
+                  label="Duration"
+                  value={safeDisplayVersion.projectstart && safeDisplayVersion.projectend 
+                    ? Math.ceil(
+                        (new Date(safeDisplayVersion.projectend).getTime() - 
+                         new Date(safeDisplayVersion.projectstart).getTime()) /
+                        (1000 * 60 * 60 * 24)
+                      )
+                    : '—'}
+                />
+              </div>
+
+              {/* Version History */}
+              <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: colors.divider }}>
+                <div className="px-5 py-4 border-b flex items-center justify-between" style={{ borderColor: colors.divider }}>
+                  <h3 className="text-sm font-medium flex items-center gap-2" style={{ color: colors.neutral[700] }}>
+                    <History size={16} style={{ color: colors.secondary.DEFAULT }} />
+                    Version History
+                  </h3>
+                  <span className="text-xs px-2 py-1 rounded-full" style={{ backgroundColor: colors.neutral[100] }}>
+                    {state.versions.length}
+                  </span>
+                </div>
+                <div className="p-4 max-h-[500px] overflow-y-auto">
+                  <VersionList
+                    versions={state.versions}
+                    activeVersionId={state.activeVersionId}
+                    userRole={userRole}
+                    onViewVersion={handleViewVersion}
+                    onEditVersion={handleEditVersion}
+                    onAcceptVersion={handleAcceptVersion}
+                    onMakeActive={handleMakeActive}
+                    onDeleteVersion={handleDeleteVersion}
+                  />
+                </div>
+              </div>
+
+              {/* Guidelines */}
+              <div className="bg-white rounded-xl border p-5" style={{ borderColor: colors.divider }}>
+                <h4 className="text-xs font-medium mb-4 flex items-center gap-2" style={{ color: colors.neutral[500] }}>
+                  <Shield size={14} style={{ color: colors.primary.DEFAULT }} />
+                  GUIDELINES
+                </h4>
+                <ul className="space-y-2">
+                  {[
+                    'Only ACCEPTED versions can be active',
+                    'CSF weights must total 100%',
+                    'DRAFT versions can be edited/deleted',
+                    'Create new versions from ACCEPTED ones'
+                  ].map((item, i) => (
+                    <li key={i} className="flex items-start text-xs">
+                      <div className="w-1 h-1 rounded-full mt-1.5 mr-2" style={{ backgroundColor: colors.primary.DEFAULT }} />
+                      <span style={{ color: colors.neutral[600] }}>{item}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
-
-            {/* Version History */}
-            <div className="rounded-xl p-4" style={{ 
-              backgroundColor: colors.surface,
-              border: `1px solid ${colors.border}`,
-            }}>
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-sm font-semibold flex items-center gap-1.5"
-                  style={{ color: colors.textPrimary }}
-                >
-                  <History size={14} style={{ color: colors.secondary }} />
-                  Version History
-                </h3>
-                <span className="text-xs" style={{ color: colors.textTertiary }}>
-                  {state.versions.length}
-                </span>
-              </div>
-              
-              <VersionList
-                versions={state.versions.map(v => ({
-                  ...v,
-                  successFactors: v.successFactors || [],
-                  stakeholders: v.stakeholders || [],
-                  validationFeedback: v.validationFeedback || []
-                }))}
-                activeVersionId={state.activeVersionId}
-                userRole={userRole}
-                onViewVersion={handleViewVersion}
-                onEditVersion={handleEditVersion}
-                onMakeActive={handleMakeActive}
-                onDeleteVersion={handleDeleteVersion}
-              />
-            </div>
-
-            {/* Help Card */}
-            <div className="rounded-xl p-4" style={{ 
-              backgroundColor: `${colors.primary}08`,
-              border: `1px solid ${colors.border}`,
-            }}>
-              <h4 className="text-xs font-semibold mb-2 flex items-center gap-1.5"
-                style={{ color: colors.textPrimary }}
-              >
-                <Shield size={12} style={{ color: colors.primary }} />
-                Guidelines
-              </h4>
-              <ul className="space-y-1.5 text-xs" style={{ color: colors.textSecondary }}>
-                <li className="flex items-start">
-                  <div className="w-1.5 h-1.5 rounded-full mt-1 mr-2" style={{ backgroundColor: colors.primary }}></div>
-                  Only ACCEPTED versions can be active
-                </li>
-                <li className="flex items-start">
-                  <div className="w-1.5 h-1.5 rounded-full mt-1 mr-2" style={{ backgroundColor: colors.primary }}></div>
-                  CSF weights must total 100%
-                </li>
-                <li className="flex items-start">
-                  <div className="w-1.5 h-1.5 rounded-full mt-1 mr-2" style={{ backgroundColor: colors.primary }}></div>
-                  DRAFT versions can be edited/deleted
-                </li>
-              </ul>
-            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
