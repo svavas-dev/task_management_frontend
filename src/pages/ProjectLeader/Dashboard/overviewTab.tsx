@@ -133,9 +133,10 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ }) => {
 
       try {
         setLoadingCsfs(true);
-        const data = await getProjectCSFs(projectId);
-        
-        if (data && data.length > 0) {
+     const res = await getProjectCSFs(projectId);
+const data = res.data?.data || [];
+
+if (data.length > 0)  {
           // Transform API data to match the expected format
           const transformedCsfs = data.map((csf: any, index: number) => ({
             name: csf.name || csf.title || `CSF ${index + 1}`,
