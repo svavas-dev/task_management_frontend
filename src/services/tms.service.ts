@@ -256,3 +256,26 @@ export const getProjectActivity = async (
     };
   }
 };
+
+/**
+ * Project Progress (Weighted by CSFs)
+ * GET /api/projects/:projectId/progress
+ */
+export const getProjectProgress = async (projectId: string) => {
+  try {
+    const response = await tmsClient.get(
+      `/tasks/${projectId}/progress`
+    );
+    return response;
+  } catch (error) {
+    console.error("Failed to fetch project progress:", error);
+
+    // Prevent dashboard crash
+    return {
+      data: {
+        overallProgress: 0,
+        csfBreakdown: [],
+      },
+    };
+  }
+};

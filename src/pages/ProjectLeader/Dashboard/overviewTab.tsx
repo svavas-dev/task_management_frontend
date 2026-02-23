@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { motion } from 'framer-motion';
 import { 
@@ -23,7 +22,7 @@ import { useEffect, useState } from "react";
 import { getUpcomingMilestones } from "@/services/tms.service";
 import { getProjectInfoCard } from '@/services/pis.service';
 import { useParams } from "react-router-dom";
-import { getProjectActivity } from '@/services/tms.service';
+import { getProjectActivity,  getProjectProgress } from '@/services/tms.service';
 import { getProjectCSFs } from '@/services/pis.service';
 
 interface OverviewTabProps {
@@ -91,6 +90,13 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ }) => {
   const [csfs, setCsfs] = useState<any[]>([]);
   const [loadingCsfs, setLoadingCsfs] = useState(false);
 
+  // New state for project progress
+  const [projectProgress, setProjectProgress] = useState<any>({
+    overallProgress: 0,
+    csfBreakdown: []
+  });
+  const [loadingProgress, setLoadingProgress] = useState(false);
+
   const colors = {
     primary: "rgb(67, 97, 73)",
     secondary: "rgb(125, 110, 89)",
@@ -126,45 +132,65 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ }) => {
     SUBTASK_SUBMITTED: colors.primary,
   };
 
+  // Fetch project progress
+  useEffect(() => {
+    const fetchProjectProgress = async () => {
+      if (!projectId) return;
+
+      try {
+        setLoadingProgress(true);
+        const response = await getProjectProgress(projectId);
+        
+        if (response?.data) {
+          console.log("Project Progress Data:", response.data);
+          setProjectProgress(response.data);
+        }
+      } catch (err) {
+        console.error("Failed to fetch project progress:", err);
+      } finally {
+        setLoadingProgress(false);
+      }
+    };
+
+    fetchProjectProgress();
+  }, [projectId]);
+
   // Fetch project CSFs
-useEffect(() => {
-  const fetchProjectCSFs = async () => {
-    if (!projectId) return;
+  useEffect(() => {
+    const fetchProjectCSFs = async () => {
+      if (!projectId) return;
 
-    try {
-      setLoadingCsfs(true);
+      try {
+        setLoadingCsfs(true);
 
-const apiData = await getProjectCSFs(projectId);
-console.log("CSF RAW RESPONSE:", apiData);
+        const apiData = await getProjectCSFs(projectId);
+        console.log("CSF RAW RESPONSE:", apiData);
 
+        const transformed = apiData.map((csf: any, index: number) => ({
+          name: csf.objective,
+          value: Number(csf.weight),
+          color: [
+            colors.primary,
+            colors.secondary,
+            colors.warning,
+            "rgb(105, 88, 67)",
+            colors.danger
+          ][index % 5]
+        }));
 
+        setCsfs(transformed);
 
-      console.log("CSF ARRAY:", apiData);
+      } catch (err) {
+        console.error("CSF ERROR:", err);
+        setCsfs([]);
+      } finally {
+        setLoadingCsfs(false);
+      }
+    };
 
-      const transformed = apiData.map((csf: any, index: number) => ({
-        name: csf.objective,
-        value: Number(csf.weight),
-        color: [
-          colors.primary,
-          colors.secondary,
-          colors.warning,
-          "rgb(105, 88, 67)",
-          colors.danger
-        ][index % 5]
-      }));
+    fetchProjectCSFs();
+  }, [projectId, colors.primary, colors.secondary, colors.warning, colors.danger]);
 
-      setCsfs(transformed);
-
-    } catch (err) {
-      console.error("CSF ERROR:", err);
-      setCsfs([]); // ❌ no mock fallback
-    } finally {
-      setLoadingCsfs(false);
-    }
-  };
-
-  fetchProjectCSFs();
-}, [projectId]);
   // Fetch project info
   useEffect(() => {
     const fetchProjectInfo = async () => {
@@ -334,29 +360,6 @@ console.log("CSF RAW RESPONSE:", apiData);
                 </div>
               ))}
             </div>
-
-            {/* Show CSF progress if available */}
-            {projectInfo?.csfProgress && (
-              <div className="mt-4 pt-3 border-t" style={{ borderColor: colors.border }}>
-                <p className="text-xs mb-2" style={{ color: colors.textSecondary }}>CSF Progress</p>
-                <div className="space-y-2">
-                  {Object.entries(projectInfo.csfProgress).map(([key, value]: [string, any]) => (
-                    <div key={key} className="flex items-center gap-2">
-                      <span className="text-xs w-16" style={{ color: colors.textSecondary }}>{key}</span>
-                      <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: colors.divider }}>
-                        <motion.div
-                          initial={{ width: 0 }}
-                          animate={{ width: `${value}%` }}
-                          className="h-full rounded-full"
-                          style={{ backgroundColor: colors.primary }}
-                        />
-                      </div>
-                      <span className="text-xs font-medium" style={{ color: colors.textPrimary }}>{value}%</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
           </motion.div>
 
           {/* Quick Stats Card */}
@@ -416,7 +419,7 @@ console.log("CSF RAW RESPONSE:", apiData);
               <div className="text-right">
                 <p className="text-xs" style={{ color: colors.textSecondary }}>Overall</p>
                 <p className="text-lg font-bold" style={{ color: colors.textPrimary }}>
-                  {projectInfo?.overallProgress || 68}%
+                  {loadingProgress ? '...' : (projectProgress?.overallProgress || 0)}%
                 </p>
               </div>
             </div>
@@ -425,7 +428,7 @@ console.log("CSF RAW RESPONSE:", apiData);
             <div className="relative h-4 rounded-full overflow-hidden mb-4" style={{ backgroundColor: colors.divider }}>
               <motion.div
                 initial={{ width: 0 }}
-                animate={{ width: `${projectInfo?.overallProgress || 68}%` }}
+                animate={{ width: `${loadingProgress ? 0 : (projectProgress?.overallProgress || 0)}%` }}
                 className="absolute h-full rounded-full"
                 style={{ 
                   background: `linear-gradient(90deg, ${colors.primary}, ${colors.secondary})`
@@ -433,29 +436,41 @@ console.log("CSF RAW RESPONSE:", apiData);
               />
             </div>
 
-            {/* Phase Progress - Compact */}
-            <div className="grid grid-cols-5 gap-2">
-              {[
-                { phase: 'Planning', progress: projectInfo?.phaseProgress?.planning || 100, color: colors.success },
-                { phase: 'Design', progress: projectInfo?.phaseProgress?.design || 85, color: colors.primary },
-                { phase: 'Dev', progress: projectInfo?.phaseProgress?.development || 68, color: colors.warning },
-                { phase: 'Testing', progress: projectInfo?.phaseProgress?.testing || 42, color: colors.danger },
-                { phase: 'Deploy', progress: projectInfo?.phaseProgress?.deployment || 15, color: colors.tertiary }
-              ].map((item, index) => (
-                <div key={index} className="text-center">
-                  <div className="text-xs mb-1" style={{ color: colors.textSecondary }}>{item.phase}</div>
-                  <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: colors.divider }}>
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${item.progress}%` }}
-                      className="h-full rounded-full"
-                      style={{ backgroundColor: item.color }}
-                    />
+            {/* CSF Breakdown from Progress API - REPLACED THE DUMMY PHASE DATA */}
+            {loadingProgress ? (
+              <p className="text-xs text-center py-4" style={{ color: colors.textSecondary }}>Loading progress data...</p>
+            ) : projectProgress?.csfBreakdown && projectProgress.csfBreakdown.length > 0 ? (
+              <div className="space-y-3">
+                <p className="text-xs font-medium" style={{ color: colors.textSecondary }}>CSF Progress</p>
+                {projectProgress.csfBreakdown.map((csf: any, index: number) => (
+                  <div key={csf.csfId || index} className="flex items-center gap-2">
+                    <span className="text-xs w-24 truncate" style={{ color: colors.textSecondary }}>{csf.name}</span>
+                    <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ backgroundColor: colors.divider }}>
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${csf.progress || 0}%` }}
+                        className="h-full rounded-full"
+                        style={{ 
+                          backgroundColor: index === 0 ? colors.primary : 
+                                          index === 1 ? colors.secondary :
+                                          index === 2 ? colors.warning :
+                                          index === 3 ? 'rgb(105, 88, 67)' : colors.danger 
+                        }}
+                      />
+                    </div>
+                    <div className="flex items-center gap-2 min-w-[80px] justify-end">
+                      <span className="text-xs font-medium" style={{ color: colors.textPrimary }}>{csf.progress || 0}%</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded" style={{ 
+                        backgroundColor: `${colors.tertiary}20`,
+                        color: colors.textSecondary 
+                      }}>w:{csf.weight}</span>
+                    </div>
                   </div>
-                  <div className="text-xs font-semibold mt-1" style={{ color: colors.textPrimary }}>{item.progress}%</div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-center py-4" style={{ color: colors.textSecondary }}>No progress data available</p>
+            )}
           </motion.div>
 
           {/* Bottom Row */}
@@ -482,13 +497,15 @@ console.log("CSF RAW RESPONSE:", apiData);
               
               {loadingCsfs ? (
                 <p className="text-xs" style={{ color: colors.textSecondary }}>Loading CSFs...</p>
+              ) : csfs.length === 0 ? (
+                <p className="text-xs" style={{ color: colors.textSecondary }}>No CSFs available</p>
               ) : (
                 <div className="flex items-center">
                   {/* Mini Donut Chart */}
                   <div className="relative w-20 h-20 mr-4">
                     {csfs.map((csf, index) => {
                       const total = csfs.reduce((sum, c) => sum + c.value, 0);
-                      const percentage = (csf.value / total) * 100;
+                      const percentage = total > 0 ? (csf.value / total) * 100 : 0;
                       const angle = (index / csfs.length) * 360;
                       
                       return (
@@ -514,7 +531,7 @@ console.log("CSF RAW RESPONSE:", apiData);
                             className="w-2 h-2 rounded-full" 
                             style={{ backgroundColor: csf.color }}
                           />
-                          <span className="text-xs" style={{ color: colors.textSecondary }}>{csf.name}</span>
+                          <span className="text-xs truncate" style={{ color: colors.textSecondary }}>{csf.name}</span>
                           <span className="ml-auto text-xs font-semibold" style={{ color: colors.textPrimary }}>{csf.value}%</span>
                         </div>
                       ))}
