@@ -1,12 +1,3 @@
-export const getProjectCSFs = async (projectId: string) => {
-  try {
-    const res = await pisClient.get(`/charter/project/${projectId}/csfs`);
-    return res.data.data || [];
-  } catch (error) {
-    console.error("Failed to fetch CSFs:", error);
-    return [];
-  }
-};
 
 import React from 'react';
 import { motion } from 'framer-motion';
