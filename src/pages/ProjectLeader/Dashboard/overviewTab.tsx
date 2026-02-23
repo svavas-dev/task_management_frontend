@@ -127,54 +127,44 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ }) => {
   };
 
   // Fetch project CSFs
-  useEffect(() => {
-    const fetchProjectCSFs = async () => {
-      if (!projectId) return;
+useEffect(() => {
+  const fetchProjectCSFs = async () => {
+    if (!projectId) return;
 
-      try {
-        setLoadingCsfs(true);
-     const res = await getProjectCSFs(projectId);
-const data = res.data?.data || [];
+    try {
+      setLoadingCsfs(true);
 
-if (data.length > 0)  {
-          // Transform API data to match the expected format
-          const transformedCsfs = data.map((csf: any, index: number) => ({
-            name: csf.name || csf.title || `CSF ${index + 1}`,
-            value: csf.weight || csf.progress || csf.value || 75,
-            color: index === 0 ? colors.primary : 
-                   index === 1 ? colors.secondary :
-                   index === 2 ? colors.warning :
-                   index === 3 ? 'rgb(105, 88, 67)' : colors.danger
-          }));
-          setCsfs(transformedCsfs);
-        } else {
-          // Fallback to default CSFs if no data
-          setCsfs([
-            { name: 'Quality', value: 85, color: colors.primary },
-            { name: 'Budget', value: 65, color: colors.secondary },
-            { name: 'Timeline', value: 72, color: colors.warning },
-            { name: 'Scope', value: 90, color: 'rgb(105, 88, 67)' },
-            { name: 'Team Sat.', value: 78, color: colors.danger }
-          ]);
-        }
-      } catch (err) {
-        console.error("Failed to fetch CSFs:", err);
-        // Fallback to default CSFs on error
-        setCsfs([
-          { name: 'Quality', value: 85, color: colors.primary },
-          { name: 'Budget', value: 65, color: colors.secondary },
-          { name: 'Timeline', value: 72, color: colors.warning },
-          { name: 'Scope', value: 90, color: 'rgb(105, 88, 67)' },
-          { name: 'Team Sat.', value: 78, color: colors.danger }
-        ]);
-      } finally {
-        setLoadingCsfs(false);
-      }
-    };
+const apiData = await getProjectCSFs(projectId);
+console.log("CSF RAW RESPONSE:", apiData);
 
-    fetchProjectCSFs();
-  }, [projectId, colors.primary, colors.secondary, colors.warning, colors.danger]);
 
+
+      console.log("CSF ARRAY:", apiData);
+
+      const transformed = apiData.map((csf: any, index: number) => ({
+        name: csf.objective,
+        value: Number(csf.weight),
+        color: [
+          colors.primary,
+          colors.secondary,
+          colors.warning,
+          "rgb(105, 88, 67)",
+          colors.danger
+        ][index % 5]
+      }));
+
+      setCsfs(transformed);
+
+    } catch (err) {
+      console.error("CSF ERROR:", err);
+      setCsfs([]); // ❌ no mock fallback
+    } finally {
+      setLoadingCsfs(false);
+    }
+  };
+
+  fetchProjectCSFs();
+}, [projectId]);
   // Fetch project info
   useEffect(() => {
     const fetchProjectInfo = async () => {
