@@ -51,16 +51,6 @@ const colors = {
     "linear-gradient(135deg, rgba(139, 105, 73, 0.05), rgba(181, 153, 127, 0.05))",
 };
 
-// Pre-generated random values to avoid Math.random() in render
-const BUBBLE_POSITIONS = Array.from({ length: 12 }, () => ({
-  x: Math.random() * 1000 - 500,
-  y: Math.random() * 1000 - 500,
-  scale: Math.random() * 0.3 + 0.2,
-  duration: Math.random() * 20 + 20,
-  targetX: Math.random() * 1000 - 500,
-  targetY: Math.random() * 1000 - 500,
-}));
-
 const Login: React.FC = () => {
   const navigate = useNavigate();
   const authContext = useAuth();
@@ -147,46 +137,17 @@ const Login: React.FC = () => {
       className="h-screen flex overflow-hidden"
       style={{ backgroundColor: colors.background }}
     >
-      {/* Left Side - Visual Section */}
-      <div
-        className="hidden lg:flex lg:w-1/2 relative overflow-hidden"
-        style={{
-          background: `linear-gradient(135deg, ${colors.primaryDark}, ${colors.primary}, ${colors.accentWarm})`,
-        }}
-      >
-        <div
-          className="absolute inset-0"
-          style={{ backgroundColor: "rgba(0, 0, 0, 0.1)" }}
-        ></div>
-
-        {/* Animated background elements */}
-        <div className="absolute inset-0">
-          {BUBBLE_POSITIONS.map((bubble, i) => (
-            <motion.div
-              key={i}
-              className="absolute rounded-full"
-              style={{
-                backgroundColor: colors.tertiary,
-                opacity: 0.1,
-                width: "160px",
-                height: "160px",
-              }}
-              initial={{
-                x: bubble.x,
-                y: bubble.y,
-                scale: bubble.scale,
-              }}
-              animate={{
-                x: bubble.targetX,
-                y: bubble.targetY,
-              }}
-              transition={{
-                duration: bubble.duration,
-                repeat: Infinity,
-                repeatType: "reverse",
-              }}
-            />
-          ))}
+      {/* Left Side - Visual Section with Background Image */}
+      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
+        {/* Background Image */}
+        <div 
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+          style={{
+            backgroundImage: 'url("/src/assets/standing-meerkats.webp")',
+          }}
+        >
+          {/* Dark Overlay */}
+          <div className="absolute inset-0" style={{ backgroundColor: 'rgba(0, 0, 0, 0.6)' }}></div>
         </div>
 
         {/* Content */}
