@@ -30,50 +30,10 @@ interface OverviewTabProps {
 }
 
 // 🔥 Step 1 — Clean action grammar map (scalable)
-const actionMap: Record<string, string> = {
-  TASK_CREATED: "created",
-  TASK_EDITED: "edited",
-  TASK_COMPLETED: "completed",
-  TASK_DELETED: "deleted",
-  APPROVE_WORK: "approved work on",
-  TASK_REJECTED: "rejected",
-  REJECT_TASK: "rejected",
-  NEGOTIATION_REQUESTED: "requested negotiation on",
-  NEGOTIATE: "negotiated",
-  SUBTASK_SUBMITTED: "submitted",
-};
+
 
 // ✅ Step 2 — Clean message builder
-const buildActivityMessage = (activity: any) => {
-  const verb = actionMap[activity.actionType] || "updated";
-  const entity = activity.entityType?.toLowerCase() || "task";
-  const title = activity.entityTitle ? `"${activity.entityTitle}"` : "";
 
-  // ✅ Step 6 — Optional: Show changed fields if available
-  if (activity.changedFields?.length) {
-    return (
-      <>
-        <span className="font-semibold">
-          {activity.performedBy}
-        </span>{" "}
-        updated{" "}
-        <span className="font-medium" style={{ color: 'rgb(67, 97, 73)' }}>
-          {activity.changedFields.join(", ")}
-        </span>{" "}
-        in {entity} {title}
-      </>
-    );
-  }
-
-  return (
-    <>
-      <span className="font-semibold">
-        {activity.performedBy}
-      </span>{" "}
-      {verb} {entity} {title}
-    </>
-  );
-};
 
 const OverviewTab: React.FC<OverviewTabProps> = ({ }) => {
   const { projectId } = useParams();
@@ -573,33 +533,36 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ }) => {
                     No recent activity
                   </p>
                 ) : (
-                  recentActivities.map((activity, index) => (
-                    <div key={index} className="flex gap-3 items-start">
-                      <div
-                        className="w-2 h-2 rounded-full mt-2"
-                        style={{
-                          backgroundColor:
-                            actionColors[activity.actionType] || colors.primary,
-                        }}
-                      />
+ recentActivities.map((activity, index) => (
+  <div key={index} className="flex gap-3 items-start">
+    <div
+      className="w-2 h-2 rounded-full mt-2"
+      style={{
+        backgroundColor:
+          actionColors[activity.actionType] || colors.primary,
+      }}
+    />
 
-                      <div className="flex-1">
-                        <p
-                          className="text-sm leading-snug"
-                          style={{ color: colors.textPrimary }}
-                        >
-                          {buildActivityMessage(activity)}
-                        </p>
+    <div className="flex-1">
+      <p
+        className="text-sm leading-snug"
+        style={{ color: colors.textPrimary }}
+      >
+        <span className="font-semibold">
+          {activity.performedBy}
+        </span>{" "}
+        {activity.message}
+      </p>
 
-                        <p
-                          className="text-xs mt-1"
-                          style={{ color: colors.textTertiary }}
-                        >
-                          {activity.timeAgo}
-                        </p>
-                      </div>
-                    </div>
-                  ))
+      <p
+        className="text-xs mt-1"
+        style={{ color: colors.textTertiary }}
+      >
+        {activity.timeAgo}
+      </p>
+    </div>
+  </div>
+))
                 )}
               </div>
             </motion.div>
