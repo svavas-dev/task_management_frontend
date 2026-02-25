@@ -1,5 +1,5 @@
 // @/pages/User/Dashboard/projectsSection.tsx
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import {
   Code,
@@ -9,18 +9,23 @@ import {
   Layers,
   Workflow,
   FolderPlus,
-  Star,
+ 
   ChevronRight,
   Users as UsersIcon,
   FileText,
   Clock,
   TrendingUp,
   Award,
+  Crown,
+  User,
 } from "lucide-react";
 import { ProjectsSectionProps } from "@/pages/User/Dashboard/types";
 import { routes } from "@/config/routes";
+import { getProjectProgress } from "@/services/tms.service";
+import { getallprojectmembers } from "@/services/pis.service";
+import { getUserRoleInProject } from "@/services/pis.service";
 
-// Your elegant cream/beige color palette
+// YOUR GORGEOUS cream/beige color palette 
 const colors = {
   primary: "rgb(139, 105, 73)",
   primaryLight: "rgb(168, 135, 105)",
@@ -109,42 +114,41 @@ const getCategoryGradient = (category: string) => {
   }
 };
 
-// Deterministic mock data generator (pure function)
-const getProjectMetrics = (projectId: string, index: number) => {
-  // Use deterministic values based on project ID and index to avoid Math.random
-  const hash = (str: string) => {
-    let hash = 0;
-    for (let i = 0; i < str.length; i++) {
-      hash = (hash << 5) - hash + str.charCodeAt(i);
-      hash = hash & hash;
-    }
-    return Math.abs(hash);
-  };
-
-  const idHash = projectId ? hash(projectId) : index * 12345;
-
-  return {
-    tasks: (idHash % 30) + 15,
-    completed: (idHash % 40) + 30,
-    daysLeft: (idHash % 20) + 5,
-    rating: ((idHash % 10) / 10 + 4).toFixed(1),
-  };
+// Generate initials from name
+const getInitials = (name: string) => {
+  return name
+    .split(' ')
+    .map(word => word[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2);
 };
 
-const getProjectProgress = (projectId: string, progress?: number) => {
-  if (progress) return progress;
-  // Deterministic default progress based on project ID
-  const hash = (str: string) => {
-    let hash = 0;
-    for (let i = 0; i < str.length; i++) {
-      hash = (hash << 5) - hash + str.charCodeAt(i);
-      hash = hash & hash;
-    }
-    return Math.abs(hash);
-  };
-  const idHash = projectId ? hash(projectId) : 12345;
-  return (idHash % 40) + 40;
+// Get color for avatar based on name
+const getAvatarColor = (name: string, index: number) => {
+  const colors_array = [
+    colors.primary,
+    colors.secondary,
+    colors.tertiary,
+    colors.accentWarm,
+    colors.success,
+    colors.primaryDark,
+  ];
+  
+  if (index !== undefined) {
+    return colors_array[index % colors_array.length];
+  }
+  
+  const hash = name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+  return colors_array[hash % colors_array.length];
 };
+
+interface Member {
+  id: string;
+  name: string;
+  email?: string;
+  role?: string;
+}
 
 const ProjectsSection: React.FC<ProjectsSectionProps> = ({
   projects,
@@ -152,6 +156,84 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
   setShowCreateModal,
   onProjectClick,
 }) => {
+  const [projectProgress, setProjectProgress] = useState<Record<string, number>>({});
+  const [projectMembers, setProjectMembers] = useState<Record<string, Member[]>>({});
+  const [userRole, setUserRole] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState<Record<string, { progress: boolean; members: boolean; role: boolean }>>({});
+
+  // Get current user ID from localStorage or context - adjust based on your auth setup
+  const currentUserId = localStorage.getItem('userId') || 'current-user';
+
+  // Fetch progress, members, and user role for each project
+  useEffect(() => {
+    const fetchProjectData = async () => {
+      for (const project of projects.slice(0, 3)) {
+        // Fetch progress
+        try {
+          setLoading(prev => ({ 
+            ...prev, 
+            [project.id]: { ...prev[project.id], progress: true } 
+          }));
+          const progressRes = await getProjectProgress(project.id);
+          setProjectProgress(prev => ({ 
+            ...prev, 
+            [project.id]: progressRes.data?.overallProgress || 0 
+          }));
+        } catch (error) {
+          console.error(`Failed to fetch progress for project ${project.id}:`, error);
+          setProjectProgress(prev => ({ ...prev, [project.id]: 0 }));
+        } finally {
+          setLoading(prev => ({ 
+            ...prev, 
+            [project.id]: { ...prev[project.id], progress: false } 
+          }));
+        }
+
+        // Fetch members
+        try {
+          setLoading(prev => ({ 
+            ...prev, 
+            [project.id]: { ...prev[project.id], members: true } 
+          }));
+          const members = await getallprojectmembers(project.id);
+          setProjectMembers(prev => ({ ...prev, [project.id]: members }));
+        } catch (error) {
+          console.error(`Failed to fetch members for project ${project.id}:`, error);
+          setProjectMembers(prev => ({ ...prev, [project.id]: [] }));
+        } finally {
+          setLoading(prev => ({ 
+            ...prev, 
+            [project.id]: { ...prev[project.id], members: false } 
+          }));
+        }
+
+        // Fetch user role in project
+        try {
+          setLoading(prev => ({ 
+            ...prev, 
+            [project.id]: { ...prev[project.id], role: true } 
+          }));
+          const roleRes = await getUserRoleInProject(project.id);
+          // API returns role directly or in data
+         const role = roleRes.role;
+          setUserRole(prev => ({ ...prev, [project.id]: role }));
+        } catch (error) {
+          console.error(`Failed to fetch user role for project ${project.id}:`, error);
+          setUserRole(prev => ({ ...prev, [project.id]: 'Member' })); // Default to Member
+        } finally {
+          setLoading(prev => ({ 
+            ...prev, 
+            [project.id]: { ...prev[project.id], role: false } 
+          }));
+        }
+      }
+    };
+
+    if (projects.length > 0) {
+      fetchProjectData();
+    }
+  }, [projects, currentUserId]);
+
   // Show only first 3 projects
   const displayProjects = projects.slice(0, 3);
 
@@ -227,8 +309,18 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
             const categoryGradient = getCategoryGradient(
               project.projectCategory,
             );
-            const metrics = getProjectMetrics(project.id, index);
-            const progress = getProjectProgress(project.id, project.progress);
+            const progress = projectProgress[project.id] ?? project.progress ?? 0;
+            const members = projectMembers[project.id] || [];
+            const role = userRole[project.id] || 'Member';
+            const isLoadingProgress = loading[project.id]?.progress;
+            const isLoadingMembers = loading[project.id]?.members;
+            const isLoadingRole = loading[project.id]?.role;
+
+            // Get first 3 members for avatars
+            const displayMembers = members.slice(0, 3);
+
+            // Check if role is TEAM_MEMBER - DON'T show members count
+            const isTeamMember = role === 'TEAM_MEMBER';
 
             return (
               <motion.div
@@ -259,7 +351,6 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
 
                 <div className="p-6">
                   {/* Header Section */}
-                  {/* Header Section */}
                   <div className="flex items-start justify-between mb-4">
                     {/* Icon with gradient background */}
                     <div className="relative">
@@ -272,9 +363,26 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                       >
                         <CategoryIcon className="w-7 h-7 text-white" />
                       </div>
+                      
+                      {/* Role Badge - positioned on icon */}
+                      {!isLoadingRole && (
+                        <div
+                          className="absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center shadow-md"
+                          style={{
+                            backgroundColor: colors.surface,
+                            border: `1px solid ${colors.border}`,
+                          }}
+                        >
+                          {role.toLowerCase() === 'leader' ? (
+                            <Crown className="w-3 h-3" style={{ color: colors.warning }} />
+                          ) : (
+                            <User className="w-3 h-3" style={{ color: colors.textSecondary }} />
+                          )}
+                        </div>
+                      )}
                     </div>
 
-                    {/* Category Badge - CENTERED BETWEEN ICON AND RATING */}
+                    {/* Category Badge - PERFECTLY CENTERED */}
                     <div
                       className="px-3 py-1.5 rounded-full text-xs font-medium uppercase tracking-wider shadow-sm"
                       style={{
@@ -291,18 +399,16 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                       {project.projectCategory || "Project"}
                     </div>
 
-                    {/* Rating */}
-                    <div className="flex items-center gap-1.5">
-                      <Star
-                        className="w-4 h-4 fill-current"
-                        style={{ color: colors.warning }}
-                      />
-                      <span
-                        className="text-sm font-semibold"
-                        style={{ color: colors.textPrimary }}
-                      >
-                        {metrics.rating}
-                      </span>
+                    {/* Role text - right side */}
+                    <div
+                      className="px-2 py-1 rounded-md text-xs font-medium"
+                      style={{
+                        backgroundColor: role.toLowerCase() === 'leader' ? `${colors.warning}15` : `${colors.textSecondary}10`,
+                        color: role.toLowerCase() === 'leader' ? colors.warning : colors.textSecondary,
+                        border: `1px solid ${role.toLowerCase() === 'leader' ? `${colors.warning}30` : colors.border}`,
+                      }}
+                    >
+                      {isLoadingRole ? '...' : role}
                     </div>
                   </div>
 
@@ -350,13 +456,13 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                         className="text-sm font-bold"
                         style={{ color: colors.primary }}
                       >
-                        {progress}%
+                        {isLoadingProgress ? '...' : `${Math.round(progress)}%`}
                       </span>
                     </div>
-                    <div className="h-2 bg-[#8B4513]/10 rounded-full overflow-hidden">
+                    <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: `${colors.primary}10` }}>
                       <motion.div
                         initial={{ width: 0 }}
-                        animate={{ width: `${progress}%` }}
+                        animate={{ width: isLoadingProgress ? 0 : `${progress}%` }}
                         transition={{ duration: 1, delay: 0.2 + index * 0.1 }}
                         className="h-full rounded-full"
                         style={{
@@ -366,131 +472,135 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                     </div>
                   </div>
 
-                  {/* Metrics Grid */}
-                  <div className="grid grid-cols-3 gap-2 mb-4">
+                  {/* Footer - Conditionally show members section only if NOT TEAM_MEMBER */}
+                  {!isTeamMember && (
                     <div
-                      className="p-2 rounded-lg text-center"
-                      style={{ backgroundColor: `${colors.primary}08` }}
+                      className="flex items-center justify-between pt-3"
+                      style={{ borderTop: `1px solid ${colors.divider}` }}
                     >
-                      <span
-                        className="text-xs font-medium block"
-                        style={{ color: colors.textTertiary }}
-                      >
-                        Tasks
-                      </span>
-                      <span
-                        className="text-sm font-bold"
-                        style={{ color: colors.textPrimary }}
-                      >
-                        {metrics.tasks}
-                      </span>
-                    </div>
-                    <div
-                      className="p-2 rounded-lg text-center"
-                      style={{ backgroundColor: `${colors.success}08` }}
-                    >
-                      <span
-                        className="text-xs font-medium block"
-                        style={{ color: colors.textTertiary }}
-                      >
-                        Done
-                      </span>
-                      <span
-                        className="text-sm font-bold"
-                        style={{ color: colors.success }}
-                      >
-                        {metrics.completed}%
-                      </span>
-                    </div>
-                    <div
-                      className="p-2 rounded-lg text-center"
-                      style={{ backgroundColor: `${colors.warning}08` }}
-                    >
-                      <span
-                        className="text-xs font-medium block"
-                        style={{ color: colors.textTertiary }}
-                      >
-                        Days Left
-                      </span>
-                      <span
-                        className="text-sm font-bold"
-                        style={{ color: colors.warning }}
-                      >
-                        {metrics.daysLeft}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Footer */}
-                  <div
-                    className="flex items-center justify-between pt-3"
-                    style={{ borderTop: `1px solid ${colors.divider}` }}
-                  >
-                    {/* Members */}
-                    <div className="flex items-center gap-1.5">
-                      <div className="flex -space-x-2">
-                        {[1, 2, 3]
-                          .slice(0, Math.min(project.memberCount || 3, 3))
-                          .map((_, i) => (
-                            <div
-                              key={i}
-                              className="w-6 h-6 rounded-full border-2 flex items-center justify-center text-[9px] font-bold"
-                              style={{
-                                backgroundColor:
-                                  i === 0
-                                    ? colors.primary
-                                    : i === 1
-                                      ? colors.secondary
-                                      : colors.tertiary,
-                                borderColor: colors.surface,
-                                color: "white",
-                                zIndex: 3 - i,
-                              }}
-                            >
-                              {String.fromCharCode(65 + i)}
+                      {/* Members - ALWAYS showing real member data */}
+                      <div className="flex items-center gap-1.5">
+                        <div className="flex -space-x-2">
+                          {isLoadingMembers ? (
+                            // Loading skeleton for avatars
+                            <div className="flex -space-x-2">
+                              {[1, 2, 3].map((_, i) => (
+                                <div
+                                  key={i}
+                                  className="w-6 h-6 rounded-full border-2 animate-pulse"
+                                  style={{
+                                    backgroundColor: `${colors.primary}20`,
+                                    borderColor: colors.surface,
+                                  }}
+                                />
+                              ))}
                             </div>
-                          ))}
-                        {(project.memberCount || 0) > 3 && (
-                          <div
-                            className="w-6 h-6 rounded-full border-2 flex items-center justify-center text-[9px] font-medium"
-                            style={{
-                              backgroundColor: colors.surface,
-                              borderColor: colors.border,
-                              color: colors.textSecondary,
-                            }}
-                          >
-                            +{(project.memberCount || 3) - 3}
-                          </div>
-                        )}
+                          ) : (
+                            <>
+                              {displayMembers.length > 0 ? (
+                                // Show actual member avatars from API
+                                displayMembers.map((member, i) => (
+                                  <div
+                                    key={member.id || i}
+                                    className="w-6 h-6 rounded-full border-2 flex items-center justify-center text-[9px] font-bold"
+                                    style={{
+                                      backgroundColor: getAvatarColor(member.name, i),
+                                      borderColor: colors.surface,
+                                      color: "white",
+                                      zIndex: 3 - i,
+                                    }}
+                                    title={`${member.name}${member.role ? ` (${member.role})` : ''}`}
+                                  >
+                                    {getInitials(member.name)}
+                                  </div>
+                                ))
+                              ) : (
+                                // Show "No members" indicator if API returns empty array
+                                <div
+                                  className="w-6 h-6 rounded-full border-2 flex items-center justify-center text-[9px] font-medium"
+                                  style={{
+                                    backgroundColor: colors.surface,
+                                    borderColor: colors.border,
+                                    color: colors.textTertiary,
+                                  }}
+                                >
+                                  0
+                                </div>
+                              )}
+                              
+                              {/* Show +X if more members exist */}
+                              {!isLoadingMembers && members.length > 3 && (
+                                <div
+                                  className="w-6 h-6 rounded-full border-2 flex items-center justify-center text-[9px] font-medium"
+                                  style={{
+                                    backgroundColor: colors.surface,
+                                    borderColor: colors.border,
+                                    color: colors.textSecondary,
+                                  }}
+                                >
+                                  +{members.length - 3}
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
+                        <span
+                          className="text-xs"
+                          style={{ color: colors.textSecondary }}
+                        >
+                          {isLoadingMembers ? '...' : `${members.length} member${members.length !== 1 ? 's' : ''}`}
+                        </span>
                       </div>
-                      <span
-                        className="text-xs"
-                        style={{ color: colors.textSecondary }}
-                      >
-                        {project.memberCount || 1} members
-                      </span>
-                    </div>
 
-                    {/* Status with tooltip-like indicator */}
-                    <div className="flex items-center gap-1.5">
-                      <div className="relative">
-                        <div
-                          className="w-2 h-2 rounded-full animate-pulse"
-                          style={{ backgroundColor: colors.success }}
-                        />
-                        <div
-                          className="absolute -inset-1 rounded-full animate-ping opacity-20"
-                          style={{ backgroundColor: colors.success }}
-                        />
+                      {/* Status - YOUR BEAUTIFUL PULSING INDICATOR */}
+                      <div className="flex items-center gap-1.5">
+                        <div className="relative">
+                          <div
+                            className="w-2 h-2 rounded-full animate-pulse"
+                            style={{ backgroundColor: colors.success }}
+                          />
+                          <div
+                            className="absolute -inset-1 rounded-full animate-ping opacity-20"
+                            style={{ backgroundColor: colors.success }}
+                          />
+                        </div>
+                        <span
+                          className="text-xs font-medium"
+                          style={{ color: colors.success }}
+                        >
+                          Active
+                        </span>
                       </div>
-                      <span
-                        className="text-xs font-medium"
-                        style={{ color: colors.success }}
-                      >
-                        Active
-                      </span>
                     </div>
-                  </div>
+                  )}
+
+                  {/* If TEAM_MEMBER, show a simpler footer or just the status */}
+                  {isTeamMember && (
+                    <div
+                      className="flex items-center justify-end pt-3"
+                      style={{ borderTop: `1px solid ${colors.divider}` }}
+                    >
+                      {/* Status only - no members section */}
+                      <div className="flex items-center gap-1.5">
+                        <div className="relative">
+                          <div
+                            className="w-2 h-2 rounded-full animate-pulse"
+                            style={{ backgroundColor: colors.success }}
+                          />
+                          <div
+                            className="absolute -inset-1 rounded-full animate-ping opacity-20"
+                            style={{ backgroundColor: colors.success }}
+                          />
+                        </div>
+                        <span
+                          className="text-xs font-medium"
+                          style={{ color: colors.success }}
+                        >
+                          Active
+                        </span>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Hover indicator arrow */}
                   <motion.div
@@ -508,7 +618,7 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
             );
           })}
 
-          {/* Add Project Card - Only shown if projects < 3 */}
+          {/* Add Project Card */}
           {displayProjects.length < 3 && (
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -646,7 +756,7 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
         </motion.div>
       )}
 
-      {/* Quick Stats Footer - Only shows when projects exist */}
+      {/* Quick Stats Footer */}
       {displayProjects.length > 0 && (
         <motion.div
           initial={{ opacity: 0 }}
@@ -663,7 +773,10 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                 className="font-semibold"
                 style={{ color: colors.textPrimary }}
               >
-                58%
+                {Math.round(
+                  Object.values(projectProgress).reduce((a, b) => a + b, 0) / 
+                  (Object.values(projectProgress).length || 1)
+                )}%
               </span>
             </span>
           </div>

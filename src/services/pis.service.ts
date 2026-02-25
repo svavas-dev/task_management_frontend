@@ -211,3 +211,24 @@ export const createDepartment = (
 export const getDepartment = (projectId: string) => {
   return pisClient.get(`/dept/projects/${projectId}/departments`);
 };
+
+// ============================================================================
+// PROJECT ROLE API
+// ============================================================================
+
+// ============================================================================
+// PROJECT ROLE API
+// ============================================================================
+
+export const getUserRoleInProject = async (projectId: string) => {
+  try {
+    const res = await pisClient.get(
+      `/projreg/project/${projectId}/role`
+    );
+
+    return res.data; // { role: "Leader" }
+  } catch (error) {
+    console.error("Failed to fetch user role:", error);
+    throw error;
+  }
+};
