@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   Tag, 
@@ -69,6 +69,10 @@ const KanbanView: React.FC<KanbanViewProps> = ({
     "completed": true
   });
 
+  // Refs for each column to check height
+  const columnRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const [hasScrollableColumns, setHasScrollableColumns] = useState<Record<string, boolean>>({});
+
   // Soothing background gradient based on your color theme
   const soothingBackground = `linear-gradient(135deg, ${colors.cream || '#E6D6CB'} 0%, ${colors.lightBeige || '#B5AA95'}15 50%, ${colors.cream || '#E6D6CB'} 100%)`;
 
@@ -129,6 +133,30 @@ const KanbanView: React.FC<KanbanViewProps> = ({
       urgency: "completed" as const
     },
   };
+
+  // Check column heights after tasks change or expansion toggles
+  useEffect(() => {
+    const checkColumnHeights = () => {
+      const newHasScrollableColumns: Record<string, boolean> = {};
+      
+      Object.keys(statusConfig).forEach((status) => {
+        const columnElement = columnRefs.current[status];
+        if (columnElement) {
+          const columnTasks = filteredTasks.filter(t => t.status === status);
+          newHasScrollableColumns[status] = columnTasks.length > 4;
+        }
+      });
+      
+      setHasScrollableColumns(newHasScrollableColumns);
+    };
+
+    // Run after tasks update or expansion toggle
+    checkColumnHeights();
+    
+    // Also run after a short delay to ensure DOM is updated
+    const timeout = setTimeout(checkColumnHeights, 100);
+    return () => clearTimeout(timeout);
+  }, [tasks, expandedColumns]);
 
   // Get priority icon and style
   const getPriorityConfig = (priority: Task["priority"]) => {
@@ -210,7 +238,7 @@ const KanbanView: React.FC<KanbanViewProps> = ({
           backgroundColor: colors.surface,
         }}
         onClick={() => handleTaskClick(task.id)}
-        className="rounded-lg cursor-pointer transition-all duration-200 group"
+        className="rounded-lg cursor-pointer transition-all duration-200 group flex-shrink-0"
         style={{ 
           backgroundColor: colors.surface,
           border: `1px solid ${colors.border}`,
@@ -374,7 +402,7 @@ const KanbanView: React.FC<KanbanViewProps> = ({
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="h-32 rounded-lg flex flex-col items-center justify-center p-4"
+        className="h-32 rounded-lg flex flex-col items-center justify-center p-4 flex-shrink-0"
         style={{ 
           backgroundColor: `${colors.surface}CC`,
           backdropFilter: 'blur(4px)',
@@ -408,14 +436,20 @@ const KanbanView: React.FC<KanbanViewProps> = ({
     const config = statusConfig[status as keyof typeof statusConfig];
     const columnTasks = filteredTasks.filter(t => t.status === status);
     const isExpanded = expandedColumns[status];
+    const isScrollable = hasScrollableColumns[status];
+    
+    // Fix: Create a separate function for the ref callback
+    const setColumnRef = (el: HTMLDivElement | null) => {
+      columnRefs.current[status] = el;
+    };
     
     return (
-      <div className="flex flex-col h-full">
+      <div className="flex flex-col h-full" ref={setColumnRef}>
         {/* Compact Column Header */}
         <motion.div
           whileHover={{ scale: 1.02, y: -2 }}
           onClick={() => setExpandedColumns(prev => ({ ...prev, [status]: !prev[status] }))}
-          className="rounded-lg p-3 mb-3 cursor-pointer transition-all"
+          className="rounded-lg p-3 mb-3 cursor-pointer transition-all flex-shrink-0"
           style={{ 
             backgroundColor: colors.surface,
             border: `1px solid ${colors.border}`,
@@ -476,7 +510,7 @@ const KanbanView: React.FC<KanbanViewProps> = ({
           </div>
         </motion.div>
 
-        {/* Compact Task List */}
+        {/* Task List Container - Dynamic height with scroll after 4 cards */}
         <AnimatePresence>
           {isExpanded && (
             <motion.div
@@ -484,14 +518,42 @@ const KanbanView: React.FC<KanbanViewProps> = ({
               animate={{ height: "auto", opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="flex-1 space-y-2.5 overflow-hidden"
+              className="flex-1"
             >
-              {columnTasks.length > 0 ? (
-                columnTasks.map((task) => (
-                  <TaskCard key={task.id} task={task} />
-                ))
-              ) : (
-                <EmptyColumn status={status} />
+              <div 
+                className={`space-y-2.5 ${isScrollable ? 'overflow-y-auto pr-1' : ''}`}
+                style={{ 
+                  maxHeight: isScrollable ? 'calc(4 * 210px)' : 'none', // Approx height of 4 cards
+                  scrollbarWidth: 'thin',
+                  scrollbarColor: `${colors.warmBrown}80 ${colors.cream}`
+                }}
+              >
+                {columnTasks.length > 0 ? (
+                  columnTasks.map((task) => (
+                    <TaskCard key={task.id} task={task} />
+                  ))
+                ) : (
+                  <EmptyColumn status={status} />
+                )}
+              </div>
+              
+              {/* Scroll indicator for columns with many tasks */}
+              {isScrollable && columnTasks.length > 4 && (
+                <div className="relative mt-2 text-center">
+                  <div 
+                    className="absolute left-0 right-0 h-8 pointer-events-none"
+                    style={{
+                      background: `linear-gradient(to top, ${colors.surface}CC, transparent)`,
+                      bottom: '100%'
+                    }}
+                  />
+                  <p 
+                    className="text-[10px] font-medium"
+                    style={{ color: colors.textTertiary }}
+                  >
+                    ↓ Scroll for more ({columnTasks.length - 4} more)
+                  </p>
+                </div>
               )}
             </motion.div>
           )}
@@ -502,7 +564,7 @@ const KanbanView: React.FC<KanbanViewProps> = ({
 
   return (
     <div 
-      className="min-h-screen p-4 md:p-6"
+      className="min-h-screen p-4 md:p-6 flex flex-col"
       style={{ 
         background: soothingBackground,
         position: 'relative',
@@ -518,20 +580,20 @@ const KanbanView: React.FC<KanbanViewProps> = ({
         }}
       />
       
-      <div className="max-w-[2000px] mx-auto relative z-10">
-        {/* Main Kanban Board */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-5">
+      <div className="max-w-[2000px] mx-auto relative z-10 flex flex-col flex-1">
+        {/* Main Kanban Board - Takes available space, allows columns to grow */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-5 flex-1">
           {Object.keys(statusConfig).map((status) => (
             <KanbanColumn key={status} status={status} />
           ))}
         </div>
 
-        {/* Compact Executive Summary Footer */}
+        {/* Task Overview Footer - Attached to bottom */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
-          className="mt-6"
+          className="mt-6 flex-shrink-0"
         >
           <div 
             className="rounded-xl p-4"
@@ -638,6 +700,19 @@ const KanbanView: React.FC<KanbanViewProps> = ({
         
         ::-webkit-scrollbar-thumb:hover {
           background: ${colors.warmBrown || '#7D6E89'};
+        }
+        
+        /* Custom scrollbar for column containers */
+        .overflow-y-auto::-webkit-scrollbar {
+          width: 3px;
+        }
+        
+        .overflow-y-auto::-webkit-scrollbar-track {
+          background: ${colors.cream || '#E6D6CB'}40;
+        }
+        
+        .overflow-y-auto::-webkit-scrollbar-thumb {
+          background: ${colors.warmBrown || '#7D6E89'}60;
         }
       `}</style>
     </div>

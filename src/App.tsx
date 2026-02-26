@@ -19,7 +19,7 @@ import Signup from "@/pages/User/Signup/signup";
 // Main Pages
 import Dashboard from "@/pages/User/Dashboard/index";
 import ProjectDashboard from "@/Dashboards/ProjectDashboard/projectDashboard";
-import ProjectCharterPage from "@/pages/ProjectLeader/ProjectCharter/projectCharter";
+import ProjectCharterPage from "@/pages/ProjectLeader/ProjectCharter/index";
 import Tasks from "@/pages/Tasks/tasks";
 import TaskDetail from "@/pages/TaskDetails/taskDetails";
 import Projects from "@/pages/User/MyProjects/myProjects";

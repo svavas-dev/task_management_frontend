@@ -325,7 +325,7 @@ const DashboardIndex: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen" style={{ backgroundColor: colors.background }}>
+    <div className="min-h-screen">
       {/* Elegant Top Bar */}
       <motion.div 
         initial={{ y: -20, opacity: 0 }}

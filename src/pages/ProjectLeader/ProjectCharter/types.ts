@@ -1,4 +1,5 @@
-export type CharterStatus = 'DRAFT' | 'SUBMITTED' | 'NEEDS_REVISION' | 'REJECTED' | 'ACCEPTED';
+// All types, interfaces, and color constants
+export type CharterStatus = 'DRAFT' | 'SUBMITTED' | 'NEEDS_REVISION' | 'REJECTED' | 'ACCEPTED' | 'ARCHIVED';
 export type UserRole = 'LEADER' | 'CO_LEADER' | 'MEMBER';
 
 export interface Stakeholder {
@@ -11,35 +12,33 @@ export interface Stakeholder {
 
 export interface CriticalSuccessFactor {
   id: string;
-  objective: string; // Keep this for objectives
-  keyDeliverables: string; // Add this for key deliverables
-  weight: number; // percentage
-  trl: number; // 1-9
-  startDate: string; // Added
-  deadline: string; // Added
-  timeline?: string; // Keep for backward compatibility
+  objective: string;
+  keyDeliverables: string;
+  weight: number;
+  trl: number;
+  startDate: string;
+  deadline: string;
   budget: number;
-  // Removed owner field
 }
 
 export interface CharterVersion {
   id: string;
-  version: string; // e.g., "v1", "v2"
-  versionNumber: number; // Added - changed from versionDate
+  version: string;
+  versionNumber: number;
   status: CharterStatus;
   projectAim: string;
   stakeholders: Stakeholder[];
-  sponsor: string;
   approvalDate: string;
-  risksAndChallenges: string; // Changed from risks: string[] to string
+  risksAndChallenges: string;
   successFactors: CriticalSuccessFactor[];
   validationFeedback?: string[];
   createdBy: string;
   createdAt: string;
   updatedAt: string;
-  // Add these optional fields for better UX
-  versionDate?: string; // For display purposes
-  isActive?: boolean; // To mark if this is the active version
+  versionDate?: string;
+  isActive?: boolean;
+  projectstart?: string;
+  projectend?: string;
 }
 
 export interface ProjectCharterState {
@@ -49,61 +48,54 @@ export interface ProjectCharterState {
   error: string | null;
 }
 
-export interface CharterValidation {
-  id: string;
-  charterVersionId: string;
-  issues: string[];
-  smartScore: number;
-  recommendations: string[];
-  validatedAt: string;
-  validatedBy: string;
-}
-
-// UI Props - Update CharterHeaderProps
-export interface CharterHeaderProps {
-  charter: CharterVersion;
-  userRole: UserRole;
-  onCreateNewVersion: () => void;
-  onEditDraft: () => void;
-  onAcceptVersion?: () => void; // Add this for accepting versions
-  onStatusChange?: (newStatus: CharterStatus) => void; // Add this for status updates
-}
-
-export interface CharterContentProps {
-  charter: CharterVersion;
-  readOnly?: boolean;
-}
-
-export interface CSFTableProps {
-  successFactors: CriticalSuccessFactor[];
-  readOnly?: boolean;
-  onUpdate?: (csfs: CriticalSuccessFactor[]) => void;
-}
-
-export interface VersionListProps {
-  versions: CharterVersion[];
-  activeVersionId: string | null;
-  userRole: UserRole;
-  onViewVersion: (versionId: string) => void;
-  onEditVersion: (versionId: string) => void;
-  onMakeActive: (versionId: string) => void; // Renamed from onAcceptVersion for clarity
-  onDeleteVersion: (versionId: string) => void;
-}
-
-export interface CharterEditorProps {
-  initialData?: CharterVersion;
-  userRole: UserRole;
-  isCreatingNewVersion?: boolean; // Added this prop
-  onSubmit: (data: Partial<CharterVersion>) => void;
-  onCancel: () => void;
-}
-
-export interface ValidationPanelProps {
-  validation: CharterValidation | null;
-}
-
-export interface ProjectCharterPageProps {
-  projectId: string;
-  userRole: UserRole;
-  onBackToDashboard: () => void;
-}
+export const colors = {
+  primary: {
+    DEFAULT: "#2C3E4F",
+    light: "#3E5A6F",
+    dark: "#1E2C38",
+    soft: "#E8EEF2"
+  },
+  secondary: {
+    DEFAULT: "#8B6B4D",
+    light: "#A88B6F",
+    dark: "#6F4F37",
+    soft: "#F5EFE9"
+  },
+  accent: {
+    DEFAULT: "#C17B4B",
+    light: "#D49C72",
+    dark: "#9E5F34",
+    soft: "#FCF4EC"
+  },
+  success: {
+    DEFAULT: "#2E5C4E",
+    light: "#3E7A68",
+    soft: "#E8F3EF"
+  },
+  warning: {
+    DEFAULT: "#C17B4B",
+    light: "#D49C72",
+    soft: "#FEF3E9"
+  },
+  danger: {
+    DEFAULT: "#B4433C",
+    light: "#C96A64",
+    soft: "#FDEFEE"
+  },
+  neutral: {
+    50: "#FAF9F7",
+    100: "#F2F0ED",
+    200: "#E5E1DB",
+    300: "#D1CBC2",
+    400: "#B1A99D",
+    500: "#92897B",
+    600: "#736B5F",
+    700: "#5A5349",
+    800: "#423D35",
+    900: "#2B2822"
+  },
+  background: "#F9F7F4",
+  surface: "#FFFFFF",
+  border: "rgba(44, 62, 79, 0.08)",
+  divider: "rgba(44, 62, 79, 0.05)",
+};

@@ -1,38 +1,24 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  ArrowLeft, 
-  FileText, 
-  Edit, 
-  Plus, 
-  History,
-  Lock,
-  Shield,
-  BarChart
-} from 'lucide-react';
 import { useParams, useNavigate } from 'react-router-dom';
-import CharterHeader from '@/pages/ProjectLeader/ProjectCharter/charterHeader';
-import CharterContent from '@/pages/ProjectLeader/ProjectCharter/charterContent';
-import VersionList from '@/pages/ProjectLeader/ProjectCharter/versionList';
-import CharterEditor from '@/pages/ProjectLeader/ProjectCharter/charterEditor';
-import ValidationPanel from '@/pages/ProjectLeader/ProjectCharter/validationPanel';
-import { 
-  CharterVersion, 
-  ProjectCharterState 
-} from '@/pages/ProjectLeader/ProjectCharter/types';
+import { ArrowLeft, ChevronRight, Shield } from 'lucide-react';
+import { colors, UserRole, ProjectCharterState, CharterVersion, CharterStatus, Stakeholder } from './types';
+import { ProjectCharterView } from '@/pages/ProjectLeader/ProjectCharter/projectCharterView';
+import { CharterEditor } from '@/pages/ProjectLeader/ProjectCharter/charterEditor';
 import {
   getProjectById,
   createProjectCharter,
   getProjectCharterVersions,
   createNewCharterVersion,
   updatecharterVersion,
-getCharterVersionById
+  getCharterVersionById,
+  acceptCharterVersion
 } from "@/services/pis.service";
 
-const ProjectCharterPage: React.FC = () => {
+const ProjectCharter: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(true);
-  const [userRole, setUserRole] = useState<'LEADER' | 'CO_LEADER' | 'MEMBER'>('MEMBER');
+  const [userRole, setUserRole] = useState<UserRole>('MEMBER');
   const [projectName, setProjectName] = useState('Project');
 
   const [state, setState] = useState<ProjectCharterState>({
@@ -53,46 +39,65 @@ const ProjectCharterPage: React.FC = () => {
 
       const versionsRes = await getProjectCharterVersions(projectId);
 
-      // Normalize backend data with safe defaults
+      interface BackendVersion {
+        id: string;
+        versionNumber: number;
+        validationStatus: CharterStatus;
+        projectAim: string;
+        stakeholders: Stakeholder[];
+        csfs?: Array<{
+          id: string;
+          objective: string;
+          targetOutcome: string;
+          weight: number;
+          projectedTRL: number;
+          startDate: string;
+          endDate: string;
+          projectedBudget: number;
+        }>;
+        risksAndChallenges: string;
+        approvalDate: string;
+        createdBy: string;
+        createdAt: string;
+        updatedAt: string;
+        projectstart?: string;
+        projectend?: string;
+      }
 
-      // Also normalize any other versions if they exist
-  const versions = versionsRes.data.versions.map((v: any) => ({
-  id: v.id,
-  version: `v${v.versionNumber}`,
-  versionNumber: v.versionNumber,
-  status: v.validationStatus || "DRAFT",
-  projectAim: v.projectAim || "",
-  stakeholders: v.stakeholders || [],
-  successFactors: (v.csfs || []).map((csf: any) => ({
-  id: csf.id,
-  objective: csf.objective || "",
-  keyDeliverables: csf.targetOutcome || "",
+      const versions = (versionsRes.data.versions as BackendVersion[]).map((v) => ({
+        id: v.id,
+        version: `v${v.versionNumber}`,
+        versionNumber: v.versionNumber,
+        status: v.validationStatus || "DRAFT",
+        projectAim: v.projectAim || "",
+        stakeholders: v.stakeholders || [],
+        successFactors: (v.csfs || []).map((csf) => ({
+          id: csf.id,
+          objective: csf.objective || "",
+          keyDeliverables: csf.targetOutcome || "",
+          weight: Number(csf.weight) || 0,
+          trl: Number(csf.projectedTRL) || 1,
+          startDate: csf.startDate || "",
+          deadline: csf.endDate || "",
+          budget: Number(csf.projectedBudget) || 0,
+        })),
+        risksAndChallenges: v.risksAndChallenges || "",
+        approvalDate: v.approvalDate || "",
+        createdBy: v.createdBy || "",
+        createdAt: v.createdAt,
+        updatedAt: v.updatedAt || v.createdAt,
+        versionDate: new Date(v.createdAt).toLocaleDateString(),
+        validationFeedback: [],
+        projectstart: v.projectstart,
+        projectend: v.projectend,
+      }));
 
-  weight: Number(csf.weight) || 0,
-  trl: Number(csf.projectedTRL) || 1,
-
-  startDate: csf.projectedTimeline?.start || "",
-  deadline: csf.projectedTimeline?.end || "",
-
-  budget: Number(csf.projectedBudget) || 0,
-})),
-
-  risksAndChallenges: v.risksAndChallenges || "",
-  sponsor: v.sponsor || "",
-  approvalDate: v.approvalDate || "",
-  createdBy: v.createdBy || "",
-  createdAt: v.createdAt,
-  versionDate: new Date(v.createdAt).toLocaleDateString(),
-  validationFeedback: [],
-}));
-
-setState({
-  activeVersionId: versionsRes.data.activeVersionId,
-  versions,
-  isLoading: false,
-  error: null
-});
-
+      setState({
+        activeVersionId: versionsRes.data.activeVersionId,
+        versions,
+        isLoading: false,
+        error: null
+      });
 
     } catch (err) {
       console.error("Failed to load charter", err);
@@ -165,66 +170,84 @@ setState({
     }
   };
 
-const handleViewVersion = async (versionId: string) => {
-  try {
-    setState(prev => ({ ...prev, isLoading: true }));
+  const handleViewVersion = async (versionId: string) => {
+    try {
+      setState(prev => ({ ...prev, isLoading: true }));
 
-    // 🔥 Fetch full version from backend
-    const res = await getCharterVersionById(versionId);
-    const v = res.data.version;
+      const res = await getCharterVersionById(versionId);
+      const v = res.data.version;
 
-    // 🧠 Convert backend → frontend shape EXACTLY matching CharterVersion type
-    const formatted: CharterVersion = {
-      id: v.id,
-      version: `v${v.versionNumber}`,
-      versionNumber: v.versionNumber,
-      status: v.validationStatus,
-      projectAim: v.projectAim || "",
-      stakeholders: v.stakeholders || [],
-    successFactors: (v.csfs || []).map((csf: any) => ({
-  id: csf.id,
-  objective: csf.objective || "",
-  keyDeliverables: csf.targetOutcome || "",
+      interface BackendVersion {
+        id: string;
+        versionNumber: number;
+        validationStatus: CharterStatus;
+        projectAim: string;
+        stakeholders: Stakeholder[];
+        csfs?: Array<{
+          id: string;
+          objective: string;
+          targetOutcome: string;
+          weight: number;
+          projectedTRL: number;
+          startDate: string;
+          endDate: string;
+          projectedBudget: number;
+        }>;
+        risksAndChallenges: string;
+        approvalDate: string;
+        createdBy: string;
+        createdAt: string;
+        updatedAt: string;
+        projectstart?: string;
+        projectend?: string;
+      }
 
-  weight: Number(csf.weight) || 0,
-  trl: Number(csf.projectedTRL) || 1,
+      const backendVersion = v as BackendVersion;
 
-  startDate: csf.projectedTimeline?.start || "",
-  deadline: csf.projectedTimeline?.end || "",
+      const formatted: CharterVersion = {
+        id: backendVersion.id,
+        version: `v${backendVersion.versionNumber}`,
+        versionNumber: backendVersion.versionNumber,
+        status: backendVersion.validationStatus,
+        projectAim: backendVersion.projectAim || "",
+        stakeholders: backendVersion.stakeholders || [],
+        successFactors: (backendVersion.csfs || []).map((csf) => ({
+          id: csf.id,
+          objective: csf.objective || "",
+          keyDeliverables: csf.targetOutcome || "",
+          weight: Number(csf.weight) || 0,
+          trl: Number(csf.projectedTRL) || 1,
+          startDate: csf.startDate || "",
+          deadline: csf.endDate || "",
+          budget: Number(csf.projectedBudget) || 0,
+        })),
+        risksAndChallenges: backendVersion.risksAndChallenges || "",
+        approvalDate: backendVersion.approvalDate || "",
+        createdBy: backendVersion.createdBy || "",
+        createdAt: backendVersion.createdAt,
+        updatedAt: backendVersion.updatedAt || backendVersion.createdAt,
+        versionDate: new Date(backendVersion.createdAt).toLocaleDateString(),
+        validationFeedback: [],
+        projectstart: backendVersion.projectstart,
+        projectend: backendVersion.projectend,
+      };
 
-  budget: Number(csf.projectedBudget) || 0,
-})),
+      setState((prev): ProjectCharterState => ({
+        ...prev,
+        versions: prev.versions.map(ver =>
+          ver.id === versionId ? formatted : ver
+        ),
+        isLoading: false,
+      }));
 
-      risksAndChallenges: v.risksAndChallenges || "",
-      sponsor: v.sponsor || "",
-      approvalDate: v.approvalDate || "",
-      createdBy: v.createdBy || "",
-      createdAt: v.createdAt,
-      updatedAt: v.updatedAt || v.createdAt, // ⭐ REQUIRED BY TYPE
-      versionDate: new Date(v.createdAt).toLocaleDateString(),
-      validationFeedback: [], // system-generated later
-    };
+      setViewingVersionId(versionId);
+      setShowEditor(false);
 
-    // 🧩 Replace version inside state
-    setState((prev): ProjectCharterState => ({
-      ...prev,
-      versions: prev.versions.map(ver =>
-        ver.id === versionId ? formatted : ver
-      ),
-      isLoading: false,
-    }));
-
-    // 👁️ Switch to viewing mode
-    setViewingVersionId(versionId);
-    setShowEditor(false);
-
-  } catch (err) {
-    console.error("Failed to fetch version", err);
-    setState(prev => ({ ...prev, isLoading: false }));
-  }
-};
-
-
+    } catch (err) {
+      console.error("Failed to fetch version", err);
+      setState(prev => ({ ...prev, isLoading: false }));
+    }
+  };
 
   const handleEditVersion = (versionId: string) => {
     const version = state.versions.find(v => v.id === versionId);
@@ -232,6 +255,24 @@ const handleViewVersion = async (versionId: string) => {
       setEditingVersionId(versionId);
       setIsCreatingNewVersion(false);
       setShowEditor(true);
+    }
+  };
+
+  const handleAcceptVersion = async (versionId: string) => {
+    try {
+      setState(prev => ({ ...prev, isLoading: true }));
+      
+      await acceptCharterVersion(versionId);
+      
+      // Refresh data after accepting
+      await loadCharterData(projectId!);
+      setViewingVersionId(null);
+      
+    } catch (err) {
+      console.error("Failed to accept version", err);
+      alert("Failed to accept charter version");
+    } finally {
+      setState(prev => ({ ...prev, isLoading: false }));
     }
   };
 
@@ -259,16 +300,12 @@ const handleViewVersion = async (versionId: string) => {
     try {
       setState(prev => ({ ...prev, isLoading: true, error: null }));
 
-      // CASE 1: Editing an existing DRAFT
       if (editingVersionId && !isCreatingNewVersion) {
-        // Use update API for existing draft
         await updatecharterVersion(editingVersionId, data);
       }
-      // CASE 2: First EVER charter (no versions exist)
       else if (!state.activeVersionId) {
         await createProjectCharter(projectId, data);
       }
-      // CASE 3: Creating NEW version from ACCEPTED version
       else if (isCreatingNewVersion) {
         const acceptedVersion = state.versions.find(v => v.status === "ACCEPTED");
 
@@ -276,11 +313,9 @@ const handleViewVersion = async (versionId: string) => {
           throw new Error("Cannot create new version: No ACCEPTED version exists.");
         }
 
-        // Step 1: Clone accepted version
         const res = await createNewCharterVersion(acceptedVersion.id);
         const newVersionId = res.data.versionId;
 
-        // Step 2: Save user's edits into that new draft
         await updatecharterVersion(newVersionId, data);
       }
 
@@ -307,9 +342,7 @@ const handleViewVersion = async (versionId: string) => {
 
   const activeVersion = state.versions.find(v => v.id === state.activeVersionId);
   const viewingVersion = viewingVersionId ? state.versions.find(v => v.id === viewingVersionId) : null;
-  const isLeader = userRole === 'LEADER' || userRole === 'CO_LEADER';
 
-  // Create a safe version object with guaranteed arrays
   const displayVersion = viewingVersion || activeVersion;
   const safeDisplayVersion = displayVersion ? {
     ...displayVersion,
@@ -318,49 +351,60 @@ const handleViewVersion = async (versionId: string) => {
     validationFeedback: displayVersion.validationFeedback || [],
     risksAndChallenges: displayVersion.risksAndChallenges || '',
     projectAim: displayVersion.projectAim || '',
-    sponsor: displayVersion.sponsor || '',
     approvalDate: displayVersion.approvalDate || '',
     version: displayVersion.version || 'v1',
     versionNumber: displayVersion.versionNumber || 1,
     status: displayVersion.status || 'DRAFT',
     createdBy: displayVersion.createdBy || '',
     createdAt: displayVersion.createdAt || new Date().toISOString(),
-    id: displayVersion.id
+    id: displayVersion.id,
+    updatedAt: displayVersion.updatedAt || new Date().toISOString(),
+    projectstart: displayVersion.projectstart,
+    projectend: displayVersion.projectend,
+    isActive: displayVersion.id === state.activeVersionId,
   } : null;
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
-        <div className="relative">
-          <div className="w-16 h-16 border-4 border-orange-200 border-t-orange-500 rounded-full animate-spin"></div>
-          <p className="mt-4 text-gray-600 dark:text-gray-400">Loading project charter...</p>
+      <div className="min-h-screen" style={{ backgroundColor: colors.background }}>
+        <div className="flex items-center justify-center min-h-screen">
+          <div className="text-center">
+            <div className="relative">
+              <div className="w-16 h-16 border-3 rounded-full animate-spin"
+                style={{ 
+                  borderColor: `${colors.primary.DEFAULT}20`,
+                  borderTopColor: colors.primary.DEFAULT
+                }}
+              />
+            </div>
+            <p className="mt-4 text-sm" style={{ color: colors.neutral[500] }}>Loading charter...</p>
+          </div>
         </div>
       </div>
     );
   }
 
-  // Check if user has permission to access charter
   if (userRole === 'MEMBER') {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-6">
-        <div className="max-w-7xl mx-auto">
-          <button
-            onClick={handleBackToDashboard}
-            className="flex items-center text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-300 mb-6"
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Dashboard
-          </button>
-          
-          <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-8 text-center">
-            <FileText className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">Access Denied</h2>
-            <p className="text-gray-600 dark:text-gray-400 mb-6">
-              Only project leaders and co-leaders can access the project charter.
+      <div className="min-h-screen p-8" style={{ backgroundColor: colors.background }}>
+        <div className="max-w-md mx-auto mt-16">
+          <div className="bg-white rounded-2xl border p-8 text-center" style={{ borderColor: colors.divider }}>
+            <div className="w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center"
+              style={{ backgroundColor: colors.danger.soft }}
+            >
+              <Shield size={32} style={{ color: colors.danger.DEFAULT }} />
+            </div>
+            <h2 className="text-xl font-light mb-2" style={{ color: colors.neutral[800] }}>Access Restricted</h2>
+            <p className="text-sm mb-6" style={{ color: colors.neutral[500] }}>
+              Only project leaders and co-leaders can view the project charter.
             </p>
             <button
               onClick={handleBackToDashboard}
-              className="px-6 py-3 bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-medium rounded-lg hover:shadow-lg transition-shadow"
+              className="px-6 py-2 rounded-lg text-sm font-medium transition-all hover:shadow-md"
+              style={{ 
+                backgroundColor: colors.primary.DEFAULT,
+                color: 'white'
+              }}
             >
               Return to Dashboard
             </button>
@@ -370,16 +414,16 @@ const handleViewVersion = async (versionId: string) => {
     );
   }
 
-  // 1. FIRST check if we're in editor mode
   if (showEditor) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-6">
-        <div className="max-w-7xl mx-auto">
+      <div className="min-h-screen p-8" style={{ backgroundColor: colors.background }}>
+        <div className="max-w-4xl mx-auto">
           <button
             onClick={handleCancelEdit}
-            className="flex items-center text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-300 mb-6"
+            className="flex items-center text-sm mb-6 transition-colors hover:opacity-80"
+            style={{ color: colors.neutral[500] }}
           >
-            <ArrowLeft className="w-4 h-4 mr-2" />
+            <ArrowLeft size={16} className="mr-2" />
             Back to Charter
           </button>
           <CharterEditor
@@ -394,219 +438,42 @@ const handleViewVersion = async (versionId: string) => {
     );
   }
 
-  // 2. THEN check if no charter exists (empty state)
-  if (!safeDisplayVersion) {
-    return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-6">
-        <div className="max-w-7xl mx-auto">
+  return (
+    <div className="min-h-screen" style={{ backgroundColor: colors.background }}>
+      <div className="max-w-7xl mx-auto px-6 py-8">
+        {/* Breadcrumb */}
+        <div className="flex items-center gap-2 mb-6 text-sm">
           <button
             onClick={handleBackToDashboard}
-            className="flex items-center text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-300 mb-6"
+            className="transition-colors hover:opacity-80"
+            style={{ color: colors.neutral[500] }}
           >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Dashboard
+            Projects
           </button>
-          
-          <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-8 text-center">
-            <FileText className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">No Project Charter Found</h2>
-            <p className="text-gray-600 dark:text-gray-400 mb-6">
-              This project doesn't have a charter yet. Create one to get started.
-            </p>
-            {isLeader && (
-              <button
-                onClick={handleCreateNewVersion}
-                className="px-6 py-3 bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-medium rounded-lg hover:shadow-lg transition-shadow"
-              >
-                <Plus className="w-5 h-5 mr-2 inline" />
-                Create Project Charter
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // 3. Finally, render the normal charter view
-  return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4 md:p-6">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-          <div>
-            <button
-              onClick={handleBackToDashboard}
-              className="flex items-center text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-300 mb-4"
-            >
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              Back to Dashboard
-            </button>
-            <div className="flex items-center space-x-3">
-              <div className="p-2 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-lg">
-                <FileText className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Project Charter</h1>
-                <p className="text-gray-600 dark:text-gray-400">
-                  {projectName} • {viewingVersion ? `Viewing: ${safeDisplayVersion.version}` : 'Active Charter'}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {isLeader && !viewingVersion && (
-            <div className="flex flex-wrap gap-3">
-              {safeDisplayVersion?.status === 'DRAFT' && (
-                <button
-                  onClick={handleEditDraft}
-                  className="px-4 py-2 bg-gradient-to-r from-blue-500 to-cyan-500 text-white text-sm font-medium rounded-lg hover:shadow-lg transition-shadow flex items-center"
-                >
-                  <Edit className="w-4 h-4 mr-2" />
-                  Edit Draft
-                </button>
-              )}
-              <button
-                onClick={handleCreateNewVersion}
-                className="px-4 py-2 bg-gradient-to-r from-indigo-500 to-purple-500 text-white text-sm font-medium rounded-lg hover:shadow-lg transition-shadow flex items-center"
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                Create New Version
-              </button>
-            </div>
-          )}
+          <ChevronRight size={14} style={{ color: colors.neutral[400] }} />
+          <span style={{ color: colors.neutral[700] }}>{projectName}</span>
+          <ChevronRight size={14} style={{ color: colors.neutral[400] }} />
+          <span style={{ color: colors.neutral[900] }}>Charter</span>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left Column - Charter Content */}
-          <div className="lg:col-span-2 space-y-6">
-            <>
-              {/* Charter Header */}
-              <CharterHeader
-                charter={safeDisplayVersion}
-                userRole={userRole}
-                onCreateNewVersion={handleCreateNewVersion}
-                onEditDraft={handleEditDraft}
-              />
-
-              {/* Charter Content */}
-              <CharterContent 
-                charter={safeDisplayVersion} 
-                readOnly={!isLeader || safeDisplayVersion.status !== 'DRAFT'} 
-              />
-
-              {/* Validation Feedback */}
-              {safeDisplayVersion.validationFeedback && safeDisplayVersion.validationFeedback.length > 0 && (
-                <ValidationPanel 
-                  validation={{
-                    id: '1',
-                    charterVersionId: safeDisplayVersion.id,
-                    issues: safeDisplayVersion.validationFeedback,
-                    smartScore: 65,
-                    recommendations: ['Increase specificity in objectives', 'Balance CSF weights more evenly'],
-                    validatedAt: new Date().toISOString(),
-                    validatedBy: 'System Validator'
-                  }} 
-                />
-              )}
-            </>
-          </div>
-
-          {/* Right Column - Version History */}
-          <div className="space-y-6">
-            {/* Quick Stats */}
-            <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center">
-                <BarChart className="w-5 h-5 mr-2 text-indigo-500" />
-                Charter Stats
-              </h3>
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-600 dark:text-gray-400">Total Versions</span>
-                  <span className="font-semibold text-gray-900 dark:text-white">{state.versions.length}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-600 dark:text-gray-400">Active Version</span>
-                  <span className="font-semibold text-indigo-600 dark:text-indigo-400">{safeDisplayVersion.version}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-600 dark:text-gray-400">Status</span>
-                  <span className={`px-2 py-1 text-xs rounded-full ${
-                    safeDisplayVersion.status === 'ACCEPTED' ? 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300' :
-                    safeDisplayVersion.status === 'DRAFT' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300' :
-                    safeDisplayVersion.status === 'NEEDS_REVISION' ? 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300' :
-                    'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300'
-                  }`}>
-                    {safeDisplayVersion.status.replace('_', ' ')}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-600 dark:text-gray-400">Total CSFs</span>
-                  <span className="font-semibold text-gray-900 dark:text-white">{safeDisplayVersion.successFactors.length}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Version History */}
-            <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6">
-              <div className="flex items-center justify-between mb-6">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center">
-                  <History className="w-5 h-5 mr-2 text-purple-500" />
-                  Version History
-                </h3>
-                <span className="text-sm text-gray-500 dark:text-gray-500">
-                  {state.versions.length} versions
-                </span>
-              </div>
-              
-              <VersionList
-                versions={state.versions.map(v => ({
-                  ...v,
-                  successFactors: v.successFactors || [],
-                  stakeholders: v.stakeholders || [],
-                  validationFeedback: v.validationFeedback || []
-                }))}
-                activeVersionId={state.activeVersionId}
-                userRole={userRole}
-                onViewVersion={handleViewVersion}
-                onEditVersion={handleEditVersion}
-                onMakeActive={handleMakeActive}
-                onDeleteVersion={handleDeleteVersion}
-              />
-            </div>
-
-            {/* Help Card */}
-            <div className="bg-gradient-to-br from-blue-50 to-cyan-50 dark:from-blue-900/20 dark:to-cyan-900/20 rounded-xl border border-blue-100 dark:border-blue-800/30 p-6">
-              <h4 className="font-semibold text-gray-900 dark:text-white mb-3 flex items-center">
-                <Shield className="w-5 h-5 mr-2 text-blue-500" />
-                Charter Guidelines
-              </h4>
-              <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
-                <li className="flex items-start">
-                  <div className="w-1.5 h-1.5 bg-blue-500 rounded-full mt-1.5 mr-2"></div>
-                  Only ACCEPTED versions can be made active
-                </li>
-                <li className="flex items-start">
-                  <div className="w-1.5 h-1.5 bg-blue-500 rounded-full mt-1.5 mr-2"></div>
-                  DRAFT versions can be edited or deleted
-                </li>
-                <li className="flex items-start">
-                  <div className="w-1.5 h-1.5 bg-blue-500 rounded-full mt-1.5 mr-2"></div>
-                  CSF weights must total 100%
-                </li>
-                {!isLeader && (
-                  <li className="flex items-start text-yellow-600 dark:text-yellow-400">
-                    <Lock className="w-4 h-4 mr-2 mt-0.5" />
-                    View-only mode for members
-                  </li>
-                )}
-              </ul>
-            </div>
-          </div>
-        </div>
+        <ProjectCharterView
+          projectId={projectId!}
+          projectName={projectName}
+          userRole={userRole}
+          state={state}
+          displayVersion={safeDisplayVersion}
+          onBackToDashboard={handleBackToDashboard}
+          onCreateNewVersion={handleCreateNewVersion}
+          onEditDraft={handleEditDraft}
+          onViewVersion={handleViewVersion}
+          onEditVersion={handleEditVersion}
+          onAcceptVersion={handleAcceptVersion}
+          onMakeActive={handleMakeActive}
+          onDeleteVersion={handleDeleteVersion}
+        />
       </div>
     </div>
   );
 };
 
-export default ProjectCharterPage;
+export default ProjectCharter;

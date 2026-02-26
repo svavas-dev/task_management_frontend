@@ -7,13 +7,9 @@ import {
   Target,
   TrendingUp,
   Users,
-  AlertCircle,
-  CheckCircle,
-  FileText,
   PieChart,
   BarChart3,
   Activity,
-  Shield,
   GitBranch,
   ChevronRight,
   MoreVertical
@@ -29,11 +25,16 @@ interface OverviewTabProps {
   projectName: string;
 }
 
-// 🔥 Step 1 — Clean action grammar map (scalable)
-
-
-// ✅ Step 2 — Clean message builder
-
+// Format currency to INR
+const formatINR = (amount: number | string) => {
+  if (!amount) return 'N/A';
+  const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0
+  }).format(numAmount);
+};
 
 const OverviewTab: React.FC<OverviewTabProps> = ({ }) => {
   const { projectId } = useParams();
@@ -213,12 +214,6 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ }) => {
     fetchMilestones();
   }, []);
 
-  const risks = [
-    { type: 'Resource', level: 'Medium', description: 'Key developer on leave' },
-    { type: 'Technical', level: 'Low', description: 'Integration delay' },
-    { type: 'Scope', level: 'High', description: 'Additional features requested' }
-  ];
-
   // Format project info items for display
   const getProjectInfoItems = () => {
     if (loadingProjectInfo) {
@@ -265,7 +260,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ }) => {
       { 
         icon: <DollarSign size={14} />, 
         label: 'Budget', 
-        value: projectInfo.budget ? `$${projectInfo.budget}` : 'N/A', 
+        value: projectInfo.budget ? formatINR(projectInfo.budget) : 'N/A', 
         color: colors.secondary 
       },
       { 
@@ -284,449 +279,381 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ }) => {
   };
 
   return (
-    <div className="min-h-screen p-4" style={{ backgroundColor: colors.background }}>
-      {/* Main Dashboard Grid - More Compact */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Left Column */}
-        <div className="space-y-4">
-          {/* Project Info Card - Now with dynamic data */}
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="rounded-xl p-4"
-            style={{ 
-              backgroundColor: colors.surface,
-              border: `1px solid ${colors.border}`,
-              boxShadow: `0 1px 3px ${colors.shadow}`
-            }}
-          >
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-semibold flex items-center gap-1.5" style={{ color: colors.textPrimary }}>
-                <Target size={16} style={{ color: colors.primary }} />
-                Project Info
-              </h3>
-              <button className="text-xs" style={{ color: colors.textTertiary }}>
-                <MoreVertical size={14} />
-              </button>
-            </div>
-            <div className="space-y-3">
-              {getProjectInfoItems().map((item, index) => (
-                <div key={index} className="flex items-center justify-between py-1">
-                  <div className="flex items-center gap-2">
-                    <div style={{ color: item.color }}>{item.icon}</div>
-                    <span className="text-xs" style={{ color: colors.textSecondary }}>{item.label}</span>
-                  </div>
-                  <span className="text-sm font-medium" style={{ color: colors.textPrimary }}>{item.value}</span>
-                </div>
-              ))}
-            </div>
-          </motion.div>
-
-          {/* Quick Stats Card */}
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.1 }}
-            className="rounded-xl p-4"
-            style={{ 
-              background: `linear-gradient(135deg, ${colors.primary}, ${colors.secondary})`,
-              boxShadow: `0 1px 3px ${colors.shadow}`
-            }}
-          >
-            <h3 className="text-sm font-semibold mb-4 flex items-center gap-1.5 text-white">
-              <TrendingUp size={16} />
-              Quick Stats
-            </h3>
-            <div className="grid grid-cols-2 gap-3">
-              {[
-                { label: 'Velocity', value: projectInfo?.velocity || '42', sub: 'pts/wk' },
-                { label: 'Bugs', value: projectInfo?.bugs || '18', sub: 'open' },
-                { label: 'Meetings', value: projectInfo?.meetings || '7', sub: 'this wk' },
-                { label: 'Docs', value: projectInfo?.docs || '24', sub: 'updated' }
-              ].map((stat, index) => (
-                <div 
-                  key={index} 
-                  className="rounded-lg p-2.5"
-                  style={{ backgroundColor: 'rgba(255, 255, 255, 0.12)' }}
-                >
-                  <p className="text-xs text-white/90">{stat.label}</p>
-                  <p className="text-lg font-bold mt-0.5 text-white">{stat.value}</p>
-                  <p className="text-[10px] text-white/75 mt-0.5">{stat.sub}</p>
-                </div>
-              ))}
-            </div>
-          </motion.div>
-        </div>
-
-        {/* Middle Column - Progress */}
-        <div className="lg:col-span-2">
-          {/* Progress Card */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="rounded-xl p-4 mb-4"
-            style={{ 
-              backgroundColor: colors.surface,
-              border: `1px solid ${colors.border}`,
-              boxShadow: `0 1px 3px ${colors.shadow}`
-            }}
-          >
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-semibold flex items-center gap-1.5" style={{ color: colors.textPrimary }}>
-                <BarChart3 size={16} style={{ color: colors.primary }} />
-                Project Progress
-              </h3>
-              <div className="text-right">
-                <p className="text-xs" style={{ color: colors.textSecondary }}>Overall</p>
-                <p className="text-lg font-bold" style={{ color: colors.textPrimary }}>
-                  {loadingProgress ? '...' : (projectProgress?.overallProgress || 0)}%
-                </p>
-              </div>
-            </div>
-            
-            {/* Compact Progress Bar */}
-            <div className="relative h-4 rounded-full overflow-hidden mb-4" style={{ backgroundColor: colors.divider }}>
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${loadingProgress ? 0 : (projectProgress?.overallProgress || 0)}%` }}
-                className="absolute h-full rounded-full"
-                style={{ 
-                  background: `linear-gradient(90deg, ${colors.primary}, ${colors.secondary})`
-                }}
-              />
-            </div>
-
-            {/* CSF Breakdown from Progress API - REPLACED THE DUMMY PHASE DATA */}
-            {loadingProgress ? (
-              <p className="text-xs text-center py-4" style={{ color: colors.textSecondary }}>Loading progress data...</p>
-            ) : projectProgress?.csfBreakdown && projectProgress.csfBreakdown.length > 0 ? (
-              <div className="space-y-3">
-                <p className="text-xs font-medium" style={{ color: colors.textSecondary }}>CSF Progress</p>
-                {projectProgress.csfBreakdown.map((csf: any, index: number) => (
-                  <div key={csf.csfId || index} className="flex items-center gap-2">
-                    <span className="text-xs w-24 truncate" style={{ color: colors.textSecondary }}>{csf.name}</span>
-                    <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ backgroundColor: colors.divider }}>
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${csf.progress || 0}%` }}
-                        className="h-full rounded-full"
-                        style={{ 
-                          backgroundColor: index === 0 ? colors.primary : 
-                                          index === 1 ? colors.secondary :
-                                          index === 2 ? colors.warning :
-                                          index === 3 ? 'rgb(105, 88, 67)' : colors.danger 
-                        }}
-                      />
-                    </div>
-                    <div className="flex items-center gap-2 min-w-[80px] justify-end">
-                      <span className="text-xs font-medium" style={{ color: colors.textPrimary }}>{csf.progress || 0}%</span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded" style={{ 
-                        backgroundColor: `${colors.tertiary}20`,
-                        color: colors.textSecondary 
-                      }}>w:{csf.weight}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-center py-4" style={{ color: colors.textSecondary }}>No progress data available</p>
-            )}
-          </motion.div>
-
-          {/* Bottom Row */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* CSF Card */}
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.2 }}
-              className="rounded-xl p-4"
-              style={{ 
-                backgroundColor: colors.surface,
-                border: `1px solid ${colors.border}`,
-                boxShadow: `0 1px 3px ${colors.shadow}`
-              }}
-            >
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-semibold flex items-center gap-1.5" style={{ color: colors.textPrimary }}>
-                  <PieChart size={16} style={{ color: colors.primary }} />
-                  Success Factors
-                </h3>
-                <ChevronRight size={14} style={{ color: colors.textTertiary }} />
-              </div>
-              
-              {loadingCsfs ? (
-                <p className="text-xs" style={{ color: colors.textSecondary }}>Loading CSFs...</p>
-              ) : csfs.length === 0 ? (
-                <p className="text-xs" style={{ color: colors.textSecondary }}>No CSFs available</p>
-              ) : (
-                <div className="flex items-center">
-                  {/* Mini Donut Chart */}
-                  <div className="relative w-20 h-20 mr-4">
-                    {csfs.map((csf, index) => {
-                      const total = csfs.reduce((sum, c) => sum + c.value, 0);
-                      const percentage = total > 0 ? (csf.value / total) * 100 : 0;
-                      const angle = (index / csfs.length) * 360;
-                      
-                      return (
-                        <div
-                          key={index}
-                          className="absolute inset-0 rounded-full"
-                          style={{
-                            background: `conic-gradient(${csf.color} 0% ${percentage}%, transparent ${percentage}% 100%)`,
-                            transform: `rotate(${angle}deg)`,
-                          }}
-                        />
-                      );
-                    })}
-                    <div className="absolute inset-4 rounded-full" style={{ backgroundColor: colors.background }} />
-                  </div>
-                  
-                  {/* CSF List */}
-                  <div className="flex-1">
-                    <div className="grid grid-cols-2 gap-2">
-                      {csfs.map((csf, index) => (
-                        <div key={index} className="flex items-center gap-1.5">
-                          <div 
-                            className="w-2 h-2 rounded-full" 
-                            style={{ backgroundColor: csf.color }}
-                          />
-                          <span className="text-xs truncate" style={{ color: colors.textSecondary }}>{csf.name}</span>
-                          <span className="ml-auto text-xs font-semibold" style={{ color: colors.textPrimary }}>{csf.value}%</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </motion.div>
-
-            {/* Recent Activity Card */}
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.2 }}
-              className="rounded-xl p-4"
-              style={{ 
-                backgroundColor: colors.surface,
-                border: `1px solid ${colors.border}`,
-                boxShadow: `0 1px 3px ${colors.shadow}`
-              }}
-            >
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-semibold flex items-center gap-1.5" style={{ color: colors.textPrimary }}>
-                  <Activity size={16} style={{ color: colors.primary }} />
-                  Recent Activity
-                </h3>
-                <button className="text-xs" style={{ color: colors.secondary }}>
-                  View All
-                </button>
-              </div>
-              
-              <div className="space-y-4">
-                {loadingActivity ? (
-                  <p className="text-xs" style={{ color: colors.textSecondary }}>
-                    Loading activity...
-                  </p>
-                ) : recentActivities.length === 0 ? (
-                  <p className="text-xs" style={{ color: colors.textSecondary }}>
-                    No recent activity
-                  </p>
-                ) : (
- recentActivities.map((activity, index) => (
-  <div key={index} className="flex gap-3 items-start">
-    <div
-      className="w-2 h-2 rounded-full mt-2"
-      style={{
-        backgroundColor:
-          actionColors[activity.actionType] || colors.primary,
-      }}
-    />
-
-    <div className="flex-1">
-      <p
-        className="text-sm leading-snug"
-        style={{ color: colors.textPrimary }}
-      >
-        <span className="font-semibold">
-          {activity.performedBy}
-        </span>{" "}
-        {activity.message}
-      </p>
-
-      <p
-        className="text-xs mt-1"
-        style={{ color: colors.textTertiary }}
-      >
-        {activity.timeAgo}
-      </p>
-    </div>
-  </div>
-))
-                )}
-              </div>
-            </motion.div>
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom Row - Milestones & Risks */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4">
-        {/* Milestones Card */}
+    <div className="min-h-screen p-3 sm:p-0.5">
+      {/* Row 1: Project Info, Recent Activity, Upcoming Milestones - Equal columns */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 mb-3 sm:mb-4">
+        {/* Project Info Card */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
-          className="lg:col-span-2 rounded-xl p-4"
+          initial={{ opacity: 0, x: -20 }}
+          animate={{ opacity: 1, x: 0 }}
+          className="rounded-xl p-3 sm:p-4 h-full"
           style={{ 
             backgroundColor: colors.surface,
             border: `1px solid ${colors.border}`,
             boxShadow: `0 1px 3px ${colors.shadow}`
           }}
         >
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-semibold flex items-center gap-1.5" style={{ color: colors.textPrimary }}>
-              <Calendar size={16} style={{ color: colors.primary }} />
+          <div className="flex items-center justify-between mb-3 sm:mb-4">
+            <h3 className="text-xs sm:text-sm font-semibold flex items-center gap-1.5" style={{ color: colors.textPrimary }}>
+              <Target size={14} className="sm:w-4 sm:h-4" style={{ color: colors.primary }} />
+              Project Info
+            </h3>
+            <button className="text-xs" style={{ color: colors.textTertiary }}>
+              <MoreVertical size={14} />
+            </button>
+          </div>
+          <div className="space-y-2 sm:space-y-3">
+            {getProjectInfoItems().map((item, index) => (
+              <div key={index} className="flex items-center justify-between py-0.5 sm:py-1">
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <div style={{ color: item.color }}>{item.icon}</div>
+                  <span className="text-xs" style={{ color: colors.textSecondary }}>{item.label}</span>
+                </div>
+                <span className="text-xs sm:text-sm font-medium" style={{ color: colors.textPrimary }}>{item.value}</span>
+              </div>
+            ))}
+          </div>
+        </motion.div>
+
+        {/* Recent Activity Card */}
+        <motion.div
+          initial={{ opacity: 0, x: 0 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ delay: 0.1 }}
+          className="rounded-xl p-3 sm:p-4 h-full"
+          style={{ 
+            backgroundColor: colors.surface,
+            border: `1px solid ${colors.border}`,
+            boxShadow: `0 1px 3px ${colors.shadow}`
+          }}
+        >
+          <div className="flex items-center justify-between mb-3 sm:mb-4">
+            <h3 className="text-xs sm:text-sm font-semibold flex items-center gap-1.5" style={{ color: colors.textPrimary }}>
+              <Activity size={14} className="sm:w-4 sm:h-4" style={{ color: colors.primary }} />
+              Recent Activity
+            </h3>
+            <button className="text-[10px] sm:text-xs" style={{ color: colors.secondary }}>
+              View All
+            </button>
+          </div>
+          
+          <div className="space-y-2 sm:space-y-3">
+            {loadingActivity ? (
+              <p className="text-xs" style={{ color: colors.textSecondary }}>
+                Loading activity...
+              </p>
+            ) : recentActivities.length === 0 ? (
+              <p className="text-xs" style={{ color: colors.textSecondary }}>
+                No recent activity
+              </p>
+            ) : (
+              recentActivities.slice(0, 4).map((activity, index) => (
+                <div key={index} className="flex gap-2 sm:gap-3 items-start">
+                  <div
+                    className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full mt-1.5 flex-shrink-0"
+                    style={{
+                      backgroundColor:
+                        actionColors[activity.actionType] || colors.primary,
+                    }}
+                  />
+
+                  <div className="flex-1 min-w-0">
+                    <p
+                      className="text-xs sm:text-sm leading-snug"
+                      style={{ color: colors.textPrimary }}
+                    >
+                      <span className="font-semibold">
+                        {activity.performedBy}
+                      </span>{" "}
+                      {activity.message}
+                    </p>
+
+                    <p
+                      className="text-[10px] sm:text-xs mt-0.5"
+                      style={{ color: colors.textTertiary }}
+                    >
+                      {activity.timeAgo}
+                    </p>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </motion.div>
+
+        {/* Upcoming Milestones Card */}
+        <motion.div
+          initial={{ opacity: 0, x: 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ delay: 0.2 }}
+          className="rounded-xl p-3 sm:p-4 h-full"
+          style={{ 
+            backgroundColor: colors.surface,
+            border: `1px solid ${colors.border}`,
+            boxShadow: `0 1px 3px ${colors.shadow}`
+          }}
+        >
+          <div className="flex items-center justify-between mb-3 sm:mb-4">
+            <h3 className="text-xs sm:text-sm font-semibold flex items-center gap-1.5" style={{ color: colors.textPrimary }}>
+              <Calendar size={14} className="sm:w-4 sm:h-4" style={{ color: colors.primary }} />
               Upcoming Milestones
             </h3>
             <ChevronRight size={14} style={{ color: colors.textTertiary }} />
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          
+          <div className="space-y-2 sm:space-y-3">
             {loadingMilestones ? (
-              <div className="text-xs" style={{ color: colors.textSecondary }}>
+              <p className="text-xs" style={{ color: colors.textSecondary }}>
                 Loading milestones...
-              </div>
+              </p>
             ) : upcomingMilestones.length === 0 ? (
-              <div className="text-xs" style={{ color: colors.textSecondary }}>
+              <p className="text-xs" style={{ color: colors.textSecondary }}>
                 No upcoming milestones
-              </div>
+              </p>
             ) : (
-              upcomingMilestones.map((milestone, index) => {
+              upcomingMilestones.slice(0, 3).map((milestone, index) => {
                 const isOnTrack = milestone.status === "on_track";
 
                 return (
                   <div 
                     key={index} 
-                    className="p-3 rounded-lg text-center"
+                    className="p-2 sm:p-3 rounded-lg"
                     style={{ 
                       backgroundColor: colors.highlight,
                       border: `1px solid ${colors.border}`
                     }}
                   >
-                    <p className="text-xs font-semibold" style={{ color: colors.textPrimary }}>
-                      {milestone.title}
-                    </p>
-
-                    <p className="text-xs mt-1" style={{ color: colors.textSecondary }}>
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs sm:text-sm font-semibold truncate" style={{ color: colors.textPrimary }}>
+                        {milestone.title}
+                      </p>
+                      <div 
+                        className="ml-2 text-[8px] sm:text-[10px] px-1.5 sm:px-2 py-0.5 rounded-full font-medium whitespace-nowrap"
+                        style={{ 
+                          backgroundColor: isOnTrack 
+                            ? `${colors.success}15` 
+                            : `${colors.warning}15`,
+                          color: isOnTrack 
+                            ? colors.success 
+                            : colors.warning
+                        }}
+                      >
+                        {isOnTrack ? "On Track" : "At Risk"}
+                      </div>
+                    </div>
+                    <p className="text-[10px] sm:text-xs mt-1" style={{ color: colors.textSecondary }}>
                       {new Date(milestone.dueDate).toLocaleDateString()}
                     </p>
-
-                    <div 
-                      className="mt-2 text-[10px] px-2 py-0.5 rounded-full font-medium inline-block"
-                      style={{ 
-                        backgroundColor: isOnTrack 
-                          ? `${colors.success}15` 
-                          : `${colors.warning}15`,
-                        color: isOnTrack 
-                          ? colors.success 
-                          : colors.warning
-                      }}
-                    >
-                      {isOnTrack ? "✓ On Track" : "⚠ At Risk"}
-                    </div>
                   </div>
                 );
               })
             )}
           </div>
         </motion.div>
+      </div>
 
-        {/* Risks Card */}
+      {/* Row 2: Project Progress and Success Factors - 60/40 ratio */}
+      <div className="grid grid-cols-1 md:grid-cols-5 gap-3 sm:gap-4 mb-3 sm:mb-4">
+        {/* Project Progress - 60% */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
-          className="rounded-xl p-4"
+          transition={{ delay: 0.3 }}
+          className="md:col-span-3 rounded-xl p-3 sm:p-4"
           style={{ 
             backgroundColor: colors.surface,
             border: `1px solid ${colors.border}`,
             boxShadow: `0 1px 3px ${colors.shadow}`
           }}
         >
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-semibold flex items-center gap-1.5" style={{ color: colors.textPrimary }}>
-              <Shield size={16} style={{ color: colors.primary }} />
-              Risk Assessment
+          <div className="flex items-center justify-between mb-3 sm:mb-4">
+            <h3 className="text-xs sm:text-sm font-semibold flex items-center gap-1.5" style={{ color: colors.textPrimary }}>
+              <BarChart3 size={14} className="sm:w-4 sm:h-4" style={{ color: colors.primary }} />
+              Project Progress
             </h3>
-            <span 
-              className="px-2 py-0.5 rounded text-xs font-medium"
+            <div className="text-right">
+              <p className="text-[10px] sm:text-xs" style={{ color: colors.textSecondary }}>Overall</p>
+              <p className="text-base sm:text-lg font-bold" style={{ color: colors.textPrimary }}>
+                {loadingProgress ? '...' : (projectProgress?.overallProgress || 0)}%
+              </p>
+            </div>
+          </div>
+          
+          {/* Compact Progress Bar */}
+          <div className="relative h-3 sm:h-4 rounded-full overflow-hidden mb-3 sm:mb-4" style={{ backgroundColor: colors.divider }}>
+            <motion.div
+              initial={{ width: 0 }}
+              animate={{ width: `${loadingProgress ? 0 : (projectProgress?.overallProgress || 0)}%` }}
+              className="absolute h-full rounded-full"
               style={{ 
-                backgroundColor: `${colors.danger}15`,
-                color: colors.danger
+                background: `linear-gradient(90deg, ${colors.primary}, ${colors.secondary})`
               }}
-            >
-              1 High
-            </span>
+            />
           </div>
-          <div className="space-y-3">
-            {risks.map((risk, index) => {
-              const riskColors = {
-                High: { border: colors.danger, text: colors.danger },
-                Medium: { border: colors.warning, text: colors.warning },
-                Low: { border: colors.success, text: colors.success }
-              };
-              const riskColor = riskColors[risk.level as keyof typeof riskColors];
-              
-              return (
-                <div 
-                  key={index} 
-                  className="p-3 rounded-r-lg"
-                  style={{ 
-                    backgroundColor: `${riskColor.border}08`,
-                    borderLeft: `3px solid ${riskColor.border}`
-                  }}
-                >
-                  <div className="flex justify-between items-start">
-                    <span className="text-xs font-medium" style={{ color: riskColor.text }}>{risk.type}</span>
-                    <span 
-                      className="text-[10px] px-2 py-0.5 rounded font-medium"
+
+          {/* CSF Breakdown from Progress API */}
+          {loadingProgress ? (
+            <p className="text-xs text-center py-3 sm:py-4" style={{ color: colors.textSecondary }}>Loading progress data...</p>
+          ) : projectProgress?.csfBreakdown && projectProgress.csfBreakdown.length > 0 ? (
+            <div className="space-y-2 sm:space-y-3">
+              <p className="text-[10px] sm:text-xs font-medium" style={{ color: colors.textSecondary }}>CSF Progress</p>
+              {projectProgress.csfBreakdown.map((csf: any, index: number) => (
+                <div key={csf.csfId || index} className="flex items-center gap-1.5 sm:gap-2">
+                  <span className="text-[10px] sm:text-xs w-16 sm:w-24 truncate" style={{ color: colors.textSecondary }}>{csf.name}</span>
+                  <div className="flex-1 h-1.5 sm:h-2 rounded-full overflow-hidden" style={{ backgroundColor: colors.divider }}>
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${csf.progress || 0}%` }}
+                      className="h-full rounded-full"
                       style={{ 
-                        backgroundColor: `${riskColor.border}15`,
-                        color: riskColor.text
+                        backgroundColor: index === 0 ? colors.primary : 
+                                        index === 1 ? colors.secondary :
+                                        index === 2 ? colors.warning :
+                                        index === 3 ? 'rgb(105, 88, 67)' : colors.danger 
                       }}
-                    >
-                      {risk.level}
-                    </span>
+                    />
                   </div>
-                  <p className="text-xs mt-1.5 truncate" style={{ color: colors.textSecondary }}>{risk.description}</p>
+                  <div className="flex items-center gap-1 sm:gap-2 min-w-[60px] sm:min-w-[80px] justify-end">
+                    <span className="text-[10px] sm:text-xs font-medium" style={{ color: colors.textPrimary }}>{csf.progress || 0}%</span>
+                    <span className="text-[8px] sm:text-[10px] px-1 sm:px-1.5 py-0.5 rounded" style={{ 
+                      backgroundColor: `${colors.tertiary}20`,
+                      color: colors.textSecondary 
+                    }}>w:{csf.weight}</span>
+                  </div>
                 </div>
-              );
-            })}
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-center py-3 sm:py-4" style={{ color: colors.textSecondary }}>No progress data available</p>
+          )}
+        </motion.div>
+
+        {/* Success Factors - 40% */}
+        <motion.div
+          initial={{ opacity: 0, x: 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ delay: 0.4 }}
+          className="md:col-span-2 rounded-xl p-3 sm:p-4"
+          style={{ 
+            backgroundColor: colors.surface,
+            border: `1px solid ${colors.border}`,
+            boxShadow: `0 1px 3px ${colors.shadow}`
+          }}
+        >
+          <div className="flex items-center justify-between mb-3 sm:mb-4">
+            <h3 className="text-xs sm:text-sm font-semibold flex items-center gap-1.5" style={{ color: colors.textPrimary }}>
+              <PieChart size={14} className="sm:w-4 sm:h-4" style={{ color: colors.primary }} />
+              Success Factors
+            </h3>
+            <ChevronRight size={14} style={{ color: colors.textTertiary }} />
           </div>
+          
+          {loadingCsfs ? (
+            <p className="text-xs" style={{ color: colors.textSecondary }}>Loading CSFs...</p>
+          ) : csfs.length === 0 ? (
+            <p className="text-xs" style={{ color: colors.textSecondary }}>No CSFs available</p>
+          ) : (
+            <div className="flex flex-col sm:flex-row items-center gap-4">
+              {/* Fixed Pie Chart */}
+              <div className="relative w-24 h-24 sm:w-28 sm:h-28 flex-shrink-0">
+                <svg viewBox="0 0 100 100" className="transform -rotate-90 w-full h-full">
+                  {csfs.map((csf, index) => {
+                    const total = csfs.reduce((sum, c) => sum + c.value, 0);
+                    const percentage = total > 0 ? (csf.value / total) * 100 : 0;
+                    
+                    // Calculate cumulative percentage for proper pie segments
+                    let cumulativePercentage = 0;
+                    for (let i = 0; i < index; i++) {
+                      cumulativePercentage += (csfs[i].value / total) * 100;
+                    }
+                    
+                    // Convert percentages to radians for SVG arc
+                    const startAngle = (cumulativePercentage / 100) * Math.PI * 2;
+                    const endAngle = ((cumulativePercentage + percentage) / 100) * Math.PI * 2;
+                    
+                    // Calculate SVG arc path
+                    const x1 = 50 + 45 * Math.sin(startAngle);
+                    const y1 = 50 - 45 * Math.cos(startAngle);
+                    const x2 = 50 + 45 * Math.sin(endAngle);
+                    const y2 = 50 - 45 * Math.cos(endAngle);
+                    
+                    const largeArcFlag = percentage > 50 ? 1 : 0;
+                    
+                    const pathData = [
+                      `M 50 50`,
+                      `L ${x1} ${y1}`,
+                      `A 45 45 0 ${largeArcFlag} 1 ${x2} ${y2}`,
+                      `Z`
+                    ].join(' ');
+                    
+                    return (
+                      <path
+                        key={index}
+                        d={pathData}
+                        fill={csf.color}
+                        stroke={colors.background}
+                        strokeWidth="1"
+                      />
+                    );
+                  })}
+                  <circle cx="50" cy="50" r="25" fill={colors.background} />
+                </svg>
+              </div>
+              
+              {/* CSF List */}
+              <div className="flex-1 w-full">
+                <div className="grid grid-cols-1 gap-2">
+                  {csfs.map((csf, index) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <div 
+                        className="w-3 h-3 rounded-full flex-shrink-0" 
+                        style={{ backgroundColor: csf.color }}
+                      />
+                      <span className="text-xs truncate" style={{ color: colors.textSecondary }}>{csf.name}</span>
+                      <span className="ml-auto text-xs font-semibold" style={{ color: colors.textPrimary }}>{csf.value}%</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
         </motion.div>
       </div>
 
-      {/* Compact Footer Actions */}
-      <div className="mt-6 grid grid-cols-4 gap-2">
-        {[
-          { icon: <FileText size={14} />, label: 'Report' },
-          { icon: <Users size={14} />, label: 'Meeting' },
-          { icon: <AlertCircle size={14} />, label: 'Review' },
-          { icon: <CheckCircle size={14} />, label: 'Approve' }
-        ].map((action, index) => (
-          <button 
-            key={index}
-            className="flex flex-col items-center p-2.5 rounded-lg transition-all hover:shadow-sm"
-            style={{ 
-              backgroundColor: colors.surface,
-              border: `1px solid ${colors.border}`,
-            }}
-          >
-            <div style={{ color: colors.primary }}>{action.icon}</div>
-            <span className="text-xs font-medium mt-1" style={{ color: colors.textPrimary }}>{action.label}</span>
-          </button>
-        ))}
-      </div>
+      {/* Row 3: Project Stats - Full Width Horizontal Row at Bottom */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.5 }}
+        className="rounded-xl p-3 sm:p-4"
+        style={{ 
+          background: `linear-gradient(135deg, ${colors.primary}, ${colors.secondary})`,
+          boxShadow: `0 1px 3px ${colors.shadow}`
+        }}
+      >
+        <h3 className="text-xs sm:text-sm font-semibold mb-3 sm:mb-4 flex items-center gap-1.5 text-white">
+          <TrendingUp size={14} className="sm:w-4 sm:h-4" />
+          Project Stats
+        </h3>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4">
+          {[
+            { label: 'Velocity', value: projectInfo?.velocity || '42', sub: 'pts/wk' },
+            { label: 'Bugs', value: projectInfo?.bugs || '18', sub: 'open' },
+            { label: 'Meetings', value: projectInfo?.meetings || '7', sub: 'this wk' },
+            { label: 'Docs', value: projectInfo?.docs || '24', sub: 'updated' }
+          ].map((stat, index) => (
+            <div 
+              key={index} 
+              className="rounded-lg p-2 sm:p-3 text-center sm:text-left"
+              style={{ backgroundColor: 'rgba(255, 255, 255, 0.12)' }}
+            >
+              <p className="text-[10px] sm:text-xs text-white/90">{stat.label}</p>
+              <p className="text-base sm:text-xl font-bold mt-1 text-white">{stat.value}</p>
+              <p className="text-[8px] sm:text-[10px] text-white/75 mt-1">{stat.sub}</p>
+            </div>
+          ))}
+        </div>
+      </motion.div>
     </div>
   );
 };
