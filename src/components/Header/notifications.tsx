@@ -1,6 +1,5 @@
 // @/components/Header/notifications.tsx
-
-import React, { useRef, useEffect } from 'react';
+import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Bell } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -30,28 +29,11 @@ const Notifications: React.FC<NotificationsProps> = ({
   setShowNotifications,
   setShowEvents,
   colors,
+  buttonRef,
 }) => {
   const navigate = useNavigate();
   const unreadCount = notifications.filter(n => !n.read).length;
   const eventTypeColors = getEventTypeColors(colors);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  // Handle click outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setShowNotifications(false);
-      }
-    };
-
-    if (showNotifications) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [showNotifications, setShowNotifications]);
 
   // Handle view all notifications click
   const handleViewAllClick = () => {
@@ -71,15 +53,20 @@ const Notifications: React.FC<NotificationsProps> = ({
     navigate(routes.notifications);
   };
 
+  // Handle button click - using regular function to avoid implicit any
+  const handleButtonClick = () => {
+    // Toggle: if open, close; if closed, open and close events
+    setShowNotifications(!showNotifications);
+    setShowEvents(false);
+  };
+
   return (
     <div className="relative">
       <motion.button
+        ref={buttonRef}
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
-        onClick={() => {
-          setShowNotifications(!showNotifications);
-          setShowEvents(false);
-        }}
+        onClick={handleButtonClick}
         className="group flex items-center justify-center w-10 h-10 rounded-xl transition-all duration-200 relative"
         style={{ 
           backgroundColor: showNotifications ? `${colors.primary}10` : 'transparent'
@@ -110,7 +97,6 @@ const Notifications: React.FC<NotificationsProps> = ({
       <AnimatePresence>
         {showNotifications && (
           <motion.div
-            ref={dropdownRef}
             initial={{ opacity: 0, y: 12, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.96 }}

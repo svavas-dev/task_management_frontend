@@ -1,5 +1,4 @@
-// @/components/sidebar/sidebar.tsx
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react"; // Added useCallback import
 import { NavLink, useNavigate, useParams } from "react-router-dom";
 import {
   CheckSquare,
@@ -13,11 +12,15 @@ import {
   LayoutGrid,
   FolderOpen,
   Pin,
+  FolderPlus,
+  UserPlus,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { routes } from "@/config/routes";
-import { getMyProjects } from "@/services/pis.service";
+import { getMyProjects, registerProject } from "@/services/pis.service";
 import { useAuth } from "@/hooks/useAuth";
+import CreateProjectModal from "@/pages/User/Dashboard/createProjectModal";
+import JoinProjectModal from "@/pages/User/Dashboard/joinProjectModal";
 
 interface Project {
   id: string;
@@ -27,7 +30,7 @@ interface Project {
 const Sidebar: React.FC = () => {
   const navigate = useNavigate();
   const { projectId } = useParams();
-  const { user, logout } = useAuth();
+  const { user, logout, refreshUserProjectsCount } = useAuth();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showProjectsDropdown, setShowProjectsDropdown] = useState(false);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(
@@ -38,6 +41,15 @@ const Sidebar: React.FC = () => {
   > | null>(null);
   const [tooltipVisible, setTooltipVisible] = useState<string | null>(null);
   const tooltipTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Project creation/join states
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showJoinModal, setShowJoinModal] = useState(false);
+  const [teamName, setTeamName] = useState("");
+  const [projectTitle, setProjectTitle] = useState("");
+  const [projectCategory, setProjectCategory] = useState("");
+  const [isCreating, setIsCreating] = useState(false);
+  const [isJoining, setIsJoining] = useState(false);
 
   const [projects, setProjects] = useState<Project[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(false);
@@ -88,6 +100,8 @@ const Sidebar: React.FC = () => {
     accentWarm: "rgb(206, 158, 106)", // Warm amber-brown
     accentCool: "rgb(156, 141, 124)", // Cool taupe
     success: "rgb(135, 157, 115)", // Muted sage green
+    successLight: "rgb(155, 177, 135)", // Lighter sage green - ADDED
+    successDark: "rgb(115, 137, 95)", // Darker sage green - ADDED
     warning: "rgb(204, 160, 85)", // Golden amber
     danger: "rgb(200, 130, 120)", // Muted coral
 
@@ -102,6 +116,7 @@ const Sidebar: React.FC = () => {
       "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
     gradientSecondary:
       "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
+    gradientSuccess: "linear-gradient(135deg, rgb(135, 157, 115), rgb(156, 141, 124))", // Sage green gradient
   };
 
   useEffect(() => {
@@ -219,7 +234,7 @@ const Sidebar: React.FC = () => {
     { name: "Tasks", href: routes.tasks, icon: CheckSquare },
     {
       name: "Projects",
-      href: routes.projects, // Changed from "#" to routes.projects
+      href: routes.projects,
       icon: Folder,
       hasDropdown: true,
     },
@@ -346,6 +361,46 @@ const Sidebar: React.FC = () => {
   // Mock pinned projects - first 3 projects as pinned
   const pinnedProjects = projects.slice(0, 3);
 
+  // Handle create project submit
+  const handleCreateProjectSubmit = useCallback(async () => {
+    if (!teamName.trim() || !projectTitle.trim() || !projectCategory.trim())
+      return;
+
+    setIsCreating(true);
+
+    try {
+      const payload = {
+        Teamname: teamName,
+        projectTitle,
+        projectCategory,
+      };
+
+      const response = await registerProject(payload);
+      console.log("Project created:", response);
+
+      setShowCreateModal(false);
+      setTeamName("");
+      setProjectTitle("");
+      setProjectCategory("");
+
+      alert(`Project "${projectTitle}" created successfully!`);
+
+      // Refresh projects list
+      const projectsRes = await getMyProjects();
+      const fetchedProjects = projectsRes.data.data || [];
+      setProjects(fetchedProjects);
+      
+      // Refresh the projects count in auth context
+      await refreshUserProjectsCount();
+      
+    } catch (err) {
+      console.error(err);
+      alert("Failed to create project");
+    } finally {
+      setIsCreating(false);
+    }
+  }, [teamName, projectTitle, projectCategory, refreshUserProjectsCount]);
+
   return (
     <>
       {/* Sidebar - Normal */}
@@ -379,7 +434,7 @@ const Sidebar: React.FC = () => {
             </div>
           </div>
 
-          {/* Main Navigation - NO SCROLLBAR, NO SCROLLING */}
+          {/* Main Navigation */}
           <nav className="flex-1 px-2 py-6 space-y-1 overflow-x-hidden">
             {navigation.map((item) => {
               const Icon = item.icon;
@@ -473,6 +528,109 @@ const Sidebar: React.FC = () => {
               );
             })}
           </nav>
+
+          {/* Project Action Buttons - Join & Create */}
+          <div className="px-2 py-2 space-y-1 border-t" style={{ borderColor: colors.divider }}>
+            {/* Join Project Button */}
+            <div
+              className="relative group overflow-visible"
+              onMouseEnter={() =>
+                handleTooltipMouseEnter("Join Project", tooltipRefs.current["Join Project"])
+              }
+              onMouseLeave={handleTooltipMouseLeave}
+            >
+              <button
+                onClick={() => setShowJoinModal(true)}
+                className="flex items-center justify-center w-full px-3 py-3 rounded-xl transition-all duration-200 group"
+                style={{
+                  backgroundColor: "transparent",
+                  color: colors.textPrimary,
+                }}
+              >
+                <div className="relative">
+                  <UserPlus
+                    className="w-5 h-5 transition-colors group-hover:text-[colors.success]"
+                    style={{ color: colors.primary }}
+                  />
+                  <motion.div
+                    animate={{ scale: [1, 1.2, 1], opacity: [0.3, 0.5, 0.3] }}
+                    transition={{ duration: 3, repeat: Infinity }}
+                    className="absolute -inset-1 rounded-full"
+                    style={{
+                      background: `radial-gradient(circle, ${colors.success}20, transparent 70%)`,
+                      zIndex: -1
+                    }}
+                  />
+                </div>
+              </button>
+
+              {/* Tooltip trigger div for positioning */}
+              <div
+                ref={(el) => {
+                  tooltipRefs.current["Join Project"] = el;
+                }}
+                className="absolute inset-0 pointer-events-none"
+              />
+            </div>
+
+            {/* Create Project Button */}
+            <div
+              className="relative group overflow-visible"
+              onMouseEnter={() =>
+                handleTooltipMouseEnter("Create Project", tooltipRefs.current["Create Project"])
+              }
+              onMouseLeave={handleTooltipMouseLeave}
+            >
+              <button
+                onClick={() => setShowCreateModal(true)}
+                className="relative flex items-center justify-center w-full px-3 py-3 rounded-xl transition-all duration-200 overflow-hidden group"
+                style={{
+                  background: colors.gradientSuccess,
+                  boxShadow: `0 4px 8px ${colors.success}30`
+                }}
+              >
+                {/* Animated shine effect */}
+                <motion.div
+                  className="absolute inset-0 w-full h-full"
+                  style={{
+                    background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent)',
+                    transform: 'translateX(-100%)',
+                  }}
+                  animate={{
+                    transform: ['translateX(-100%)', 'translateX(100%)'],
+                  }}
+                  transition={{
+                    duration: 1.5,
+                    repeat: Infinity,
+                    repeatDelay: 2,
+                  }}
+                />
+                
+                <div className="relative">
+                  <FolderPlus className="w-5 h-5 text-white" />
+                  
+                  {/* Subtle glow dot */}
+                  <motion.div
+                    animate={{ scale: [1, 1.2, 1] }}
+                    transition={{ repeat: Infinity, duration: 2 }}
+                    className="absolute -top-1 -right-1 w-2 h-2 rounded-full"
+                    style={{ 
+                      backgroundColor: colors.successLight,
+                      boxShadow: `0 0 8px ${colors.successLight}`
+                    }}
+                  />
+                </div>
+              </button>
+
+              {/* Tooltip trigger div for positioning */}
+              <div
+                ref={(el) => {
+                  tooltipRefs.current["Create Project"] = el;
+                }}
+                className="absolute inset-0 pointer-events-none"
+              />
+            </div>
+          </div>
 
           {/* User Profile Section */}
           <div
@@ -784,6 +942,40 @@ const Sidebar: React.FC = () => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Modals */}
+      <CreateProjectModal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        teamName={teamName}
+        setTeamName={setTeamName}
+        projectTitle={projectTitle}
+        setProjectTitle={setProjectTitle}
+        projectCategory={projectCategory}
+        setProjectCategory={setProjectCategory}
+        isCreating={isCreating}
+        setIsCreating={setIsCreating}
+        handleCreateProjectSubmit={handleCreateProjectSubmit}
+      />
+
+      <JoinProjectModal
+        isOpen={showJoinModal}
+        onClose={() => setShowJoinModal(false)}
+        isJoining={isJoining}
+        setIsJoining={setIsJoining}
+        setUserHasProjects={(hasProjects) => {
+          // Refresh projects list when joining a project
+          if (hasProjects) {
+            const fetchProjects = async () => {
+              const res = await getMyProjects();
+              const fetchedProjects = res.data.data || [];
+              setProjects(fetchedProjects);
+              await refreshUserProjectsCount();
+            };
+            fetchProjects();
+          }
+        }}
+      />
     </>
   );
 };

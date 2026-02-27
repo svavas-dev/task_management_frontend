@@ -1,8 +1,12 @@
 // src/pages/User/Dashboard/index.tsx
 import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
-import Header from "@/pages/User/Dashboard/header";
+import { motion, AnimatePresence } from "framer-motion";
+import { 
+  FolderKanban, 
+  CheckSquare, 
+  Bell, 
+} from "lucide-react";
 import EmptyState from "@/pages/User/Dashboard/emptyState";
 import LoadingState from "@/pages/User/Dashboard/loadingState";
 import ProjectsSection from "@/pages/User/Dashboard/projectsSection";
@@ -176,6 +180,25 @@ const MOCK_RECEIVED_INVITATIONS: Invitation[] = [
   },
 ];
 
+// Color palette
+const colors = {
+  primary: "rgb(139, 105, 73)",
+  primaryLight: "rgb(168, 135, 105)",
+  primaryDark: "rgb(109, 84, 60)",
+  secondary: "rgb(181, 153, 127)",
+  surface: "rgb(255, 253, 250)",
+  textPrimary: "rgb(79, 60, 42)",
+  textSecondary: "rgb(124, 94, 66)",
+  textTertiary: "rgb(156, 133, 109)",
+  border: "rgba(139, 105, 73, 0.15)",
+  divider: "rgba(139, 105, 73, 0.08)",
+  shadow: "rgba(0, 0, 0, 0.03)",
+  shadowStrong: "rgba(0, 0, 0, 0.08)",
+  success: "rgb(135, 157, 115)",
+  warning: "rgb(204, 160, 85)",
+  danger: "rgb(200, 130, 120)",
+};
+
 // ============ DASHBOARD COMPONENT ============
 
 const Dashboard: React.FC = () => {
@@ -193,12 +216,40 @@ const Dashboard: React.FC = () => {
   const [projects, setProjects] = useState<DashboardProject[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   
+  // Tab state
+  const [activeTab, setActiveTab] = useState<"projects" | "tasks" | "notifications">("projects");
+  
   // Updated state types
   const [sentRequests, setSentRequests] = useState<JoinRequest[]>([]);
   const [receivedInvitations, setReceivedInvitations] = useState<Invitation[]>([]);
   const [selectedProject, setSelectedProject] = useState<DashboardProject | JoinRequest | Invitation | null>(null);
   const [selectedProjectType, setSelectedProjectType] = useState<"myProject" | "joinRequest" | "invitation">("myProject");
   const [showProjectDetails, setShowProjectDetails] = useState(false);
+
+  // Tab configuration
+  const tabs = [
+    {
+      id: "projects" as const,
+      label: "My Projects",
+      icon: <FolderKanban size={18} />,
+      count: projects.length,
+      color: colors.primary,
+    },
+    {
+      id: "tasks" as const,
+      label: "My Tasks",
+      icon: <CheckSquare size={18} />,
+      count: tasks.length,
+      color: colors.success,
+    },
+    {
+      id: "notifications" as const,
+      label: "Notifications",
+      icon: <Bell size={18} />,
+      count: receivedInvitations.filter(inv => inv.status === "pending").length,
+      color: colors.warning,
+    },
+  ];
 
   const handleProjectClick = useCallback((project: DashboardProject) => {
     navigate(`/projects/${project.id}`);
@@ -371,10 +422,6 @@ const Dashboard: React.FC = () => {
         }));
 
         setTasks(formattedTasks);
-
-        // ============ INVITATIONS & REQUESTS ============
-        // In a real app, you'd fetch these from your API
-        // For now, using mock data with proper normalization
         setSentRequests(MOCK_SENT_REQUESTS);
         setReceivedInvitations(MOCK_RECEIVED_INVITATIONS);
 
@@ -397,70 +444,107 @@ const Dashboard: React.FC = () => {
     return <LoadingState />;
   }
 
-  const renderContent = () => {
-    if (!userHasProjects) {
-      return (
-        <EmptyState
-          setShowJoinModal={setShowJoinModal}
-          setShowCreateModal={setShowCreateModal}
-        />
-      );
-    }
-
+  if (!userHasProjects) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#FAF0E6] via-white to-[#F5DEB3] p-4 md:p-6">
-        <div className="fixed inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute top-1/4 -right-20 w-96 h-96 bg-gradient-to-r from-[#8B4513]/5 to-[#D2691E]/5 rounded-full blur-3xl" />
-          <div className="absolute bottom-1/4 -left-20 w-96 h-96 bg-gradient-to-r from-[#228B22]/5 to-[#32CD32]/5 rounded-full blur-3xl" />
-        </div>
-
-        <div className="max-w-7xl mx-auto relative">
-          <Header
-            setShowJoinModal={setShowJoinModal}
-            setShowCreateModal={setShowCreateModal}
-          />
-
-          {/* Your Projects Section */}
-          <ProjectsSection
-            projects={projects}
-            navigate={navigate}
-            setShowCreateModal={setShowCreateModal}
-            onProjectClick={handleProjectClick}
-          />
-
-          {/* Task Management Section */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-            className="mt-8"
-          >
-            <TaskStats tasks={tasks} />
-          </motion.div>
-
-          {/* Invitations Section - Now with proper JoinRequest and Invitation types */}
-          <InvitationsSection
-            sentInvitations={sentRequests}
-            receivedInvitations={receivedInvitations}
-            onProjectClick={(item) => {
-              if ('invitedBy' in item) {
-                handleInvitationClick(item as Invitation);
-              } else {
-                handleJoinRequestClick(item as JoinRequest);
-              }
-            }}
-            onAcceptInvitation={handleAcceptInvitation}
-            onRejectInvitation={handleRejectInvitation}
-            onCancelRequest={handleCancelRequest}
-          />
-        </div>
-      </div>
+      <EmptyState
+        setShowJoinModal={setShowJoinModal}
+        setShowCreateModal={setShowCreateModal}
+      />
     );
-  };
+  }
 
   return (
-    <>
-      {renderContent()}
+    <div className="min-h-screen p-4 md:p-6">
+      <div className="fixed inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-1/4 -right-20 w-96 h-96 bg-gradient-to-r from-[#8B4513]/5 to-[#D2691E]/5 rounded-full blur-3xl" />
+        <div className="absolute bottom-1/4 -left-20 w-96 h-96 bg-gradient-to-r from-[#228B22]/5 to-[#32CD32]/5 rounded-full blur-3xl" />
+      </div>
+
+      <div className="max-w-7xl mx-auto relative">
+        {/* Tab Navigation */}
+        <div className="mb-6">
+          <div 
+            className="inline-flex p-1 rounded-xl"
+            style={{ 
+              backgroundColor: colors.surface,
+              border: `1px solid ${colors.border}`,
+              boxShadow: `0 4px 12px ${colors.shadow}`
+            }}
+          >
+            {tabs.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className="relative flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all"
+                  style={{
+                    backgroundColor: isActive ? `${tab.color}10` : "transparent",
+                    color: isActive ? tab.color : colors.textSecondary,
+                  }}
+                >
+                  <div className="flex items-center gap-2">
+                    {tab.icon}
+                    <span className="text-sm">{tab.label}</span>
+                  </div>
+                  {tab.count > 0 && (
+                    <span
+                      className="px-1.5 py-0.5 text-xs rounded-full"
+                      style={{
+                        backgroundColor: isActive ? tab.color : `${colors.textTertiary}20`,
+                        color: isActive ? colors.surface : colors.textTertiary,
+                      }}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Tab Content */}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.2 }}
+          >
+            {activeTab === "projects" && (
+              <ProjectsSection
+                projects={projects}
+                navigate={navigate}
+                setShowCreateModal={setShowCreateModal}
+                onProjectClick={handleProjectClick}
+              />
+            )}
+
+            {activeTab === "tasks" && (
+              <TaskStats tasks={tasks} />
+            )}
+
+            {activeTab === "notifications" && (
+              <InvitationsSection
+                sentInvitations={sentRequests}
+                receivedInvitations={receivedInvitations}
+                onProjectClick={(item) => {
+                  if ('invitedBy' in item) {
+                    handleInvitationClick(item as Invitation);
+                  } else {
+                    handleJoinRequestClick(item as JoinRequest);
+                  }
+                }}
+                onAcceptInvitation={handleAcceptInvitation}
+                onRejectInvitation={handleRejectInvitation}
+                onCancelRequest={handleCancelRequest}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </div>
 
       {/* Project Details Modal - Now supports all three types */}
       <ProjectDetailsModal
@@ -493,7 +577,7 @@ const Dashboard: React.FC = () => {
         setIsJoining={setIsJoining}
         setUserHasProjects={setUserHasProjects}
       />
-    </>
+    </div>
   );
 };
 

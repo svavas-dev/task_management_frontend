@@ -1,6 +1,7 @@
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Loader2 } from "lucide-react";
+import ReactDOM from "react-dom";
 import { CreateProjectModalProps } from "./types";
 
 const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
@@ -17,20 +18,42 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
 }) => {
   if (!isOpen) return null;
 
-  return (
+  // Use createPortal to render directly in document.body
+  return ReactDOM.createPortal(
     <AnimatePresence>
       {isOpen && (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+            backdropFilter: 'blur(4px)'
+          }}
         >
           <motion.div
             initial={{ scale: 0.9, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.9, opacity: 0 }}
-            className="bg-gradient-to-br from-white to-[#FAF0E6] rounded-2xl p-6 w-full max-w-md border border-[#8B4513]/20"
+            style={{
+              backgroundColor: 'white',
+              backgroundImage: 'linear-gradient(to bottom right, white, #FAF0E6)',
+              borderRadius: '1rem',
+              padding: '1.5rem',
+              width: '100%',
+              maxWidth: '28rem',
+              border: '1px solid rgba(139, 69, 19, 0.2)',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+              position: 'relative',
+              zIndex: 10000
+            }}
           >
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-xl font-bold text-[#8B4513]">
@@ -79,6 +102,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                   value={projectCategory}
                   onChange={(e) => setProjectCategory(e.target.value)}
                   className="w-full px-4 py-3 bg-[#FAF0E6] border border-[#8B4513]/30 rounded-xl focus:ring-2 focus:ring-[#8B4513] focus:border-transparent transition-all"
+                  style={{ position: 'relative', zIndex: 10001 }}
                 >
                   <option value="">Select category</option>
                   <option value="Software">Software</option>
@@ -123,7 +147,8 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 };
 

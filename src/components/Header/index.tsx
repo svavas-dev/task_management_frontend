@@ -1,5 +1,5 @@
 // @/components/Header/index.tsx
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { format } from "date-fns";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -59,6 +59,11 @@ const Header: React.FC = () => {
   const [showNotifications, setShowNotifications] = useState(false);
   const [calendarDate, setCalendarDate] = useState(new Date());
   
+  // Refs for click outside detection
+  const eventsRef = useRef<HTMLDivElement>(null);
+  const notificationsRef = useRef<HTMLDivElement>(null);
+  const welcomeButtonRef = useRef<HTMLDivElement>(null);
+  
   const location = useLocation();
   const navigate = useNavigate();
   const { updateBreadcrumbs } = useBreadcrumb();
@@ -67,6 +72,38 @@ const Header: React.FC = () => {
   useEffect(() => {
     updateBreadcrumbs(location.pathname);
   }, [location, updateBreadcrumbs]);
+
+  // Handle click outside for both dropdowns
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      // Check if click is outside events dropdown and welcome button
+      if (showEvents) {
+        const isOutsideEvents = eventsRef.current && !eventsRef.current.contains(event.target as Node);
+        const isOutsideWelcomeButton = welcomeButtonRef.current && !welcomeButtonRef.current.contains(event.target as Node);
+        
+        if (isOutsideEvents && isOutsideWelcomeButton) {
+          setShowEvents(false);
+        }
+      }
+
+      // Check if click is outside notifications dropdown
+      if (showNotifications) {
+        if (notificationsRef.current && !notificationsRef.current.contains(event.target as Node)) {
+          setShowNotifications(false);
+        }
+      }
+    };
+
+    // Add event listener when any dropdown is open
+    if (showEvents || showNotifications) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+
+    // Cleanup
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showEvents, showNotifications]);
 
   const handleWelcomeClick = () => {
     setShowEvents(!showEvents);
@@ -139,12 +176,14 @@ const Header: React.FC = () => {
             </motion.button>
 
             {/* Notifications */}
-            <Notifications
-              showNotifications={showNotifications}
-              setShowNotifications={setShowNotifications}
-              setShowEvents={setShowEvents}
-              colors={colors}
-            />
+            <div ref={notificationsRef}>
+              <Notifications
+                showNotifications={showNotifications}
+                setShowNotifications={setShowNotifications}
+                setShowEvents={setShowEvents}
+                colors={colors}
+              />
+            </div>
 
             {/* Divider */}
             <div
@@ -154,48 +193,52 @@ const Header: React.FC = () => {
 
             {/* Welcome & Today's Events Trigger */}
             <div className="relative">
-              <motion.div
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={handleWelcomeClick}
-                className="flex items-center pl-2 pr-3 py-1.5 rounded-xl cursor-pointer transition-all"
-                style={{
-                  backgroundColor: showEvents
-                    ? colors.greenHighlight
-                    : "transparent",
-                  border: showEvents
-                    ? `1px solid ${colors.success}30`
-                    : "none",
-                }}
-              >
-                <div className="flex flex-col items-center mr-3">
-                  <span
-                    className="text-sm font-medium"
-                    style={{ color: colors.textPrimary }}
-                  >
-                    Welcome back
-                  </span>
-                  <span
-                    className="text-xs flex items-center"
-                    style={{
-                      color: showEvents
-                        ? colors.success
-                        : colors.textSecondary,
-                    }}
-                  >
-                    {format(new Date(), "EEEE, MMMM do")}
-                  </span>
-                </div>
-              </motion.div>
+              <div ref={welcomeButtonRef}>
+                <motion.div
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={handleWelcomeClick}
+                  className="flex items-center pl-2 pr-3 py-1.5 rounded-xl cursor-pointer transition-all"
+                  style={{
+                    backgroundColor: showEvents
+                      ? colors.greenHighlight
+                      : "transparent",
+                    border: showEvents
+                      ? `1px solid ${colors.success}30`
+                      : "none",
+                  }}
+                >
+                  <div className="flex flex-col items-center mr-3">
+                    <span
+                      className="text-sm font-medium"
+                      style={{ color: colors.textPrimary }}
+                    >
+                      Welcome back
+                    </span>
+                    <span
+                      className="text-xs flex items-center"
+                      style={{
+                        color: showEvents
+                          ? colors.success
+                          : colors.textSecondary,
+                      }}
+                    >
+                      {format(new Date(), "EEEE, MMMM do")}
+                    </span>
+                  </div>
+                </motion.div>
+              </div>
 
               {/* Today's Events Dropdown */}
-              <TodaysEvents
-                showEvents={showEvents}
-                setShowEvents={setShowEvents}
-                colors={colors}
-                calendarDate={calendarDate}
-                setCalendarDate={setCalendarDate}
-              />
+              <div ref={eventsRef}>
+                <TodaysEvents
+                  showEvents={showEvents}
+                  setShowEvents={setShowEvents}
+                  colors={colors}
+                  calendarDate={calendarDate}
+                  setCalendarDate={setCalendarDate}
+                />
+              </div>
             </div>
           </div>
         </div>

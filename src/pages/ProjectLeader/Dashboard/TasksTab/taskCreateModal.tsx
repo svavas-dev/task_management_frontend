@@ -1,6 +1,7 @@
 // @/pages/ProjectLeader/Dashboard/TasksTab/taskCreateModal.tsx
 import React, { useState } from "react";
 import { motion } from "framer-motion";
+import ReactDOM from "react-dom"; // Add this import
 import { X, AlertCircle, RefreshCw, Users, UserPlus, UserMinus, Plus, Trash2, Calendar, Clock, Target, FileText } from "lucide-react";
 import Select from "react-select";
 import makeAnimated from "react-select/animated";
@@ -57,6 +58,7 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
   }
 }) => {
   const [newOutcome, setNewOutcome] = useState("");
+  const [selectMenuIsOpen, setSelectMenuIsOpen] = useState(false);
 
   // Convert project members to Select options
   const memberOptions = projectMembers.map((member) => ({
@@ -83,6 +85,14 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
   const handleRemoveOutcome = (index: number) => {
     const updatedOutcomes = newTask.expectedOutcome?.filter((_, i) => i !== index) || [];
     setNewTask({ ...newTask, expectedOutcome: updatedOutcomes });
+  };
+
+  // Handle member selection with dropdown close after each selection
+  const handleMemberChange = (selected: any) => {
+    const selectedIds = selected ? selected.map((option: any) => option.value) : [];
+    setNewTask({ ...newTask, assigneeIds: selectedIds });
+    // Close the dropdown after selection
+    setSelectMenuIsOpen(false);
   };
 
   // Custom option component for better display
@@ -147,14 +157,17 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
     );
   };
 
-  return (
+  const modalContent = (
     <>
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 backdrop-blur-sm z-50"
-        style={{ backgroundColor: 'rgba(0, 0, 0, 0.25)' }}
+        className="fixed inset-0 backdrop-blur-sm"
+        style={{ 
+          backgroundColor: 'rgba(0, 0, 0, 0.25)',
+          zIndex: 9998
+        }}
         onClick={() => !loading.creatingTask && setShowTaskModal(false)}
       />
       <motion.div
@@ -162,10 +175,11 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: 20 }}
         transition={{ type: "spring", damping: 25, stiffness: 300 }}
-        className="fixed inset-0 flex items-center justify-center z-50 p-4 pointer-events-none"
+        className="fixed inset-0 flex items-center justify-center p-4"
+        style={{ zIndex: 9999 }}
       >
         <div 
-          className="rounded-xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col pointer-events-auto"
+          className="rounded-xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col"
           style={{ 
             backgroundColor: colors.surface,
             border: `1px solid ${colors.border}`,
@@ -278,6 +292,9 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
                 
                 <Select
                   isMulti
+                  menuIsOpen={selectMenuIsOpen}
+                  onMenuOpen={() => setSelectMenuIsOpen(true)}
+                  onMenuClose={() => setSelectMenuIsOpen(false)}
                   components={{
                     ...animatedComponents,
                     MultiValueContainer,
@@ -286,10 +303,7 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
                   }}
                   options={memberOptions}
                   value={memberOptions.filter(option => newTask.assigneeIds.includes(option.value))}
-                  onChange={(selected) => {
-                    const selectedIds = selected ? selected.map(option => option.value) : [];
-                    setNewTask({ ...newTask, assigneeIds: selectedIds });
-                  }}
+                  onChange={handleMemberChange}
                   formatOptionLabel={formatOptionLabel}
                   placeholder="Select team members..."
                   className="react-select-container"
@@ -297,7 +311,7 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
                   isDisabled={loading.members || loading.creatingTask}
                   isLoading={loading.members}
                   noOptionsMessage={() => loading.members ? "Loading members..." : "No team members available"}
-                  closeMenuOnSelect={false}
+                  closeMenuOnSelect={true}
                   hideSelectedOptions={false}
                 />
                 
@@ -727,7 +741,7 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
           border: 1px solid ${colors.border};
           box-shadow: 0 8px 24px ${colors.shadowStrong};
           background-color: ${colors.surface};
-          z-index: 60;
+          z-index: 10000;
           margin-top: 4px;
         }
         
@@ -795,6 +809,12 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
         }
       `}</style>
     </>
+  );
+
+  // Use portal to render modal at the root level
+  return ReactDOM.createPortal(
+    modalContent,
+    document.body
   );
 };
 

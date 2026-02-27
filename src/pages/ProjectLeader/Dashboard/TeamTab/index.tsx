@@ -5,9 +5,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   UserPlus, Send, Search, X, Mail, Phone, MapPin, 
   Briefcase, Github, Linkedin, Globe, User, ChevronRight,
-  MessageCircle, Calendar, 
-  CheckCircle, LayoutGrid, List
-} from 'lucide-react';
+  MessageCircle, Calendar, LayoutGrid, List,
+  ChevronLeft, Users, Building2,
+  Clock, Target, 
+  Network} from 'lucide-react';
 import { sendInviteByUsername } from '@/services/pis.service';
 import { searchUsers as searchUsersApi } from '@/services/auth.service';
 import { 
@@ -52,8 +53,7 @@ interface TeamTabProps {
 }
 
 // Team Member Types
-type MemberStatus = 'active' | 'away' | 'busy' | 'offline' | 'ooo' | 'sick';
-type MemberRole = 'frontend' | 'backend' | 'fullstack' | 'ux' | 'qa' | 'devops' | 'senior';
+type MemberRole = 'frontend' | 'backend' | 'fullstack' | 'ux' | 'qa' | 'devops' | 'senior' | 'product' | 'design' | 'engineering';
 type WorkloadStatus = 'available' | 'manageable' | 'near-limit' | 'at-limit' | 'overloaded';
 
 interface TeamMember {
@@ -62,8 +62,6 @@ interface TeamMember {
   email: string;
   role: MemberRole;
   roleDisplay: string;
-  status: MemberStatus;
-  statusDisplay: string;
   workload: {
     current: number;
     capacity: number;
@@ -72,11 +70,24 @@ interface TeamMember {
   };
   skills: string[];
   avatarColor: string;
-  department?: string;
+  department: string;
   phone?: string;
   location?: string;
   joinDate?: string;
   lastActive?: string;
+}
+
+// Department Type
+interface Department {
+  id: string;
+  name: string;
+  hodName: string;
+  hodRole?: string;
+  hodAvatar?: string;
+  memberCount: number;
+  description?: string;
+  color?: string;
+  members: TeamMember[];
 }
 
 // Join Request Types
@@ -223,8 +234,12 @@ interface ApiMember {
   department?: string;
   email?: string;
   joinedAt?: string;
-  status?: string;
 }
+
+// Navigation Types
+type ViewLevel = 'departments' | 'department-members' | 'member-dashboard';
+type DisplayMode = 'list' | 'tree';
+type ListSubMode = 'grid' | 'table';
 
 // ==================== HELPER FUNCTIONS ====================
 
@@ -255,16 +270,16 @@ const mapRequestStatus = (status: string | undefined): JoinRequestStatus => {
   return 'pending';
 };
 
-const getStatusIcon = (status: MemberStatus): React.ReactNode => {
-  switch (status) {
-    case 'active': return <div className="w-2.5 h-2.5 rounded-full bg-green-500" />;
-    case 'away': return <div className="w-2.5 h-2.5 rounded-full bg-yellow-500" />;
-    case 'busy': return <div className="w-2.5 h-2.5 rounded-full bg-red-500" />;
-    case 'offline': return <div className="w-2.5 h-2.5 rounded-full bg-gray-400" />;
-    case 'ooo': return <div className="w-2.5 h-2.5 rounded-full bg-purple-500" />;
-    case 'sick': return <div className="w-2.5 h-2.5 rounded-full bg-orange-500" />;
-    default: return <div className="w-2.5 h-2.5 rounded-full bg-gray-400" />;
-  }
+const formatRoleDisplay = (role: string | undefined): string => {
+  if (!role) return 'Team Member';
+  
+  // Convert from SNAKE_CASE or UPPER_CASE to Title Case
+  const words = role.toLowerCase().split('_');
+  const formatted = words.map(word => 
+    word.charAt(0).toUpperCase() + word.slice(1)
+  ).join(' ');
+  
+  return formatted;
 };
 
 const getWorkloadColor = (status: WorkloadStatus): string => {
@@ -289,17 +304,68 @@ const getWorkloadEmoji = (status: WorkloadStatus): string => {
   }
 };
 
+// Error handler utility
+const handleApiError = (error: unknown, defaultMessage: string): string => {
+  if (error && typeof error === 'object' && 'response' in error) {
+    const err = error as { response?: { data?: { message?: string; error?: string } } };
+    return err.response?.data?.message || err.response?.data?.error || defaultMessage;
+  }
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return defaultMessage;
+};
+
+// Local storage keys
+const STORAGE_KEYS = {
+  DISPLAY_MODE: 'teamTab_displayMode',
+  LIST_SUB_MODE: 'teamTab_listSubMode',
+  TREE_VIEW: 'teamTab_treeView',
+  SELECTED_DEPARTMENT_ID: 'teamTab_selectedDepartmentId',
+  SELECTED_MEMBER_ID: 'teamTab_selectedMemberId',
+} as const;
+
 // ==================== MAIN COMPONENT ====================
 
 const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
-  // Team Directory State
+  // Load saved preferences from localStorage
+  const loadSavedDisplayMode = (): DisplayMode => {
+    const saved = localStorage.getItem(STORAGE_KEYS.DISPLAY_MODE);
+    return (saved === 'list' || saved === 'tree') ? saved : 'list';
+  };
+
+  const loadSavedListSubMode = (): ListSubMode => {
+    const saved = localStorage.getItem(STORAGE_KEYS.LIST_SUB_MODE);
+    return (saved === 'grid' || saved === 'table') ? saved : 'grid';
+  };
+
+  const loadSavedTreeView = (): ViewLevel => {
+    const saved = localStorage.getItem(STORAGE_KEYS.TREE_VIEW);
+    return (saved === 'departments' || saved === 'department-members' || saved === 'member-dashboard') 
+      ? saved : 'departments';
+  };
+
+  // View Mode State with persistence
+  const [displayMode, setDisplayMode] = useState<DisplayMode>(loadSavedDisplayMode);
+  const [listSubMode, setListSubMode] = useState<ListSubMode>(loadSavedListSubMode);
+  
+  // Navigation State (for tree view)
+  const [currentView, setCurrentView] = useState<ViewLevel>(loadSavedTreeView);
+  const [selectedDepartment, setSelectedDepartment] = useState<Department | null>(null);
+  const [selectedMember, setSelectedMember] = useState<TeamMember | null>(null);
+  const [breadcrumbs, setBreadcrumbs] = useState<Array<{ label: string; onClick: () => void }>>([]);
+
+  // Team Data State
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
   const [loadingMembers, setLoadingMembers] = useState<boolean>(true);
+  const [membersError, setMembersError] = useState<string | null>(null);
   
   // Join Requests State
   const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [loadingRequests, setLoadingRequests] = useState<boolean>(true);
+  const [requestsError, setRequestsError] = useState<string | null>(null);
   const [activeRequestTab, setActiveRequestTab] = useState<'requests' | 'invitations'>('requests');
   const [selectedRequest, setSelectedRequest] = useState<JoinRequest | null>(null);
   const [showRequestModal, setShowRequestModal] = useState<boolean>(false);
@@ -308,66 +374,139 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
   // Invite Modal State
   const [showInviteModal, setShowInviteModal] = useState<boolean>(false);
   
-  // Filter/Search State
+  // Search State
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [roleFilter, setRoleFilter] = useState<string>('all');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+
+  // Flag to indicate if we've attempted to restore saved state
+  const [restoreAttempted, setRestoreAttempted] = useState<boolean>(false);
+
+  // Save preferences to localStorage when they change
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.DISPLAY_MODE, displayMode);
+  }, [displayMode]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.LIST_SUB_MODE, listSubMode);
+  }, [listSubMode]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.TREE_VIEW, currentView);
+  }, [currentView]);
+
+  useEffect(() => {
+    if (selectedDepartment) {
+      localStorage.setItem(STORAGE_KEYS.SELECTED_DEPARTMENT_ID, selectedDepartment.id);
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.SELECTED_DEPARTMENT_ID);
+    }
+  }, [selectedDepartment]);
+
+  useEffect(() => {
+    if (selectedMember) {
+      localStorage.setItem(STORAGE_KEYS.SELECTED_MEMBER_ID, selectedMember.id);
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.SELECTED_MEMBER_ID);
+    }
+  }, [selectedMember]);
 
   // ==================== DATA FETCHING ====================
 
   // Fetch Team Members
   useEffect(() => {
     const fetchTeamMembers = async () => {
-      if (!projectId) return;
+      if (!projectId) {
+        setMembersError('Project ID is missing');
+        setLoadingMembers(false);
+        return;
+      }
       
       setLoadingMembers(true);
+      setMembersError(null);
+      
       try {
         const res = await getallprojectmembers(projectId);
         const apiMembers = res as ApiMember[];
         
+        if (!Array.isArray(apiMembers)) {
+          throw new Error('Invalid response format');
+        }
+        
         const formatted: TeamMember[] = apiMembers.map((m: ApiMember, index: number) => {
-          const roles: MemberRole[] = ['frontend', 'backend', 'fullstack', 'ux', 'qa', 'devops', 'senior'];
-          const statuses: MemberStatus[] = ['active', 'away', 'busy', 'offline', 'ooo', 'sick'];
-          const randomWorkload = Math.floor(Math.random() * 6) + 10; // 10-15 tasks
+          const roles: MemberRole[] = ['frontend', 'backend', 'fullstack', 'ux', 'qa', 'devops', 'senior', 'product', 'design', 'engineering'];
+          const randomWorkload = Math.floor(Math.random() * 6) + 10;
           
           let workloadStatus: WorkloadStatus = 'manageable';
           if (randomWorkload >= 15) workloadStatus = 'at-limit';
           if (randomWorkload >= 16) workloadStatus = 'overloaded';
           if (randomWorkload <= 11) workloadStatus = 'available';
           
+          const department = m.department || 
+            (index % 3 === 0 ? 'Engineering' : 
+             index % 3 === 1 ? 'Design' : 'Product');
+          
+          // Format the role display properly
+          const rawRole = m.role || roles[index % roles.length];
+          const roleDisplay = formatRoleDisplay(rawRole);
+          
           return {
-            id: m.id || `member-${index}`,
+            id: m.id || `member-${Date.now()}-${index}`,
             name: m.name || `Team Member ${index + 1}`,
             email: m.email || `member${index + 1}@example.com`,
             role: roles[index % roles.length],
-            roleDisplay: m.role || 
-              (roles[index % roles.length] === 'frontend' ? 'Frontend Developer' :
-               roles[index % roles.length] === 'backend' ? 'Backend Developer' :
-               roles[index % roles.length] === 'fullstack' ? 'Full Stack Developer' :
-               roles[index % roles.length] === 'ux' ? 'UX Designer' :
-               roles[index % roles.length] === 'qa' ? 'QA Engineer' :
-               roles[index % roles.length] === 'devops' ? 'DevOps Engineer' : 'Senior Developer'),
-            status: statuses[index % statuses.length],
-            statusDisplay: statuses[index % statuses.length].charAt(0).toUpperCase() + 
-                          statuses[index % statuses.length].slice(1),
+            roleDisplay: roleDisplay,
             workload: {
               current: randomWorkload,
               capacity: 15,
               percentage: Math.round((randomWorkload / 15) * 100),
               status: workloadStatus,
             },
-            skills: ['React', 'TypeScript', 'Node.js', 'Python'].slice(0, Math.floor(Math.random() * 3) + 1),
+            skills: ['React', 'TypeScript', 'Node.js', 'Python', 'Figma', 'UI/UX'].slice(0, Math.floor(Math.random() * 3) + 1),
             avatarColor: generateAvatarColor(m.name || `Member ${index}`),
-            department: m.department || 'Engineering',
+            department: department,
             joinDate: m.joinedAt || new Date().toISOString(),
             lastActive: new Date(Date.now() - Math.random() * 3600000).toISOString(),
           };
         });
         
         setTeamMembers(formatted);
+        
+        // Group members into departments
+        const deptMap = new Map<string, TeamMember[]>();
+        formatted.forEach(member => {
+          const dept = member.department;
+          if (!deptMap.has(dept)) {
+            deptMap.set(dept, []);
+          }
+          deptMap.get(dept)?.push(member);
+        });
+        
+        // Create department objects
+        const deptList: Department[] = Array.from(deptMap.entries()).map(([name, members], index) => {
+          const hodNames = ['Dr. Sarah Chen', 'Prof. Michael Roberts', 'Alex Thompson', 'Dr. Emily Parker', 'James Wilson'];
+          const hodIndex = index % hodNames.length;
+          
+          return {
+            id: `dept-${Date.now()}-${index}`,
+            name,
+            hodName: hodNames[hodIndex],
+            hodRole: name === 'Engineering' ? 'Engineering Director' :
+                    name === 'Design' ? 'Creative Director' : 'Product Lead',
+            hodAvatar: generateAvatarColor(hodNames[hodIndex]),
+            memberCount: members.length,
+            description: `The ${name} department leads our technical innovation and development efforts.`,
+            color: [colors.primary, colors.accentWarm, colors.success, colors.accentCool][index % 4],
+            members,
+          };
+        });
+        
+        setDepartments(deptList);
+        setMembersError(null);
+        
       } catch (error) {
         console.error('Failed to fetch team members:', error);
+        setMembersError(handleApiError(error, 'Failed to load team members'));
+        setTeamMembers([]);
+        setDepartments([]);
       } finally {
         setLoadingMembers(false);
       }
@@ -376,20 +515,87 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
     fetchTeamMembers();
   }, [projectId]);
 
+  // Restore saved state after data is loaded
+  useEffect(() => {
+    if (!loadingMembers && departments.length > 0 && !restoreAttempted) {
+      const savedDeptId = localStorage.getItem(STORAGE_KEYS.SELECTED_DEPARTMENT_ID);
+      const savedMemberId = localStorage.getItem(STORAGE_KEYS.SELECTED_MEMBER_ID);
+      const savedView = localStorage.getItem(STORAGE_KEYS.TREE_VIEW) as ViewLevel | null;
+      
+      if (savedDeptId && displayMode === 'tree') {
+        const dept = departments.find(d => d.id === savedDeptId);
+        if (dept) {
+          setSelectedDepartment(dept);
+          
+          if (savedMemberId && savedView === 'member-dashboard') {
+            const member = dept.members.find(m => m.id === savedMemberId);
+            if (member) {
+              setSelectedMember(member);
+              setCurrentView('member-dashboard');
+              setBreadcrumbs([
+                { label: 'All Departments', onClick: navigateToDepartments },
+                { label: dept.name, onClick: () => navigateToDepartment(dept) },
+                { label: member.name, onClick: () => {} },
+              ]);
+            } else {
+              setCurrentView('department-members');
+              setBreadcrumbs([
+                { label: 'All Departments', onClick: navigateToDepartments },
+                { label: dept.name, onClick: () => {} },
+              ]);
+            }
+          } else if (savedView === 'department-members' || !savedView) {
+            setCurrentView('department-members');
+            setBreadcrumbs([
+              { label: 'All Departments', onClick: navigateToDepartments },
+              { label: dept.name, onClick: () => {} },
+            ]);
+          }
+        } else {
+          // Saved department not found, reset to departments view
+          setCurrentView('departments');
+          setSelectedDepartment(null);
+          setSelectedMember(null);
+          setBreadcrumbs([]);
+        }
+      } else {
+        // No saved department or not in tree mode, ensure we're in correct view
+        if (displayMode === 'tree') {
+          setCurrentView('departments');
+          setSelectedDepartment(null);
+          setSelectedMember(null);
+          setBreadcrumbs([]);
+        }
+      }
+      
+      setRestoreAttempted(true);
+    }
+  }, [loadingMembers, departments, displayMode]);
+
   // Fetch Received Join Requests
   const fetchReceivedRequests = useCallback(async () => {
-    if (!projectId) return;
+    if (!projectId) {
+      setRequestsError('Project ID is missing');
+      setLoadingRequests(false);
+      return;
+    }
     
     setLoadingRequests(true);
+    setRequestsError(null);
+    
     try {
       const response = await getReceivedProjectRequests();
-      let requestsData = (response.data?.requests || response.data?.data || []) as ApiJoinRequest[];
+      const requestsData = (response.data?.requests || response.data?.data || []) as ApiJoinRequest[];
       
-      requestsData = requestsData.filter((request: ApiJoinRequest) => 
+      if (!Array.isArray(requestsData)) {
+        throw new Error('Invalid response format');
+      }
+      
+      const filtered = requestsData.filter((request: ApiJoinRequest) => 
         request.projectId === projectId || request.project_id === projectId
       );
       
-      const transformed: JoinRequest[] = requestsData.map((request: ApiJoinRequest) => {
+      const transformed: JoinRequest[] = filtered.map((request: ApiJoinRequest) => {
         const profile = request.senderProfile || request.profile || {};
         
         let skillsArray: string[] = [];
@@ -397,11 +603,15 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
         else if (typeof profile.skills === 'string') skillsArray = [profile.skills];
         else if (Array.isArray(request.skills)) skillsArray = request.skills;
         
+        // Format the role properly
+        const rawRole = request.role || profile.role || 'Team Member';
+        const formattedRole = formatRoleDisplay(rawRole);
+        
         return {
-          id: request.id || request.requestId || `req-${Date.now()}`,
+          id: request.id || request.requestId || `req-${Date.now()}-${Math.random()}`,
           name: profile.fullName || profile.username || request.senderName || 'Unknown User',
           email: profile.email || request.senderEmail || '',
-          role: request.role || profile.role || 'Team Member',
+          role: formattedRole,
           skills: skillsArray,
           requestedAt: request.createdAt ? new Date(request.createdAt).toISOString().split('T')[0] : 
                       new Date().toISOString().split('T')[0],
@@ -421,8 +631,10 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
       });
       
       setJoinRequests(transformed);
+      setRequestsError(null);
     } catch (error) {
       console.error('Error fetching join requests:', error);
+      setRequestsError(handleApiError(error, 'Failed to load join requests'));
       setJoinRequests([]);
     } finally {
       setLoadingRequests(false);
@@ -436,6 +648,10 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
     try {
       const res = await getSentProjectInvites();
       const invites = (res.data?.requests || []) as ApiInvitation[];
+      
+      if (!Array.isArray(invites)) {
+        throw new Error('Invalid response format');
+      }
       
       const filtered = invites.filter((inv: ApiInvitation) => inv.projectId === projectId);
       
@@ -451,14 +667,19 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
           if (s === 'PENDING') return 'pending';
           if (s === 'ACCEPTED') return 'accepted';
           if (s === 'REJECTED') return 'declined';
+          if (s === 'EXPIRED') return 'expired';
           return 'pending';
         };
+        
+        // Format the role properly
+        const rawRole = inv.role || 'Team Member';
+        const formattedRole = formatRoleDisplay(rawRole);
         
         return {
           id: inv.id,
           name: fullName,
           email: profile.email || 'Not Available',
-          role: inv.role || 'Team Member',
+          role: formattedRole,
           invitedAt: inv.createdAt ? inv.createdAt.split('T')[0] : '',
           status: normalizeStatus(inv.status),
           avatarColor: generateAvatarColor(fullName),
@@ -479,14 +700,48 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
     fetchSentInvites();
   }, [fetchReceivedRequests, fetchSentInvites]);
 
+  // ==================== NAVIGATION HANDLERS (for tree view) ====================
+
+  const navigateToDepartments = useCallback(() => {
+    setCurrentView('departments');
+    setSelectedDepartment(null);
+    setSelectedMember(null);
+    setBreadcrumbs([]);
+  }, []);
+
+  const navigateToDepartment = useCallback((department: Department) => {
+    setSelectedDepartment(department);
+    setCurrentView('department-members');
+    setSelectedMember(null);
+    setBreadcrumbs([
+      { label: 'All Departments', onClick: navigateToDepartments },
+      { label: department.name, onClick: () => {} },
+    ]);
+  }, [navigateToDepartments]);
+
+  const navigateToMemberDashboard = useCallback((member: TeamMember) => {
+    if (!selectedDepartment) return;
+    
+    setSelectedMember(member);
+    setCurrentView('member-dashboard');
+    setBreadcrumbs([
+      { label: 'All Departments', onClick: navigateToDepartments },
+      { label: selectedDepartment.name, onClick: () => navigateToDepartment(selectedDepartment) },
+      { label: member.name, onClick: () => {} },
+    ]);
+    
+    // Just show the stats UI, no navigation away
+    console.log('Showing stats for member:', member.id);
+  }, [selectedDepartment, navigateToDepartments, navigateToDepartment]);
+
   // ==================== HANDLERS ====================
 
-  const handleViewRequest = (request: JoinRequest): void => {
+  const handleViewRequest = useCallback((request: JoinRequest): void => {
     setSelectedRequest(request);
     setShowRequestModal(true);
-  };
+  }, []);
 
-  const handleAcceptRequest = async (requestId: string): Promise<void> => {
+  const handleAcceptRequest = useCallback(async (requestId: string): Promise<void> => {
     setIsRespondingToRequest(true);
     try {
       const payload = { requestId, action: 'ACCEPTED' as const };
@@ -500,12 +755,13 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
       setSelectedRequest(null);
     } catch (error) {
       console.error('Error accepting request:', error);
+      alert(handleApiError(error, 'Failed to accept request'));
     } finally {
       setIsRespondingToRequest(false);
     }
-  };
+  }, []);
 
-  const handleRejectRequest = async (requestId: string): Promise<void> => {
+  const handleRejectRequest = useCallback(async (requestId: string): Promise<void> => {
     setIsRespondingToRequest(true);
     try {
       const payload = { requestId, action: 'REJECTED' as const };
@@ -519,17 +775,18 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
       setSelectedRequest(null);
     } catch (error) {
       console.error('Error rejecting request:', error);
+      alert(handleApiError(error, 'Failed to reject request'));
     } finally {
       setIsRespondingToRequest(false);
     }
-  };
+  }, []);
 
-  const handleRefreshRequests = async (): Promise<void> => {
+  const handleRefreshRequests = useCallback(async (): Promise<void> => {
     await fetchReceivedRequests();
     await fetchSentInvites();
-  };
+  }, [fetchReceivedRequests, fetchSentInvites]);
 
-  // Filter team members
+  // Filter team members (for list view)
   const filteredMembers = useMemo((): TeamMember[] => {
     return teamMembers.filter(member => {
       const matchesSearch = searchQuery === '' || 
@@ -537,38 +794,117 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
         member.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
         member.roleDisplay.toLowerCase().includes(searchQuery.toLowerCase());
       
-      const matchesRole = roleFilter === 'all' || member.role === roleFilter;
-      const matchesStatus = statusFilter === 'all' || member.status === statusFilter;
-      
-      return matchesSearch && matchesRole && matchesStatus;
+      return matchesSearch;
     });
-  }, [teamMembers, searchQuery, roleFilter, statusFilter]);
+  }, [teamMembers, searchQuery]);
+
+  // Filter department members (for tree view)
+  const filteredDepartmentMembers = useMemo((): TeamMember[] => {
+    if (!selectedDepartment) return [];
+    
+    return selectedDepartment.members.filter(member => {
+      const matchesSearch = searchQuery === '' || 
+        member.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        member.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        member.roleDisplay.toLowerCase().includes(searchQuery.toLowerCase());
+      
+      return matchesSearch;
+    });
+  }, [selectedDepartment, searchQuery]);
 
   // ==================== RENDER COMPONENTS ====================
 
-  // Team Directory Component
-  const TeamDirectory: React.FC = () => {
-    const roleOptions = [
-      { value: 'all', label: 'All Roles' },
-      { value: 'frontend', label: 'Frontend' },
-      { value: 'backend', label: 'Backend' },
-      { value: 'fullstack', label: 'Full Stack' },
-      { value: 'ux', label: 'UX/Design' },
-      { value: 'qa', label: 'QA' },
-      { value: 'devops', label: 'DevOps' },
-      { value: 'senior', label: 'Senior' },
-    ];
+  // View Toggle
+  const ViewToggle: React.FC = () => (
+    <div className="flex items-center gap-2 p-1 rounded-lg" style={{ backgroundColor: colors.highlight }}>
+      <button
+        onClick={() => setDisplayMode('list')}
+        className="flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-all"
+        style={{
+          backgroundColor: displayMode === 'list' ? colors.surface : 'transparent',
+          color: displayMode === 'list' ? colors.primary : colors.textSecondary,
+          boxShadow: displayMode === 'list' ? '0 2px 4px rgba(0,0,0,0.05)' : 'none',
+        }}
+      >
+        <List size={16} />
+        <span className="hidden sm:inline">Team View</span>
+      </button>
+      <button
+        onClick={() => setDisplayMode('tree')}
+        className="flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-all"
+        style={{
+          backgroundColor: displayMode === 'tree' ? colors.surface : 'transparent',
+          color: displayMode === 'tree' ? colors.primary : colors.textSecondary,
+          boxShadow: displayMode === 'tree' ? '0 2px 4px rgba(0,0,0,0.05)' : 'none',
+        }}
+      >
+        <Network size={16} />
+        <span className="hidden sm:inline">Organization View</span>
+      </button>
+    </div>
+  );
+
+  // List View Sub-mode Toggle
+  const ListSubModeToggle: React.FC = () => (
+    <div className="flex rounded-lg border" style={{ borderColor: colors.border }}>
+      <button
+        onClick={() => setListSubMode('grid')}
+        className="p-2"
+        style={{
+          backgroundColor: listSubMode === 'grid' ? colors.highlight : 'transparent',
+          borderTopLeftRadius: '0.5rem',
+          borderBottomLeftRadius: '0.5rem',
+        }}
+        title="Grid View"
+      >
+        <LayoutGrid className="w-4 h-4" style={{ color: colors.textSecondary }} />
+      </button>
+      <button
+        onClick={() => setListSubMode('table')}
+        className="p-2"
+        style={{
+          backgroundColor: listSubMode === 'table' ? colors.highlight : 'transparent',
+          borderTopRightRadius: '0.5rem',
+          borderBottomRightRadius: '0.5rem',
+          borderLeft: `1px solid ${colors.border}`,
+        }}
+        title="Table View"
+      >
+        <List className="w-4 h-4" style={{ color: colors.textSecondary }} />
+      </button>
+    </div>
+  );
+
+  // Breadcrumb Navigation (for tree view)
+  const BreadcrumbNav: React.FC = () => {
+    if (breadcrumbs.length === 0) return null;
     
-    const statusOptions = [
-      { value: 'all', label: 'All Status' },
-      { value: 'active', label: 'Active' },
-      { value: 'away', label: 'Away' },
-      { value: 'busy', label: 'Busy' },
-      { value: 'offline', label: 'Offline' },
-      { value: 'ooo', label: 'OOO' },
-      { value: 'sick', label: 'Sick' },
-    ];
-    
+    return (
+      <nav className="flex items-center space-x-2 text-sm mb-6 overflow-x-auto pb-2">
+        {breadcrumbs.map((crumb, index) => (
+          <React.Fragment key={index}>
+            {index > 0 && <ChevronRight size={14} style={{ color: colors.textTertiary }} />}
+            <button
+              onClick={crumb.onClick}
+              className={`px-2 py-1 rounded-md transition-colors whitespace-nowrap ${
+                index === breadcrumbs.length - 1 ? 'font-medium' : ''
+              }`}
+              style={{
+                color: index === breadcrumbs.length - 1 ? colors.primary : colors.textSecondary,
+                backgroundColor: index === breadcrumbs.length - 1 ? colors.highlight : 'transparent',
+              }}
+            >
+              {crumb.label}
+            </button>
+          </React.Fragment>
+        ))}
+      </nav>
+    );
+  };
+
+  // ==================== LIST VIEW ====================
+
+  const ListView: React.FC = () => {
     if (loadingMembers) {
       return (
         <div className="flex items-center justify-center py-16">
@@ -580,138 +916,120 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
         </div>
       );
     }
+
+    if (membersError) {
+      return (
+        <div className="flex items-center justify-center py-16">
+          <div className="text-center max-w-md">
+            <div className="inline-flex items-center justify-center w-16 h-16 rounded-full mb-4"
+                 style={{ backgroundColor: `${colors.danger}20` }}>
+              <X size={28} style={{ color: colors.danger }} />
+            </div>
+            <h4 className="text-lg font-semibold mb-2" style={{ color: colors.textPrimary }}>Failed to Load</h4>
+            <p className="text-sm mb-6" style={{ color: colors.textTertiary }}>{membersError}</p>
+            <button
+              onClick={() => window.location.reload()}
+              className="px-6 py-2 rounded-xl text-sm font-medium"
+              style={{ background: colors.gradientPrimary, color: 'white' }}
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      );
+    }
     
     return (
       <div className="space-y-4">
-        {/* Search and Filter Bar */}
+        {/* Search Bar */}
         <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between">
-          <div className="flex-1 flex gap-2">
-            <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" 
-                      style={{ color: colors.textTertiary }} />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search team members..."
-                className="w-full pl-10 pr-4 py-2 rounded-lg text-sm outline-none"
-                style={{
-                  backgroundColor: colors.background,
-                  color: colors.textPrimary,
-                  border: `1px solid ${colors.border}`,
-                }}
-              />
-            </div>
-            
-            <select
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              className="px-3 py-2 rounded-lg text-sm outline-none cursor-pointer"
+          <div className="relative flex-1 max-w-md">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" 
+                    style={{ color: colors.textTertiary }} />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search team members by name, email or role..."
+              className="w-full pl-10 pr-4 py-2 rounded-lg text-sm outline-none"
               style={{
                 backgroundColor: colors.background,
-                color: colors.textSecondary,
+                color: colors.textPrimary,
                 border: `1px solid ${colors.border}`,
               }}
-            >
-              {roleOptions.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-            
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-2 rounded-lg text-sm outline-none cursor-pointer"
-              style={{
-                backgroundColor: colors.background,
-                color: colors.textSecondary,
-                border: `1px solid ${colors.border}`,
-              }}
-            >
-              {statusOptions.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
+            />
           </div>
           
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 self-end">
             <span className="text-sm" style={{ color: colors.textTertiary }}>
               {filteredMembers.length} members
             </span>
-            <div className="flex rounded-lg border" style={{ borderColor: colors.border }}>
-              <button
-                onClick={() => setViewMode('grid')}
-                className="p-2"
-                style={{
-                  backgroundColor: viewMode === 'grid' ? colors.highlight : 'transparent',
-                  borderTopLeftRadius: '0.5rem',
-                  borderBottomLeftRadius: '0.5rem',
-                }}
-              >
-                <LayoutGrid className="w-4 h-4" style={{ color: colors.textSecondary }} />
-              </button>
-              <button
-                onClick={() => setViewMode('list')}
-                className="p-2"
-                style={{
-                  backgroundColor: viewMode === 'list' ? colors.highlight : 'transparent',
-                  borderTopRightRadius: '0.5rem',
-                  borderBottomRightRadius: '0.5rem',
-                  borderLeft: `1px solid ${colors.border}`,
-                }}
-              >
-                <List className="w-4 h-4" style={{ color: colors.textSecondary }} />
-              </button>
-            </div>
+            <ListSubModeToggle />
           </div>
         </div>
         
-        {/* Team Directory Table */}
-        <div className="rounded-xl overflow-hidden border" style={{ borderColor: colors.border }}>
-          <table className="w-full text-sm">
-            <thead style={{ backgroundColor: colors.highlight }}>
-              <tr>
-                <th className="px-4 py-3 text-left font-medium" style={{ color: colors.textSecondary }}>Member</th>
-                <th className="px-4 py-3 text-left font-medium" style={{ color: colors.textSecondary }}>Role</th>
-                <th className="px-4 py-3 text-left font-medium" style={{ color: colors.textSecondary }}>Status</th>
-                <th className="px-4 py-3 text-left font-medium" style={{ color: colors.textSecondary }}>Workload</th>
-                <th className="px-4 py-3 text-left font-medium" style={{ color: colors.textSecondary }}>Skills</th>
-                <th className="px-4 py-3 text-left font-medium" style={{ color: colors.textSecondary }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredMembers.map((member) => (
-                <tr key={member.id} className="border-t" style={{ borderColor: colors.divider }}>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <div 
-                        className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-medium"
-                        style={{ backgroundColor: member.avatarColor }}
-                      >
-                        {getInitials(member.name)}
-                      </div>
-                      <div>
-                        <p className="font-medium" style={{ color: colors.textPrimary }}>{member.name}</p>
-                        <p className="text-xs" style={{ color: colors.textTertiary }}>{member.email}</p>
-                      </div>
+        {/* Team Directory */}
+        {listSubMode === 'grid' ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredMembers.map((member, index) => (
+              <motion.button
+                key={member.id}
+                onClick={() => {
+                  // Find the department for this member
+                  const dept = departments.find(d => d.name === member.department);
+                  if (dept) {
+                    // Switch to tree view and show member stats
+                    setDisplayMode('tree');
+                    setSelectedDepartment(dept);
+                    setSelectedMember(member);
+                    setCurrentView('member-dashboard');
+                    setBreadcrumbs([
+                      { label: 'All Departments', onClick: navigateToDepartments },
+                      { label: dept.name, onClick: () => navigateToDepartment(dept) },
+                      { label: member.name, onClick: () => {} },
+                    ]);
+                  }
+                }}
+                className="w-full text-left rounded-xl p-5 transition-all hover:shadow-lg"
+                style={{ 
+                  backgroundColor: colors.surface,
+                  border: `1px solid ${colors.border}`,
+                }}
+                whileHover={{ y: -2 }}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.05 }}
+              >
+                <div className="flex items-start justify-between mb-3">
+                  <div className="flex items-center gap-3">
+                    <div 
+                      className="w-12 h-12 rounded-xl flex items-center justify-center text-white font-medium text-lg"
+                      style={{ backgroundColor: member.avatarColor }}
+                    >
+                      {getInitials(member.name)}
                     </div>
-                  </td>
-                  <td className="px-4 py-3" style={{ color: colors.textSecondary }}>{member.roleDisplay}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      {getStatusIcon(member.status)}
-                      <span style={{ color: colors.textSecondary }}>{member.statusDisplay}</span>
+                    <div>
+                      <p className="font-medium" style={{ color: colors.textPrimary }}>{member.name}</p>
+                      <p className="text-xs mt-0.5" style={{ color: colors.textTertiary }}>{member.roleDisplay}</p>
                     </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <span style={{ color: getWorkloadColor(member.workload.status) }}>
-                        {getWorkloadEmoji(member.workload.status)}
-                      </span>
-                      <span style={{ color: colors.textSecondary }}>
-                        {member.workload.current}/{member.workload.capacity}
-                      </span>
-                      <div className="w-16 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: colors.highlight }}>
+                  </div>
+                </div>
+
+                <div className="space-y-2 mt-3">
+                  <div className="flex items-center gap-2 text-xs">
+                    <Mail size={12} style={{ color: colors.textTertiary }} />
+                    <span className="truncate" style={{ color: colors.textSecondary }}>{member.email}</span>
+                  </div>
+                  
+                  <div className="flex items-center gap-2">
+                    <Building2 size={12} style={{ color: colors.textTertiary }} />
+                    <span className="text-xs" style={{ color: colors.textSecondary }}>{member.department}</span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Target size={12} style={{ color: colors.textTertiary }} />
+                    <div className="flex-1 flex items-center gap-2">
+                      <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: colors.highlight }}>
                         <div 
                           className="h-full rounded-full" 
                           style={{ 
@@ -720,152 +1038,766 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
                           }} 
                         />
                       </div>
+                      <span className="text-xs" style={{ color: colors.textSecondary }}>
+                        {member.workload.current}/{member.workload.capacity}
+                      </span>
                     </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex gap-1">
-                      {member.skills.slice(0, 2).map((skill, i) => (
-                        <span key={i} className="px-1.5 py-0.5 text-xs rounded" 
-                              style={{ backgroundColor: colors.highlight, color: colors.textSecondary }}>
-                          {skill}
-                        </span>
-                      ))}
-                      {member.skills.length > 2 && (
-                        <span className="text-xs" style={{ color: colors.textTertiary }}>+{member.skills.length-2}</span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-1">
-                      <button className="p-1.5 rounded-md hover:bg-opacity-20 transition-all"
-                              style={{ color: colors.textSecondary, backgroundColor: colors.highlight }}
-                              title="Send Message">
-                        <MessageCircle className="w-4 h-4" />
-                      </button>
-                      <button className="p-1.5 rounded-md hover:bg-opacity-20 transition-all"
-                              style={{ color: colors.textSecondary, backgroundColor: colors.highlight }}
-                              title="View Workload">
-                        <Briefcase className="w-4 h-4" />
-                      </button>
-                      <button className="p-1.5 rounded-md hover:bg-opacity-20 transition-all"
-                              style={{ color: colors.textSecondary, backgroundColor: colors.highlight }}
-                              title="View Tasks">
-                        <CheckCircle className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {filteredMembers.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center">
-                    <p style={{ color: colors.textTertiary }}>No team members found</p>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    );
-  };
+                  </div>
 
-  // Team Workload Component
-  const TeamWorkload: React.FC = () => {
-    const sortedMembers = useMemo(() => {
-      return [...teamMembers].sort((a, b) => b.workload.percentage - a.workload.percentage);
-    }, []);
-    
-    const overloadedCount = teamMembers.filter(m => m.workload.status === 'overloaded').length;
-    const availableCount = teamMembers.filter(m => m.workload.status === 'available').length;
-    
-    return (
-      <div className="rounded-xl p-5" style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-semibold" style={{ color: colors.textPrimary }}>Team Workload - Current Sprint</h3>
-          <div className="flex items-center gap-3 text-xs">
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: colors.success }} />
-              <span style={{ color: colors.textTertiary }}>Available</span>
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: colors.warning }} />
-              <span style={{ color: colors.textTertiary }}>Near Limit</span>
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: colors.danger }} />
-              <span style={{ color: colors.textTertiary }}>Overloaded</span>
-            </span>
-          </div>
-        </div>
-        
-        <div className="space-y-3 mb-4">
-          {sortedMembers.map((member) => (
-            <div key={member.id} className="flex items-center gap-3">
-              <div className="w-32 flex items-center gap-2">
-                <div 
-                  className="w-6 h-6 rounded-md flex items-center justify-center text-white text-xs font-medium"
-                  style={{ backgroundColor: member.avatarColor }}
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    {member.skills.slice(0, 3).map((skill, i) => (
+                      <span key={i} className="px-1.5 py-0.5 text-xs rounded" 
+                            style={{ backgroundColor: colors.highlight, color: colors.textSecondary }}>
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-4 pt-3 border-t flex items-center justify-between"
+                     style={{ borderColor: colors.divider }}>
+                  <span className="text-xs" style={{ color: colors.primary }}>
+                    View Details
+                  </span>
+                  <ChevronRight size={14} style={{ color: colors.textTertiary }} />
+                </div>
+              </motion.button>
+            ))}
+
+            {filteredMembers.length === 0 && (
+              <div className="col-span-full py-12 text-center">
+                <Users size={32} className="mx-auto mb-3" style={{ color: colors.textTertiary }} />
+                <p style={{ color: colors.textSecondary }}>No members match your search</p>
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="mt-2 text-sm underline"
+                  style={{ color: colors.primary }}
                 >
-                  {getInitials(member.name)}
-                </div>
-                <span className="text-xs truncate" style={{ color: colors.textSecondary }}>{member.name.split(' ')[0]}</span>
+                  Clear search
+                </button>
               </div>
-              
-              <div className="flex-1 flex items-center gap-2">
-                <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ backgroundColor: colors.highlight }}>
-                  <div 
-                    className="h-full rounded-full" 
-                    style={{ 
-                      width: `${member.workload.percentage}%`,
-                      backgroundColor: getWorkloadColor(member.workload.status)
-                    }} 
-                  />
-                </div>
-                <span className="text-xs w-16" style={{ color: colors.textSecondary }}>
-                  {member.workload.current}/{member.workload.capacity} tasks
-                </span>
-                <span className="text-xs w-16" style={{ color: getWorkloadColor(member.workload.status) }}>
-                  {member.workload.status === 'available' ? '✅ Available' :
-                   member.workload.status === 'manageable' ? '✅ Manageable' :
-                   member.workload.status === 'near-limit' ? '⚠️ Near Limit' :
-                   member.workload.status === 'at-limit' ? '⚠️ At Limit' : '🔴 Overloaded'}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-        
-        <div className="pt-3 border-t flex items-center justify-between" style={{ borderColor: colors.divider }}>
-          <p className="text-xs" style={{ color: colors.textTertiary }}>
-            ➡️ {overloadedCount} overloaded | {availableCount} available for new work
-          </p>
-          <div className="flex gap-2">
-            <button className="px-3 py-1.5 text-xs rounded-lg transition-all"
-                    style={{ backgroundColor: colors.highlight, color: colors.primary }}>
-              Rebalance Tasks
-            </button>
-            {overloadedCount > 0 && (
-              <button className="px-3 py-1.5 text-xs rounded-lg transition-all"
-                      style={{ backgroundColor: colors.highlight, color: colors.primary }}>
-                Schedule 1:1
-              </button>
             )}
           </div>
+        ) : (
+          // Table View
+          <div className="rounded-xl overflow-hidden border" style={{ borderColor: colors.border }}>
+            <table className="w-full text-sm">
+              <thead style={{ backgroundColor: colors.highlight }}>
+                <tr>
+                  <th className="px-4 py-3 text-left font-medium" style={{ color: colors.textSecondary }}>Member</th>
+                  <th className="px-4 py-3 text-left font-medium" style={{ color: colors.textSecondary }}>Department</th>
+                  <th className="px-4 py-3 text-left font-medium" style={{ color: colors.textSecondary }}>Role</th>
+                  <th className="px-4 py-3 text-left font-medium" style={{ color: colors.textSecondary }}>Workload</th>
+                  <th className="px-4 py-3 text-left font-medium" style={{ color: colors.textSecondary }}>Skills</th>
+                  <th className="px-4 py-3 text-left font-medium" style={{ color: colors.textSecondary }}></th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredMembers.map((member) => (
+                  <motion.tr 
+                    key={member.id} 
+                    className="border-t cursor-pointer hover:bg-opacity-50 transition-colors"
+                    style={{ borderColor: colors.divider }}
+                    whileHover={{ backgroundColor: colors.highlight }}
+                    onClick={() => {
+                      // Find the department for this member
+                      const dept = departments.find(d => d.name === member.department);
+                      if (dept) {
+                        // Switch to tree view and show member stats
+                        setDisplayMode('tree');
+                        setSelectedDepartment(dept);
+                        setSelectedMember(member);
+                        setCurrentView('member-dashboard');
+                        setBreadcrumbs([
+                          { label: 'All Departments', onClick: navigateToDepartments },
+                          { label: dept.name, onClick: () => navigateToDepartment(dept) },
+                          { label: member.name, onClick: () => {} },
+                        ]);
+                      }
+                    }}
+                  >
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <div 
+                          className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-medium"
+                          style={{ backgroundColor: member.avatarColor }}
+                        >
+                          {getInitials(member.name)}
+                        </div>
+                        <div>
+                          <p className="font-medium" style={{ color: colors.textPrimary }}>{member.name}</p>
+                          <p className="text-xs" style={{ color: colors.textTertiary }}>{member.email}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3" style={{ color: colors.textSecondary }}>{member.department}</td>
+                    <td className="px-4 py-3" style={{ color: colors.textSecondary }}>{member.roleDisplay}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <span style={{ color: getWorkloadColor(member.workload.status) }}>
+                          {getWorkloadEmoji(member.workload.status)}
+                        </span>
+                        <span style={{ color: colors.textSecondary }}>
+                          {member.workload.current}/{member.workload.capacity}
+                        </span>
+                        <div className="w-16 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: colors.highlight }}>
+                          <div 
+                            className="h-full rounded-full" 
+                            style={{ 
+                              width: `${member.workload.percentage}%`,
+                              backgroundColor: getWorkloadColor(member.workload.status)
+                            }} 
+                          />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex gap-1">
+                        {member.skills.slice(0, 2).map((skill, i) => (
+                          <span key={i} className="px-1.5 py-0.5 text-xs rounded" 
+                                style={{ backgroundColor: colors.highlight, color: colors.textSecondary }}>
+                            {skill}
+                          </span>
+                        ))}
+                        {member.skills.length > 2 && (
+                          <span className="text-xs" style={{ color: colors.textTertiary }}>+{member.skills.length-2}</span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <ChevronRight size={16} style={{ color: colors.textTertiary }} />
+                    </td>
+                  </motion.tr>
+                ))}
+
+                {filteredMembers.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-8 text-center">
+                      <p style={{ color: colors.textTertiary }}>No members found</p>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // ==================== TREE VIEW ====================
+
+  // Departments View (Top Level)
+  const TreeDepartmentsView: React.FC = () => {
+    if (loadingMembers) {
+      return (
+        <div className="flex items-center justify-center py-16">
+          <div className="text-center">
+            <div className="inline-block animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 mb-4" 
+                 style={{ borderColor: colors.primary }} />
+            <p style={{ color: colors.textSecondary }}>Loading organization structure...</p>
+          </div>
+        </div>
+      );
+    }
+
+    if (membersError) {
+      return (
+        <div className="flex items-center justify-center py-16">
+          <div className="text-center max-w-md">
+            <div className="inline-flex items-center justify-center w-16 h-16 rounded-full mb-4"
+                 style={{ backgroundColor: `${colors.danger}20` }}>
+              <X size={28} style={{ color: colors.danger }} />
+            </div>
+            <h4 className="text-lg font-semibold mb-2" style={{ color: colors.textPrimary }}>Failed to Load</h4>
+            <p className="text-sm mb-6" style={{ color: colors.textTertiary }}>{membersError}</p>
+            <button
+              onClick={() => window.location.reload()}
+              className="px-6 py-2 rounded-xl text-sm font-medium"
+              style={{ background: colors.gradientPrimary, color: 'white' }}
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    if (departments.length === 0) {
+      return (
+        <div className="flex items-center justify-center py-16">
+          <div className="text-center">
+            <div className="inline-flex items-center justify-center w-16 h-16 rounded-full mb-4"
+                 style={{ backgroundColor: `${colors.primary}10` }}>
+              <Building2 size={28} style={{ color: colors.primary }} />
+            </div>
+            <h4 className="text-lg font-semibold mb-2" style={{ color: colors.textPrimary }}>No Departments Found</h4>
+            <p className="text-sm mb-6" style={{ color: colors.textTertiary }}>
+              Start by adding members to your project
+            </p>
+            <button
+              onClick={() => setShowInviteModal(true)}
+              className="px-6 py-2 rounded-xl text-sm font-medium flex items-center gap-2 mx-auto"
+              style={{ background: colors.gradientPrimary, color: 'white' }}
+            >
+              <UserPlus size={16} />
+              Invite Member
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-6">
+        {/* Search Bar */}
+        <div className="relative max-w-md">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" 
+                  style={{ color: colors.textTertiary }} />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search departments or members..."
+            className="w-full pl-10 pr-4 py-2 rounded-lg text-sm outline-none"
+            style={{
+              backgroundColor: colors.background,
+              color: colors.textPrimary,
+              border: `1px solid ${colors.border}`,
+            }}
+          />
+        </div>
+
+        <div>
+          <h2 className="text-xl font-semibold" style={{ color: colors.textPrimary }}>Organization Tree</h2>
+          <p className="text-sm mt-1" style={{ color: colors.textTertiary }}>
+            Click on any department to view its members
+          </p>
+        </div>
+
+        {/* Tree Structure */}
+        <div className="space-y-2">
+          {departments.map((dept, index) => {
+            // Filter members based on search
+            const filteredDeptMembers = dept.members.filter(member => 
+              searchQuery === '' ||
+              member.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+              member.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+              member.roleDisplay.toLowerCase().includes(searchQuery.toLowerCase())
+            );
+
+            // Don't show department if no members match search and search is not empty
+            if (searchQuery !== '' && filteredDeptMembers.length === 0) {
+              return null;
+            }
+
+            return (
+              <motion.div
+                key={dept.id}
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: index * 0.1 }}
+                className="relative"
+              >
+                {/* Tree Line */}
+                {index < departments.length - 1 && (
+                  <div 
+                    className="absolute left-6 top-12 bottom-0 w-0.5"
+                    style={{ backgroundColor: colors.border }}
+                  />
+                )}
+                
+                {/* Department Node */}
+                <div className="relative flex items-start gap-4">
+                  <div 
+                    className="w-12 h-12 rounded-xl flex items-center justify-center z-10"
+                    style={{ backgroundColor: `${dept.color || colors.primary}20` }}
+                  >
+                    <Building2 size={20} style={{ color: dept.color || colors.primary }} />
+                  </div>
+                  
+                  <div className="flex-1">
+                    <motion.button
+                      onClick={() => navigateToDepartment(dept)}
+                      className="w-full text-left rounded-xl overflow-hidden transition-all hover:shadow-lg"
+                      style={{ 
+                        backgroundColor: colors.surface,
+                        border: `1px solid ${colors.border}`,
+                      }}
+                      whileHover={{ x: 4 }}
+                    >
+                      <div className="p-5">
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <h3 className="text-lg font-semibold" style={{ color: colors.textPrimary }}>{dept.name}</h3>
+                            <p className="text-xs mt-1" style={{ color: colors.textTertiary }}>
+                              {dept.memberCount} members
+                            </p>
+                          </div>
+                          <ChevronRight size={20} style={{ color: colors.textTertiary }} />
+                        </div>
+
+                        {/* HOD Info */}
+                        <div className="mt-4 flex items-center gap-3 p-3 rounded-lg" style={{ backgroundColor: colors.highlight }}>
+                          <div 
+                            className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-medium shrink-0"
+                            style={{ backgroundColor: dept.hodAvatar }}
+                          >
+                            {getInitials(dept.hodName)}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-medium truncate" style={{ color: colors.textPrimary }}>
+                              {dept.hodName}
+                            </p>
+                            <p className="text-xs truncate" style={{ color: colors.textTertiary }}>
+                              {dept.hodRole} • Head of Department
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Member Previews - Show filtered or all based on search */}
+                        <div className="mt-4 space-y-2">
+                          {filteredDeptMembers.slice(0, 3).map((member) => (
+                            <div key={member.id} className="flex items-center gap-3 pl-2">
+                              <div className="w-1 h-1 rounded-full" style={{ backgroundColor: colors.textTertiary }} />
+                              <div 
+                                className="w-6 h-6 rounded-md flex items-center justify-center text-white text-[10px] font-medium"
+                                style={{ backgroundColor: member.avatarColor }}
+                              >
+                                {getInitials(member.name)}
+                              </div>
+                              <span className="text-xs truncate" style={{ color: colors.textSecondary }}>
+                                {member.name}
+                              </span>
+                              <span className="text-[10px] ml-auto" style={{ color: colors.textTertiary }}>
+                                {member.roleDisplay}
+                              </span>
+                            </div>
+                          ))}
+                          {filteredDeptMembers.length > 3 && (
+                            <div className="flex items-center gap-2 pl-2">
+                              <div className="w-1 h-1 rounded-full" style={{ backgroundColor: colors.textTertiary }} />
+                              <span className="text-xs" style={{ color: colors.primary }}>
+                                +{filteredDeptMembers.length - 3} more members
+                              </span>
+                            </div>
+                          )}
+                          {searchQuery !== '' && filteredDeptMembers.length === 0 && (
+                            <div className="pl-2 text-xs" style={{ color: colors.textTertiary }}>
+                              No matching members
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </motion.button>
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })}
+
+          {searchQuery !== '' && departments.filter(dept => 
+            dept.members.some(member => 
+              member.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+              member.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+              member.roleDisplay.toLowerCase().includes(searchQuery.toLowerCase())
+            )
+          ).length === 0 && (
+            <div className="py-12 text-center">
+              <Users size={32} className="mx-auto mb-3" style={{ color: colors.textTertiary }} />
+              <p style={{ color: colors.textSecondary }}>No departments match your search</p>
+              <button
+                onClick={() => setSearchQuery('')}
+                className="mt-2 text-sm underline"
+                style={{ color: colors.primary }}
+              >
+                Clear search
+              </button>
+            </div>
+          )}
         </div>
       </div>
     );
   };
 
-  // Join Requests & Invitations Component (from your existing code)
+  // Department Members View (Second Level)
+  const TreeDepartmentMembersView: React.FC = () => {
+    if (!selectedDepartment) return null;
+
+    if (loadingMembers) {
+      return (
+        <div className="flex items-center justify-center py-16">
+          <div className="text-center">
+            <div className="inline-block animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 mb-4" 
+                 style={{ borderColor: colors.primary }} />
+            <p style={{ color: colors.textSecondary }}>Loading department members...</p>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-6">
+        {/* Back Button (Mobile) */}
+        <button
+          onClick={navigateToDepartments}
+          className="flex items-center gap-2 px-3 py-2 rounded-lg md:hidden"
+          style={{ backgroundColor: colors.highlight }}
+        >
+          <ChevronLeft size={16} style={{ color: colors.textSecondary }} />
+          <span style={{ color: colors.textSecondary }}>Back to Departments</span>
+        </button>
+
+        {/* Search Bar */}
+        <div className="relative max-w-md">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" 
+                  style={{ color: colors.textTertiary }} />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search members by name, email or role..."
+            className="w-full pl-10 pr-4 py-2 rounded-lg text-sm outline-none"
+            style={{
+              backgroundColor: colors.background,
+              color: colors.textPrimary,
+              border: `1px solid ${colors.border}`,
+            }}
+          />
+        </div>
+
+        {/* Department Header */}
+        <div>
+          <h2 className="text-xl font-semibold" style={{ color: colors.textPrimary }}>
+            {selectedDepartment.name}
+          </h2>
+          <p className="text-sm mt-1" style={{ color: colors.textTertiary }}>
+            {selectedDepartment.description || `View and manage department members`}
+          </p>
+        </div>
+
+        {/* HOD Card */}
+        <div 
+          className="p-4 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-4"
+          style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
+        >
+          <div className="flex items-center gap-4">
+            <div 
+              className="w-12 h-12 rounded-xl flex items-center justify-center text-white font-medium text-lg"
+              style={{ backgroundColor: selectedDepartment.hodAvatar }}
+            >
+              {getInitials(selectedDepartment.hodName)}
+            </div>
+            <div>
+              <p className="text-xs" style={{ color: colors.textTertiary }}>Head of Department</p>
+              <p className="font-medium" style={{ color: colors.textPrimary }}>{selectedDepartment.hodName}</p>
+              <p className="text-sm" style={{ color: colors.textSecondary }}>{selectedDepartment.hodRole}</p>
+            </div>
+          </div>
+          <button 
+            className="px-3 py-1.5 rounded-lg text-sm flex items-center gap-2 self-start md:self-center"
+            style={{ backgroundColor: colors.highlight, color: colors.textSecondary }}
+          >
+            <Mail size={14} />
+            Contact HOD
+          </button>
+        </div>
+
+        {/* Members Count */}
+        <div className="flex items-center justify-between">
+          <p className="text-sm" style={{ color: colors.textTertiary }}>
+            {filteredDepartmentMembers.length} members
+          </p>
+        </div>
+
+        {/* Members Tree */}
+        <div className="space-y-2">
+          {filteredDepartmentMembers.map((member, index) => (
+            <motion.div
+              key={member.id}
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: index * 0.05 }}
+              className="relative"
+            >
+              {/* Tree Line */}
+              {index < filteredDepartmentMembers.length - 1 && (
+                <div 
+                  className="absolute left-6 top-12 bottom-0 w-0.5"
+                  style={{ backgroundColor: colors.border }}
+                />
+              )}
+              
+              {/* Member Node */}
+              <div className="relative flex items-start gap-4">
+                <div 
+                  className="w-12 h-12 rounded-xl flex items-center justify-center z-10"
+                  style={{ backgroundColor: `${member.avatarColor}20` }}
+                >
+                  <div 
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-medium"
+                    style={{ backgroundColor: member.avatarColor }}
+                  >
+                    {getInitials(member.name)}
+                  </div>
+                </div>
+                
+                <div className="flex-1">
+                  <motion.button
+                    onClick={() => navigateToMemberDashboard(member)}
+                    className="w-full text-left rounded-xl overflow-hidden transition-all hover:shadow-lg"
+                    style={{ 
+                      backgroundColor: colors.surface,
+                      border: `1px solid ${colors.border}`,
+                    }}
+                    whileHover={{ x: 4 }}
+                  >
+                    <div className="p-4">
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <p className="font-medium" style={{ color: colors.textPrimary }}>{member.name}</p>
+                          <p className="text-xs mt-0.5" style={{ color: colors.textTertiary }}>{member.roleDisplay}</p>
+                        </div>
+                        <ChevronRight size={16} style={{ color: colors.textTertiary }} />
+                      </div>
+
+                      <div className="mt-3 space-y-2">
+                        <div className="flex items-center gap-2 text-xs">
+                          <Mail size={10} style={{ color: colors.textTertiary }} />
+                          <span style={{ color: colors.textSecondary }}>{member.email}</span>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <Target size={10} style={{ color: colors.textTertiary }} />
+                          <div className="flex-1 flex items-center gap-2">
+                            <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: colors.highlight }}>
+                              <div 
+                                className="h-full rounded-full" 
+                                style={{ 
+                                  width: `${member.workload.percentage}%`,
+                                  backgroundColor: getWorkloadColor(member.workload.status)
+                                }} 
+                              />
+                            </div>
+                            <span className="text-xs" style={{ color: colors.textSecondary }}>
+                              {member.workload.current}/{member.workload.capacity}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {member.skills.slice(0, 3).map((skill, i) => (
+                          <span key={i} className="px-1.5 py-0.5 text-[10px] rounded" 
+                                style={{ backgroundColor: colors.highlight, color: colors.textSecondary }}>
+                            {skill}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </motion.button>
+                </div>
+              </div>
+            </motion.div>
+          ))}
+
+          {filteredDepartmentMembers.length === 0 && (
+            <div className="py-12 text-center">
+              <Users size={32} className="mx-auto mb-3" style={{ color: colors.textTertiary }} />
+              <p style={{ color: colors.textSecondary }}>No members match your search</p>
+              <button
+                onClick={() => setSearchQuery('')}
+                className="mt-2 text-sm underline"
+                style={{ color: colors.primary }}
+              >
+                Clear search
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  // Member Dashboard View (Third Level) - Stats UI
+  const TreeMemberDashboardView: React.FC = () => {
+    if (!selectedMember || !selectedDepartment) return null;
+
+    return (
+      <div className="space-y-6">
+        {/* Back Button (Mobile) */}
+        <button
+          onClick={() => navigateToDepartment(selectedDepartment)}
+          className="flex items-center gap-2 px-3 py-2 rounded-lg md:hidden"
+          style={{ backgroundColor: colors.highlight }}
+        >
+          <ChevronLeft size={16} style={{ color: colors.textSecondary }} />
+          <span style={{ color: colors.textSecondary }}>Back to {selectedDepartment.name}</span>
+        </button>
+
+        {/* Member Header */}
+        <div className="flex items-center gap-4">
+          <div 
+            className="w-16 h-16 rounded-xl flex items-center justify-center text-white font-bold text-xl"
+            style={{ backgroundColor: selectedMember.avatarColor }}
+          >
+            {getInitials(selectedMember.name)}
+          </div>
+          <div>
+            <h2 className="text-xl font-semibold" style={{ color: colors.textPrimary }}>
+              {selectedMember.name}
+            </h2>
+            <p className="text-sm mt-1" style={{ color: colors.textSecondary }}>
+              {selectedMember.roleDisplay} • {selectedDepartment.name}
+            </p>
+          </div>
+        </div>
+
+        {/* Member Stats Content */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-1 space-y-4">
+            {/* Contact Card */}
+            <div 
+              className="rounded-xl p-5"
+              style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
+            >
+              <h4 className="text-sm font-medium mb-3" style={{ color: colors.textTertiary }}>Contact</h4>
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-sm">
+                  <Mail size={14} style={{ color: colors.textTertiary }} />
+                  <span style={{ color: colors.textSecondary }}>{selectedMember.email}</span>
+                </div>
+                {selectedMember.phone && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <Phone size={14} style={{ color: colors.textTertiary }} />
+                    <span style={{ color: colors.textSecondary }}>{selectedMember.phone}</span>
+                  </div>
+                )}
+                {selectedMember.location && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <MapPin size={14} style={{ color: colors.textTertiary }} />
+                    <span style={{ color: colors.textSecondary }}>{selectedMember.location}</span>
+                  </div>
+                )}
+                {selectedMember.joinDate && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <Calendar size={14} style={{ color: colors.textTertiary }} />
+                    <span style={{ color: colors.textSecondary }}>
+                      Joined {new Date(selectedMember.joinDate).toLocaleDateString()}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Skills Card */}
+            <div 
+              className="rounded-xl p-5"
+              style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
+            >
+              <h4 className="text-sm font-medium mb-3" style={{ color: colors.textTertiary }}>Skills</h4>
+              <div className="flex flex-wrap gap-2">
+                {selectedMember.skills.map((skill, idx) => (
+                  <span key={idx} className="px-3 py-1.5 text-xs rounded-lg"
+                        style={{ backgroundColor: colors.highlight, color: colors.textSecondary }}>
+                    {skill}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-2 space-y-4">
+            {/* Workload Card */}
+            <div 
+              className="rounded-xl p-5"
+              style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
+            >
+              <h4 className="text-sm font-medium mb-4" style={{ color: colors.textTertiary }}>Current Workload</h4>
+              <div className="space-y-4">
+                <div>
+                  <div className="flex justify-between text-sm mb-1">
+                    <span style={{ color: colors.textSecondary }}>Tasks Assigned</span>
+                    <span style={{ color: getWorkloadColor(selectedMember.workload.status) }}>
+                      {selectedMember.workload.current}/{selectedMember.workload.capacity}
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: colors.highlight }}>
+                    <div 
+                      className="h-full rounded-full" 
+                      style={{ 
+                        width: `${selectedMember.workload.percentage}%`,
+                        backgroundColor: getWorkloadColor(selectedMember.workload.status)
+                      }} 
+                    />
+                  </div>
+                </div>
+                
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 rounded-lg" style={{ backgroundColor: colors.highlight }}>
+                    <p className="text-xs" style={{ color: colors.textTertiary }}>Completed</p>
+                    <p className="text-lg font-semibold mt-1" style={{ color: colors.success }}>24</p>
+                  </div>
+                  <div className="p-3 rounded-lg" style={{ backgroundColor: colors.highlight }}>
+                    <p className="text-xs" style={{ color: colors.textTertiary }}>In Progress</p>
+                    <p className="text-lg font-semibold mt-1" style={{ color: colors.warning }}>8</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Recent Activity */}
+            <div 
+              className="rounded-xl p-5"
+              style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
+            >
+              <h4 className="text-sm font-medium mb-4" style={{ color: colors.textTertiary }}>Recent Activity</h4>
+              <div className="space-y-3">
+                {[1, 2, 3].map((_, i) => (
+                  <div key={i} className="flex items-start gap-3">
+                    <div className="w-2 h-2 mt-2 rounded-full" style={{ backgroundColor: colors.primary }} />
+                    <div>
+                      <p className="text-sm" style={{ color: colors.textSecondary }}>
+                        Completed task: "Implement user authentication"
+                      </p>
+                      <p className="text-xs mt-1" style={{ color: colors.textTertiary }}>2 hours ago</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Quick Actions */}
+            <div className="flex gap-3">
+              <button 
+                className="flex-1 px-4 py-3 rounded-lg text-sm font-medium flex items-center justify-center gap-2"
+                style={{ backgroundColor: colors.highlight, color: colors.textSecondary }}
+              >
+                <MessageCircle size={16} />
+                Message
+              </button>
+              <button 
+                className="flex-1 px-4 py-3 rounded-lg text-sm font-medium text-white"
+                style={{ background: colors.gradientPrimary }}
+              >
+                Full Dashboard
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // Join Requests Section
   const JoinRequestsSection: React.FC = () => {
     const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
     
-    const handleRefresh = async (): Promise<void> => {
+    const handleRefresh = useCallback(async (): Promise<void> => {
       setIsRefreshing(true);
       await handleRefreshRequests();
       setTimeout(() => setIsRefreshing(false), 1000);
-    };
+    }, [handleRefreshRequests]);
     
     const getRequestStatusColor = (status: JoinRequestStatus): string => {
       switch (status) {
@@ -889,97 +1821,89 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
     const renderRequests = () => {
       if (loadingRequests && joinRequests.length === 0) {
         return (
-          <div className="text-center py-12">
-            <div className="inline-block animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 mb-4"
+          <div className="text-center py-8">
+            <div className="inline-block animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 mb-3"
                  style={{ borderColor: colors.primary }} />
-            <p style={{ color: colors.textSecondary }}>Loading join requests...</p>
+            <p className="text-xs" style={{ color: colors.textSecondary }}>Loading requests...</p>
+          </div>
+        );
+      }
+
+      if (requestsError) {
+        return (
+          <div className="text-center py-6">
+            <p className="text-xs" style={{ color: colors.danger }}>{requestsError}</p>
+            <button
+              onClick={handleRefresh}
+              className="mt-2 text-xs underline"
+              style={{ color: colors.primary }}
+            >
+              Try again
+            </button>
           </div>
         );
       }
       
       if (joinRequests.length === 0) {
         return (
-          <div className="text-center py-12">
-            <div className="inline-flex items-center justify-center w-16 h-16 rounded-full mb-4"
+          <div className="text-center py-8">
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-full mb-3"
                  style={{ backgroundColor: `${colors.primary}10` }}>
-              <UserPlus size={28} style={{ color: colors.primary }} />
+              <UserPlus size={20} style={{ color: colors.primary }} />
             </div>
-            <h4 className="text-lg font-semibold mb-2" style={{ color: colors.textPrimary }}>No Join Requests</h4>
-            <p className="text-sm mb-6" style={{ color: colors.textTertiary }}>
-              You don't have any pending join requests at the moment.
+            <p className="text-sm font-medium" style={{ color: colors.textPrimary }}>No Join Requests</p>
+            <p className="text-xs mt-1" style={{ color: colors.textTertiary }}>
+              You don't have any pending requests
             </p>
-            <button
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-              className="px-6 py-2 rounded-xl text-sm font-medium flex items-center gap-2 mx-auto"
-              style={{ background: colors.gradientPrimary, color: 'white' }}
-            >
-              {isRefreshing ? (
-                <>
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                  Checking...
-                </>
-              ) : (
-                'Check for new requests'
-              )}
-            </button>
           </div>
         );
       }
       
       return (
-        <div className="space-y-3">
-          {joinRequests.map((request) => (
+        <div className="space-y-2">
+          {joinRequests.slice(0, 3).map((request) => (
             <motion.button
               key={request.id}
               onClick={() => handleViewRequest(request)}
-              whileHover={{ y: -2 }}
-              className="w-full p-4 rounded-xl text-left transition-all"
-              style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
+              whileHover={{ x: 2 }}
+              className="w-full p-3 rounded-lg text-left transition-all"
+              style={{ backgroundColor: colors.background, border: `1px solid ${colors.border}` }}
             >
-              <div className="flex items-start justify-between mb-3">
-                <div className="flex items-center gap-3">
-                  <div 
-                    className="w-10 h-10 rounded-lg flex items-center justify-center text-white font-medium shrink-0"
-                    style={{ backgroundColor: request.avatarColor }}
-                  >
-                    {getInitials(request.name)}
-                  </div>
-                  <div>
-                    <p className="font-medium" style={{ color: colors.textPrimary }}>{request.name}</p>
-                    <p className="text-xs" style={{ color: colors.textTertiary }}>{request.role}</p>
-                  </div>
+              <div className="flex items-start gap-2">
+                <div 
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-medium shrink-0"
+                  style={{ backgroundColor: request.avatarColor }}
+                >
+                  {getInitials(request.name)}
                 </div>
-                <span className={`px-2 py-1 text-xs rounded ${getRequestStatusColor(request.status)}`}>
-                  {request.status}
-                </span>
-              </div>
-              
-              <div className="flex items-center gap-4 text-xs mb-2">
-                <div className="flex items-center gap-1">
-                  <Mail size={12} style={{ color: colors.textTertiary }} />
-                  <span style={{ color: colors.textSecondary }}>{request.email}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p className="text-xs font-medium truncate" style={{ color: colors.textPrimary }}>
+                        {request.name}
+                      </p>
+                      <p className="text-xs truncate" style={{ color: colors.textTertiary }}>{request.role}</p>
+                    </div>
+                    <span className={`px-1.5 py-0.5 text-[10px] rounded ${getRequestStatusColor(request.status)}`}>
+                      {request.status}
+                    </span>
+                  </div>
+                  <p className="text-[10px] mt-1" style={{ color: colors.textTertiary }}>
+                    {new Date(request.requestedAt).toLocaleDateString()}
+                  </p>
                 </div>
-                <span style={{ color: colors.textTertiary }}>
-                  Requested: {new Date(request.requestedAt).toLocaleDateString()}
-                </span>
-              </div>
-              
-              <div className="flex gap-1 mb-2">
-                {request.skills.slice(0, 3).map((skill, idx) => (
-                  <span key={idx} className="px-2 py-0.5 text-xs rounded"
-                        style={{ backgroundColor: colors.highlight, color: colors.textSecondary }}>
-                    {skill}
-                  </span>
-                ))}
-              </div>
-              
-              <div className="flex items-center gap-1 text-xs" style={{ color: colors.primary }}>
-                Click to review
-                <ChevronRight size={12} />
               </div>
             </motion.button>
           ))}
+          
+          {joinRequests.length > 3 && (
+            <button 
+              className="w-full text-xs py-2 text-center rounded"
+              style={{ color: colors.primary, backgroundColor: colors.highlight }}
+            >
+              View all {joinRequests.length} requests
+            </button>
+          )}
         </div>
       );
     };
@@ -987,21 +1911,20 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
     const renderInvitations = () => {
       if (invitations.length === 0) {
         return (
-          <div className="text-center py-12">
-            <div className="inline-flex items-center justify-center w-16 h-16 rounded-full mb-4"
+          <div className="text-center py-8">
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-full mb-3"
                  style={{ backgroundColor: `${colors.primary}10` }}>
-              <Send size={28} style={{ color: colors.primary }} />
+              <Send size={20} style={{ color: colors.primary }} />
             </div>
-            <h4 className="text-lg font-semibold mb-2" style={{ color: colors.textPrimary }}>No Pending Invitations</h4>
-            <p className="text-sm mb-6" style={{ color: colors.textTertiary }}>
-              You haven't sent any invitations.
+            <p className="text-sm font-medium" style={{ color: colors.textPrimary }}>No Pending Invitations</p>
+            <p className="text-xs mt-1 mb-3" style={{ color: colors.textTertiary }}>
+              Invite members to join your project
             </p>
             <button
               onClick={() => setShowInviteModal(true)}
-              className="px-6 py-2 rounded-xl text-sm font-medium flex items-center gap-2 mx-auto"
+              className="px-3 py-1.5 rounded-lg text-xs font-medium"
               style={{ background: colors.gradientPrimary, color: 'white' }}
             >
-              <UserPlus size={16} />
               Send Invitation
             </button>
           </div>
@@ -1009,40 +1932,32 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
       }
       
       return (
-        <div className="space-y-3">
-          {invitations.map((invitation) => (
-            <div key={invitation.id} className="p-4 rounded-xl"
-                 style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
-              <div className="flex items-start justify-between mb-3">
-                <div className="flex items-center gap-3">
-                  <div 
-                    className="w-10 h-10 rounded-lg flex items-center justify-center text-white font-medium shrink-0"
-                    style={{ backgroundColor: invitation.avatarColor }}
-                  >
-                    {getInitials(invitation.name)}
+        <div className="space-y-2">
+          {invitations.slice(0, 3).map((invitation) => (
+            <div key={invitation.id} className="p-3 rounded-lg"
+                 style={{ backgroundColor: colors.background, border: `1px solid ${colors.border}` }}>
+              <div className="flex items-start gap-2">
+                <div 
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-medium shrink-0"
+                  style={{ backgroundColor: invitation.avatarColor }}
+                >
+                  {getInitials(invitation.name)}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p className="text-xs font-medium truncate" style={{ color: colors.textPrimary }}>
+                        {invitation.name}
+                      </p>
+                      <p className="text-xs truncate" style={{ color: colors.textTertiary }}>{invitation.role}</p>
+                    </div>
+                    <span className={`px-1.5 py-0.5 text-[10px] rounded ${getInvitationStatusColor(invitation.status)}`}>
+                      {invitation.status}
+                    </span>
                   </div>
-                  <div>
-                    <p className="font-medium" style={{ color: colors.textPrimary }}>{invitation.name}</p>
-                    <p className="text-xs" style={{ color: colors.textTertiary }}>{invitation.role}</p>
-                  </div>
-                </div>
-                <span className={`px-2 py-1 text-xs rounded ${getInvitationStatusColor(invitation.status)}`}>
-                  {invitation.status}
-                </span>
-              </div>
-              
-              <div className="space-y-2 text-xs">
-                <div className="flex items-center gap-2">
-                  <Mail size={12} style={{ color: colors.textTertiary }} />
-                  <span style={{ color: colors.textSecondary }}>{invitation.email}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <User size={12} style={{ color: colors.textTertiary }} />
-                  <span style={{ color: colors.textSecondary }}>Invited by: {invitation.invitedBy}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Calendar size={12} style={{ color: colors.textTertiary }} />
-                  <span style={{ color: colors.textTertiary }}>Sent: {new Date(invitation.invitedAt).toLocaleDateString()}</span>
+                  <p className="text-[10px] mt-1" style={{ color: colors.textTertiary }}>
+                    Sent: {new Date(invitation.invitedAt).toLocaleDateString()}
+                  </p>
                 </div>
               </div>
             </div>
@@ -1053,40 +1968,41 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
     
     return (
       <div className="rounded-xl p-5" style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
-          <div>
-            <h3 className="text-sm font-semibold" style={{ color: colors.textPrimary }}>Join Requests & Invitations</h3>
-            <p className="text-xs mt-1" style={{ color: colors.textTertiary }}>
-              Manage pending requests and invitations
-            </p>
-          </div>
-          
-          <div className="flex bg-opacity-10 rounded-lg p-1" style={{ backgroundColor: colors.highlight }}>
-            {([
-              { key: 'requests', label: 'Requests', count: joinRequests.length },
-              { key: 'invitations', label: 'Invitations', count: invitations.length }
-            ] as const).map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => setActiveRequestTab(tab.key)}
-                className="px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-all"
-                style={{
-                  backgroundColor: activeRequestTab === tab.key ? colors.surface : 'transparent',
-                  color: activeRequestTab === tab.key ? colors.primary : colors.textSecondary,
-                  boxShadow: activeRequestTab === tab.key ? '0 2px 4px rgba(0,0,0,0.05)' : 'none',
-                }}
-              >
-                {tab.label}
-                <span className="px-1.5 py-0.5 rounded-full text-xs"
-                      style={{ 
-                        backgroundColor: activeRequestTab === tab.key ? colors.primary : colors.highlight,
-                        color: activeRequestTab === tab.key ? 'white' : colors.textSecondary
-                      }}>
-                  {tab.count}
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-sm font-semibold" style={{ color: colors.textPrimary }}>Requests & Invites</h3>
+          <button
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            className="p-1 rounded"
+            style={{ color: colors.textTertiary }}
+          >
+            <Clock size={14} className={isRefreshing ? 'animate-spin' : ''} />
+          </button>
+        </div>
+        
+        <div className="flex gap-1 mb-4 p-1 rounded-lg" style={{ backgroundColor: colors.highlight }}>
+          {([
+            { key: 'requests', label: 'Join Requests' },
+            { key: 'invitations', label: 'Invitations' }
+          ] as const).map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => setActiveRequestTab(tab.key)}
+              className="flex-1 px-2 py-1.5 rounded-md text-xs font-medium transition-all"
+              style={{
+                backgroundColor: activeRequestTab === tab.key ? colors.surface : 'transparent',
+                color: activeRequestTab === tab.key ? colors.primary : colors.textSecondary,
+              }}
+            >
+              {tab.label}
+              {tab.key === 'requests' && joinRequests.length > 0 && (
+                <span className="ml-1 px-1 rounded-full text-[10px]"
+                      style={{ backgroundColor: colors.primary, color: 'white' }}>
+                  {joinRequests.length}
                 </span>
-              </button>
-            ))}
-          </div>
+              )}
+            </button>
+          ))}
         </div>
         
         {activeRequestTab === 'requests' ? renderRequests() : renderInvitations()}
@@ -1098,34 +2014,50 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+      {/* Header with View Toggle */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold" style={{ color: colors.textPrimary }}>Team</h1>
           <p className="text-sm mt-1" style={{ color: colors.textTertiary }}>
-            Manage your team members, workload, and pending requests
+            {displayMode === 'list' 
+              ? 'View and manage all team members' 
+              : 'Explore your organization hierarchy'}
           </p>
         </div>
-        <button
-          onClick={() => setShowInviteModal(true)}
-          className="px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2"
-          style={{ background: colors.gradientPrimary, color: 'white' }}
-        >
-          <UserPlus size={18} />
-          Invite Member
-        </button>
+        
+        <div className="flex items-center gap-3">
+          <ViewToggle />
+          <button
+            onClick={() => setShowInviteModal(true)}
+            className="px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2"
+            style={{ background: colors.gradientPrimary, color: 'white' }}
+          >
+            <UserPlus size={18} />
+            <span className="hidden sm:inline">Invite Member</span>
+          </button>
+        </div>
       </div>
 
-      {/* Three Column Layout */}
+      {/* Breadcrumbs (for tree view) */}
+      {displayMode === 'tree' && <BreadcrumbNav />}
+
+      {/* Main Content */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column - Team Directory (Takes 2 columns) */}
+        {/* Left Column - Main View */}
         <div className="lg:col-span-2 space-y-6">
-          <TeamDirectory />
+          {displayMode === 'list' ? (
+            <ListView />
+          ) : (
+            <>
+              {currentView === 'departments' && <TreeDepartmentsView />}
+              {currentView === 'department-members' && <TreeDepartmentMembersView />}
+              {currentView === 'member-dashboard' && <TreeMemberDashboardView />}
+            </>
+          )}
         </div>
         
-        {/* Right Column - Workload + Requests */}
+        {/* Right Column - Requests & Invitations */}
         <div className="space-y-6">
-          <TeamWorkload />
           <JoinRequestsSection />
         </div>
       </div>
@@ -1339,7 +2271,7 @@ const JoinRequestModal: React.FC<{
   );
 };
 
-// ==================== INVITE MODAL (from your existing code) ====================
+// ==================== INVITE MODAL ====================
 
 const InviteModal: React.FC<{
   isOpen: boolean;
@@ -1354,48 +2286,59 @@ const InviteModal: React.FC<{
   const [isSearching, setIsSearching] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [profileUser, setProfileUser] = useState<SearchUser | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
 
-  const searchUsers = async (query: string): Promise<SearchUser[]> => {
+  const searchUsers = useCallback(async (query: string): Promise<SearchUser[]> => {
     try {
       const users = await searchUsersApi(query);
+      if (!Array.isArray(users)) {
+        throw new Error('Invalid response format');
+      }
       return users.map((u: any) => ({
-        id: u.userId || u.id,
-        username: u.username,
-        fullName: `${u.Firstname || ''} ${u.lastname || ''}`.trim() || u.username,
-        email: u.username,
-        bio: u.about,
-        location: u.city,
-        skills: u.skills ? [u.skills] : [],
-        github: u.links?.github,
-        linkedin: u.links?.linkedin,
-        portfolio: u.links?.portfolio,
+        id: u.userId || u.id || `user-${Date.now()}`,
+        username: u.username || '',
+        fullName: `${u.Firstname || ''} ${u.lastname || ''}`.trim() || u.username || 'Unknown User',
+        email: u.username || '',
+        bio: u.about || '',
+        location: u.city || '',
+        skills: u.skills ? (Array.isArray(u.skills) ? u.skills : [u.skills]) : [],
+        github: u.links?.github || '',
+        linkedin: u.links?.linkedin || '',
+        portfolio: u.links?.portfolio || '',
       }));
     } catch (error) {
       console.error('Search API failed:', error);
+      setSearchError(handleApiError(error, 'Failed to search users'));
       return [];
     }
-  };
+  }, []);
 
   const debouncedSearch = useMemo(
     () => debounce(async (query: string) => {
       if (!query.trim() || query.length < 2) {
         setSearchResults([]);
         setIsSearching(false);
+        setSearchError(null);
         return;
       }
 
       setIsSearching(true);
+      setSearchError(null);
       try {
         const users = await searchUsers(query);
         setSearchResults(users);
+        if (users.length === 0) {
+          setSearchError('No users found');
+        }
       } catch (error) {
         console.error('Error searching users:', error);
         setSearchResults([]);
+        setSearchError(handleApiError(error, 'Error searching users'));
       } finally {
         setIsSearching(false);
       }
     }, 500),
-    []
+    [searchUsers]
   );
 
   useEffect(() => {
@@ -1405,18 +2348,19 @@ const InviteModal: React.FC<{
     };
   }, [searchQuery, debouncedSearch]);
 
-  const handleSelectUser = (user: SearchUser) => {
+  const handleSelectUser = useCallback((user: SearchUser) => {
     setSelectedUser(user);
     setSearchQuery('');
     setSearchResults([]);
-  };
+    setSearchError(null);
+  }, []);
 
-  const handleViewProfile = (user: SearchUser) => {
+  const handleViewProfile = useCallback((user: SearchUser) => {
     setProfileUser(user);
     setShowProfileModal(true);
-  };
+  }, []);
 
-  const handleSendInvite = async () => {
+  const handleSendInvite = useCallback(async () => {
     if (!selectedUser) {
       alert('Please select a user to invite');
       return;
@@ -1440,31 +2384,22 @@ const InviteModal: React.FC<{
     } catch (error: unknown) {
       console.error('Error sending invite:', error);
       
-      const err = error as { 
-        response?: { 
-          status?: number; 
-          data?: { 
-            message?: string; 
-            error?: string 
-          } 
-        }; 
-        message?: string 
-      };
+      const errorMessage = handleApiError(error, 'Unknown error occurred');
       
-      const errorMessage = err.response?.data?.message || 
-                          err.response?.data?.error || 
-                          err.message || 
-                          'Unknown error occurred';
-      
-      if (err.response?.status === 404) {
-        alert(`User "${selectedUser.username}" not found.`);
-      } else if (err.response?.status === 400) {
-        if (errorMessage.toLowerCase().includes('cannot invite yourself')) {
-          alert('You cannot invite yourself to the project.');
-        } else if (errorMessage.toLowerCase().includes('already')) {
-          alert(`An invitation has already been sent to ${selectedUser.username}.`);
+      if (error && typeof error === 'object' && 'response' in error) {
+        const err = error as { response?: { status?: number } };
+        if (err.response?.status === 404) {
+          alert(`User "${selectedUser.username}" not found.`);
+        } else if (err.response?.status === 400) {
+          if (errorMessage.toLowerCase().includes('cannot invite yourself')) {
+            alert('You cannot invite yourself to the project.');
+          } else if (errorMessage.toLowerCase().includes('already')) {
+            alert(`An invitation has already been sent to ${selectedUser.username}.`);
+          } else {
+            alert(`Invalid request: ${errorMessage}`);
+          }
         } else {
-          alert(`Invalid request: ${errorMessage}`);
+          alert(`Failed to send invitation: ${errorMessage}`);
         }
       } else {
         alert(`Failed to send invitation: ${errorMessage}`);
@@ -1472,16 +2407,17 @@ const InviteModal: React.FC<{
     } finally {
       setInviteSending(false);
     }
-  };
+  }, [selectedUser, projectId, inviteMessage]);
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     setSearchQuery('');
     setSearchResults([]);
     setSelectedUser(null);
     setInviteMessage('');
     setInviteSending(false);
+    setSearchError(null);
     onClose();
-  };
+  }, [onClose]);
 
   if (!isOpen) return null;
 
@@ -1549,6 +2485,12 @@ const InviteModal: React.FC<{
                   </div>
                 )}
 
+                {searchError && !isSearching && (
+                  <div className="text-center py-4">
+                    <p className="text-xs" style={{ color: colors.danger }}>{searchError}</p>
+                  </div>
+                )}
+
                 {!isSearching && searchResults.length > 0 && (
                   <div className="space-y-2">
                     <p className="text-xs font-medium" style={{ color: colors.textTertiary }}>Search Results</p>
@@ -1594,7 +2536,7 @@ const InviteModal: React.FC<{
                   </div>
                 )}
 
-                {!isSearching && searchQuery.length >= 2 && searchResults.length === 0 && (
+                {!isSearching && searchQuery.length >= 2 && searchResults.length === 0 && !searchError && (
                   <div className="text-center py-8">
                     <User size={32} className="mx-auto mb-2" style={{ color: colors.textTertiary }} />
                     <p className="text-sm font-medium" style={{ color: colors.textPrimary }}>No users found</p>
@@ -1608,15 +2550,15 @@ const InviteModal: React.FC<{
                   <div className="flex items-center gap-3 mb-3">
                     <div 
                       className="w-12 h-12 rounded-lg flex items-center justify-center text-white font-medium text-lg shrink-0"
-                      style={{ backgroundColor: generateAvatarColor(selectedUser.fullName || selectedUser.username) }}
+                      style={{ backgroundColor: generateAvatarColor(selectedUser?.fullName || selectedUser?.username || '') }}
                     >
-                      {getInitials(selectedUser.fullName || selectedUser.username)}
+                      {getInitials(selectedUser?.fullName || selectedUser?.username || '')}
                     </div>
                     <div className="flex-1">
                       <p className="font-medium" style={{ color: colors.textPrimary }}>
-                        {selectedUser.fullName || selectedUser.username}
+                        {selectedUser?.fullName || selectedUser?.username}
                       </p>
-                      <p className="text-xs mt-0.5" style={{ color: colors.textTertiary }}>@{selectedUser.username}</p>
+                      <p className="text-xs mt-0.5" style={{ color: colors.textTertiary }}>@{selectedUser?.username}</p>
                     </div>
                     <button
                       onClick={() => setSelectedUser(null)}
@@ -1626,7 +2568,7 @@ const InviteModal: React.FC<{
                       <X size={14} style={{ color: colors.textSecondary }} />
                     </button>
                   </div>
-                  <p className="text-xs" style={{ color: colors.textTertiary }}>{selectedUser.email}</p>
+                  <p className="text-xs" style={{ color: colors.textTertiary }}>{selectedUser?.email}</p>
                 </div>
 
                 <div>
@@ -1706,7 +2648,7 @@ const InviteModal: React.FC<{
   );
 };
 
-// ==================== USER PROFILE MODAL (from your existing code) ====================
+// ==================== USER PROFILE MODAL ====================
 
 const UserProfileModal: React.FC<{
   user: SearchUser | null;
@@ -1850,7 +2792,7 @@ const UserProfileModal: React.FC<{
                 Select User
               </button>
             )}
-          </div>*-
+          </div>
         </div>
       </motion.div>
     </>

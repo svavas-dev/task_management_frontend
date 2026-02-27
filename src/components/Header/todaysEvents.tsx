@@ -1,5 +1,5 @@
 // @/components/Header/todaysEvents.tsx
-import React, { useRef, useEffect } from 'react';
+import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Calendar as CalendarIcon,
@@ -38,7 +38,6 @@ const TodaysEvents: React.FC<TodaysEventsProps> = ({
   calendarDate,
 }) => {
   const eventTypeColors = getEventTypeColors(colors);
-  const dropdownRef = useRef<HTMLDivElement>(null);
   
   // Filter only today's events
   const todaysEvents = allEvents.filter((_, index) => {
@@ -47,28 +46,10 @@ const TodaysEvents: React.FC<TodaysEventsProps> = ({
     return index < 4;
   });
 
-  // Handle click outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setShowEvents(false);
-      }
-    };
-
-    if (showEvents) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [showEvents, setShowEvents]);
-
   return (
     <AnimatePresence>
       {showEvents && (
         <motion.div
-          ref={dropdownRef}
           initial={{ opacity: 0, y: 12, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 12, scale: 0.96 }}

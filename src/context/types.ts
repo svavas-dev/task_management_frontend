@@ -31,7 +31,7 @@ export interface AuthContextType {
 }
 
 // Breadcrumb Context Types
-// @/context/types.ts
+
 export interface BreadcrumbItem {
   label: string;
   path: string;

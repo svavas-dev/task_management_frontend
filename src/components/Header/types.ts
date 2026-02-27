@@ -1,4 +1,6 @@
 // @/components/Header/types.ts
+import { RefObject } from 'react';
+
 export type NotificationType = 'task' | 'feedback' | 'progress' | 'meeting' | 'document';
 
 export interface Notification {
@@ -54,6 +56,7 @@ export interface NotificationsProps {
   setShowNotifications: (show: boolean) => void;
   setShowEvents: (show: boolean) => void;
   colors: HeaderColors;
+  buttonRef?: RefObject<HTMLButtonElement | null>;
 }
 
 export interface TodaysEventsProps {

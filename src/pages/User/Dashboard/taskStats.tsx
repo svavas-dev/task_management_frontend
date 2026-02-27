@@ -1,19 +1,21 @@
 // @/pages/User/Dashboard/TaskStats.tsx
-import React from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import {
   Star,
   RefreshCw,
-  AlertTriangle,
   Bell,
   Users as UsersIcon,
   Eye,
   CheckCircle,
   Clock,
-  Calendar,
   TrendingUp,
   BarChart3,
-  AlertCircle,
+  XCircle,
+  Edit2,
+  Play,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import KanbanView from "@/pages/User/Dashboard/kanbanView";
 import { TaskStatsProps, Task } from "@/pages/User/Dashboard/types";
@@ -50,247 +52,406 @@ const colors = {
   gradientDanger: "linear-gradient(135deg, rgb(200, 130, 120), rgb(181, 153, 127))",
 };
 
-// StatusTabViews Component - Refined & Compact
+// StatusTabViews Component - Matching the exact structure from the first component
 const StatusTabViews: React.FC<{
   tasks: Task[];
-  handleTaskClick: (taskId: string) => Promise<void>;
+  onTaskClick: (taskId: string) => Promise<void>;
   getPriorityColor: (priority: Task["priority"]) => string;
-}> = ({ tasks = [], handleTaskClick, getPriorityColor }) => {
-  const [activeTab, setActiveTab] = React.useState<string>("BLOCKED");
+}> = ({ tasks = [], onTaskClick, getPriorityColor }) => {
+  const [activeTab, setActiveTab] = useState<string>("NEGOTIATION");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [containerHeight, setContainerHeight] = useState<number | null>(null);
+  const tableRef = useRef<HTMLDivElement>(null);
+  const itemsPerPage = 10;
+
+  const statusColors = {
+    NEGOTIATION: {
+      bg: `rgba(204, 160, 85, 0.08)`,
+      border: `rgba(204, 160, 85, 0.15)`,
+      icon: "rgb(204, 160, 85)",
+      text: "rgb(204, 160, 85)",
+      buttonHover: "rgba(204, 160, 85, 0.12)",
+      lightBg: `rgba(204, 160, 85, 0.04)`,
+    },
+    BLOCKED: {
+      bg: `rgba(200, 130, 120, 0.08)`,
+      border: `rgba(200, 130, 120, 0.15)`,
+      icon: "rgb(200, 130, 120)",
+      text: "rgb(200, 130, 120)",
+      buttonHover: "rgba(200, 130, 120, 0.12)",
+      lightBg: `rgba(200, 130, 120, 0.04)`,
+    },
+    MISSED: {
+      bg: `rgba(124, 94, 66, 0.08)`,
+      border: `rgba(124, 94, 66, 0.15)`,
+      icon: "rgb(124, 94, 66)",
+      text: "rgb(124, 94, 66)",
+      buttonHover: "rgba(124, 94, 66, 0.12)",
+      lightBg: `rgba(124, 94, 66, 0.04)`,
+    },
+  };
 
   const statusTabs = [
     {
-      status: "BLOCKED",
-      title: "Blocked",
-      color: colors.danger,
-      bgColor: `${colors.danger}08`,
-      icon: <AlertCircle className="w-3.5 h-3.5" />,
-      description: "Requires immediate attention",
-    },
-    {
       status: "NEGOTIATION",
       title: "Negotiation",
-      color: colors.warning,
-      bgColor: `${colors.warning}08`,
-      icon: <RefreshCw className="w-3.5 h-3.5" />,
-      description: "Under discussion",
+      icon: <RefreshCw size={16} />,
+      description: "Tasks under discussion",
+    },
+    {
+      status: "BLOCKED",
+      title: "Denied Tasks",
+      icon: <XCircle size={16} />,
+      description: "Tasks that have been blocked/denied",
     },
     {
       status: "MISSED",
-      title: "Missed",
-      color: colors.textTertiary,
-      bgColor: `${colors.textTertiary}08`,
-      icon: <Clock className="w-3.5 h-3.5" />,
-      description: "Past deadline",
-    },
-    {
-      status: "FAILED",
-      title: "Failed",
-      color: colors.danger,
-      bgColor: `${colors.danger}08`,
-      icon: <AlertTriangle className="w-3.5 h-3.5" />,
-      description: "Marked as failed",
+      title: "Missed Deadlines",
+      icon: <Clock size={16} />,
+      description: "Tasks past deadline",
     },
   ];
 
   const activeTabConfig = statusTabs.find((tab) => tab.status === activeTab);
   const activeTabTasks = tasks.filter(
-    (task) => task.status === activeTab.toLowerCase(),
+    (task) => task.status === activeTab.toLowerCase()
+  );
+  const activeColor = statusColors[activeTab as keyof typeof statusColors];
+
+  // Pagination logic
+  const totalPages = Math.ceil(activeTabTasks.length / itemsPerPage);
+  const paginatedTasks = activeTabTasks.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
+  // Update container height based on table content
+  useEffect(() => {
+    if (tableRef.current) {
+      setContainerHeight(tableRef.current.offsetHeight);
+    }
+  }, [paginatedTasks, activeTab]);
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+  };
+
+  const handleTaskRowClick = (task: Task): void => {
+    onTaskClick(task.id);
+  };
+
+  const renderTaskTable = () => (
+    <div className="w-full overflow-x-auto" ref={tableRef}>
+      <table className="w-full text-sm">
+        <thead>
+          <tr style={{ borderBottom: `1px solid ${colors.divider}` }}>
+            <th
+              className="py-3 px-4 text-left font-medium"
+              style={{ color: colors.textSecondary }}
+            >
+              Title
+            </th>
+            <th
+              className="py-3 px-4 text-left font-medium"
+              style={{ color: colors.textSecondary }}
+            >
+              Priority
+            </th>
+            <th
+              className="py-3 px-4 text-left font-medium"
+              style={{ color: colors.textSecondary }}
+            >
+              Assignee
+            </th>
+            <th
+              className="py-3 px-4 text-left font-medium"
+              style={{ color: colors.textSecondary }}
+            >
+              Due Date
+            </th>
+            <th
+              className="py-3 px-4 text-left font-medium"
+              style={{ color: colors.textSecondary }}
+            >
+              Actions
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {paginatedTasks.map((task) => (
+            <motion.tr
+              key={task.id}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              whileHover={{ backgroundColor: activeColor.lightBg }}
+              className="cursor-pointer"
+              onClick={() => handleTaskRowClick(task)}
+              style={{ borderBottom: `1px solid ${colors.divider}` }}
+            >
+              <td className="py-3 px-4" style={{ color: colors.textPrimary }}>
+                {task.title}
+              </td>
+              <td className="py-3 px-4">
+                <span
+                  className={`px-2 py-1 text-xs rounded ${getPriorityColor(task.priority)}`}
+                >
+                  {task.priority?.toUpperCase() || "MEDIUM"}
+                </span>
+              </td>
+              <td className="py-3 px-4">
+                <div className="flex items-center gap-2">
+                  <div
+                    className="w-6 h-6 rounded-full flex items-center justify-center text-xs"
+                    style={{
+                      backgroundColor: `${colors.primary}15`,
+                      color: colors.primary,
+                    }}
+                  >
+                    {task.assignee
+                      ? task.assignee
+                          .split(" ")
+                          .map((n) => n[0])
+                          .join("")
+                          .toUpperCase()
+                          .slice(0, 2)
+                      : "U"}
+                  </div>
+                  <span style={{ color: colors.textPrimary }}>
+                    {task.assignee || "Unassigned"}
+                  </span>
+                </div>
+              </td>
+              <td className="py-3 px-4" style={{ color: colors.textPrimary }}>
+                {task.deadline
+                  ? new Date(task.deadline).toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })
+                  : "No date"}
+              </td>
+              <td className="py-3 px-4">
+                {activeTab === "NEGOTIATION" ? (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onTaskClick(task.id);
+                    }}
+                    className="flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors"
+                    style={{
+                      backgroundColor: activeColor.bg,
+                      color: activeColor.text,
+                    }}
+                    onMouseEnter={(e) =>
+                      (e.currentTarget.style.backgroundColor =
+                        activeColor.buttonHover)
+                    }
+                    onMouseLeave={(e) =>
+                      (e.currentTarget.style.backgroundColor = activeColor.bg)
+                    }
+                  >
+                    <Edit2 size={12} />
+                    Edit
+                  </button>
+                ) : activeTab === "MISSED" ? (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onTaskClick(task.id);
+                    }}
+                    className="flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors"
+                    style={{
+                      backgroundColor: activeColor.bg,
+                      color: activeColor.text,
+                    }}
+                    onMouseEnter={(e) =>
+                      (e.currentTarget.style.backgroundColor =
+                        activeColor.buttonHover)
+                    }
+                    onMouseLeave={(e) =>
+                      (e.currentTarget.style.backgroundColor = activeColor.bg)
+                    }
+                  >
+                    <Play size={12} />
+                    Restart
+                  </button>
+                ) : (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onTaskClick(task.id);
+                    }}
+                    className="flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors"
+                    style={{
+                      backgroundColor: activeColor.bg,
+                      color: activeColor.text,
+                    }}
+                    onMouseEnter={(e) =>
+                      (e.currentTarget.style.backgroundColor =
+                        activeColor.buttonHover)
+                    }
+                    onMouseLeave={(e) =>
+                      (e.currentTarget.style.backgroundColor = activeColor.bg)
+                    }
+                  >
+                    View Details
+                  </button>
+                )}
+              </td>
+            </motion.tr>
+          ))}
+        </tbody>
+      </table>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div
+          className="flex items-center justify-between mt-4 pt-4"
+          style={{ borderTop: `1px solid ${colors.divider}` }}
+        >
+          <div className="text-xs" style={{ color: colors.textSecondary }}>
+            Showing {(currentPage - 1) * itemsPerPage + 1} to{" "}
+            {Math.min(currentPage * itemsPerPage, activeTabTasks.length)} of{" "}
+            {activeTabTasks.length} tasks
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => handlePageChange(currentPage - 1)}
+              disabled={currentPage === 1}
+              className="p-1 rounded transition-colors disabled:opacity-50"
+              style={{ color: colors.textSecondary }}
+            >
+              <ChevronLeft size={18} />
+            </button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+              <button
+                key={page}
+                onClick={() => handlePageChange(page)}
+                className="px-3 py-1 rounded text-sm transition-colors"
+                style={{
+                  backgroundColor:
+                    currentPage === page ? activeColor.bg : "transparent",
+                  color:
+                    currentPage === page
+                      ? activeColor.text
+                      : colors.textSecondary,
+                  border:
+                    currentPage === page
+                      ? `1px solid ${activeColor.border}`
+                      : "none",
+                }}
+              >
+                {page}
+              </button>
+            ))}
+            <button
+              onClick={() => handlePageChange(currentPage + 1)}
+              disabled={currentPage === totalPages}
+              className="p-1 rounded transition-colors disabled:opacity-50"
+              style={{ color: colors.textSecondary }}
+            >
+              <ChevronRight size={18} />
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="rounded-xl"
-      style={{ 
+      className="rounded-xl p-4 transition-all duration-300"
+      style={{
         backgroundColor: colors.surface,
         border: `1px solid ${colors.border}`,
-        boxShadow: `0 4px 12px ${colors.shadow}`
+        boxShadow: `0 4px 12px ${colors.shadowStrong}`,
+        height: containerHeight ? `${containerHeight + 140}px` : "auto",
       }}
     >
-      {/* Tabs - Compact */}
-      <div className="p-4 pb-0 border-b" style={{ borderColor: colors.divider }}>
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-hide">
-          {statusTabs.map((tab) => {
-            const isActive = activeTab === tab.status;
+      {/* Tab Navigation */}
+      <div className="flex flex-wrap gap-2 mb-6">
+        {statusTabs.map((tab) => {
+          const tabTasks = tasks.filter(
+            (task) => task.status === tab.status.toLowerCase()
+          );
+          const isActive = activeTab === tab.status;
+          const tabColor = statusColors[tab.status as keyof typeof statusColors];
 
-            return (
-              <motion.button
-                key={tab.status}
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={() => setActiveTab(tab.status)}
-                className="relative flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all whitespace-nowrap"
-                style={{ 
-                  backgroundColor: isActive ? tab.bgColor : 'transparent',
-                  color: isActive ? tab.color : colors.textSecondary,
-                  border: isActive ? `1px solid ${tab.color}20` : 'none'
-                }}
-              >
-                <div className="flex items-center gap-1.5">
-                  {tab.icon}
-                  <span className="text-xs font-medium">{tab.title}</span>
-                </div>
-              </motion.button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Content */}
-      <div className="p-4">
-        {/* Status Header */}
-        <div 
-          className="flex items-center justify-between mb-4 pb-3"
-          style={{ borderBottom: `1px solid ${colors.divider}` }}
-        >
-          <div className="flex items-center gap-2">
-            <div 
-              className="p-1.5 rounded-md"
-              style={{ 
-                backgroundColor: `${activeTabConfig?.color}12`,
-                color: activeTabConfig?.color
+          return (
+            <button
+              key={tab.status}
+              onClick={() => {
+                setActiveTab(tab.status);
+                setCurrentPage(1);
+              }}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all"
+              style={{
+                backgroundColor: isActive ? tabColor.bg : "transparent",
+                border: `1px solid ${isActive ? tabColor.border : colors.border}`,
+                color: isActive ? tabColor.text : colors.textSecondary,
               }}
             >
-              {activeTabConfig?.icon}
-            </div>
-            <div>
-              <h4 className="text-sm font-semibold" style={{ color: colors.textPrimary }}>
-                {activeTabConfig?.title}
-              </h4>
-              <p className="text-xs" style={{ color: colors.textTertiary }}>
-                {activeTabConfig?.description}
-              </p>
-            </div>
-          </div>
-        </div>
+              <div className="flex items-center gap-2">
+                <div style={{ color: tabColor.icon }}>{tab.icon}</div>
+                <span>{tab.title}</span>
+              </div>
+              <span
+                className="px-2 py-0.5 text-xs rounded-full font-medium"
+                style={{
+                  backgroundColor:
+                    tabTasks.length > 0
+                      ? `${tabColor.icon}20`
+                      : `${colors.secondary}40`,
+                  color:
+                    tabTasks.length > 0
+                      ? tabColor.text
+                      : colors.textTertiary,
+                }}
+              >
+                {tabTasks.length}
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
-        {/* Tasks Grid */}
+      {/* Active Tab Content */}
+      <div className="min-h-[200px]">
         {activeTabTasks.length === 0 ? (
-          <div className="h-40 flex flex-col items-center justify-center text-center">
-            <div 
-              className="w-12 h-12 rounded-xl flex items-center justify-center mb-3"
-              style={{ backgroundColor: `${colors.primary}08` }}
+          <div
+            className="h-48 flex flex-col items-center justify-center text-center p-4 rounded-lg"
+            style={{
+              backgroundColor: activeColor.lightBg,
+              border: `1px dashed ${activeColor.border}`,
+            }}
+          >
+            <div
+              className="mb-3 opacity-60"
+              style={{ color: activeColor.icon }}
             >
-              {activeTabConfig?.icon && 
-                React.cloneElement(activeTabConfig.icon, { 
-                  className: "w-6 h-6",
-                  style: { color: colors.textTertiary }
-                })}
+              {activeTabConfig?.icon &&
+                React.cloneElement(activeTabConfig.icon, { size: 32 })}
             </div>
-            <p className="text-sm font-medium" style={{ color: colors.textSecondary }}>
-              No {activeTabConfig?.title.toLowerCase()} tasks
+            <p
+              className="font-medium"
+              style={{ color: activeColor.text }}
+            >
+              No tasks in {activeTabConfig?.title.toLowerCase()}
             </p>
-            <p className="text-xs mt-1" style={{ color: colors.textTertiary }}>
+            <p
+              className="text-sm mt-1"
+              style={{ color: colors.textSecondary }}
+            >
               Tasks will appear here when they reach this status
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {activeTabTasks.map((task) => (
-              <TaskCard 
-                key={task.id} 
-                task={task} 
-                onClick={handleTaskClick}
-                getPriorityColor={getPriorityColor}
-              />
-            ))}
-          </div>
+          renderTaskTable()
         )}
       </div>
     </motion.div>
-  );
-};
-
-// Compact Task Card Component
-const TaskCard: React.FC<{
-  task: Task;
-  onClick: (id: string) => Promise<void>;
-  getPriorityColor: (priority: Task["priority"]) => string;
-}> = ({ task, onClick }) => {
-  const priorityColors = {
-    high: { bg: `${colors.danger}12`, text: colors.danger, border: colors.danger },
-    medium: { bg: `${colors.warning}12`, text: colors.warning, border: colors.warning },
-    low: { bg: `${colors.success}12`, text: colors.success, border: colors.success },
-  };
-
-  const priority = task.priority?.toLowerCase() as keyof typeof priorityColors || 'medium';
-  const priorityColor = priorityColors[priority];
-
-  return (
-    <motion.button
-      whileHover={{ y: -2, boxShadow: `0 8px 16px ${colors.shadowStrong}` }}
-      whileTap={{ scale: 0.98 }}
-      onClick={() => onClick(task.id)}
-      className="w-full rounded-lg p-3 text-left transition-all group"
-      style={{ 
-        backgroundColor: colors.surface,
-        border: `1px solid ${colors.border}`,
-      }}
-    >
-      <div className="flex items-start justify-between mb-2">
-        <h4 className="text-sm font-semibold line-clamp-1 flex-1" style={{ color: colors.textPrimary }}>
-          {task.title}
-        </h4>
-        <div 
-          className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ml-2"
-          style={{ 
-            backgroundColor: priorityColor.bg,
-            color: priorityColor.text,
-            border: `1px solid ${priorityColor.border}30`
-          }}
-        >
-          {task.priority}
-        </div>
-      </div>
-
-      {task.description && (
-        <p className="text-xs mb-3 line-clamp-2" style={{ color: colors.textSecondary }}>
-          {task.description}
-        </p>
-      )}
-
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5">
-          <div 
-            className="w-5 h-5 rounded-md flex items-center justify-center text-[9px] font-bold"
-            style={{ 
-              background: colors.gradientPrimary,
-              color: 'white'
-            }}
-          >
-            {(task.assignee || "U").split(" ").map(n => n[0]).join("").slice(0, 2)}
-          </div>
-          <span className="text-xs" style={{ color: colors.textSecondary }}>
-            {task.assignee?.split(" ")[0] || "Unassigned"}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <Calendar className="w-3 h-3" style={{ color: colors.textTertiary }} />
-          <span className="text-[10px]" style={{ color: colors.textSecondary }}>
-            {task.deadline
-              ? new Date(task.deadline).toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                })
-              : "No date"}
-          </span>
-        </div>
-      </div>
-
-      {task.csfId && (
-        <div className="mt-2 pt-2" style={{ borderTop: `1px solid ${colors.divider}` }}>
-          <div className="flex items-center gap-1">
-            <Star className="w-3 h-3" style={{ color: colors.warning }} />
-            <span className="text-[10px] font-medium" style={{ color: colors.textSecondary }}>
-              CSF Linked
-            </span>
-          </div>
-        </div>
-      )}
-    </motion.button>
   );
 };
 
@@ -316,16 +477,15 @@ const TaskStats: React.FC<TaskStatsProps> = ({ tasks = [] }) => {
   const getPriorityColor = (priority: Task["priority"]) => {
     switch (priority) {
       case "high":
-        return `${colors.danger}15 text-[${colors.danger}]`;
+        return "bg-red-100 text-red-700";
       case "medium":
-        return `${colors.warning}15 text-[${colors.warning}]`;
+        return "bg-yellow-100 text-yellow-700";
       case "low":
-        return `${colors.success}15 text-[${colors.success}]`;
+        return "bg-green-100 text-green-700";
       default:
-        return `${colors.textTertiary}15 text-[${colors.textTertiary}]`;
+        return "bg-gray-100 text-gray-700";
     }
   };
-
 
   const handleTaskClick = async (taskId: string) => {
     console.log("Task clicked:", taskId);
@@ -383,19 +543,16 @@ const TaskStats: React.FC<TaskStatsProps> = ({ tasks = [] }) => {
           <KanbanView
             tasks={tasks}
             handleTaskClick={handleTaskClick}
-            getPriorityColor={(priority) => {
-              const color = getPriorityColor(priority);
-              return color;
-            }}
+            getPriorityColor={getPriorityColor}
             getStatusIcon={getStatusIcon}
           />
         </div>
       </motion.div>
 
-      {/* Status Tab Views - Clean, No Counters */}
+      {/* Status Tab Views - With 3 tabs exactly like the first component */}
       <StatusTabViews
         tasks={tasks}
-        handleTaskClick={handleTaskClick}
+        onTaskClick={handleTaskClick}
         getPriorityColor={getPriorityColor}
       />
     </div>

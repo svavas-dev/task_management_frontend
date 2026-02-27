@@ -136,7 +136,6 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     },
   };
 
-  // Updated tabs: Negotiation, Denied, Missed (Completed removed)
   const statusTabs = [
     {
       status: "NEGOTIATION",
