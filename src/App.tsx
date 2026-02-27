@@ -5,6 +5,7 @@ import {
   Routes,
   Route,
   Navigate,
+  useParams, // Add this import
 } from "react-router-dom";
 import { AuthProvider } from "@/context/authProvider";
 import Layout from "@/components/layout";
@@ -33,6 +34,19 @@ import ProjectLogs from "@/pages/Logs/projectLogs";
 import SprintManager from "@/pages/SprintManager/sprintManager";
 // Import Notifications Page
 import NotificationsPage from "@/pages/User/NotificationsPage/notificationsPage";
+
+// Form Builder Imports
+import FormBuilderHome from "@/pages/FormBuilder/formBuilder";
+import FormEditor from "@/pages/FormBuilder/formEditor";
+import ShareFormPage from "@/pages/FormBuilder/shareFormPage";
+// Import Project-specific Forms Tab
+import FormsTab from "@/pages/ProjectLeader/Dashboard/ResourcesTab/FormsTab/formsTab";
+
+// Create a wrapper component to extract projectId from URL params
+const FormsTabWrapper = () => {
+  const { projectId } = useParams<{ projectId: string }>();
+  return <FormsTab projectId={projectId || ''} />;
+};
 
 function App() {
   return (
@@ -210,6 +224,74 @@ function App() {
               <ProtectedRoute>
                 <Layout>
                   <NotificationsPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          {/* --- Form Builder Routes (Standalone Tool - No Layout) --- */}
+          <Route
+            path={routes.formBuilder}
+            element={
+              <ProtectedRoute>
+                <Layout>
+                <FormBuilderHome />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path={routes.formCreate}
+            element={
+              <ProtectedRoute>
+                <Layout>
+                <FormEditor />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path={routes.formEdit}
+            element={
+              <ProtectedRoute>
+                <Layout>
+                <FormEditor />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path={routes.formShare}
+            element={
+              <ProtectedRoute>
+                <Layout>
+                <ShareFormPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path={routes.formResponses}
+            element={
+              <ProtectedRoute>
+                <Layout>
+                <div>Form Responses Page - Coming Soon</div>
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          {/* --- Project-specific Forms Route (with Layout and projectId prop) --- */}
+          <Route
+            path={routes.projectForms}
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <FormsTabWrapper />
                 </Layout>
               </ProtectedRoute>
             }

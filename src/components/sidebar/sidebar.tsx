@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useRef, useCallback } from "react"; // Added useCallback import
-import { NavLink, useNavigate, useParams } from "react-router-dom";
+// @/components/sidebar.tsx
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import { NavLink, useNavigate, useParams, useLocation } from "react-router-dom";
 import {
-  CheckSquare,
   Folder,
   MessageSquare,
   Settings,
@@ -14,6 +14,7 @@ import {
   Pin,
   FolderPlus,
   UserPlus,
+  FileText,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { routes } from "@/config/routes";
@@ -29,6 +30,7 @@ interface Project {
 
 const Sidebar: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { projectId } = useParams();
   const { user, logout, refreshUserProjectsCount } = useAuth();
   const [showUserMenu, setShowUserMenu] = useState(false);
@@ -100,8 +102,8 @@ const Sidebar: React.FC = () => {
     accentWarm: "rgb(206, 158, 106)", // Warm amber-brown
     accentCool: "rgb(156, 141, 124)", // Cool taupe
     success: "rgb(135, 157, 115)", // Muted sage green
-    successLight: "rgb(155, 177, 135)", // Lighter sage green - ADDED
-    successDark: "rgb(115, 137, 95)", // Darker sage green - ADDED
+    successLight: "rgb(155, 177, 135)", // Lighter sage green
+    successDark: "rgb(115, 137, 95)", // Darker sage green
     warning: "rgb(204, 160, 85)", // Golden amber
     danger: "rgb(200, 130, 120)", // Muted coral
 
@@ -110,13 +112,16 @@ const Sidebar: React.FC = () => {
     divider: "rgba(139, 105, 73, 0.08)", // Very subtle dividers
     shadow: "rgba(0, 0, 0, 0.05)", // Soft shadow
     highlight: "rgba(139, 105, 73, 0.08)", // Cocoa highlight
+    activeHighlight: "rgba(139, 105, 73, 0.15)", // Darker highlight for active state
+    glow: "rgba(206, 158, 106, 0.3)", // Warm glow for hover effects
 
     // Gradients using the earthy palette
     gradientPrimary:
       "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
     gradientSecondary:
       "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
-    gradientSuccess: "linear-gradient(135deg, rgb(135, 157, 115), rgb(156, 141, 124))", // Sage green gradient
+    gradientSuccess:
+      "linear-gradient(135deg, rgb(135, 157, 115), rgb(156, 141, 124))",
   };
 
   useEffect(() => {
@@ -158,7 +163,7 @@ const Sidebar: React.FC = () => {
     if (showUserMenu && userButtonRef.current) {
       const rect = userButtonRef.current.getBoundingClientRect();
       setUserDropdownPosition({
-        top: rect.top - 240, // Position from top of button instead of bottom
+        top: rect.top - 240,
         left: rect.right + 8,
       });
     }
@@ -190,7 +195,6 @@ const Sidebar: React.FC = () => {
   // Handle click outside for user menu
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      // Check if click is outside user button and user dropdown
       if (
         showUserMenu &&
         userButtonRef.current &&
@@ -211,7 +215,6 @@ const Sidebar: React.FC = () => {
   // Handle click outside for projects dropdown
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      // Check if click is outside projects button and projects dropdown
       if (
         showProjectsDropdown &&
         projectsButtonRef.current &&
@@ -229,16 +232,51 @@ const Sidebar: React.FC = () => {
     };
   }, [showProjectsDropdown]);
 
+  // Check if a route is active
+  const isRouteActive = (paths: string[]) => {
+    return paths.some((path) => {
+      if (path.includes(":projectId")) {
+        const basePath = path.split("/:")[0];
+        return location.pathname.startsWith(basePath) && projectId;
+      }
+      return (
+        location.pathname === path || location.pathname.startsWith(path + "/")
+      );
+    });
+  };
+
   const navigation = [
-    { name: "Dashboard", href: routes.dashboard, icon: LayoutGrid },
-    { name: "Tasks", href: routes.tasks, icon: CheckSquare },
+    {
+      name: "Dashboard",
+      href: routes.dashboard,
+      icon: LayoutGrid,
+      activePaths: [routes.dashboard],
+    },
     {
       name: "Projects",
       href: routes.projects,
       icon: Folder,
       hasDropdown: true,
+      activePaths: [routes.projects, "/projects/"],
     },
-    { name: "Messages", href: routes.messages, icon: MessageSquare },
+    {
+      name: "Messages",
+      href: routes.messages,
+      icon: MessageSquare,
+      activePaths: [routes.messages, routes.conversation],
+    },
+    {
+      name: "Form Builder",
+      href: "/forms",
+      icon: FileText,
+      activePaths: [
+        "/forms",
+        "/forms/create",
+        "/forms/edit/",
+        "/forms/share/",
+        "/forms/",
+      ],
+    },
   ];
 
   const userMenuItems = [
@@ -263,14 +301,9 @@ const Sidebar: React.FC = () => {
     e.preventDefault();
     e.stopPropagation();
 
-    // Navigate to projects page
     navigate(routes.projects);
-
-    // Toggle projects dropdown
     setShowProjectsDropdown(!showProjectsDropdown);
-    // Close user menu if open
     if (showUserMenu) setShowUserMenu(false);
-    // Clear any hover timeout
     if (hoverTimeout) {
       clearTimeout(hoverTimeout);
       setHoverTimeout(null);
@@ -278,7 +311,6 @@ const Sidebar: React.FC = () => {
   };
 
   const handleProjectsMouseEnter = () => {
-    // Only handle hover if dropdown is NOT open
     if (!showProjectsDropdown) {
       if (hoverTimeout) {
         clearTimeout(hoverTimeout);
@@ -291,7 +323,7 @@ const Sidebar: React.FC = () => {
   const handleProjectsMouseLeave = () => {
     const timeout = setTimeout(() => {
       setShowProjectsDropdown(false);
-    }, 200); // delay
+    }, 200);
     setHoverTimeout(timeout);
   };
 
@@ -303,25 +335,21 @@ const Sidebar: React.FC = () => {
   };
 
   const handleDropdownMouseLeave = () => {
-    // Set a 1 second delay before closing when mouse leaves dropdown
     const timeout = setTimeout(() => {
       setShowProjectsDropdown(false);
-    }, 1000); // 1 second delay
+    }, 1000);
     setHoverTimeout(timeout);
   };
 
   const handleUserMenuClick = () => {
     setShowUserMenu(!showUserMenu);
-    // Close projects dropdown
     if (showProjectsDropdown) setShowProjectsDropdown(false);
-    // Clear any hover timeout
     if (hoverTimeout) {
       clearTimeout(hoverTimeout);
       setHoverTimeout(null);
     }
   };
 
-  // Tooltip handlers
   const handleTooltipMouseEnter = (
     itemName: string,
     ref: HTMLDivElement | null,
@@ -347,7 +375,6 @@ const Sidebar: React.FC = () => {
     }, 50);
   };
 
-  // Get user initials safely
   const getUserInitials = () => {
     if (!user?.name) return "?";
     return user.name
@@ -358,10 +385,8 @@ const Sidebar: React.FC = () => {
       .slice(0, 2);
   };
 
-  // Mock pinned projects - first 3 projects as pinned
   const pinnedProjects = projects.slice(0, 3);
 
-  // Handle create project submit
   const handleCreateProjectSubmit = useCallback(async () => {
     if (!teamName.trim() || !projectTitle.trim() || !projectCategory.trim())
       return;
@@ -385,14 +410,10 @@ const Sidebar: React.FC = () => {
 
       alert(`Project "${projectTitle}" created successfully!`);
 
-      // Refresh projects list
       const projectsRes = await getMyProjects();
       const fetchedProjects = projectsRes.data.data || [];
       setProjects(fetchedProjects);
-      
-      // Refresh the projects count in auth context
       await refreshUserProjectsCount();
-      
     } catch (err) {
       console.error(err);
       alert("Failed to create project");
@@ -403,7 +424,6 @@ const Sidebar: React.FC = () => {
 
   return (
     <>
-      {/* Sidebar - Normal */}
       <aside
         className="fixed inset-y-0 left-0 z-50 w-20 shadow-xl overflow-visible"
         style={{
@@ -412,7 +432,7 @@ const Sidebar: React.FC = () => {
         }}
       >
         <div className="flex flex-col h-full overflow-visible">
-          {/* Logo - Centered */}
+          {/* Logo */}
           <div className="flex items-center justify-center h-16">
             <div className="relative">
               <div
@@ -434,13 +454,13 @@ const Sidebar: React.FC = () => {
             </div>
           </div>
 
-          {/* Main Navigation */}
+          {/* Main Navigation - Without dot indicators */}
           <nav className="flex-1 px-2 py-6 space-y-1 overflow-x-hidden">
             {navigation.map((item) => {
               const Icon = item.icon;
-              const isProjects = item.name === "Projects";
+              const isActive = isRouteActive(item.activePaths);
 
-              if (isProjects) {
+              if (item.name === "Projects") {
                 return (
                   <div
                     key={item.name}
@@ -454,26 +474,20 @@ const Sidebar: React.FC = () => {
                       className="flex items-center justify-center w-full px-3 py-3 text-sm font-medium rounded-xl transition-all duration-200 group"
                       style={{
                         color: colors.textPrimary,
-                        backgroundColor: showProjectsDropdown
-                          ? colors.highlight
-                          : "transparent",
+                        backgroundColor:
+                          showProjectsDropdown || isActive
+                            ? colors.activeHighlight
+                            : "transparent",
                       }}
                     >
-                      <div className="relative">
-                        <Icon
-                          className="w-5 h-5"
-                          style={{ color: colors.primary }}
-                        />
-                        <div
-                          className="absolute -top-1 -right-1 w-2 h-2 rounded-full animate-pulse"
-                          style={{
-                            backgroundColor: colors.accentWarm,
-                          }}
-                        />
-                      </div>
+                      <Icon
+                        className="w-5 h-5"
+                        style={{
+                          color: isActive ? colors.primaryDark : colors.primary,
+                        }}
+                      />
                     </button>
 
-                    {/* Tooltip trigger div for positioning */}
                     <div
                       ref={(el) => {
                         tooltipRefs.current[item.name] = el;
@@ -498,26 +512,25 @@ const Sidebar: React.FC = () => {
                 >
                   <NavLink
                     to={item.href}
-                    className="flex items-center justify-center px-3 py-3 rounded-xl transition-all duration-200"
-                    style={({ isActive }) => ({
-                      backgroundColor: isActive
-                        ? colors.highlight
-                        : "transparent",
-                      color: isActive ? colors.primaryDark : colors.textPrimary,
-                    })}
+                    className={({ isActive: linkActive }) => {
+                      const active = linkActive || isActive;
+                      return `flex items-center justify-center px-3 py-3 rounded-xl transition-all duration-200 ${
+                        active ? "font-medium" : ""
+                      }`;
+                    }}
+                    style={({ isActive: linkActive }) => {
+                      const active = linkActive || isActive;
+                      return {
+                        backgroundColor: active
+                          ? colors.activeHighlight
+                          : "transparent",
+                        color: active ? colors.primaryDark : colors.textPrimary,
+                      };
+                    }}
                   >
-                    <div className="relative">
-                      <Icon className="w-5 h-5" />
-                      <div
-                        className="absolute -top-1 -right-1 w-2 h-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                        style={{
-                          backgroundColor: colors.accentWarm,
-                        }}
-                      />
-                    </div>
+                    <Icon className="w-5 h-5" />
                   </NavLink>
 
-                  {/* Tooltip trigger div for positioning */}
                   <div
                     ref={(el) => {
                       tooltipRefs.current[item.name] = el;
@@ -529,13 +542,19 @@ const Sidebar: React.FC = () => {
             })}
           </nav>
 
-          {/* Project Action Buttons - Join & Create */}
-          <div className="px-2 py-2 space-y-1 border-t" style={{ borderColor: colors.divider }}>
-            {/* Join Project Button */}
+          {/* Project Action Buttons - With Glow Effect */}
+          <div
+            className="px-2 py-2 space-y-1 border-t"
+            style={{ borderColor: colors.divider }}
+          >
+            {/* Join Project Button with Glow */}
             <div
               className="relative group overflow-visible"
               onMouseEnter={() =>
-                handleTooltipMouseEnter("Join Project", tooltipRefs.current["Join Project"])
+                handleTooltipMouseEnter(
+                  "Join Project",
+                  tooltipRefs.current["Join Project"],
+                )
               }
               onMouseLeave={handleTooltipMouseLeave}
             >
@@ -549,22 +568,23 @@ const Sidebar: React.FC = () => {
               >
                 <div className="relative">
                   <UserPlus
-                    className="w-5 h-5 transition-colors group-hover:text-[colors.success]"
+                    className="w-5 h-5 transition-all duration-200 group-hover:scale-110 group-hover:text-[colors.success]"
                     style={{ color: colors.primary }}
                   />
+                  {/* Glow effect on hover */}
                   <motion.div
-                    animate={{ scale: [1, 1.2, 1], opacity: [0.3, 0.5, 0.3] }}
-                    transition={{ duration: 3, repeat: Infinity }}
-                    className="absolute -inset-1 rounded-full"
+                    initial={{ scale: 0, opacity: 0 }}
+                    whileHover={{ scale: 1.5, opacity: 0.6 }}
+                    transition={{ duration: 0.3 }}
+                    className="absolute inset-0 rounded-full"
                     style={{
-                      background: `radial-gradient(circle, ${colors.success}20, transparent 70%)`,
-                      zIndex: -1
+                      background: `radial-gradient(circle, ${colors.success}40, transparent 70%)`,
+                      zIndex: -1,
                     }}
                   />
                 </div>
               </button>
 
-              {/* Tooltip trigger div for positioning */}
               <div
                 ref={(el) => {
                   tooltipRefs.current["Join Project"] = el;
@@ -573,56 +593,44 @@ const Sidebar: React.FC = () => {
               />
             </div>
 
-            {/* Create Project Button */}
+            {/* Create Project Button with Glow */}
             <div
               className="relative group overflow-visible"
               onMouseEnter={() =>
-                handleTooltipMouseEnter("Create Project", tooltipRefs.current["Create Project"])
+                handleTooltipMouseEnter(
+                  "Create Project",
+                  tooltipRefs.current["Create Project"],
+                )
               }
               onMouseLeave={handleTooltipMouseLeave}
             >
               <button
                 onClick={() => setShowCreateModal(true)}
-                className="relative flex items-center justify-center w-full px-3 py-3 rounded-xl transition-all duration-200 overflow-hidden group"
+                className="flex items-center justify-center w-full px-3 py-3 rounded-xl transition-all duration-200 group"
                 style={{
-                  background: colors.gradientSuccess,
-                  boxShadow: `0 4px 8px ${colors.success}30`
+                  backgroundColor: "transparent",
+                  color: colors.textPrimary,
                 }}
               >
-                {/* Animated shine effect */}
-                <motion.div
-                  className="absolute inset-0 w-full h-full"
-                  style={{
-                    background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent)',
-                    transform: 'translateX(-100%)',
-                  }}
-                  animate={{
-                    transform: ['translateX(-100%)', 'translateX(100%)'],
-                  }}
-                  transition={{
-                    duration: 1.5,
-                    repeat: Infinity,
-                    repeatDelay: 2,
-                  }}
-                />
-                
                 <div className="relative">
-                  <FolderPlus className="w-5 h-5 text-white" />
-                  
-                  {/* Subtle glow dot */}
+                  <FolderPlus
+                    className="w-5 h-5 transition-all duration-200 group-hover:scale-110 group-hover:text-[colors.success]"
+                    style={{ color: colors.primary }}
+                  />
+                  {/* Glow effect on hover */}
                   <motion.div
-                    animate={{ scale: [1, 1.2, 1] }}
-                    transition={{ repeat: Infinity, duration: 2 }}
-                    className="absolute -top-1 -right-1 w-2 h-2 rounded-full"
-                    style={{ 
-                      backgroundColor: colors.successLight,
-                      boxShadow: `0 0 8px ${colors.successLight}`
+                    initial={{ scale: 0, opacity: 0 }}
+                    whileHover={{ scale: 1.5, opacity: 0.6 }}
+                    transition={{ duration: 0.3 }}
+                    className="absolute inset-0 rounded-full"
+                    style={{
+                      background: `radial-gradient(circle, ${colors.success}40, transparent 70%)`,
+                      zIndex: -1,
                     }}
                   />
                 </div>
               </button>
 
-              {/* Tooltip trigger div for positioning */}
               <div
                 ref={(el) => {
                   tooltipRefs.current["Create Project"] = el;
@@ -674,7 +682,6 @@ const Sidebar: React.FC = () => {
                 </div>
               </button>
 
-              {/* Tooltip trigger div for positioning */}
               <div
                 ref={(el) => {
                   tooltipRefs.current["user"] = el;
@@ -686,7 +693,7 @@ const Sidebar: React.FC = () => {
         </div>
       </aside>
 
-      {/* Global Tooltips - Rendered outside sidebar */}
+      {/* Global Tooltips */}
       <AnimatePresence>
         {tooltipVisible &&
           !showProjectsDropdown &&
@@ -714,7 +721,7 @@ const Sidebar: React.FC = () => {
           )}
       </AnimatePresence>
 
-      {/* Projects Dropdown - RENDERED OUTSIDE SIDEBAR at root level */}
+      {/* Projects Dropdown */}
       <AnimatePresence>
         {showProjectsDropdown && (
           <motion.div
@@ -846,7 +853,7 @@ const Sidebar: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* User Dropdown Menu - RENDERED OUTSIDE SIDEBAR at root level */}
+      {/* User Dropdown Menu */}
       <AnimatePresence>
         {showUserMenu && (
           <motion.div
@@ -866,7 +873,6 @@ const Sidebar: React.FC = () => {
               width: "16rem",
             }}
           >
-            {/* User Info Header */}
             <div
               className="px-4 pb-3 mb-2 border-b"
               style={{ borderColor: colors.divider }}
@@ -898,7 +904,6 @@ const Sidebar: React.FC = () => {
               </div>
             </div>
 
-            {/* Menu Items */}
             {userMenuItems.map((item) => {
               const Icon = item.icon;
               if (item.isSignOut) {
@@ -964,7 +969,6 @@ const Sidebar: React.FC = () => {
         isJoining={isJoining}
         setIsJoining={setIsJoining}
         setUserHasProjects={(hasProjects) => {
-          // Refresh projects list when joining a project
           if (hasProjects) {
             const fetchProjects = async () => {
               const res = await getMyProjects();

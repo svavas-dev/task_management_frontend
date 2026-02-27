@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import BudgetPlannerTab from '@/pages/ProjectLeader/Dashboard/ResourcesTab/BudgetPlanner/index';
 import DocumentsVaultTab from '@/pages/ProjectLeader/Dashboard/ResourcesTab/DocumentsVault/documentsVault';
-import FormsTab from '@/pages/ProjectLeader/Dashboard/ResourcesTab/FormCreator/formCreator';
+import FormsTab from '@/pages/ProjectLeader/Dashboard/ResourcesTab/FormsTab/formsTab';
 
 // Elegant brown color palette matching the DocumentsTab
 const colors = {
