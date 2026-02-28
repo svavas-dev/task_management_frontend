@@ -35,8 +35,8 @@ const GanttView: React.FC = () => {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [timelineStart, setTimelineStart] = useState<Date>(new Date());
-  const [timelineEnd, setTimelineEnd] = useState<Date>(new Date());
+  const [, setTimelineStart] = useState<Date>(new Date());
+  const [, setTimelineEnd] = useState<Date>(new Date());
   const [timelineColumns, setTimelineColumns] = useState<TimelineColumn[]>([]);
   const [columnWidth] = useState(40); // Width of each day column in pixels
   const containerRef = useRef<HTMLDivElement>(null);

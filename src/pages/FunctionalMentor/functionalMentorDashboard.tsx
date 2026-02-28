@@ -36,19 +36,14 @@ import {
   HelpCircle,
   XCircle,
   CheckCircle2,
-  ChevronRight,
-  BookOpen,
-  Video,
-  Download,
-  Plus
-} from 'lucide-react';
+  ChevronRight} from 'lucide-react';
 import { motion } from 'framer-motion';
 
 interface FunctionalMentorDashboardProps {
   projectId: string;
 }
 
-const FunctionalMentorDashboard: React.FC<FunctionalMentorDashboardProps> = ({ projectId }) => {
+const FunctionalMentorDashboard: React.FC<FunctionalMentorDashboardProps> = () => {
   const [activeMainTab, setActiveMainTab] = useState<'overview' | 'profile' | 'analytics'>('overview');
 
   // ONLY these colors are used throughout
@@ -431,20 +426,6 @@ const FunctionalMentorDashboard: React.FC<FunctionalMentorDashboardProps> = ({ p
       type: 'approval'
     }
   ];
-
-  // Helper function to get risk badge color
-  const getRiskBadgeStyle = (riskLevel: string) => {
-    switch(riskLevel) {
-      case 'Low':
-        return `background-color: ${colors.cream}; color: ${colors.espresso}; border: 1px solid ${colors.weatheredSaddle}40;`;
-      case 'Medium':
-        return `background-color: ${colors.beige}; color: ${colors.weatheredSaddle}; border: 1px solid ${colors.weatheredSaddle}60;`;
-      case 'High':
-        return `background-color: ${colors.cream}; color: ${colors.desertSaddle}; border: 1px solid ${colors.desertSaddle}80;`;
-      default:
-        return `background-color: ${colors.beige}; color: ${colors.weatheredSaddle}; border: 1px solid ${colors.weatheredSaddle}20;`;
-    }
-  };
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: colors.beige }}>
@@ -1093,7 +1074,7 @@ const FunctionalMentorDashboard: React.FC<FunctionalMentorDashboardProps> = ({ p
               <div className="rounded-xl p-6" style={{ backgroundColor: colors.cream, border: `1px solid ${colors.weatheredSaddle}30` }}>
                 <h3 className="text-lg font-semibold mb-4" style={{ color: colors.espresso }}>Decision Log</h3>
                 <div className="space-y-3">
-                  {decisionLog.map((decision, index) => (
+                  {decisionLog.map((decision) => (
                     <div key={decision.id} className="flex items-center justify-between py-2 border-b last:border-0" style={{ borderColor: `${colors.weatheredSaddle}20` }}>
                       <div className="flex items-center space-x-3">
                         <div className="p-1.5 rounded-full" style={{ 
