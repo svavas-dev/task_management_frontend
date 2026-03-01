@@ -36,7 +36,6 @@ const TaskViews: React.FC<TaskViewsProps> = ({
   getPriorityColor,
   getStatusColor,
   getStatusIcon,
-  ganttTasks,
   loading,
   errors,
   fetchTasks,
@@ -44,8 +43,8 @@ const TaskViews: React.FC<TaskViewsProps> = ({
   projectId,
   projectMembers,
   csfs,
-  onEditTask, // Add this
-  onRestartTask, // Add this
+  onEditTask, 
+  onRestartTask, 
 }) => {
   // Define which statuses go in Kanban and which go in StatusTabViews
   const kanbanStatuses = ["assigned", "accepted", "in-progress", "under-review", "completed"];
@@ -129,12 +128,8 @@ const TaskViews: React.FC<TaskViewsProps> = ({
             colors={colors}
           />
         );
-      case "gantt":
-        return (
-          <GanttView
-            ganttTasks={ganttTasks}
-          />
-        );
+case "gantt":
+  return <GanttView />; 
       default:
         return null;
     }
