@@ -192,15 +192,19 @@ export interface ProjectDetailsModalProps {
 export interface CreateProjectModalProps {
   isOpen: boolean;
   onClose: () => void;
-  teamName: string;
-  setTeamName: (name: string) => void;
-  projectTitle: string;
-  setProjectTitle: (title: string) => void;
-  projectCategory: string;
-  setProjectCategory: (category: string) => void;
-  isCreating: boolean;
-  setIsCreating: (creating: boolean) => void;
-  handleCreateProjectSubmit: () => Promise<void>;
+  // Make all the old props optional since the modal will now manage its own state
+  teamName?: string;
+  setTeamName?: (name: string) => void;
+  projectTitle?: string;
+  setProjectTitle?: (title: string) => void;
+  projectCategory?: string;
+  setProjectCategory?: (category: string) => void;
+  isCreating?: boolean;
+  setIsCreating?: (creating: boolean) => void;
+  handleCreateProjectSubmit?: () => Promise<void>;
+  // New props
+  setUserHasProjects?: (value: boolean) => void;
+  refreshProjects?: () => Promise<void>;
 }
 
 export interface JoinProjectModalProps {

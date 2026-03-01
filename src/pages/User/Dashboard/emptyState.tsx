@@ -1,5 +1,5 @@
 // @/pages/User/Dashboard/emptyState.tsx
-import React from "react";
+import React, { useState } from "react";
 import { motion } from "framer-motion";
 import { 
   Users, 
@@ -10,7 +10,9 @@ import {
   HeartHandshake,
   LayoutGrid
 } from "lucide-react";
-import { EmptyStateProps } from "./types";
+import { EmptyStateProps } from "@/pages/User/Dashboard/types";
+import CreateProjectModal from "@/pages/User/Dashboard/createProjectModal";
+import JoinProjectModal from "@/pages/User/Dashboard/joinProjectModal";
 
 // Your elegant cream/beige color palette
 const colors = {
@@ -48,6 +50,19 @@ const EmptyState: React.FC<EmptyStateProps> = ({
   setShowJoinModal,
   setShowCreateModal,
 }) => {
+  // Add state for the modals
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isJoinModalOpen, setIsJoinModalOpen] = useState(false);
+  
+  // Add state for create project form (needed by CreateProjectModal)
+  const [teamName, setTeamName] = useState("");
+  const [projectTitle, setProjectTitle] = useState("");
+  const [projectCategory, setProjectCategory] = useState("");
+  const [isCreating, setIsCreating] = useState(false);
+  
+  // Add state for join project (needed by JoinProjectModal)
+  const [isJoining, setIsJoining] = useState(false);
+
   // Floating animation variants
   const floatVariants = {
     initial: { y: 0 },
@@ -60,7 +75,31 @@ const EmptyState: React.FC<EmptyStateProps> = ({
       },
     },
   };
-  
+
+  // This function just passes the submit to the modal's internal handler
+  // The actual API call is inside the modal
+  const handleCreateProjectSubmit = async () => {
+    // This will be called by the modal after successful creation
+    // We just need to close the modal and reset state
+    setIsCreateModalOpen(false);
+    setTeamName("");
+    setProjectTitle("");
+    setProjectCategory("");
+    setShowCreateModal(false);
+  };
+
+  const handleCloseCreateModal = () => {
+    setIsCreateModalOpen(false);
+    setTeamName("");
+    setProjectTitle("");
+    setProjectCategory("");
+    setShowCreateModal(false);
+  };
+
+  const handleCloseJoinModal = () => {
+    setIsJoinModalOpen(false);
+    setShowJoinModal(false);
+  };
 
   return (
     <div className="min-h-screen flex items-center justify-center p-6" style={{ backgroundColor: colors.background }}>
@@ -218,7 +257,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
               border: `1px solid ${colors.border}`,
               boxShadow: `0 8px 24px ${colors.shadow}`
             }}
-            onClick={() => setShowCreateModal(true)}
+            onClick={() => setIsCreateModalOpen(true)}
           >
             {/* Top accent bar */}
             <div 
@@ -315,7 +354,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
               border: `1px solid ${colors.border}`,
               boxShadow: `0 8px 24px ${colors.shadow}`
             }}
-            onClick={() => setShowJoinModal(true)}
+            onClick={() => setIsJoinModalOpen(true)}
           >
             {/* Top accent bar */}
             <div 
@@ -426,6 +465,28 @@ const EmptyState: React.FC<EmptyStateProps> = ({
           </div>
         </motion.div>
       </div>
+
+      {/* Modals */}
+      <CreateProjectModal
+        isOpen={isCreateModalOpen}
+        onClose={handleCloseCreateModal}
+        teamName={teamName}
+        setTeamName={setTeamName}
+        projectTitle={projectTitle}
+        setProjectTitle={setProjectTitle}
+        projectCategory={projectCategory}
+        setProjectCategory={setProjectCategory}
+        isCreating={isCreating}
+        setIsCreating={setIsCreating} 
+        handleCreateProjectSubmit={handleCreateProjectSubmit}
+      />
+
+      <JoinProjectModal
+        isOpen={isJoinModalOpen}
+        onClose={handleCloseJoinModal}
+        isJoining={isJoining}
+        setIsJoining={setIsJoining}
+      />
     </div>
   );
 };

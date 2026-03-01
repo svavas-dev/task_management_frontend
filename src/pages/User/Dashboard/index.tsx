@@ -15,7 +15,7 @@ import TaskStats from "@/pages/User/Dashboard/taskStats";
 import CreateProjectModal from "@/pages/User/Dashboard/createProjectModal";
 import JoinProjectModal from "@/pages/User/Dashboard/joinProjectModal";
 import ProjectDetailsModal from "@/pages/User/Dashboard/projectDetailsModal";
-import { getMyProjects, registerProject } from "@/services/pis.service";
+import { getMyProjects } from "@/services/pis.service";
 import { getMypersonalTasks } from "@/services/tms.service";
 import {
   DashboardProject,
@@ -208,10 +208,6 @@ const Dashboard: React.FC = () => {
   const [userHasProjects, setUserHasProjects] = useState(false);
   const [showJoinModal, setShowJoinModal] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [teamName, setTeamName] = useState("");
-  const [projectTitle, setProjectTitle] = useState("");
-  const [projectCategory, setProjectCategory] = useState("");
-  const [isCreating, setIsCreating] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
   const [projects, setProjects] = useState<DashboardProject[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -313,6 +309,7 @@ const Dashboard: React.FC = () => {
             : inv
         )
       );
+      
     } catch (err) {
       console.error("Failed to reject invitation", err);
     }
@@ -331,37 +328,14 @@ const Dashboard: React.FC = () => {
             : req
         )
       );
+      
     } catch (err) {
       console.error("Failed to cancel request", err);
     }
   }, []);
 
-  const handleCreateProjectSubmit = useCallback(async () => {
-    if (!teamName.trim() || !projectTitle.trim() || !projectCategory.trim())
-      return;
-
-    setIsCreating(true);
-
+  const refreshProjects = useCallback(async () => {
     try {
-      const payload = {
-        Teamname: teamName,
-        projectTitle,
-        projectCategory,
-      };
-
-      const response = await registerProject(payload);
-      console.log("Project created:", response);
-
-      setShowCreateModal(false);
-      setTeamName("");
-      setProjectTitle("");
-      setProjectCategory("");
-
-      alert(`Project "${projectTitle}" created successfully!`);
-
-      setUserHasProjects(true);
-      
-      // Refresh projects list
       const projectsRes = await getMyProjects();
       const projectData: DashboardProject[] = projectsRes.data.data || [];
       const normalizedData = projectData.map((project) => ({
@@ -370,16 +344,11 @@ const Dashboard: React.FC = () => {
         progress: Math.floor(Math.random() * 100) + 1,
       }));
       setProjects(normalizedData);
-      
-      // Refresh the projects count in auth context
-      await refreshUserProjectsCount();
+      setUserHasProjects(normalizedData.length > 0);
     } catch (err) {
-      console.error(err);
-      alert("Failed to create project");
-    } finally {
-      setIsCreating(false);
+      console.error("Failed to refresh projects", err);
     }
-  }, [teamName, projectTitle, projectCategory, refreshUserProjectsCount]);
+  }, []);
 
   useEffect(() => {
     const fetchDashboardData = async () => {
@@ -558,15 +527,8 @@ const Dashboard: React.FC = () => {
       <CreateProjectModal
         isOpen={showCreateModal}
         onClose={() => setShowCreateModal(false)}
-        teamName={teamName}
-        setTeamName={setTeamName}
-        projectTitle={projectTitle}
-        setProjectTitle={setProjectTitle}
-        projectCategory={projectCategory}
-        setProjectCategory={setProjectCategory}
-        isCreating={isCreating}
-        setIsCreating={setIsCreating}
-        handleCreateProjectSubmit={handleCreateProjectSubmit}
+        setUserHasProjects={setUserHasProjects}
+        refreshProjects={refreshProjects}
       />
 
       {/* Join Project Modal */}

@@ -1,153 +1,291 @@
-import React from "react";
+// @/pages/User/Dashboard/createProjectModal.tsx
+import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Loader2 } from "lucide-react";
 import ReactDOM from "react-dom";
-import { CreateProjectModalProps } from "./types";
+import { registerProject } from "@/services/pis.service";
+import { useAuth } from "@/hooks/useAuth";
+import { CreateProjectModalProps } from "@/pages/User/Dashboard/types";
+import SuccessNotification from "@/pages/User/Dashboard/successNotification";
+
+// Color theme from sidebar
+const colors = {
+  primary: "rgb(139, 105, 73)",
+  primaryLight: "rgb(168, 135, 105)",
+  primaryDark: "rgb(109, 84, 60)",
+  secondary: "rgb(181, 153, 127)",
+  tertiary: "rgb(198, 175, 154)",
+  background: "rgb(245, 240, 233)",
+  surface: "rgb(255, 253, 250)",
+  cardBg: "rgb(251, 247, 242)",
+  textPrimary: "rgb(79, 60, 42)",
+  textSecondary: "rgb(124, 94, 66)",
+  textTertiary: "rgb(156, 133, 109)",
+  textLight: "rgb(198, 175, 154)",
+  accentWarm: "rgb(206, 158, 106)",
+  accentCool: "rgb(156, 141, 124)",
+  success: "rgb(135, 157, 115)",
+  successLight: "rgb(155, 177, 135)",
+  successDark: "rgb(115, 137, 95)",
+  warning: "rgb(204, 160, 85)",
+  danger: "rgb(200, 130, 120)",
+  border: "rgba(139, 105, 73, 0.15)",
+  divider: "rgba(139, 105, 73, 0.08)",
+  shadow: "rgba(0, 0, 0, 0.05)",
+  highlight: "rgba(139, 105, 73, 0.08)",
+  activeHighlight: "rgba(139, 105, 73, 0.15)",
+  glow: "rgba(206, 158, 106, 0.3)",
+  gradientPrimary: "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
+  gradientSecondary: "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
+  gradientSuccess: "linear-gradient(135deg, rgb(135, 157, 115), rgb(156, 141, 124))",
+};
 
 const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
   isOpen,
   onClose,
-  teamName,
-  setTeamName,
-  projectTitle,
-  setProjectTitle,
-  projectCategory,
-  setProjectCategory,
-  isCreating,
-  handleCreateProjectSubmit,
+  setUserHasProjects,
+  refreshProjects,
 }) => {
-  if (!isOpen) return null;
+  const { refreshUserProjectsCount } = useAuth();
+  const [teamName, setTeamName] = useState("");
+  const [projectTitle, setProjectTitle] = useState("");
+  const [projectCategory, setProjectCategory] = useState("");
+  const [isCreating, setIsCreating] = useState(false);
+  
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
+  const [showModal, setShowModal] = useState(isOpen);
 
-  // Use createPortal to render directly in document.body
+  React.useEffect(() => {
+    setShowModal(isOpen);
+  }, [isOpen]);
+
+  const handleCreateProjectSubmit = async () => {
+    if (!teamName.trim() || !projectTitle.trim() || !projectCategory.trim())
+      return;
+
+    setIsCreating(true);
+
+    try {
+      const payload = {
+        Teamname: teamName,
+        projectTitle,
+        projectCategory,
+      };
+
+      const response = await registerProject(payload);
+      console.log("Project created:", response);
+
+      if (setUserHasProjects) {
+        setUserHasProjects(true);
+      }
+      
+      if (refreshProjects) {
+        await refreshProjects();
+      }
+      
+      await refreshUserProjectsCount();
+      
+      setShowModal(false);
+      setSuccessMessage(`"${projectTitle}" created successfully!`);
+      setShowSuccess(true);
+      
+    } catch (err) {
+      console.error(err);
+      alert("Failed to create project");
+      setIsCreating(false);
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  const handleClose = () => {
+    setShowModal(false);
+    setTeamName("");
+    setProjectTitle("");
+    setProjectCategory("");
+    setShowSuccess(false);
+    onClose();
+  };
+
+  const handleSuccessClose = () => {
+    setShowSuccess(false);
+  };
+
   return ReactDOM.createPortal(
-    <AnimatePresence>
-      {isOpen && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 9999,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem',
-            backgroundColor: 'rgba(0, 0, 0, 0.5)',
-            backdropFilter: 'blur(4px)'
-          }}
-        >
+    <>
+      <SuccessNotification
+        message={successMessage}
+        isVisible={showSuccess}
+        onClose={handleSuccessClose}
+        duration={3000}
+      />
+
+      <AnimatePresence>
+        {showModal && (
           <motion.div
-            initial={{ scale: 0.9, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.9, opacity: 0 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
             style={{
-              backgroundColor: 'white',
-              backgroundImage: 'linear-gradient(to bottom right, white, #FAF0E6)',
-              borderRadius: '1rem',
-              padding: '1.5rem',
-              width: '100%',
-              maxWidth: '28rem',
-              border: '1px solid rgba(139, 69, 19, 0.2)',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-              position: 'relative',
-              zIndex: 10000
+              position: 'fixed',
+              inset: 0,
+              zIndex: 9999,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '1rem',
+              backgroundColor: 'rgba(0, 0, 0, 0.5)',
+              backdropFilter: 'blur(4px)'
             }}
           >
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="text-xl font-bold text-[#8B4513]">
-                Create New Project
-              </h3>
-              <button
-                onClick={onClose}
-                className="p-2 hover:bg-[#8B4513]/10 rounded-lg transition-colors"
-              >
-                <X className="w-5 h-5 text-[#8B4513]" />
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-[#8B4513] mb-2">
-                  Team Name
-                </label>
-                <input
-                  type="text"
-                  value={teamName}
-                  onChange={(e) => setTeamName(e.target.value)}
-                  className="w-full px-4 py-3 bg-[#FAF0E6] border border-[#8B4513]/30 rounded-xl focus:ring-2 focus:ring-[#8B4513] focus:border-transparent transition-all"
-                  placeholder="Enter your team name"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-[#8B4513] mb-2">
-                  Project Title
-                </label>
-                <input
-                  type="text"
-                  value={projectTitle}
-                  onChange={(e) => setProjectTitle(e.target.value)}
-                  className="w-full px-4 py-3 bg-[#FAF0E6] border border-[#8B4513]/30 rounded-xl focus:ring-2 focus:ring-[#8B4513] focus:border-transparent transition-all"
-                  placeholder="What are you building?"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-[#8B4513] mb-2">
-                  Project Category
-                </label>
-                <select
-                  value={projectCategory}
-                  onChange={(e) => setProjectCategory(e.target.value)}
-                  className="w-full px-4 py-3 bg-[#FAF0E6] border border-[#8B4513]/30 rounded-xl focus:ring-2 focus:ring-[#8B4513] focus:border-transparent transition-all"
-                  style={{ position: 'relative', zIndex: 10001 }}
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              style={{
+                backgroundColor: colors.surface,
+                backgroundImage: `linear-gradient(to bottom right, ${colors.surface}, ${colors.background})`,
+                borderRadius: '1rem',
+                padding: '1.5rem',
+                width: '100%',
+                maxWidth: '28rem',
+                border: `1px solid ${colors.border}`,
+                boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+                position: 'relative',
+                zIndex: 10000
+              }}
+            >
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-xl font-bold" style={{ color: colors.textPrimary }}>
+                  Create New Project
+                </h3>
+                <button
+                  onClick={handleClose}
+                  className="p-2 rounded-lg transition-colors"
+                  style={{ 
+                    color: colors.textSecondary,
+                    backgroundColor: 'transparent'
+                  }}
+                  disabled={isCreating}
+                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.highlight}
+                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                 >
-                  <option value="">Select category</option>
-                  <option value="Software">Software</option>
-                  <option value="Hardware">Hardware</option>
-                  <option value="IoT">IoT</option>
-                  <option value="Hardware+Iot">Hardware + IoT</option>
-                  <option value="Software+IoT">Software + IoT</option>
-                  <option value="Hardware+Software+Iot">
-                    Hardware + Software + IoT
-                  </option>
-                </select>
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-            </div>
 
-            <div className="flex gap-3 mt-8">
-              <button
-                onClick={onClose}
-                className="flex-1 px-4 py-3 bg-[#8B4513]/10 text-[#8B4513] font-medium rounded-xl hover:bg-[#8B4513]/20 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleCreateProjectSubmit}
-                disabled={
-                  !teamName.trim() ||
-                  !projectTitle.trim() ||
-                  !projectCategory ||
-                  isCreating
-                }
-                className="flex-1 px-4 py-3 bg-gradient-to-r from-[#8B4513] to-[#D2691E] text-white font-medium rounded-xl hover:shadow-lg hover:shadow-[#8B4513]/25 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center"
-              >
-                {isCreating ? (
-                  <>
-                    <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                    Creating...
-                  </>
-                ) : (
-                  "Create Project"
-                )}
-              </button>
-            </div>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium mb-2" style={{ color: colors.textSecondary }}>
+                    Team Name
+                  </label>
+                  <input
+                    type="text"
+                    value={teamName}
+                    onChange={(e) => setTeamName(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl focus:ring-2 transition-all"
+                    style={{
+                      backgroundColor: colors.background,
+                      border: `1px solid ${colors.border}`,
+                      color: colors.textPrimary
+                    }}
+                    placeholder="Enter your team name"
+                    disabled={isCreating}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium mb-2" style={{ color: colors.textSecondary }}>
+                    Project Title
+                  </label>
+                  <input
+                    type="text"
+                    value={projectTitle}
+                    onChange={(e) => setProjectTitle(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl focus:ring-2 transition-all"
+                    style={{
+                      backgroundColor: colors.background,
+                      border: `1px solid ${colors.border}`,
+                      color: colors.textPrimary
+                    }}
+                    placeholder="What are you building?"
+                    disabled={isCreating}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium mb-2" style={{ color: colors.textSecondary }}>
+                    Project Category
+                  </label>
+                  <select
+                    value={projectCategory}
+                    onChange={(e) => setProjectCategory(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl focus:ring-2 transition-all"
+                    style={{
+                      backgroundColor: colors.background,
+                      border: `1px solid ${colors.border}`,
+                      color: colors.textPrimary,
+                      position: 'relative',
+                      zIndex: 10001
+                    }}
+                    disabled={isCreating}
+                  >
+                    <option value="" style={{ color: colors.textTertiary }}>Select category</option>
+                    <option value="Software" style={{ color: colors.textPrimary }}>Software</option>
+                    <option value="Hardware" style={{ color: colors.textPrimary }}>Hardware</option>
+                    <option value="IoT" style={{ color: colors.textPrimary }}>IoT</option>
+                    <option value="Hardware+Iot" style={{ color: colors.textPrimary }}>Hardware + IoT</option>
+                    <option value="Software+IoT" style={{ color: colors.textPrimary }}>Software + IoT</option>
+                    <option value="Hardware+Software+Iot" style={{ color: colors.textPrimary }}>
+                      Hardware + Software + IoT
+                    </option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex gap-3 mt-8">
+                <button
+                  onClick={handleClose}
+                  disabled={isCreating}
+                  className="flex-1 px-4 py-3 font-medium rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                  style={{
+                    backgroundColor: colors.highlight,
+                    color: colors.textPrimary
+                  }}
+                  onMouseEnter={(e) => !isCreating && (e.currentTarget.style.backgroundColor = colors.activeHighlight)}
+                  onMouseLeave={(e) => !isCreating && (e.currentTarget.style.backgroundColor = colors.highlight)}
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleCreateProjectSubmit}
+                  disabled={
+                    !teamName.trim() ||
+                    !projectTitle.trim() ||
+                    !projectCategory ||
+                    isCreating
+                  }
+                  className="flex-1 px-4 py-3 text-white font-medium rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center"
+                  style={{
+                    background: colors.gradientPrimary,
+                  }}
+                >
+                  {isCreating ? (
+                    <>
+                      <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                      Creating...
+                    </>
+                  ) : (
+                    "Create Project"
+                  )}
+                </button>
+              </div>
+            </motion.div>
           </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>,
+        )}
+      </AnimatePresence>
+    </>,
     document.body
   );
 };
