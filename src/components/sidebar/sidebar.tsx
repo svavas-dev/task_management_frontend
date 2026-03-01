@@ -15,13 +15,14 @@ import {
   FolderPlus,
   UserPlus,
   FileText,
+  BarChart3,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { routes } from "@/config/routes";
 import { getMyProjects, registerProject } from "@/services/pis.service";
 import { useAuth } from "@/hooks/useAuth";
 import CreateProjectModal from "@/pages/User/Dashboard/createProjectModal";
-import JoinProjectModal from "@/pages/User/Dashboard/joinProjectModal";
+import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/joinProjectModal";
 
 interface Project {
   id: string;
@@ -249,15 +250,15 @@ const Sidebar: React.FC = () => {
     {
       name: "Dashboard",
       href: routes.dashboard,
-      icon: LayoutGrid,
+      icon: BarChart3,
       activePaths: [routes.dashboard],
     },
     {
       name: "Projects",
       href: routes.projects,
-      icon: Folder,
+      icon: LayoutGrid,
       hasDropdown: true,
-      activePaths: [routes.projects, "/projects/"],
+      activePaths: [routes.projects, "/my-project/"],
     },
     {
       name: "Messages",
@@ -292,7 +293,7 @@ const Sidebar: React.FC = () => {
   };
 
   const handleProjectClick = (projectId: string) => {
-    navigate(`/projects/${projectId}`);
+    navigate(`/my-project/${projectId}`);
     setActiveProjectId(projectId);
     setShowProjectsDropdown(false);
   };

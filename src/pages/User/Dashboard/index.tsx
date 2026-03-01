@@ -2,18 +2,14 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { 
-  FolderKanban, 
-  CheckSquare, 
-  Bell, 
-} from "lucide-react";
+import { FolderKanban, CheckSquare, Bell } from "lucide-react";
 import EmptyState from "@/pages/User/Dashboard/emptyState";
 import LoadingState from "@/pages/User/Dashboard/loadingState";
 import ProjectsSection from "@/pages/User/Dashboard/projectsSection";
 import InvitationsSection from "@/pages/User/Dashboard/invitationSection";
 import TaskStats from "@/pages/User/Dashboard/taskStats";
 import CreateProjectModal from "@/pages/User/Dashboard/createProjectModal";
-import JoinProjectModal from "@/pages/User/Dashboard/joinProjectModal";
+import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/index";
 import ProjectDetailsModal from "@/pages/User/Dashboard/projectDetailsModal";
 import { getMyProjects } from "@/services/pis.service";
 import { getMypersonalTasks } from "@/services/tms.service";
@@ -44,7 +40,8 @@ const MOCK_SENT_REQUESTS: JoinRequest[] = [
     status: "pending",
     sentAt: "2024-01-10T10:30:00Z",
     createdAt: "2024-01-10T10:30:00Z",
-    message: "I have 5 years of React experience and would love to contribute to your e-commerce platform.",
+    message:
+      "I have 5 years of React experience and would love to contribute to your e-commerce platform.",
     userId: "user1",
     userName: "Alex Chen",
     userEmail: "alex.chen@example.com",
@@ -109,7 +106,8 @@ const MOCK_RECEIVED_INVITATIONS: Invitation[] = [
     invitedAt: "2024-01-12T11:20:00Z",
     sentAt: "2024-01-12T11:20:00Z",
     createdAt: "2024-01-12T11:20:00Z",
-    message: "We're building a cutting-edge AI assistant and need your NLP expertise!",
+    message:
+      "We're building a cutting-edge AI assistant and need your NLP expertise!",
     invitedBy: "John Smith",
     senderName: "John Smith",
     inviterId: "user42",
@@ -130,7 +128,8 @@ const MOCK_RECEIVED_INVITATIONS: Invitation[] = [
     invitedAt: "2024-01-08T16:40:00Z",
     sentAt: "2024-01-08T16:40:00Z",
     createdAt: "2024-01-08T16:40:00Z",
-    message: "Your robotics background would be perfect for our autonomous navigation system.",
+    message:
+      "Your robotics background would be perfect for our autonomous navigation system.",
     invitedBy: "Jane Doe",
     senderName: "Jane Doe",
     inviterId: "user43",
@@ -211,15 +210,23 @@ const Dashboard: React.FC = () => {
   const [isJoining, setIsJoining] = useState(false);
   const [projects, setProjects] = useState<DashboardProject[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
-  
+
   // Tab state
-  const [activeTab, setActiveTab] = useState<"projects" | "tasks" | "notifications">("projects");
-  
+  const [activeTab, setActiveTab] = useState<
+    "projects" | "tasks" | "notifications"
+  >("projects");
+
   // Updated state types
   const [sentRequests, setSentRequests] = useState<JoinRequest[]>([]);
-  const [receivedInvitations, setReceivedInvitations] = useState<Invitation[]>([]);
-  const [selectedProject, setSelectedProject] = useState<DashboardProject | JoinRequest | Invitation | null>(null);
-  const [selectedProjectType, setSelectedProjectType] = useState<"myProject" | "joinRequest" | "invitation">("myProject");
+  const [receivedInvitations, setReceivedInvitations] = useState<Invitation[]>(
+    [],
+  );
+  const [selectedProject, setSelectedProject] = useState<
+    DashboardProject | JoinRequest | Invitation | null
+  >(null);
+  const [selectedProjectType, setSelectedProjectType] = useState<
+    "myProject" | "joinRequest" | "invitation"
+  >("myProject");
   const [showProjectDetails, setShowProjectDetails] = useState(false);
 
   // Tab configuration
@@ -242,14 +249,18 @@ const Dashboard: React.FC = () => {
       id: "notifications" as const,
       label: "Notifications",
       icon: <Bell size={18} />,
-      count: receivedInvitations.filter(inv => inv.status === "pending").length,
+      count: receivedInvitations.filter((inv) => inv.status === "pending")
+        .length,
       color: colors.warning,
     },
   ];
 
-  const handleProjectClick = useCallback((project: DashboardProject) => {
-    navigate(`/projects/${project.id}`);
-  }, [navigate]);
+  const handleProjectClick = useCallback(
+    (project: DashboardProject) => {
+      navigate(`/projects/${project.id}`);
+    },
+    [navigate],
+  );
 
   const handleJoinRequestClick = useCallback((request: JoinRequest) => {
     setSelectedProject(request);
@@ -263,53 +274,55 @@ const Dashboard: React.FC = () => {
     setShowProjectDetails(true);
   }, []);
 
-  const handleAcceptInvitation = useCallback(async (invitationId: string) => {
-    try {
-      // API call to accept invitation
-      console.log("Accepting invitation:", invitationId);
-      
-      // Update local state
-      setReceivedInvitations(prev => 
-        prev.map(inv => 
-          inv.id === invitationId 
-            ? { ...inv, status: "accepted" as const } 
-            : inv
-        )
-      );
-      
-      // Refresh projects after accepting
-      const projectsRes = await getMyProjects();
-      const projectData: DashboardProject[] = projectsRes.data.data || [];
-      const normalizedData = projectData.map((project) => ({
-        ...project,
-        memberCount: typeof project.memberCount === "number" ? project.memberCount : 1,
-        progress: Math.floor(Math.random() * 100) + 1,
-      }));
-      setProjects(normalizedData);
-      setUserHasProjects(normalizedData.length > 0);
-      
-      // Refresh the projects count in auth context
-      await refreshUserProjectsCount();
-      
-    } catch (err) {
-      console.error("Failed to accept invitation", err);
-    }
-  }, [refreshUserProjectsCount]);
+  const handleAcceptInvitation = useCallback(
+    async (invitationId: string) => {
+      try {
+        // API call to accept invitation
+        console.log("Accepting invitation:", invitationId);
+
+        // Update local state
+        setReceivedInvitations((prev) =>
+          prev.map((inv) =>
+            inv.id === invitationId
+              ? { ...inv, status: "accepted" as const }
+              : inv,
+          ),
+        );
+
+        // Refresh projects after accepting
+        const projectsRes = await getMyProjects();
+        const projectData: DashboardProject[] = projectsRes.data.data || [];
+        const normalizedData = projectData.map((project) => ({
+          ...project,
+          memberCount:
+            typeof project.memberCount === "number" ? project.memberCount : 1,
+          progress: Math.floor(Math.random() * 100) + 1,
+        }));
+        setProjects(normalizedData);
+        setUserHasProjects(normalizedData.length > 0);
+
+        // Refresh the projects count in auth context
+        await refreshUserProjectsCount();
+      } catch (err) {
+        console.error("Failed to accept invitation", err);
+      }
+    },
+    [refreshUserProjectsCount],
+  );
 
   const handleRejectInvitation = useCallback(async (invitationId: string) => {
     try {
       // API call to reject/decline invitation
       console.log("Rejecting invitation:", invitationId);
-      
+
       // Update local state
-      setReceivedInvitations(prev => 
-        prev.map(inv => 
-          inv.id === invitationId 
-            ? { ...inv, status: "declined" as const } 
-            : inv
-        )
+      setReceivedInvitations((prev) =>
+        prev.map((inv) =>
+          inv.id === invitationId
+            ? { ...inv, status: "declined" as const }
+            : inv,
+        ),
       );
-      
     } catch (err) {
       console.error("Failed to reject invitation", err);
     }
@@ -319,16 +332,13 @@ const Dashboard: React.FC = () => {
     try {
       // API call to cancel join request
       console.log("Canceling request:", requestId);
-      
+
       // Update local state
-      setSentRequests(prev => 
-        prev.map(req => 
-          req.id === requestId 
-            ? { ...req, status: "rejected" as const } 
-            : req
-        )
+      setSentRequests((prev) =>
+        prev.map((req) =>
+          req.id === requestId ? { ...req, status: "rejected" as const } : req,
+        ),
       );
-      
     } catch (err) {
       console.error("Failed to cancel request", err);
     }
@@ -340,7 +350,8 @@ const Dashboard: React.FC = () => {
       const projectData: DashboardProject[] = projectsRes.data.data || [];
       const normalizedData = projectData.map((project) => ({
         ...project,
-        memberCount: typeof project.memberCount === "number" ? project.memberCount : 1,
+        memberCount:
+          typeof project.memberCount === "number" ? project.memberCount : 1,
         progress: Math.floor(Math.random() * 100) + 1,
       }));
       setProjects(normalizedData);
@@ -364,7 +375,8 @@ const Dashboard: React.FC = () => {
         const projectData: DashboardProject[] = projectsRes.data.data || [];
         const normalizedProjects = projectData.map((project) => ({
           ...project,
-          memberCount: typeof project.memberCount === "number" ? project.memberCount : 1,
+          memberCount:
+            typeof project.memberCount === "number" ? project.memberCount : 1,
           progress: Math.floor(Math.random() * 100) + 1,
         }));
 
@@ -377,9 +389,12 @@ const Dashboard: React.FC = () => {
           id: task.id,
           title: task.title,
           description: task.description || "",
-          expectedOutcome: Array.isArray(task.expectedOutcome) ? task.expectedOutcome : [],
+          expectedOutcome: Array.isArray(task.expectedOutcome)
+            ? task.expectedOutcome
+            : [],
           status: (task.status?.toLowerCase() as Task["status"]) || "assigned",
-          priority: (task.priority?.toLowerCase() as Task["priority"]) || "medium",
+          priority:
+            (task.priority?.toLowerCase() as Task["priority"]) || "medium",
           assignee: "You",
           assigneeIds: [task.assigneeIds],
           startDate: task.startDate,
@@ -393,7 +408,6 @@ const Dashboard: React.FC = () => {
         setTasks(formattedTasks);
         setSentRequests(MOCK_SENT_REQUESTS);
         setReceivedInvitations(MOCK_RECEIVED_INVITATIONS);
-
       } catch (err) {
         console.error("Failed to fetch dashboard data", err);
         setTasks([]);
@@ -432,12 +446,12 @@ const Dashboard: React.FC = () => {
       <div className="max-w-7xl mx-auto relative">
         {/* Tab Navigation */}
         <div className="mb-6">
-          <div 
+          <div
             className="inline-flex p-1 rounded-xl"
-            style={{ 
+            style={{
               backgroundColor: colors.surface,
               border: `1px solid ${colors.border}`,
-              boxShadow: `0 4px 12px ${colors.shadow}`
+              boxShadow: `0 4px 12px ${colors.shadow}`,
             }}
           >
             {tabs.map((tab) => {
@@ -448,7 +462,9 @@ const Dashboard: React.FC = () => {
                   onClick={() => setActiveTab(tab.id)}
                   className="relative flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all"
                   style={{
-                    backgroundColor: isActive ? `${tab.color}10` : "transparent",
+                    backgroundColor: isActive
+                      ? `${tab.color}10`
+                      : "transparent",
                     color: isActive ? tab.color : colors.textSecondary,
                   }}
                 >
@@ -460,7 +476,9 @@ const Dashboard: React.FC = () => {
                     <span
                       className="px-1.5 py-0.5 text-xs rounded-full"
                       style={{
-                        backgroundColor: isActive ? tab.color : `${colors.textTertiary}20`,
+                        backgroundColor: isActive
+                          ? tab.color
+                          : `${colors.textTertiary}20`,
                         color: isActive ? colors.surface : colors.textTertiary,
                       }}
                     >
@@ -491,16 +509,14 @@ const Dashboard: React.FC = () => {
               />
             )}
 
-            {activeTab === "tasks" && (
-              <TaskStats tasks={tasks} />
-            )}
+            {activeTab === "tasks" && <TaskStats tasks={tasks} />}
 
             {activeTab === "notifications" && (
               <InvitationsSection
                 sentInvitations={sentRequests}
                 receivedInvitations={receivedInvitations}
                 onProjectClick={(item) => {
-                  if ('invitedBy' in item) {
+                  if ("invitedBy" in item) {
                     handleInvitationClick(item as Invitation);
                   } else {
                     handleJoinRequestClick(item as JoinRequest);

@@ -1,5 +1,5 @@
 // @/pages/User/Dashboard/createProjectModal.tsx
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Loader2 } from "lucide-react";
 import ReactDOM from "react-dom";
@@ -8,7 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { CreateProjectModalProps } from "@/pages/User/Dashboard/types";
 import SuccessNotification from "@/pages/User/Dashboard/successNotification";
 
-// Color theme from sidebar
+// Color theme from sidebar (keep as is)
 const colors = {
   primary: "rgb(139, 105, 73)",
   primaryLight: "rgb(168, 135, 105)",
@@ -55,6 +55,9 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
   const [showSuccess, setShowSuccess] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [showModal, setShowModal] = useState(isOpen);
+  
+  // Add ref for modal content
+  const modalContentRef = useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
     setShowModal(isOpen);
@@ -112,6 +115,14 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
     setShowSuccess(false);
   };
 
+  // Handle click on overlay (outside modal)
+  const handleOverlayClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    // Only close if clicking the overlay itself, not if clicking inside the modal content
+    if (modalContentRef.current && !modalContentRef.current.contains(e.target as Node)) {
+      handleClose();
+    }
+  };
+
   return ReactDOM.createPortal(
     <>
       <SuccessNotification
@@ -127,6 +138,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            onClick={handleOverlayClick} // Add click handler to overlay
             style={{
               position: 'fixed',
               inset: 0,
@@ -140,6 +152,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
             }}
           >
             <motion.div
+              ref={modalContentRef} // Add ref to modal content
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
@@ -155,6 +168,8 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                 position: 'relative',
                 zIndex: 10000
               }}
+              // Stop propagation to prevent clicks on modal content from closing
+              onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between mb-6">
                 <h3 className="text-xl font-bold" style={{ color: colors.textPrimary }}>

@@ -14,7 +14,11 @@ const Breadcrumb: React.FC<BreadcrumbProps> = ({ colors }) => {
   const { breadcrumbs } = useBreadcrumb();
   const location = useLocation();
 
-  if (breadcrumbs.length === 0) {
+  // Check if current path is dashboard (root path or /dashboard)
+  const isDashboard = location.pathname === '/' || location.pathname === '/user-dashboard';
+  
+  // Don't show breadcrumbs on dashboard
+  if (isDashboard || breadcrumbs.length === 0) {
     return null;
   }
 

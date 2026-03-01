@@ -2,12 +2,8 @@
 import React, { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import {
-  Star,
   RefreshCw,
   Bell,
-  Users as UsersIcon,
-  Eye,
-  CheckCircle,
   Clock,
   TrendingUp,
   BarChart3,
@@ -17,7 +13,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
-import KanbanView from "@/pages/User/Dashboard/kanbanView";
+import KanbanView from "@/pages/User/Dashboard/KanbanView/index";
 import { TaskStatsProps, Task } from "@/pages/User/Dashboard/types";
 
 // Your elegant cream/beige color palette
@@ -44,12 +40,18 @@ const colors = {
   shadow: "rgba(0, 0, 0, 0.03)",
   shadowStrong: "rgba(0, 0, 0, 0.08)",
   highlight: "rgba(245, 240, 233, 0.6)",
-  gradientPrimary: "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
-  gradientSecondary: "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
-  gradientLight: "linear-gradient(to right, rgba(251, 247, 242, 0.9), rgba(245, 240, 233, 0.7))",
-  gradientSuccess: "linear-gradient(135deg, rgb(135, 157, 115), rgb(156, 141, 124))",
-  gradientWarning: "linear-gradient(135deg, rgb(204, 160, 85), rgb(206, 158, 106))",
-  gradientDanger: "linear-gradient(135deg, rgb(200, 130, 120), rgb(181, 153, 127))",
+  gradientPrimary:
+    "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
+  gradientSecondary:
+    "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
+  gradientLight:
+    "linear-gradient(to right, rgba(251, 247, 242, 0.9), rgba(245, 240, 233, 0.7))",
+  gradientSuccess:
+    "linear-gradient(135deg, rgb(135, 157, 115), rgb(156, 141, 124))",
+  gradientWarning:
+    "linear-gradient(135deg, rgb(204, 160, 85), rgb(206, 158, 106))",
+  gradientDanger:
+    "linear-gradient(135deg, rgb(200, 130, 120), rgb(181, 153, 127))",
 };
 
 // StatusTabViews Component - Matching the exact structure from the first component
@@ -114,7 +116,7 @@ const StatusTabViews: React.FC<{
 
   const activeTabConfig = statusTabs.find((tab) => tab.status === activeTab);
   const activeTabTasks = tasks.filter(
-    (task) => task.status === activeTab.toLowerCase()
+    (task) => task.status === activeTab.toLowerCase(),
   );
   const activeColor = statusColors[activeTab as keyof typeof statusColors];
 
@@ -122,7 +124,7 @@ const StatusTabViews: React.FC<{
   const totalPages = Math.ceil(activeTabTasks.length / itemsPerPage);
   const paginatedTasks = activeTabTasks.slice(
     (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
+    currentPage * itemsPerPage,
   );
 
   // Update container height based on table content
@@ -374,10 +376,11 @@ const StatusTabViews: React.FC<{
       <div className="flex flex-wrap gap-2 mb-6">
         {statusTabs.map((tab) => {
           const tabTasks = tasks.filter(
-            (task) => task.status === tab.status.toLowerCase()
+            (task) => task.status === tab.status.toLowerCase(),
           );
           const isActive = activeTab === tab.status;
-          const tabColor = statusColors[tab.status as keyof typeof statusColors];
+          const tabColor =
+            statusColors[tab.status as keyof typeof statusColors];
 
           return (
             <button
@@ -405,9 +408,7 @@ const StatusTabViews: React.FC<{
                       ? `${tabColor.icon}20`
                       : `${colors.secondary}40`,
                   color:
-                    tabTasks.length > 0
-                      ? tabColor.text
-                      : colors.textTertiary,
+                    tabTasks.length > 0 ? tabColor.text : colors.textTertiary,
                 }}
               >
                 {tabTasks.length}
@@ -434,16 +435,10 @@ const StatusTabViews: React.FC<{
               {activeTabConfig?.icon &&
                 React.cloneElement(activeTabConfig.icon, { size: 32 })}
             </div>
-            <p
-              className="font-medium"
-              style={{ color: activeColor.text }}
-            >
+            <p className="font-medium" style={{ color: activeColor.text }}>
               No tasks in {activeTabConfig?.title.toLowerCase()}
             </p>
-            <p
-              className="text-sm mt-1"
-              style={{ color: colors.textSecondary }}
-            >
+            <p className="text-sm mt-1" style={{ color: colors.textSecondary }}>
               Tasks will appear here when they reach this status
             </p>
           </div>
@@ -457,22 +452,6 @@ const StatusTabViews: React.FC<{
 
 // Main TaskStats Component - NO COUNTERS
 const TaskStats: React.FC<TaskStatsProps> = ({ tasks = [] }) => {
-  const getStatusIcon = (status: Task["status"]) => {
-    switch (status) {
-      case "assigned":
-        return <UsersIcon className="w-3.5 h-3.5" style={{ color: colors.primary }} />;
-      case "accepted":
-        return <CheckCircle className="w-3.5 h-3.5" style={{ color: colors.success }} />;
-      case "in-progress":
-        return <RefreshCw className="w-3.5 h-3.5" style={{ color: colors.warning }} />;
-      case "under-review":
-        return <Eye className="w-3.5 h-3.5" style={{ color: colors.accentWarm }} />;
-      case "completed":
-        return <Star className="w-3.5 h-3.5" style={{ color: colors.success }} />;
-      default:
-        return <UsersIcon className="w-3.5 h-3.5" style={{ color: colors.textTertiary }} />;
-    }
-  };
 
   const getPriorityColor = (priority: Task["priority"]) => {
     switch (priority) {
@@ -498,25 +477,31 @@ const TaskStats: React.FC<TaskStatsProps> = ({ tasks = [] }) => {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         className="rounded-xl overflow-hidden"
-        style={{ 
+        style={{
           backgroundColor: colors.surface,
           border: `1px solid ${colors.border}`,
-          boxShadow: `0 4px 12px ${colors.shadow}`
+          boxShadow: `0 4px 12px ${colors.shadow}`,
         }}
       >
-        <div className="flex items-center justify-between p-4 border-b" style={{ borderColor: colors.divider }}>
+        <div
+          className="flex items-center justify-between p-4 border-b"
+          style={{ borderColor: colors.divider }}
+        >
           <div className="flex items-center gap-2">
-            <div 
+            <div
               className="p-1.5 rounded-lg"
-              style={{ 
+              style={{
                 background: colors.gradientPrimary,
-                color: 'white'
+                color: "white",
               }}
             >
               <BarChart3 className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold" style={{ color: colors.textPrimary }}>
+              <h3
+                className="text-sm font-bold"
+                style={{ color: colors.textPrimary }}
+              >
                 Task Board
               </h3>
               <p className="text-xs" style={{ color: colors.textTertiary }}>
@@ -525,11 +510,11 @@ const TaskStats: React.FC<TaskStatsProps> = ({ tasks = [] }) => {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <div 
+            <div
               className="flex items-center gap-1.5 px-2 py-1 rounded-md text-xs"
-              style={{ 
+              style={{
                 backgroundColor: `${colors.primary}08`,
-                color: colors.primary
+                color: colors.primary,
               }}
             >
               <TrendingUp className="w-3 h-3" />
@@ -543,8 +528,6 @@ const TaskStats: React.FC<TaskStatsProps> = ({ tasks = [] }) => {
           <KanbanView
             tasks={tasks}
             handleTaskClick={handleTaskClick}
-            getPriorityColor={getPriorityColor}
-            getStatusIcon={getStatusIcon}
           />
         </div>
       </motion.div>

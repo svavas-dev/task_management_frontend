@@ -84,12 +84,8 @@ export interface Invitation extends BaseProjectInteraction {
   senderName?: string;
   inviterId?: string;
   role: string;
-  // Override status types for invitations
   status: "pending" | "accepted" | "declined";
 }
-
-// Remove empty interface - use Invitation directly
-// export interface InvitationProject extends Invitation {}
 
 // ============ SEARCH & PROJECT DETAILS ============
 

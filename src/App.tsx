@@ -5,7 +5,7 @@ import {
   Routes,
   Route,
   Navigate,
-  useParams, // Add this import
+  useParams,
 } from "react-router-dom";
 import { AuthProvider } from "@/context/authProvider";
 import Layout from "@/components/layout";
@@ -23,7 +23,7 @@ import ProjectDashboard from "@/Dashboards/ProjectDashboard/projectDashboard";
 import ProjectCharterPage from "@/pages/ProjectLeader/ProjectCharter/index";
 import Tasks from "@/pages/Tasks/tasks";
 import TaskDetail from "@/pages/TaskDetails/taskDetails";
-import Projects from "@/pages/User/MyProjects/myProjects";
+import Projects from "@/pages/User/MyProjects/index";
 import Profile from "@/pages/User/Profile/profile";
 import Settings from "@/pages/User/Settings/settings";
 import Help from "@/pages/User/Help/help";
