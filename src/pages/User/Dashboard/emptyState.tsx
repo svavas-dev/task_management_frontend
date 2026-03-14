@@ -110,7 +110,6 @@ const EmptyState: React.FC<EmptyStateProps> = ({
   return (
     <div
       className="min-h-screen flex items-center justify-center p-6"
-      style={{ backgroundColor: colors.background }}
     >
       {/* Decorative Background Elements */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
