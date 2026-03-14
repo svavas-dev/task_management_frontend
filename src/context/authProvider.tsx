@@ -73,14 +73,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (isMounted.current) {
         setUserProjectsCount(projects.length);
       }
-    } catch (error) {
-      console.error("Failed to fetch user projects count:", error);
-      if (isMounted.current) {
-        setUserProjectsCount(null);
-      }
-    } finally {
-      isRefreshingProjects.current = false;
-    }
+    } catch (error: any) {
+  console.error("Failed to fetch user projects count:", error);
+
+  if (error?.response?.status === 401) {
+    // 🔥 Token expired → force logout
+    logout();
+    return;
+  }
+
+  if (isMounted.current) {
+    setUserProjectsCount(null);
+  }
+}
   }, [token]);
 
   // 🔹 Combined login function - handles any API response format
