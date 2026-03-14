@@ -184,7 +184,7 @@ const GlassCard = ({ children, className = "" }: { children: React.ReactNode; cl
   );
 };
 
-// Modern input component (exactly same as login)
+// Modern input component (exactly same as login) - FIXED with proper label
 const ModernInput = ({
   icon: Icon,
   type,
@@ -196,6 +196,7 @@ const ModernInput = ({
   label,
   autoFocus,
   maxLength,
+  id,
 }: {
   icon: React.ElementType;
   type: string;
@@ -207,6 +208,7 @@ const ModernInput = ({
   label?: string;
   autoFocus?: boolean;
   maxLength?: number;
+  id: string;
 }) => {
   const [isFocused, setIsFocused] = useState(false);
 
@@ -214,6 +216,7 @@ const ModernInput = ({
     <div className="space-y-2">
       {label && (
         <motion.label
+          htmlFor={id}
           initial={{ opacity: 0, x: -10 }}
           animate={{ opacity: 1, x: 0 }}
           className="block text-sm font-medium"
@@ -245,6 +248,7 @@ const ModernInput = ({
             />
           </div>
           <input
+            id={id}
             type={type}
             value={value}
             onChange={onChange}
@@ -259,14 +263,19 @@ const ModernInput = ({
               color: colors.sand[100],
             }}
             placeholder={placeholder}
+            aria-label={label || placeholder}
+            aria-invalid={!!error}
+            aria-describedby={error ? `${id}-error` : undefined}
           />
         </motion.div>
         {error && (
           <motion.p
+            id={`${id}-error`}
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             className="mt-2 text-xs md:text-sm"
             style={{ color: colors.chestnut[400] }}
+            role="alert"
           >
             {error}
           </motion.p>
@@ -360,7 +369,7 @@ const StatCard = ({ icon: Icon, value, label }: { icon: React.ElementType; value
 // Main Register Component
 const Register: React.FC = () => {
   const navigate = useNavigate();
-  const authContext = useAuth();
+  useAuth(); // Remove the assignment if not needed, or use it if needed
 
   // Form state
   const [firstName, setFirstName] = useState("");
@@ -430,56 +439,52 @@ const Register: React.FC = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-// In your Register component, update the handleSubmit function:
-
-// In your Register component, update the handleSubmit function:
-
-const handleSubmit = async (e: React.FormEvent) => {
-  e.preventDefault();
-  
-  setRegisterError("");
-  setSuccessMessage("");
-  
-  if (!validateForm()) return;
-
-  setIsLoading(true);
-
-  try {
-    // Send fields exactly as backend expects
-    const response = await registerTeam({
-      Firstname: firstName,
-      Middlename: middleName || undefined,
-      Lastname: lastName,
-      email: email,
-      username: username,
-      password: password,
-    });
-
-    // Show success message
-    setSuccessMessage("Account created successfully! Redirecting to login...");
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     
-    // Redirect to login page after 2 seconds
-    setTimeout(() => {
-      navigate(routes.login, { replace: true });
-    }, 2000);
-
-  } catch (err) {
-    let errorMessage = "Registration failed. Please try again.";
+    setRegisterError("");
+    setSuccessMessage("");
     
-    if (err && typeof err === 'object') {
-      if ('response' in err) {
-        const axiosError = err as { response?: { data?: { message?: string } } };
-        errorMessage = axiosError.response?.data?.message || errorMessage;
-      } else if ('message' in err) {
-        errorMessage = (err as Error).message;
+    if (!validateForm()) return;
+
+    setIsLoading(true);
+
+    try {
+      // Send fields exactly as backend expects
+      await registerTeam({
+        Firstname: firstName,
+        Middlename: middleName || undefined,
+        Lastname: lastName,
+        email: email,
+        username: username,
+        password: password,
+      });
+
+      // Show success message
+      setSuccessMessage("Account created successfully! Redirecting to login...");
+      
+      // Redirect to login page after 2 seconds
+      setTimeout(() => {
+        navigate(routes.login, { replace: true });
+      }, 2000);
+
+    } catch (err) {
+      let errorMessage = "Registration failed. Please try again.";
+      
+      if (err && typeof err === 'object') {
+        if ('response' in err) {
+          const axiosError = err as { response?: { data?: { message?: string } } };
+          errorMessage = axiosError.response?.data?.message || errorMessage;
+        } else if ('message' in err) {
+          errorMessage = (err as Error).message;
+        }
       }
-    }
 
-    setRegisterError(errorMessage);
-  } finally {
-    setIsLoading(false);
-  }
-};
+      setRegisterError(errorMessage);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
     <div className="h-screen w-screen relative flex overflow-hidden">
@@ -652,6 +657,7 @@ const handleSubmit = async (e: React.FormEvent) => {
               <div className="grid grid-cols-3 gap-2">
                 <div>
                   <ModernInput
+                    id="first-name"
                     icon={User}
                     type="text"
                     value={firstName}
@@ -665,6 +671,7 @@ const handleSubmit = async (e: React.FormEvent) => {
                 </div>
                 <div>
                   <ModernInput
+                    id="middle-name"
                     icon={User}
                     type="text"
                     value={middleName}
@@ -678,6 +685,7 @@ const handleSubmit = async (e: React.FormEvent) => {
                 </div>
                 <div>
                   <ModernInput
+                    id="last-name"
                     icon={User}
                     type="text"
                     value={lastName}
@@ -693,6 +701,7 @@ const handleSubmit = async (e: React.FormEvent) => {
             </div>
 
             <ModernInput
+              id="email"
               icon={Mail}
               type="email"
               value={email}
@@ -707,6 +716,7 @@ const handleSubmit = async (e: React.FormEvent) => {
             />
 
             <ModernInput
+              id="username"
               icon={User}
               type="text"
               value={username}
@@ -720,6 +730,7 @@ const handleSubmit = async (e: React.FormEvent) => {
             />
 
             <ModernInput
+              id="password"
               icon={Lock}
               type="password"
               value={password}
@@ -733,6 +744,7 @@ const handleSubmit = async (e: React.FormEvent) => {
             />
 
             <ModernInput
+              id="confirm-password"
               icon={Lock}
               type="password"
               value={confirmPassword}
@@ -748,6 +760,7 @@ const handleSubmit = async (e: React.FormEvent) => {
             {/* Terms Agreement */}
             <div className="flex items-start gap-2">
               <input
+                id="terms-checkbox"
                 type="checkbox"
                 checked={agreeTerms}
                 onChange={(e) => {
@@ -758,9 +771,11 @@ const handleSubmit = async (e: React.FormEvent) => {
                 style={{
                   accentColor: colors.terracotta[500],
                 }}
+                aria-label="I agree to the Terms of Service and Privacy Policy"
+                aria-describedby={errors.terms ? "terms-error" : undefined}
               />
               <div>
-                <p className="text-xs" style={{ color: colors.sand[300] }}>
+                <label htmlFor="terms-checkbox" className="text-xs cursor-pointer" style={{ color: colors.sand[300] }}>
                   I agree to the{" "}
                   <Link to="/terms" className="font-semibold hover:underline" style={{ color: colors.terracotta[300] }}>
                     Terms of Service
@@ -769,9 +784,9 @@ const handleSubmit = async (e: React.FormEvent) => {
                   <Link to="/privacy" className="font-semibold hover:underline" style={{ color: colors.terracotta[300] }}>
                     Privacy Policy
                   </Link>
-                </p>
+                </label>
                 {errors.terms && (
-                  <p className="mt-1 text-xs" style={{ color: colors.chestnut[400] }}>
+                  <p id="terms-error" className="mt-1 text-xs" style={{ color: colors.chestnut[400] }} role="alert">
                     {errors.terms}
                   </p>
                 )}
