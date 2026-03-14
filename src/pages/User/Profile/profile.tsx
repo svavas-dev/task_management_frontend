@@ -927,7 +927,7 @@ const ProfilePage: React.FC = () => {
                 </h2>
                 <div className="space-y-4">
                   <div>
-                    <label htmlFor="portfolio" className="block text-sm font-medium text-[#8B4513] mb-2 flex items-center">
+                    <label htmlFor="portfolio" className="text-sm font-medium text-[#8B4513] mb-2 flex items-center">
                       <Globe className="w-4 h-4 mr-2" />
                       Portfolio Website
                     </label>
@@ -943,7 +943,7 @@ const ProfilePage: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label htmlFor="linkedin" className="block text-sm font-medium text-[#8B4513] mb-2 flex items-center">
+                    <label htmlFor="linkedin" className="text-sm font-medium text-[#8B4513] mb-2 flex items-center">
                       <Linkedin className="w-4 h-4 mr-2" />
                       LinkedIn
                     </label>
@@ -959,7 +959,7 @@ const ProfilePage: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label htmlFor="github" className="block text-sm font-medium text-[#8B4513] mb-2 flex items-center">
+                    <label htmlFor="github" className="block text-sm font-medium text-[#8B4513] mb-2 items-center">
                       <Github className="w-4 h-4 mr-2" />
                       GitHub
                     </label>
@@ -975,7 +975,7 @@ const ProfilePage: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label htmlFor="twitter" className="block text-sm font-medium text-[#8B4513] mb-2 flex items-center">
+                    <label htmlFor="twitter" className="block text-sm font-medium text-[#8B4513] mb-2 items-center">
                       <Twitter className="w-4 h-4 mr-2" />
                       Twitter
                     </label>
