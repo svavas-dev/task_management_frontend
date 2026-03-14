@@ -2,41 +2,54 @@ export type GenderType = 'MALE' | 'FEMALE' | 'OTHER';
 
 export interface ProfileData {
   id?: string;
-  userId: string;
+  userId?: string; // Optional since it's usually set by backend
   Firstname: string;
   middlename?: string | null;
   lastname: string;
   username?: string | null;
-  addressline1?: string | null;
-  addressline2?: string | null;
-  district: string;
-  city: string;
-  state: string;
   country: string;
   pincode: string;
   gender: GenderType;
-  collegeid: string;
   institute: string;
-  school: string;
   course: string;
-  branch: string;
   yearofpassing: number;
-  tagSkills: string[];
   about?: string;
+  skills: string[]; // JSON array in backend
   links: {
     portfolio?: string;
     linkedin?: string;
     github?: string;
     twitter?: string;
+    resume?: string; // Added resume field
   };
+  profilePhoto?: string;
+  avatarType?: 'upload' | 'animal'; // To distinguish between uploaded photos and animal avatars
+  avatarAnimal?: string; // Store the animal name if using animal avatar
 }
 
-export interface ProfileFormData extends Omit<ProfileData, 'tagSkills' | 'links' | 'userId'> {
-  tagSkills: string; // For form input as comma-separated string
-  portfolio?: string;
-  linkedin?: string;
-  github?: string;
-  twitter?: string;
+export interface ProfileFormData {
+  Firstname: string;
+  middlename?: string | null;
+  lastname: string;
+  username?: string | null;
+  country: string;
+  pincode: string;
+  gender: GenderType;
+  institute: string;
+  course: string;
+  yearofpassing: number;
+  about?: string;
+  skills: string; // For form input as comma-separated string
+  links: {
+    portfolio: string;
+    linkedin: string;
+    github: string;
+    twitter: string;
+    resume: string;
+  };
+   profilePhoto: string;
+  avatarType: 'upload' | 'animal';
+  avatarAnimal: string;
 }
 
 export interface ApiResponse<T> {

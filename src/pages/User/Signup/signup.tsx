@@ -1,1454 +1,815 @@
-import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  User,
+// src/pages/User/Register/register.tsx
+import React, { useState } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import { motion } from "framer-motion";
+import {
   Mail,
   Lock,
-  Eye,
-  EyeOff,
-  MapPin,
-  Calendar,
-  Home,
-  GraduationCap,
-  BookOpen,
-  Building,
+  User,
   ArrowRight,
-  ArrowLeft,
-  CheckCircle,
-  Globe,
-  Briefcase,
-  UserCircle,
-  Hash,
   Sparkles,
-  ChevronDown
-} from 'lucide-react';
-import { registerTeam } from '@/services/auth.service';
+  Users,
+  Globe,
+  Zap,
+  Fingerprint,
+} from "lucide-react";
+import { routes } from "@/config/routes";
+import { registerTeam } from "@/services/auth.service";
+import { useAuth } from "@/hooks/useAuth";
 
-// Types based on your Joi schema
-interface SignupStep1Data {
-  email: string;
-  username: string;
-  password: string;
-  confirmPassword: string;
-}
-
-interface SignupStep2Data {
-  firstName: string;
-  middleName: string;
-  lastName: string;
-  addressLine1: string;
-  addressLine2: string;
-  district: string;
-  city: string;
-  state: string;
-  country: string;
-  pincode: string;
-  gender: 'MALE' | 'FEMALE' | 'OTHER';
-}
-
-interface SignupStep3Data {
-  collegeId: string;
-  institute: string;
-  school: string;
-  course: string;
-  branch: string;
-  yearOfPassing: number;
-}
-
-// Elegant, harmonious color palette from sidebar
+// Modern color palette from your spec
 const colors = {
-  // Primary colors - Earthy, sophisticated browns
-  primary: "rgb(139, 105, 73)", // Rich cocoa brown
-  primaryLight: "rgb(168, 135, 105)", // Lighter cocoa
-  primaryDark: "rgb(109, 84, 60)", // Dark chocolate
-
-  // Secondary colors - Warm neutrals
-  secondary: "rgb(181, 153, 127)", // Warm taupe
-  tertiary: "rgb(198, 175, 154)", // Soft beige
-
-  // Background colors
-  background: "rgb(245, 240, 233)", // Warm cream background
-  surface: "rgb(255, 253, 250)", // Almost white surface
-  cardBg: "rgb(251, 247, 242)", // Slightly tinted card background
-
-  // Text colors - All from the brown family
-  textPrimary: "rgb(79, 60, 42)", // Deep brown for primary text
-  textSecondary: "rgb(124, 94, 66)", // Medium brown
-  textTertiary: "rgb(156, 133, 109)", // Light brown for subtle text
-  textLight: "rgb(198, 175, 154)", // Very light brown for disabled
-
-  // Accent colors - Subtle, harmonious
-  accentWarm: "rgb(206, 158, 106)", // Warm amber-brown
-  accentCool: "rgb(156, 141, 124)", // Cool taupe
-  success: "rgb(135, 157, 115)", // Muted sage green
-  warning: "rgb(204, 160, 85)", // Golden amber
-  danger: "rgb(200, 130, 120)", // Muted coral
-
-  // UI elements
-  border: "rgba(139, 105, 73, 0.15)", // Subtle cocoa borders
-  divider: "rgba(139, 105, 73, 0.08)", // Very subtle dividers
-  shadow: "rgba(0, 0, 0, 0.05)", // Soft shadow
-  highlight: "rgba(139, 105, 73, 0.08)", // Cocoa highlight
-
-  // Gradients using the earthy palette
-  gradientPrimary: "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
-  gradientSecondary: "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
+  terracotta: {
+    50: "#f7efee",
+    100: "#eededd",
+    200: "#debeba",
+    300: "#cd9d98",
+    400: "#bd7c75",
+    500: "#ac5c53",
+    600: "#8a4942",
+    700: "#673732",
+    800: "#452521",
+    900: "#221211",
+    950: "#180d0c",
+  },
+  sand: {
+    50: "#f7f5ed",
+    100: "#f0ebdb",
+    200: "#e1d6b7",
+    300: "#d2c293",
+    400: "#c3ae6f",
+    500: "#b49a4b",
+    600: "#907b3c",
+    700: "#6c5c2d",
+    800: "#483d1e",
+    900: "#241f0f",
+    950: "#19160b",
+  },
+  bordeaux: {
+    50: "#fbe9ec",
+    100: "#f7d4d9",
+    200: "#efa9b3",
+    300: "#e77e8e",
+    400: "#df5368",
+    500: "#d72842",
+    600: "#ac2035",
+    700: "#811828",
+    800: "#56101a",
+    900: "#2b080d",
+    950: "#1e0609",
+  },
+  olive: {
+    50: "#f3f4f0",
+    100: "#e6e9e2",
+    200: "#ced4c4",
+    300: "#b5bea7",
+    400: "#9ca88a",
+    500: "#83936c",
+    600: "#697557",
+    700: "#4f5841",
+    800: "#353b2b",
+    900: "#1a1d16",
+    950: "#12150f",
+  },
+  chestnut: {
+    50: "#f9edeb",
+    100: "#f3dbd8",
+    200: "#e7b7b1",
+    300: "#db938a",
+    400: "#cf7063",
+    500: "#c34c3c",
+    600: "#9c3d30",
+    700: "#752d24",
+    800: "#4e1e18",
+    900: "#270f0c",
+    950: "#1b0b08",
+  },
 };
 
-// Validation rules
-const VALIDATION_RULES = {
-  email: {
-    required: true,
-    pattern: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
-    minLength: 5,
-    maxLength: 100,
-    message: 'Please enter a valid email address'
-  },
-  username: {
-    required: true,
-    pattern: /^[a-zA-Z0-9_]+$/,
-    minLength: 3,
-    maxLength: 30,
-    message: 'Username can only contain letters, numbers, and underscores'
-  },
-  password: {
-    required: true,
-    minLength: 8,
-    maxLength: 50,
-    pattern: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/,
-    message: 'Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character'
-  },
-  firstName: {
-    required: true,
-    pattern: /^[a-zA-Z\s-']+$/,
-    minLength: 2,
-    maxLength: 50,
-    message: 'First name can only contain letters, spaces, hyphens, and apostrophes'
-  },
-  middleName: {
-    required: false,
-    pattern: /^[a-zA-Z\s-']*$/,
-    maxLength: 50,
-    message: 'Middle name can only contain letters, spaces, hyphens, and apostrophes'
-  },
-  lastName: {
-    required: true,
-    pattern: /^[a-zA-Z\s-']+$/,
-    minLength: 2,
-    maxLength: 50,
-    message: 'Last name can only contain letters, spaces, hyphens, and apostrophes'
-  },
-  addressLine1: {
-    required: false,
-    maxLength: 100,
-    pattern: /^[a-zA-Z0-9\s,.-]*$/,
-    message: 'Address can only contain letters, numbers, spaces, commas, periods, and hyphens'
-  },
-  addressLine2: {
-    required: false,
-    maxLength: 100,
-    pattern: /^[a-zA-Z0-9\s,.-]*$/,
-    message: 'Address can only contain letters, numbers, spaces, commas, periods, and hyphens'
-  },
-  district: {
-    required: true,
-    pattern: /^[a-zA-Z\s-]+$/,
-    minLength: 2,
-    maxLength: 50,
-    message: 'District can only contain letters, spaces, and hyphens'
-  },
-  city: {
-    required: true,
-    pattern: /^[a-zA-Z\s-]+$/,
-    minLength: 2,
-    maxLength: 50,
-    message: 'City can only contain letters, spaces, and hyphens'
-  },
-  state: {
-    required: true,
-    pattern: /^[a-zA-Z\s-]+$/,
-    minLength: 2,
-    maxLength: 50,
-    message: 'State can only contain letters, spaces, and hyphens'
-  },
-  country: {
-    required: true,
-    pattern: /^[a-zA-Z\s-]+$/,
-    minLength: 2,
-    maxLength: 50,
-    message: 'Country can only contain letters, spaces, and hyphens'
-  },
-  pincode: {
-    required: true,
-    pattern: /^[1-9][0-9]{5}$/,
-    message: 'Please enter a valid 6-digit pincode'
-  },
-  collegeId: {
-    required: true,
-    pattern: /^[a-zA-Z0-9-]+$/,
-    minLength: 3,
-    maxLength: 50,
-    message: 'College ID can only contain letters, numbers, and hyphens'
-  },
-  institute: {
-    required: true,
-    pattern: /^[a-zA-Z0-9\s.,&-]+$/,
-    minLength: 2,
-    maxLength: 100,
-    message: 'Institute name can contain letters, numbers, spaces, periods, commas, ampersands, and hyphens'
-  },
-  school: {
-    required: true,
-    pattern: /^[a-zA-Z0-9\s.,&-]+$/,
-    minLength: 2,
-    maxLength: 100,
-    message: 'School name can contain letters, numbers, spaces, periods, commas, ampersands, and hyphens'
-  },
-  course: {
-    required: true,
-    pattern: /^[a-zA-Z0-9\s.&-]+$/,
-    minLength: 2,
-    maxLength: 50,
-    message: 'Course can contain letters, numbers, spaces, periods, ampersands, and hyphens'
-  },
-  branch: {
-    required: true,
-    pattern: /^[a-zA-Z0-9\s.&-]+$/,
-    minLength: 2,
-    maxLength: 50,
-    message: 'Branch can contain letters, numbers, spaces, periods, ampersands, and hyphens'
-  }
-};
-
-const Signup: React.FC = () => {
-  const navigate = useNavigate();
-  const [currentStep, setCurrentStep] = useState(1);
-  const [isLoading, setIsLoading] = useState(false);
-  
-  // Form data state
-  const [step1Data, setStep1Data] = useState<SignupStep1Data>({
-    email: '',
-    username: '',
-    password: '',
-    confirmPassword: '',
-  });
-
-  const [step2Data, setStep2Data] = useState<SignupStep2Data>({
-    firstName: '',
-    middleName: '',
-    lastName: '',
-    addressLine1: '',
-    addressLine2: '',
-    district: '',
-    city: '',
-    state: '',
-    country: '',
-    pincode: '',
-    gender: 'MALE',
-  });
-
-  const [step3Data, setStep3Data] = useState<SignupStep3Data>({
-    collegeId: '',
-    institute: '',
-    school: '',
-    course: '',
-    branch: '',
-    yearOfPassing: new Date().getFullYear(),
-  });
-
-  // UI states
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [touchedFields, setTouchedFields] = useState<Record<string, boolean>>({});
-
-  // Validation helper functions
-  const validateField = (fieldName: string, value: string, rules: any): string | null => {
-    if (!rules) return null;
-    
-    if (rules.required && (!value || value.trim() === '')) {
-      return `${fieldName} is required`;
-    }
-    
-    if (value && value.trim() !== '') {
-      if (rules.minLength && value.length < rules.minLength) {
-        return `${fieldName} must be at least ${rules.minLength} characters`;
-      }
-      
-      if (rules.maxLength && value.length > rules.maxLength) {
-        return `${fieldName} must not exceed ${rules.maxLength} characters`;
-      }
-      
-      if (rules.pattern && !rules.pattern.test(value)) {
-        return rules.message || `Invalid ${fieldName} format`;
-      }
-    }
-    
-    return null;
-  };
-
-  const validateStep1 = (): boolean => {
-    const newErrors: Record<string, string> = {};
-    
-    const emailError = validateField('Email', step1Data.email, VALIDATION_RULES.email);
-    if (emailError) newErrors.email = emailError;
-    
-    const usernameError = validateField('Username', step1Data.username, VALIDATION_RULES.username);
-    if (usernameError) newErrors.username = usernameError;
-    
-    const passwordError = validateField('Password', step1Data.password, VALIDATION_RULES.password);
-    if (passwordError) newErrors.password = passwordError;
-    
-    if (step1Data.password !== step1Data.confirmPassword) {
-      newErrors.confirmPassword = 'Passwords do not match';
-    }
-    
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const validateStep2 = (): boolean => {
-    const newErrors: Record<string, string> = {};
-    
-    const firstNameError = validateField('First name', step2Data.firstName, VALIDATION_RULES.firstName);
-    if (firstNameError) newErrors.firstName = firstNameError;
-    
-    if (step2Data.middleName) {
-      const middleNameError = validateField('Middle name', step2Data.middleName, VALIDATION_RULES.middleName);
-      if (middleNameError) newErrors.middleName = middleNameError;
-    }
-    
-    const lastNameError = validateField('Last name', step2Data.lastName, VALIDATION_RULES.lastName);
-    if (lastNameError) newErrors.lastName = lastNameError;
-    
-    if (step2Data.addressLine1) {
-      const address1Error = validateField('Address line 1', step2Data.addressLine1, VALIDATION_RULES.addressLine1);
-      if (address1Error) newErrors.addressLine1 = address1Error;
-    }
-    
-    if (step2Data.addressLine2) {
-      const address2Error = validateField('Address line 2', step2Data.addressLine2, VALIDATION_RULES.addressLine2);
-      if (address2Error) newErrors.addressLine2 = address2Error;
-    }
-    
-    const districtError = validateField('District', step2Data.district, VALIDATION_RULES.district);
-    if (districtError) newErrors.district = districtError;
-    
-    const cityError = validateField('City', step2Data.city, VALIDATION_RULES.city);
-    if (cityError) newErrors.city = cityError;
-    
-    const stateError = validateField('State', step2Data.state, VALIDATION_RULES.state);
-    if (stateError) newErrors.state = stateError;
-    
-    const countryError = validateField('Country', step2Data.country, VALIDATION_RULES.country);
-    if (countryError) newErrors.country = countryError;
-    
-    const pincodeError = validateField('Pincode', step2Data.pincode, VALIDATION_RULES.pincode);
-    if (pincodeError) newErrors.pincode = pincodeError;
-    
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const validateStep3 = (): boolean => {
-    const newErrors: Record<string, string> = {};
-    
-    const collegeIdError = validateField('College ID', step3Data.collegeId, VALIDATION_RULES.collegeId);
-    if (collegeIdError) newErrors.collegeId = collegeIdError;
-    
-    const instituteError = validateField('Institute', step3Data.institute, VALIDATION_RULES.institute);
-    if (instituteError) newErrors.institute = instituteError;
-    
-    const schoolError = validateField('School', step3Data.school, VALIDATION_RULES.school);
-    if (schoolError) newErrors.school = schoolError;
-    
-    const courseError = validateField('Course', step3Data.course, VALIDATION_RULES.course);
-    if (courseError) newErrors.course = courseError;
-    
-    const branchError = validateField('Branch', step3Data.branch, VALIDATION_RULES.branch);
-    if (branchError) newErrors.branch = branchError;
-    
-    const currentYear = new Date().getFullYear();
-    const year = step3Data.yearOfPassing;
-    if (!year) {
-      newErrors.yearOfPassing = 'Year of passing is required';
-    } else if (year < 1950 || year > currentYear + 10) {
-      newErrors.yearOfPassing = `Year must be between 1950 and ${currentYear + 10}`;
-    }
-    
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleFieldBlur = (fieldName: string) => {
-    setTouchedFields(prev => ({ ...prev, [fieldName]: true }));
-  };
-
-  const nextStep = () => {
-    if (currentStep === 1 && validateStep1()) {
-      setCurrentStep(2);
-      setErrors({});
-      setTouchedFields({});
-    } else if (currentStep === 2 && validateStep2()) {
-      setCurrentStep(3);
-      setErrors({});
-      setTouchedFields({});
-    } else if (currentStep === 3 && validateStep3()) {
-      handleSubmit();
-    }
-  };
-
-  const prevStep = () => {
-    if (currentStep > 1) {
-      setCurrentStep(currentStep - 1);
-      setErrors({});
-      setTouchedFields({});
-    }
-  };
-
-  const handleSubmit = async () => {
-    setIsLoading(true);
-
-    try {
-      const finalData = {
-        email: step1Data.email,
-        username: step1Data.username,
-        password: step1Data.password,
-        Firstname: step2Data.firstName,
-        middlename: step2Data.middleName || null,
-        lastname: step2Data.lastName,
-        addressline1: step2Data.addressLine1 || null,
-        addressline2: step2Data.addressLine2 || null,
-        district: step2Data.district,
-        city: step2Data.city,
-        state: step2Data.state,
-        country: step2Data.country,
-        pincode: step2Data.pincode,
-        gender: step2Data.gender,
-        collegeid: step3Data.collegeId,
-        institute: step3Data.institute,
-        school: step3Data.school,
-        course: step3Data.course,
-        branch: step3Data.branch,
-        yearofpassing: step3Data.yearOfPassing,
-      };
-
-      await registerTeam(finalData);
-      navigate("/login");
-    } catch (err: any) {
-      setErrors({
-        form: err.response?.data?.message || "Signup failed. Please try again.",
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleStep1Change = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setStep1Data(prev => ({ ...prev, [name]: value }));
-    if (errors[name]) {
-      setErrors(prev => ({ ...prev, [name]: '' }));
-    }
-  };
-
-  const handleStep2Change = (field: keyof SignupStep2Data, value: string) => {
-    setStep2Data(prev => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      setErrors(prev => ({ ...prev, [field]: '' }));
-    }
-  };
-
-  const handleStep3Change = (field: keyof SignupStep3Data, value: string | number) => {
-    setStep3Data(prev => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      setErrors(prev => ({ ...prev, [field]: '' }));
-    }
-  };
-
-  const getPasswordStrength = (password: string): { strength: number; message: string } => {
-    if (!password) return { strength: 0, message: '' };
-    
-    let strength = 0;
-    if (password.length >= 8) strength++;
-    if (password.length >= 12) strength++;
-    if (/[a-z]/.test(password)) strength++;
-    if (/[A-Z]/.test(password)) strength++;
-    if (/[0-9]/.test(password)) strength++;
-    if (/[@$!%*?&]/.test(password)) strength++;
-    
-    const maxStrength = 6;
-    const percentage = (strength / maxStrength) * 100;
-    
-    let message = '';
-    if (percentage < 33) message = 'Weak';
-    else if (percentage < 66) message = 'Medium';
-    else message = 'Strong';
-    
-    return { strength: percentage, message };
-  };
-
-  const passwordStrength = getPasswordStrength(step1Data.password);
-
-  // Get step-specific heading and description
-  const getStepHeading = () => {
-    switch(currentStep) {
-      case 1:
-        return {
-          title: 'Create Account',
-          description: 'Get started with your account creation'
-        };
-      case 2:
-        return {
-          title: 'Personal Details',
-          description: 'Tell us more about yourself'
-        };
-      case 3:
-        return {
-          title: 'Academic Information',
-          description: 'Share your educational background'
-        };
-      default:
-        return {
-          title: '',
-          description: ''
-        };
-    }
-  };
-
-  const stepHeading = getStepHeading();
+// Floating particles for background animation
+const FloatingParticles = () => {
+  const particles = Array.from({ length: 20 }, (_, i) => ({
+    id: i,
+    x: Math.random() * 100,
+    y: Math.random() * 100,
+    size: Math.random() * 4 + 1,
+    duration: Math.random() * 20 + 10,
+    delay: Math.random() * 5,
+  }));
 
   return (
-    <div className="h-screen flex overflow-hidden" style={{ backgroundColor: colors.background }}>
-      {/* Left Side - Extended width (60%) */}
-      <div className="hidden lg:flex lg:w-[60%] relative overflow-hidden">
-        {/* Background Image */}
-        <div 
-          className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+    <div className="absolute inset-0 overflow-hidden pointer-events-none">
+      {particles.map((particle) => (
+        <motion.div
+          key={particle.id}
+          className="absolute rounded-full"
           style={{
-            backgroundImage: 'url("/src/assets/standing-meerkats.webp")',
+            left: `${particle.x}%`,
+            top: `${particle.y}%`,
+            width: particle.size,
+            height: particle.size,
+            background: `radial-gradient(circle, ${colors.sand[300]}40, transparent)`,
+            boxShadow: `0 0 ${particle.size * 2}px ${colors.terracotta[200]}30`,
+          }}
+          animate={{
+            y: [0, -30, 0],
+            x: [0, 15, 0],
+            scale: [1, 1.2, 1],
+            opacity: [0.2, 0.5, 0.2],
+          }}
+          transition={{
+            duration: particle.duration,
+            repeat: Infinity,
+            delay: particle.delay,
+            ease: "easeInOut",
+          }}
+        />
+      ))}
+    </div>
+  );
+};
+
+// Animated gradient background
+const AnimatedBackground = () => {
+  return (
+    <div className="absolute inset-0 overflow-hidden">
+      <motion.div
+        className="absolute inset-0"
+        style={{
+          background: `linear-gradient(135deg, ${colors.bordeaux[950]} 0%, ${colors.terracotta[900]} 50%, ${colors.bordeaux[900]} 100%)`,
+        }}
+        animate={{
+          scale: [1, 1.1, 1],
+          rotate: [0, 1, -1, 0],
+        }}
+        transition={{
+          duration: 20,
+          repeat: Infinity,
+          ease: "easeInOut",
+        }}
+      />
+      <div
+        className="absolute inset-0"
+        style={{
+          background: `radial-gradient(circle at 30% 50%, ${colors.chestnut[800]}40 0%, transparent 50%)`,
+        }}
+      />
+      <div
+        className="absolute inset-0"
+        style={{
+          background: `radial-gradient(circle at 70% 30%, ${colors.sand[700]}30 0%, transparent 50%)`,
+        }}
+      />
+      <FloatingParticles />
+    </div>
+  );
+};
+
+// Modern glassmorphism card
+const GlassCard = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.6 }}
+      className={`relative backdrop-blur-xl rounded-3xl p-6 md:p-8 shadow-2xl ${className}`}
+      style={{
+        background: `linear-gradient(135deg, ${colors.terracotta[950]}cc, ${colors.bordeaux[950]}cc)`,
+        border: `1px solid ${colors.terracotta[700]}40`,
+        boxShadow: `0 25px 50px -12px ${colors.bordeaux[950]}, 0 0 0 1px ${colors.terracotta[600]}20 inset`,
+      }}
+    >
+      {children}
+    </motion.div>
+  );
+};
+
+// Modern input component (exactly same as login)
+const ModernInput = ({
+  icon: Icon,
+  type,
+  value,
+  onChange,
+  placeholder,
+  error,
+  disabled,
+  label,
+  autoFocus,
+  maxLength,
+}: {
+  icon: React.ElementType;
+  type: string;
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  placeholder: string;
+  error?: string;
+  disabled?: boolean;
+  label?: string;
+  autoFocus?: boolean;
+  maxLength?: number;
+}) => {
+  const [isFocused, setIsFocused] = useState(false);
+
+  return (
+    <div className="space-y-2">
+      {label && (
+        <motion.label
+          initial={{ opacity: 0, x: -10 }}
+          animate={{ opacity: 1, x: 0 }}
+          className="block text-sm font-medium"
+          style={{ color: colors.sand[200] }}
+        >
+          {label}
+        </motion.label>
+      )}
+      <div className="relative">
+        <motion.div
+          animate={{
+            scale: isFocused ? 1.02 : 1,
+            borderColor: isFocused ? colors.terracotta[400] : colors.terracotta[700],
+          }}
+          transition={{ duration: 0.2 }}
+          className="relative rounded-2xl overflow-hidden"
+          style={{
+            background: `linear-gradient(135deg, ${colors.terracotta[900]}80, ${colors.bordeaux[900]}80)`,
+            border: `1px solid ${isFocused ? colors.terracotta[400] : colors.terracotta[700]}`,
+            boxShadow: isFocused ? `0 0 20px ${colors.terracotta[500]}40` : 'none',
           }}
         >
-          {/* Dark Overlay */}
-          <div className="absolute inset-0" style={{ backgroundColor: 'rgba(0, 0, 0, 0.6)' }}></div>
-        </div>
-
-        {/* Content */}
-        <div className="relative z-10 w-full flex flex-col items-center justify-center p-12">
-          {/* Step Headings - Centered and Attractive */}
-          <motion.div
-            key={currentStep}
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, ease: "easeOut" }}
-            className="text-center mb-12"
-          >
-            {/* Step badge */}
-            <motion.div 
-              className="inline-flex items-center px-4 py-2 rounded-full mb-6"
+          <div className="absolute left-4 top-1/2 transform -translate-y-1/2">
+            <Icon 
+              className="w-5 h-5 transition-all duration-300" 
               style={{ 
-                backgroundColor: 'rgba(255,255,255,0.15)',
-                backdropFilter: 'blur(10px)',
-                border: '1px solid rgba(255,255,255,0.2)'
-              }}
-              initial={{ scale: 0.9 }}
-              animate={{ scale: 1 }}
-              transition={{ delay: 0.2 }}
-            >
-              <span className="text-sm font-medium text-white">
-                Step {currentStep} of 3
-              </span>
-            </motion.div>
-
-            {/* Main heading */}
-            <motion.h2 
-              className="text-5xl font-bold text-white mb-4"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.3 }}
-            >
-              {stepHeading.title}
-            </motion.h2>
-
-            {/* Description */}
-            <motion.p 
-              className="text-xl text-gray-200 max-w-lg mx-auto"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.4 }}
-            >
-              {stepHeading.description}
-            </motion.p>
-
-            {/* Progress indicator - Animated dots */}
-            <motion.div 
-              className="flex justify-center space-x-3 mt-8"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.5 }}
-            >
-              {[1, 2, 3].map((step) => (
-                <motion.div
-                  key={step}
-                  className="h-2 rounded-full"
-                  style={{
-                    width: step === currentStep ? '40px' : '12px',
-                    backgroundColor: step <= currentStep ? colors.accentWarm : 'rgba(255,255,255,0.3)',
-                  }}
-                  animate={step === currentStep ? {
-                    scale: [1, 1.2, 1],
-                  } : {}}
-                  transition={{
-                    duration: 1.5,
-                    repeat: step === currentStep ? Infinity : 0,
-                    repeatType: "reverse"
-                  }}
-                />
-              ))}
-            </motion.div>
-          </motion.div>
-
-          {/* Main welcome content */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.6 }}
-            className="text-center max-w-2xl"
-          >
-            {/* Logo/Icon */}
-            <div className="flex justify-center mb-8">
-              <div className="relative">
-                <div
-                  className="w-20 h-20 rounded-2xl flex items-center justify-center shadow-2xl"
-                  style={{
-                    background: colors.gradientPrimary,
-                  }}
-                >
-                  <Sparkles className="w-10 h-10 text-amber-50" />
-                </div>
-                <div
-                  className="absolute -top-2 -right-2 w-6 h-6 rounded-full flex items-center justify-center"
-                  style={{
-                    background: colors.gradientSecondary,
-                  }}
-                >
-                  <Sparkles className="w-3 h-3 text-white" />
-                </div>
-                <motion.div
-                  className="absolute -inset-1 rounded-2xl"
-                  style={{
-                    background: colors.gradientPrimary,
-                    opacity: 0.3,
-                    zIndex: -1,
-                  }}
-                  animate={{
-                    scale: [1, 1.1, 1],
-                  }}
-                  transition={{
-                    duration: 3,
-                    repeat: Infinity,
-                    ease: "easeInOut"
-                  }}
-                />
-              </div>
-            </div>
-
-            <h1 className="text-6xl font-bold text-white mb-4">
-              Welcome to{' '}
-              <span style={{ color: colors.accentWarm }}>
-                Sthitih
-              </span>
-            </h1>
-            <p className="text-2xl text-gray-200 leading-relaxed mb-8">
-              Let's build your projects emphatically
-            </p>
-            
-            {/* Decorative line */}
-            <div className="mb-8 flex justify-center">
-              <div 
-                className="w-32 h-1 rounded-full"
-                style={{ background: colors.gradientPrimary }}
-              ></div>
-            </div>
-
-            {/* Animated dots */}
-            <div className="flex justify-center space-x-3">
-              {[1, 2, 3].map((dot) => (
-                <motion.div
-                  key={dot}
-                  className="w-3 h-3 rounded-full"
-                  style={{ backgroundColor: colors.accentWarm }}
-                  animate={{
-                    scale: [1, 1.5, 1],
-                    opacity: [0.5, 1, 0.5]
-                  }}
-                  transition={{
-                    duration: 2,
-                    repeat: Infinity,
-                    delay: dot * 0.3
-                  }}
-                />
-              ))}
-            </div>
-
-            {/* Login Link */}
-            <div className="mt-12">
-              <p className="text-gray-200 text-base">
-                Already have an account?{' '}
-                <Link
-                  to="/login"
-                  className="font-semibold transition-all hover:underline inline-flex items-center"
-                  style={{ color: colors.accentWarm }}
-                >
-                  Sign in here
-                  <ArrowRight className="w-4 h-4 ml-1" />
-                </Link>
-              </p>
-            </div>
-          </motion.div>
-        </div>
-      </div>
-
-      {/* Right Side - Signup Form (40%) */}
-      <div className="w-full lg:w-[40%] flex items-center justify-center p-6 lg:p-8 overflow-y-auto"
-           style={{ backgroundColor: colors.surface }}>
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="w-full max-w-md"
-        >
-          {/* Mobile Headings - Only visible on mobile */}
-          <div className="mb-6 lg:hidden">
-            <h2 className="text-2xl font-bold" style={{ color: colors.textPrimary }}>
-              {stepHeading.title}
-            </h2>
-            <p className="text-sm mt-1" style={{ color: colors.textTertiary }}>
-              {stepHeading.description}
-            </p>
+                color: isFocused ? colors.terracotta[300] : colors.sand[400],
+              }} 
+            />
           </div>
-
-          {/* Form Error */}
-          {errors.form && (
-            <div className="mb-4 p-3 rounded-lg" style={{ 
-              backgroundColor: 'rgba(200, 130, 120, 0.1)', 
-              border: `1px solid ${colors.danger}` 
-            }}>
-              <p className="text-xs" style={{ color: colors.danger }}>{errors.form}</p>
-            </div>
-          )}
-
-          {/* Form Content */}
-          <AnimatePresence mode="wait">
-            {currentStep === 1 && (
-              <motion.div
-                key="step1"
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -20 }}
-                className="space-y-4"
-              >
-                {/* Email */}
-                <div>
-                  <label className="block text-xs font-medium mb-1" style={{ color: colors.textSecondary }}>
-                    Email Address <span style={{ color: colors.danger }}>*</span>
-                  </label>
-                  <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                    <input
-                      type="email"
-                      name="email"
-                      value={step1Data.email}
-                      onChange={handleStep1Change}
-                      onBlur={() => handleFieldBlur('email')}
-                      className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg focus:outline-none focus:ring-2 transition-all`}
-                      style={{
-                        border: `1px solid ${touchedFields.email && errors.email ? colors.danger : colors.border}`,
-                        backgroundColor: colors.background,
-                        color: colors.textPrimary,
-                      }}
-                      placeholder="you@example.com"
-                    />
-                  </div>
-                  {touchedFields.email && errors.email && (
-                    <p className="mt-1 text-xs" style={{ color: colors.danger }}>{errors.email}</p>
-                  )}
-                </div>
-
-                {/* Username */}
-                <div>
-                  <label className="block text-xs font-medium mb-1" style={{ color: colors.textSecondary }}>
-                    Username <span style={{ color: colors.danger }}>*</span>
-                  </label>
-                  <div className="relative">
-                    <UserCircle className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                    <input
-                      type="text"
-                      name="username"
-                      value={step1Data.username}
-                      onChange={handleStep1Change}
-                      onBlur={() => handleFieldBlur('username')}
-                      className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg focus:outline-none focus:ring-2 transition-all`}
-                      style={{
-                        border: `1px solid ${touchedFields.username && errors.username ? colors.danger : colors.border}`,
-                        backgroundColor: colors.background,
-                        color: colors.textPrimary,
-                      }}
-                      placeholder="john_doe"
-                    />
-                  </div>
-                  {touchedFields.username && errors.username && (
-                    <p className="mt-1 text-xs" style={{ color: colors.danger }}>{errors.username}</p>
-                  )}
-                  <p className="text-xs mt-1" style={{ color: colors.textLight }}>
-                    3-30 characters, letters, numbers, and underscores only
-                  </p>
-                </div>
-
-                {/* Password */}
-                <div>
-                  <label className="block text-xs font-medium mb-1" style={{ color: colors.textSecondary }}>
-                    Password <span style={{ color: colors.danger }}>*</span>
-                  </label>
-                  <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      name="password"
-                      value={step1Data.password}
-                      onChange={handleStep1Change}
-                      onBlur={() => handleFieldBlur('password')}
-                      className={`w-full pl-9 pr-10 py-2.5 text-sm rounded-lg focus:outline-none focus:ring-2 transition-all`}
-                      style={{
-                        border: `1px solid ${touchedFields.password && errors.password ? colors.danger : colors.border}`,
-                        backgroundColor: colors.background,
-                        color: colors.textPrimary,
-                      }}
-                      placeholder="••••••••"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 transform -translate-y-1/2 transition-colors"
-                      style={{ color: colors.textLight }}
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                  {touchedFields.password && errors.password && (
-                    <p className="mt-1 text-xs" style={{ color: colors.danger }}>{errors.password}</p>
-                  )}
-                  
-                  {/* Password strength indicator */}
-                  {step1Data.password && (
-                    <div className="mt-2">
-                      <div className="flex items-center justify-between mb-1">
-                        <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: colors.border }}>
-                          <motion.div 
-                            className={`h-full rounded-full`}
-                            style={{
-                              background: passwordStrength.strength < 33 ? colors.danger :
-                                         passwordStrength.strength < 66 ? colors.warning : colors.success,
-                            }}
-                            initial={{ width: 0 }}
-                            animate={{ width: `${passwordStrength.strength}%` }}
-                            transition={{ duration: 0.3 }}
-                          />
-                        </div>
-                        <span className={`text-xs ml-2 font-medium`}
-                          style={{
-                            color: passwordStrength.strength < 33 ? colors.danger :
-                                   passwordStrength.strength < 66 ? colors.warning : colors.success,
-                          }}
-                        >
-                          {passwordStrength.message}
-                        </span>
-                      </div>
-                      <p className="text-xs" style={{ color: colors.textLight }}>
-                        Must contain uppercase, lowercase, number, and special character
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {/* Confirm Password */}
-                <div>
-                  <label className="block text-xs font-medium mb-1" style={{ color: colors.textSecondary }}>
-                    Confirm Password <span style={{ color: colors.danger }}>*</span>
-                  </label>
-                  <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                    <input
-                      type={showConfirmPassword ? "text" : "password"}
-                      name="confirmPassword"
-                      value={step1Data.confirmPassword}
-                      onChange={handleStep1Change}
-                      onBlur={() => handleFieldBlur('confirmPassword')}
-                      className={`w-full pl-9 pr-10 py-2.5 text-sm rounded-lg focus:outline-none focus:ring-2 transition-all`}
-                      style={{
-                        border: `1px solid ${touchedFields.confirmPassword && errors.confirmPassword ? colors.danger : colors.border}`,
-                        backgroundColor: colors.background,
-                        color: colors.textPrimary,
-                      }}
-                      placeholder="••••••••"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-3 top-1/2 transform -translate-y-1/2 transition-colors"
-                      style={{ color: colors.textLight }}
-                    >
-                      {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                  {touchedFields.confirmPassword && errors.confirmPassword && (
-                    <p className="mt-1 text-xs" style={{ color: colors.danger }}>{errors.confirmPassword}</p>
-                  )}
-                </div>
-              </motion.div>
-            )}
-
-            {currentStep === 2 && (
-              <motion.div
-                key="step2"
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -20 }}
-                className="space-y-4"
-              >
-                {/* Name Fields */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      First Name <span style={{ color: colors.danger }}>*</span>
-                    </label>
-                    <div className="relative">
-                      <User className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                      <input
-                        type="text"
-                        value={step2Data.firstName}
-                        onChange={(e) => handleStep2Change('firstName', e.target.value)}
-                        onBlur={() => handleFieldBlur('firstName')}
-                        className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg focus:outline-none focus:ring-2 transition-all`}
-                        style={{
-                          border: `1px solid ${touchedFields.firstName && errors.firstName ? colors.danger : colors.border}`,
-                          backgroundColor: colors.background,
-                          color: colors.textPrimary,
-                        }}
-                        placeholder="John"
-                      />
-                    </div>
-                    {touchedFields.firstName && errors.firstName && (
-                      <p className="mt-1 text-xs" style={{ color: colors.danger }}>{errors.firstName}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      Middle Name
-                    </label>
-                    <div className="relative">
-                      <User className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                      <input
-                        type="text"
-                        value={step2Data.middleName}
-                        onChange={(e) => handleStep2Change('middleName', e.target.value)}
-                        onBlur={() => handleFieldBlur('middleName')}
-                        className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg focus:outline-none focus:ring-2 transition-all`}
-                        style={{
-                          border: `1px solid ${touchedFields.middleName && errors.middleName ? colors.danger : colors.border}`,
-                          backgroundColor: colors.background,
-                          color: colors.textPrimary,
-                        }}
-                        placeholder="Middle"
-                      />
-                    </div>
-                    {touchedFields.middleName && errors.middleName && (
-                      <p className="mt-1 text-xs" style={{ color: colors.danger }}>{errors.middleName}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      Last Name <span style={{ color: colors.danger }}>*</span>
-                    </label>
-                    <div className="relative">
-                      <User className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                      <input
-                        type="text"
-                        value={step2Data.lastName}
-                        onChange={(e) => handleStep2Change('lastName', e.target.value)}
-                        onBlur={() => handleFieldBlur('lastName')}
-                        className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg focus:outline-none focus:ring-2 transition-all`}
-                        style={{
-                          border: `1px solid ${touchedFields.lastName && errors.lastName ? colors.danger : colors.border}`,
-                          backgroundColor: colors.background,
-                          color: colors.textPrimary,
-                        }}
-                        placeholder="Doe"
-                      />
-                    </div>
-                    {touchedFields.lastName && errors.lastName && (
-                      <p className="mt-1 text-xs" style={{ color: colors.danger }}>{errors.lastName}</p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Gender Dropdown */}
-                <div>
-                  <label className="block text-xs font-medium mb-1" style={{ color: colors.textSecondary }}>
-                    Gender <span style={{ color: colors.danger }}>*</span>
-                  </label>
-                  <div className="relative">
-                    <UserCircle className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                    <select
-                      value={step2Data.gender}
-                      onChange={(e) => handleStep2Change('gender', e.target.value)}
-                      onBlur={() => handleFieldBlur('gender')}
-                      className={`w-full pl-9 pr-10 py-2.5 text-sm rounded-lg focus:outline-none focus:ring-2 transition-all appearance-none`}
-                      style={{
-                        border: `1px solid ${touchedFields.gender && errors.gender ? colors.danger : colors.border}`,
-                        backgroundColor: colors.background,
-                        color: colors.textPrimary,
-                      }}
-                    >
-                      <option value="MALE">Male</option>
-                      <option value="FEMALE">Female</option>
-                      <option value="OTHER">Other</option>
-                    </select>
-                    <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                  </div>
-                </div>
-
-                {/* Address Lines */}
-                <div className="space-y-3">
-                  <div>
-                    <label className="block text-xs font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      Address Line 1
-                    </label>
-                    <div className="relative">
-                      <Home className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                      <input
-                        type="text"
-                        value={step2Data.addressLine1}
-                        onChange={(e) => handleStep2Change('addressLine1', e.target.value)}
-                        onBlur={() => handleFieldBlur('addressLine1')}
-                        className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg focus:outline-none focus:ring-2 transition-all`}
-                        style={{
-                          border: `1px solid ${touchedFields.addressLine1 && errors.addressLine1 ? colors.danger : colors.border}`,
-                          backgroundColor: colors.background,
-                          color: colors.textPrimary,
-                        }}
-                        placeholder="Street address"
-                      />
-                    </div>
-                    {touchedFields.addressLine1 && errors.addressLine1 && (
-                      <p className="mt-1 text-xs" style={{ color: colors.danger }}>{errors.addressLine1}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      Address Line 2
-                    </label>
-                    <div className="relative">
-                      <Home className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                      <input
-                        type="text"
-                        value={step2Data.addressLine2}
-                        onChange={(e) => handleStep2Change('addressLine2', e.target.value)}
-                        onBlur={() => handleFieldBlur('addressLine2')}
-                        className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg focus:outline-none focus:ring-2 transition-all`}
-                        style={{
-                          border: `1px solid ${touchedFields.addressLine2 && errors.addressLine2 ? colors.danger : colors.border}`,
-                          backgroundColor: colors.background,
-                          color: colors.textPrimary,
-                        }}
-                        placeholder="Apartment, suite, etc."
-                      />
-                    </div>
-                    {touchedFields.addressLine2 && errors.addressLine2 && (
-                      <p className="mt-1 text-xs" style={{ color: colors.danger }}>{errors.addressLine2}</p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Location Grid - District, City, State, Country in 2x2 grid */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      District <span style={{ color: colors.danger }}>*</span>
-                    </label>
-                    <div className="relative">
-                      <MapPin className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                      <input
-                        type="text"
-                        value={step2Data.district}
-                        onChange={(e) => handleStep2Change('district', e.target.value)}
-                        onBlur={() => handleFieldBlur('district')}
-                        className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg focus:outline-none focus:ring-2 transition-all`}
-                        style={{
-                          border: `1px solid ${touchedFields.district && errors.district ? colors.danger : colors.border}`,
-                          backgroundColor: colors.background,
-                          color: colors.textPrimary,
-                        }}
-                        placeholder="District"
-                      />
-                    </div>
-                    {touchedFields.district && errors.district && (
-                      <p className="mt-1 text-xs" style={{ color: colors.danger }}>{errors.district}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      City <span style={{ color: colors.danger }}>*</span>
-                    </label>
-                    <div className="relative">
-                      <MapPin className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                      <input
-                        type="text"
-                        value={step2Data.city}
-                        onChange={(e) => handleStep2Change('city', e.target.value)}
-                        onBlur={() => handleFieldBlur('city')}
-                        className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg focus:outline-none focus:ring-2 transition-all`}
-                        style={{
-                          border: `1px solid ${touchedFields.city && errors.city ? colors.danger : colors.border}`,
-                          backgroundColor: colors.background,
-                          color: colors.textPrimary,
-                        }}
-                        placeholder="City"
-                      />
-                    </div>
-                    {touchedFields.city && errors.city && (
-                      <p className="mt-1 text-xs" style={{ color: colors.danger }}>{errors.city}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      State <span style={{ color: colors.danger }}>*</span>
-                    </label>
-                    <div className="relative">
-                      <MapPin className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                      <input
-                        type="text"
-                        value={step2Data.state}
-                        onChange={(e) => handleStep2Change('state', e.target.value)}
-                        onBlur={() => handleFieldBlur('state')}
-                        className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg focus:outline-none focus:ring-2 transition-all`}
-                        style={{
-                          border: `1px solid ${touchedFields.state && errors.state ? colors.danger : colors.border}`,
-                          backgroundColor: colors.background,
-                          color: colors.textPrimary,
-                        }}
-                        placeholder="State"
-                      />
-                    </div>
-                    {touchedFields.state && errors.state && (
-                      <p className="mt-1 text-xs" style={{ color: colors.danger }}>{errors.state}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      Country <span style={{ color: colors.danger }}>*</span>
-                    </label>
-                    <div className="relative">
-                      <Globe className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                      <input
-                        type="text"
-                        value={step2Data.country}
-                        onChange={(e) => handleStep2Change('country', e.target.value)}
-                        onBlur={() => handleFieldBlur('country')}
-                        className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg focus:outline-none focus:ring-2 transition-all`}
-                        style={{
-                          border: `1px solid ${touchedFields.country && errors.country ? colors.danger : colors.border}`,
-                          backgroundColor: colors.background,
-                          color: colors.textPrimary,
-                        }}
-                        placeholder="Country"
-                      />
-                    </div>
-                    {touchedFields.country && errors.country && (
-                      <p className="mt-1 text-xs" style={{ color: colors.danger }}>{errors.country}</p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Pincode */}
-                <div>
-                  <label className="block text-xs font-medium mb-1" style={{ color: colors.textSecondary }}>
-                    Pincode <span style={{ color: colors.danger }}>*</span>
-                  </label>
-                  <div className="relative">
-                    <Hash className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                    <input
-                      type="text"
-                      value={step2Data.pincode}
-                      onChange={(e) => handleStep2Change('pincode', e.target.value)}
-                      onBlur={() => handleFieldBlur('pincode')}
-                      className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg focus:outline-none focus:ring-2 transition-all`}
-                      style={{
-                        border: `1px solid ${touchedFields.pincode && errors.pincode ? colors.danger : colors.border}`,
-                        backgroundColor: colors.background,
-                        color: colors.textPrimary,
-                      }}
-                      placeholder="123456"
-                      maxLength={6}
-                    />
-                  </div>
-                  {touchedFields.pincode && errors.pincode && (
-                    <p className="mt-1 text-xs" style={{ color: colors.danger }}>{errors.pincode}</p>
-                  )}
-                </div>
-              </motion.div>
-            )}
-
-            {currentStep === 3 && (
-              <motion.div
-                key="step3"
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -20 }}
-                className="space-y-4"
-              >
-                {/* College ID */}
-                <div>
-                  <label className="block text-xs font-medium mb-1" style={{ color: colors.textSecondary }}>
-                    College ID <span style={{ color: colors.danger }}>*</span>
-                  </label>
-                  <div className="relative">
-                    <BookOpen className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                    <input
-                      type="text"
-                      value={step3Data.collegeId}
-                      onChange={(e) => handleStep3Change('collegeId', e.target.value)}
-                      onBlur={() => handleFieldBlur('collegeId')}
-                      className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg focus:outline-none focus:ring-2 transition-all`}
-                      style={{
-                        border: `1px solid ${touchedFields.collegeId && errors.collegeId ? colors.danger : colors.border}`,
-                        backgroundColor: colors.background,
-                        color: colors.textPrimary,
-                      }}
-                      placeholder="Enter your college ID"
-                    />
-                  </div>
-                  {touchedFields.collegeId && errors.collegeId && (
-                    <p className="mt-1 text-xs" style={{ color: colors.danger }}>{errors.collegeId}</p>
-                  )}
-                </div>
-
-                {/* Institute */}
-                <div>
-                  <label className="block text-xs font-medium mb-1" style={{ color: colors.textSecondary }}>
-                    Institute <span style={{ color: colors.danger }}>*</span>
-                  </label>
-                  <div className="relative">
-                    <Building className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                    <input
-                      type="text"
-                      value={step3Data.institute}
-                      onChange={(e) => handleStep3Change('institute', e.target.value)}
-                      onBlur={() => handleFieldBlur('institute')}
-                      className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg focus:outline-none focus:ring-2 transition-all`}
-                      style={{
-                        border: `1px solid ${touchedFields.institute && errors.institute ? colors.danger : colors.border}`,
-                        backgroundColor: colors.background,
-                        color: colors.textPrimary,
-                      }}
-                      placeholder="Institute/University name"
-                    />
-                  </div>
-                  {touchedFields.institute && errors.institute && (
-                    <p className="mt-1 text-xs" style={{ color: colors.danger }}>{errors.institute}</p>
-                  )}
-                </div>
-
-                {/* School */}
-                <div>
-                  <label className="block text-xs font-medium mb-1" style={{ color: colors.textSecondary }}>
-                    School <span style={{ color: colors.danger }}>*</span>
-                  </label>
-                  <div className="relative">
-                    <GraduationCap className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                    <input
-                      type="text"
-                      value={step3Data.school}
-                      onChange={(e) => handleStep3Change('school', e.target.value)}
-                      onBlur={() => handleFieldBlur('school')}
-                      className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg focus:outline-none focus:ring-2 transition-all`}
-                      style={{
-                        border: `1px solid ${touchedFields.school && errors.school ? colors.danger : colors.border}`,
-                        backgroundColor: colors.background,
-                        color: colors.textPrimary,
-                      }}
-                      placeholder="School/Department name"
-                    />
-                  </div>
-                  {touchedFields.school && errors.school && (
-                    <p className="mt-1 text-xs" style={{ color: colors.danger }}>{errors.school}</p>
-                  )}
-                </div>
-
-                {/* Course and Branch - 2x2 grid */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      Course <span style={{ color: colors.danger }}>*</span>
-                    </label>
-                    <div className="relative">
-                      <BookOpen className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                      <input
-                        type="text"
-                        value={step3Data.course}
-                        onChange={(e) => handleStep3Change('course', e.target.value)}
-                        onBlur={() => handleFieldBlur('course')}
-                        className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg focus:outline-none focus:ring-2 transition-all`}
-                        style={{
-                          border: `1px solid ${touchedFields.course && errors.course ? colors.danger : colors.border}`,
-                          backgroundColor: colors.background,
-                          color: colors.textPrimary,
-                        }}
-                        placeholder="e.g., B.Tech"
-                      />
-                    </div>
-                    {touchedFields.course && errors.course && (
-                      <p className="mt-1 text-xs" style={{ color: colors.danger }}>{errors.course}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      Branch <span style={{ color: colors.danger }}>*</span>
-                    </label>
-                    <div className="relative">
-                      <Briefcase className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                      <input
-                        type="text"
-                        value={step3Data.branch}
-                        onChange={(e) => handleStep3Change('branch', e.target.value)}
-                        onBlur={() => handleFieldBlur('branch')}
-                        className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg focus:outline-none focus:ring-2 transition-all`}
-                        style={{
-                          border: `1px solid ${touchedFields.branch && errors.branch ? colors.danger : colors.border}`,
-                          backgroundColor: colors.background,
-                          color: colors.textPrimary,
-                        }}
-                        placeholder="e.g., CS"
-                      />
-                    </div>
-                    {touchedFields.branch && errors.branch && (
-                      <p className="mt-1 text-xs" style={{ color: colors.danger }}>{errors.branch}</p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Year of Passing */}
-                <div>
-                  <label className="block text-xs font-medium mb-1" style={{ color: colors.textSecondary }}>
-                    Year of Passing <span style={{ color: colors.danger }}>*</span>
-                  </label>
-                  <div className="relative">
-                    <Calendar className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                    <select
-                      value={step3Data.yearOfPassing}
-                      onChange={(e) => handleStep3Change('yearOfPassing', parseInt(e.target.value))}
-                      onBlur={() => handleFieldBlur('yearOfPassing')}
-                      className={`w-full pl-9 pr-10 py-2.5 text-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-opacity-50 transition-all appearance-none`}
-                      style={{
-                        border: `1px solid ${touchedFields.yearOfPassing && errors.yearOfPassing ? colors.danger : colors.border}`,
-                        backgroundColor: colors.background,
-                        color: colors.textPrimary,
-                      }}
-                    >
-                      <option value="">Select Year</option>
-                      {Array.from({ length: 51 }, (_, i) => {
-                        const year = new Date().getFullYear() - 25 + i;
-                        return (
-                          <option key={year} value={year}>
-                            {year}
-                          </option>
-                        );
-                      })}
-                    </select>
-                    <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.textLight }} />
-                  </div>
-                  {touchedFields.yearOfPassing && errors.yearOfPassing && (
-                    <p className="mt-1 text-xs" style={{ color: colors.danger }}>{errors.yearOfPassing}</p>
-                  )}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Navigation Buttons */}
-          <div className="flex justify-between mt-8 pt-6 border-t" style={{ borderColor: colors.divider }}>
-            {currentStep > 1 ? (
-              <button
-                type="button"
-                onClick={prevStep}
-                className="px-4 py-2.5 text-sm font-medium rounded-lg transition-all flex items-center group"
-                style={{
-                  border: `1px solid ${colors.border}`,
-                  color: colors.textSecondary,
-                  backgroundColor: 'transparent',
-                }}
-              >
-                <ArrowLeft className="w-4 h-4 mr-1.5 group-hover:-translate-x-0.5 transition-transform" />
-                Back
-              </button>
-            ) : (
-              <div></div>
-            )}
-
-            <button
-              type="button"
-              onClick={nextStep}
-              disabled={isLoading}
-              className="px-6 py-2.5 text-sm font-semibold rounded-lg hover:shadow-lg hover:scale-[1.02] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 flex items-center group"
-              style={{
-                background: colors.gradientPrimary,
-                color: '#ffffff',
-              }}
-            >
-              {currentStep < 3 ? (
-                <>
-                  Continue
-                  <ArrowRight className="w-4 h-4 ml-1.5 group-hover:translate-x-0.5 transition-transform" />
-                </>
-              ) : isLoading ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-1.5"></div>
-                  Creating Account...
-                </>
-              ) : (
-                <>
-                  <CheckCircle className="w-4 h-4 mr-1.5" />
-                  Complete Sign Up
-                </>
-              )}
-            </button>
-          </div>
-
-          {/* Mobile Login Link - Only visible on mobile */}
-          <div className="mt-6 text-center lg:hidden">
-            <p className="text-sm" style={{ color: colors.textTertiary }}>
-              Already have an account?{' '}
-              <Link
-                to="/login"
-                className="font-semibold transition-colors hover:underline"
-                style={{ color: colors.primary }}
-              >
-                Sign in here
-              </Link>
-            </p>
-          </div>
+          <input
+            type={type}
+            value={value}
+            onChange={onChange}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => setIsFocused(false)}
+            disabled={disabled}
+            autoFocus={autoFocus}
+            maxLength={maxLength}
+            className="w-full pl-12 pr-4 py-3.5 md:py-4 text-sm md:text-base outline-none transition-all duration-300 disabled:opacity-50"
+            style={{
+              background: 'transparent',
+              color: colors.sand[100],
+            }}
+            placeholder={placeholder}
+          />
         </motion.div>
+        {error && (
+          <motion.p
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mt-2 text-xs md:text-sm"
+            style={{ color: colors.chestnut[400] }}
+          >
+            {error}
+          </motion.p>
+        )}
       </div>
     </div>
   );
 };
 
-export default Signup;
+// Modern button component (exactly same as login)
+const ModernButton = ({
+  children,
+  onClick,
+  type = "button",
+  disabled,
+  isLoading,
+  variant = "primary",
+  icon: Icon,
+}: {
+  children: React.ReactNode;
+  onClick?: () => void;
+  type?: "button" | "submit";
+  disabled?: boolean;
+  isLoading?: boolean;
+  variant?: "primary" | "secondary";
+  icon?: React.ElementType;
+}) => {
+  const gradients = {
+    primary: `linear-gradient(135deg, ${colors.terracotta[500]}, ${colors.chestnut[500]})`,
+    secondary: `linear-gradient(135deg, ${colors.sand[600]}, ${colors.olive[600]})`,
+  };
+
+  return (
+    <motion.button
+      whileHover={{ scale: 1.02, y: -2 }}
+      whileTap={{ scale: 0.98 }}
+      type={type}
+      onClick={onClick}
+      disabled={disabled || isLoading}
+      className="w-full relative overflow-hidden rounded-2xl py-3.5 md:py-4 px-6 font-semibold text-white transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed group"
+      style={{
+        background: gradients[variant],
+        boxShadow: `0 10px 30px -10px ${colors.terracotta[700]}`,
+      }}
+    >
+      <motion.div
+        className="absolute inset-0"
+        style={{
+          background: `linear-gradient(135deg, ${colors.terracotta[400]}, ${colors.chestnut[400]})`,
+        }}
+        initial={{ x: '100%' }}
+        whileHover={{ x: 0 }}
+        transition={{ duration: 0.3 }}
+      />
+      <span className="relative z-10 flex items-center justify-center gap-2 text-sm md:text-base">
+        {isLoading ? (
+          <motion.div
+            animate={{ rotate: 360 }}
+            transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+            className="w-5 h-5 border-2 border-white border-t-transparent rounded-full"
+          />
+        ) : (
+          <>
+            {children}
+            {Icon && <Icon className="w-4 h-4 md:w-5 md:h-5 group-hover:translate-x-1 transition-transform" />}
+          </>
+        )}
+      </span>
+    </motion.button>
+  );
+};
+
+// Stats card component (exactly same as login)
+const StatCard = ({ icon: Icon, value, label }: { icon: React.ElementType; value: string; label: string }) => {
+  return (
+    <motion.div
+      whileHover={{ y: -5 }}
+      className="p-3 md:p-4 rounded-xl backdrop-blur-sm"
+      style={{
+        background: `${colors.terracotta[900]}60`,
+        border: `1px solid ${colors.terracotta[700]}40`,
+      }}
+    >
+      <Icon className="w-4 h-4 md:w-5 md:h-5 mb-1 md:mb-2" style={{ color: colors.sand[300] }} />
+      <div className="text-lg md:text-xl font-bold" style={{ color: colors.sand[100] }}>{value}</div>
+      <div className="text-xs" style={{ color: colors.sand[400] }}>{label}</div>
+    </motion.div>
+  );
+};
+
+// Main Register Component
+const Register: React.FC = () => {
+  const navigate = useNavigate();
+  const authContext = useAuth();
+
+  // Form state
+  const [firstName, setFirstName] = useState("");
+  const [middleName, setMiddleName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [agreeTerms, setAgreeTerms] = useState(false);
+  
+  // UI State
+  const [isLoading, setIsLoading] = useState(false);
+  const [registerError, setRegisterError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+  
+  // Validation errors
+  const [errors, setErrors] = useState<{
+    firstName?: string;
+    middleName?: string;
+    lastName?: string;
+    email?: string;
+    username?: string;
+    password?: string;
+    confirmPassword?: string;
+    terms?: string;
+  }>({});
+
+  const validateForm = (): boolean => {
+    const newErrors: typeof errors = {};
+
+    if (!firstName.trim()) {
+      newErrors.firstName = "First name is required";
+    }
+
+    if (!lastName.trim()) {
+      newErrors.lastName = "Last name is required";
+    }
+
+    if (!email.trim()) {
+      newErrors.email = "Email is required";
+    } else if (!/\S+@\S+\.\S+/.test(email)) {
+      newErrors.email = "Invalid email format";
+    }
+
+    if (!username.trim()) {
+      newErrors.username = "Username is required";
+    } else if (username.length < 3) {
+      newErrors.username = "Username must be at least 3 characters";
+    }
+
+    if (!password) {
+      newErrors.password = "Password is required";
+    } else if (password.length < 8) {
+      newErrors.password = "Password must be at least 8 characters";
+    }
+
+    if (password !== confirmPassword) {
+      newErrors.confirmPassword = "Passwords do not match";
+    }
+
+    if (!agreeTerms) {
+      newErrors.terms = "You must agree to the terms";
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+// In your Register component, update the handleSubmit function:
+
+// In your Register component, update the handleSubmit function:
+
+const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+  
+  setRegisterError("");
+  setSuccessMessage("");
+  
+  if (!validateForm()) return;
+
+  setIsLoading(true);
+
+  try {
+    // Send fields exactly as backend expects
+    const response = await registerTeam({
+      Firstname: firstName,
+      Middlename: middleName || undefined,
+      Lastname: lastName,
+      email: email,
+      username: username,
+      password: password,
+    });
+
+    // Show success message
+    setSuccessMessage("Account created successfully! Redirecting to login...");
+    
+    // Redirect to login page after 2 seconds
+    setTimeout(() => {
+      navigate(routes.login, { replace: true });
+    }, 2000);
+
+  } catch (err) {
+    let errorMessage = "Registration failed. Please try again.";
+    
+    if (err && typeof err === 'object') {
+      if ('response' in err) {
+        const axiosError = err as { response?: { data?: { message?: string } } };
+        errorMessage = axiosError.response?.data?.message || errorMessage;
+      } else if ('message' in err) {
+        errorMessage = (err as Error).message;
+      }
+    }
+
+    setRegisterError(errorMessage);
+  } finally {
+    setIsLoading(false);
+  }
+};
+
+  return (
+    <div className="h-screen w-screen relative flex overflow-hidden">
+      <AnimatedBackground />
+      
+      {/* Left Side - Branding & Stats - Hidden on mobile (EXACT same as login) */}
+      <motion.div 
+        initial={{ opacity: 0, x: -50 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.8 }}
+        className="hidden lg:flex lg:w-1/2 relative z-10 flex-col justify-between p-8 xl:p-12 2xl:p-16"
+      >
+        <div>
+          <motion.div
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ type: "spring", stiffness: 200, delay: 0.2 }}
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full backdrop-blur-md mb-8 xl:mb-12"
+            style={{
+              background: `${colors.terracotta[900]}80`,
+              border: `1px solid ${colors.terracotta[700]}60`,
+            }}
+          >
+            <Sparkles className="w-3 h-3 xl:w-4 xl:h-4" style={{ color: colors.sand[300] }} />
+            <span className="text-xs xl:text-sm font-medium tracking-wide" style={{ color: colors.sand[200] }}>
+              Join 10,000+ Members
+            </span>
+          </motion.div>
+
+          <motion.h1 
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+            className="font-['Cormorant_Garamond'] font-light tracking-tight text-5xl xl:text-6xl 2xl:text-7xl mb-4 xl:mb-5 2xl:mb-6 leading-[1.1]"
+            style={{ color: colors.sand[50] }}
+          >
+            Start your
+            <span className="block italic font-medium mt-1" style={{ color: colors.sand[300] }}>
+              journey today
+            </span>
+          </motion.h1>
+
+          <motion.p 
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.4 }}
+            className="font-['Inter'] font-light text-base xl:text-lg 2xl:text-xl mb-8 xl:mb-10 2xl:mb-12 max-w-md 2xl:max-w-lg leading-relaxed"
+            style={{ color: colors.sand[300] }}
+          >
+            Join a thriving ecosystem of innovators, creators, and builders. Together, we rise higher, move faster, and shape tomorrow.
+          </motion.p>
+
+          {/* Stats Grid */}
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.5 }}
+            className="grid grid-cols-3 gap-3 xl:gap-4 max-w-md"
+          >
+            <StatCard icon={Users} value="10k+" label="Active Members" />
+            <StatCard icon={Globe} value="50+" label="Countries" />
+            <StatCard icon={Zap} value="99.9%" label="Uptime" />
+          </motion.div>
+        </div>
+
+        {/* Elegant tagline at bottom */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.8 }}
+          className="mt-8"
+        >
+          <p className="font-['Cormorant_Garamond'] text-lg italic" style={{ color: colors.sand[500] }}>
+            "Together, we rise."
+          </p>
+        </motion.div>
+      </motion.div>
+
+      {/* Right Side - Register Form (Scrollable with padding top) */}
+      <div className="w-full lg:w-1/2 relative z-10 flex items-start justify-center p-4 sm:p-6 lg:p-8 overflow-y-auto pt-8 lg:pt-12">
+        <GlassCard className="w-full max-w-[90%] sm:max-w-md my-8">
+          {/* Logo - Mobile Only */}
+          <motion.div 
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="lg:hidden text-center mb-6"
+          >
+            <motion.div
+              whileHover={{ rotate: 360 }}
+              transition={{ duration: 0.6 }}
+              className="inline-flex items-center justify-center w-12 h-12 rounded-xl mb-3"
+              style={{
+                background: `linear-gradient(135deg, ${colors.terracotta[500]}, ${colors.chestnut[500]})`,
+                boxShadow: `0 10px 30px -10px ${colors.terracotta[600]}`,
+              }}
+            >
+              <Fingerprint className="w-6 h-6 text-white" />
+            </motion.div>
+            <h2 className="text-xl font-bold" style={{ color: colors.sand[100] }}>
+              Create Account
+            </h2>
+          </motion.div>
+
+          {/* Logo - Desktop */}
+          <motion.div 
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="hidden lg:block text-center mb-6"
+          >
+            <motion.div
+              whileHover={{ rotate: 360 }}
+              transition={{ duration: 0.6 }}
+              className="inline-flex items-center justify-center w-14 h-14 rounded-2xl mb-3"
+              style={{
+                background: `linear-gradient(135deg, ${colors.terracotta[500]}, ${colors.chestnut[500]})`,
+                boxShadow: `0 10px 30px -10px ${colors.terracotta[600]}`,
+              }}
+            >
+              <Fingerprint className="w-7 h-7 text-white" />
+            </motion.div>
+            <h2 className="text-2xl font-bold mb-1" style={{ color: colors.sand[100] }}>
+              Join the community
+            </h2>
+            <p className="text-xs" style={{ color: colors.sand[400] }}>
+              Get started with your free account
+            </p>
+          </motion.div>
+
+          {/* Success Message */}
+          {successMessage && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mb-4 p-3 rounded-lg"
+              style={{
+                background: `${colors.olive[900]}80`,
+                border: `1px solid ${colors.olive[600]}`,
+              }}
+            >
+              <p className="text-xs text-center" style={{ color: colors.olive[300] }}>
+                {successMessage}
+              </p>
+            </motion.div>
+          )}
+
+          {/* Error Message */}
+          {registerError && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mb-4 p-3 rounded-lg"
+              style={{
+                background: `${colors.chestnut[900]}80`,
+                border: `1px solid ${colors.chestnut[600]}`,
+              }}
+            >
+              <p className="text-xs text-center" style={{ color: colors.chestnut[300] }}>
+                {registerError}
+              </p>
+            </motion.div>
+          )}
+
+          {/* Register Form */}
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Name fields - First, Middle, Last on same line */}
+            <div>
+              <label className="block text-sm font-medium mb-2" style={{ color: colors.sand[200] }}>
+                Full Name
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <ModernInput
+                    icon={User}
+                    type="text"
+                    value={firstName}
+                    onChange={(e) => {
+                      setFirstName(e.target.value);
+                      setErrors(prev => ({ ...prev, firstName: undefined }));
+                    }}
+                    placeholder="First"
+                    error={errors.firstName}
+                  />
+                </div>
+                <div>
+                  <ModernInput
+                    icon={User}
+                    type="text"
+                    value={middleName}
+                    onChange={(e) => {
+                      setMiddleName(e.target.value);
+                      setErrors(prev => ({ ...prev, middleName: undefined }));
+                    }}
+                    placeholder="Middle"
+                    error={errors.middleName}
+                  />
+                </div>
+                <div>
+                  <ModernInput
+                    icon={User}
+                    type="text"
+                    value={lastName}
+                    onChange={(e) => {
+                      setLastName(e.target.value);
+                      setErrors(prev => ({ ...prev, lastName: undefined }));
+                    }}
+                    placeholder="Last"
+                    error={errors.lastName}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <ModernInput
+              icon={Mail}
+              type="email"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setErrors(prev => ({ ...prev, email: undefined }));
+                setRegisterError("");
+              }}
+              placeholder="Enter your email"
+              error={errors.email}
+              label="Email Address"
+            />
+
+            <ModernInput
+              icon={User}
+              type="text"
+              value={username}
+              onChange={(e) => {
+                setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''));
+                setErrors(prev => ({ ...prev, username: undefined }));
+              }}
+              placeholder="Choose a username"
+              error={errors.username}
+              label="Username"
+            />
+
+            <ModernInput
+              icon={Lock}
+              type="password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setErrors(prev => ({ ...prev, password: undefined, confirmPassword: undefined }));
+              }}
+              placeholder="Create a password"
+              error={errors.password}
+              label="Password"
+            />
+
+            <ModernInput
+              icon={Lock}
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => {
+                setConfirmPassword(e.target.value);
+                setErrors(prev => ({ ...prev, confirmPassword: undefined }));
+              }}
+              placeholder="Confirm your password"
+              error={errors.confirmPassword}
+              label="Confirm Password"
+            />
+
+            {/* Terms Agreement */}
+            <div className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                checked={agreeTerms}
+                onChange={(e) => {
+                  setAgreeTerms(e.target.checked);
+                  setErrors(prev => ({ ...prev, terms: undefined }));
+                }}
+                className="w-3.5 h-3.5 mt-1 rounded transition-all"
+                style={{
+                  accentColor: colors.terracotta[500],
+                }}
+              />
+              <div>
+                <p className="text-xs" style={{ color: colors.sand[300] }}>
+                  I agree to the{" "}
+                  <Link to="/terms" className="font-semibold hover:underline" style={{ color: colors.terracotta[300] }}>
+                    Terms of Service
+                  </Link>{" "}
+                  and{" "}
+                  <Link to="/privacy" className="font-semibold hover:underline" style={{ color: colors.terracotta[300] }}>
+                    Privacy Policy
+                  </Link>
+                </p>
+                {errors.terms && (
+                  <p className="mt-1 text-xs" style={{ color: colors.chestnut[400] }}>
+                    {errors.terms}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <ModernButton
+              type="submit"
+              isLoading={isLoading}
+              icon={ArrowRight}
+              variant="primary"
+            >
+              Create Account
+            </ModernButton>
+          </form>
+
+          {/* Sign In Link */}
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.3 }}
+            className="mt-5 text-center"
+          >
+            <p className="text-xs" style={{ color: colors.sand[400] }}>
+              Already have an account?{" "}
+              <Link
+                to="/login"
+                className="font-semibold transition-all hover:underline"
+                style={{ color: colors.terracotta[300] }}
+              >
+                Sign in
+              </Link>
+            </p>
+          </motion.div>
+        </GlassCard>
+      </div>
+    </div>
+  );
+};
+
+export default Register;
