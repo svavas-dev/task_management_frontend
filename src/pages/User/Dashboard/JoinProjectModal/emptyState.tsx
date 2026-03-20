@@ -22,7 +22,6 @@ const colors = {
 };
 
 const textPrimary = "#452521";
-const textSecondary = "#673732";
 const textTertiary = "#8a4942";
 
 interface EmptyStateProps {
