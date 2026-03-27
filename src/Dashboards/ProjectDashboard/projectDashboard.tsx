@@ -38,7 +38,7 @@ const ProjectDashboard: React.FC = () => {
         const { role } = res.data;
 
         // API sends role in uppercase
-        setUserRole(role.toLowerCase());
+        setUserRole(role?.projectRole?.toLowerCase());
 
       } catch (err: unknown) {
         const error = err as { response?: { status: number } };
