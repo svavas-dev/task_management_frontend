@@ -5,6 +5,17 @@ export const routes = {
   login: "/login",
   register: "/register",
   forgotPassword: "/forgot-password",
+  mentorLogin: "/mentor-login",
+  mentorDashboard: "/mentor-dashboard",
+  mentorOverview: "/mentor-dashboard/overview",
+  mentorProfile: "/mentor-dashboard/profile",
+  mentorCommunication: "/mentor-dashboard/communication",
+  mentorGovernance: "/mentor-dashboard/governance",
+  mentorAdvisory: "/mentor-dashboard/advisory",
+  mentorDesignReview: "/mentor-dashboard/advisory/design-review",
+  mentorDirectives: "/mentor-dashboard/advisory/directives",
+  mentorSettings: "/mentor-dashboard/settings",
+  mentorNotifications: "/mentor-dashboard/notifications",
 
   // --- Main Pages ---
   dashboard: "/user-dashboard",

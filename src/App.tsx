@@ -16,6 +16,17 @@ import PublicOnlyRoute from "@/components/RoutesProtection/publicOnlyRoute";
 // Auth Pages
 import Login from "@/pages/User/Login/login";
 import Signup from "@/pages/User/Signup/signup";
+import MentorLogin from "@/pages/FunctionalMentor/Login/mentorLogin";
+import MentorDashboardContent from "@/pages/FunctionalMentor/Dashboard/index";
+import MentorSettings from "@/pages/FunctionalMentor/Dashboard/Settings/mentorSettings";
+import MentorNotifications from "@/pages/FunctionalMentor/Dashboard/Notifications/mentorNotifications";
+import MentorAnalytics from "@/pages/FunctionalMentor/Dashboard/Analytics/mentorAnalytics";
+import MentorGovernance from "@/pages/FunctionalMentor/Dashboard/Governance/mentorGovernance";
+import MentorProfilePage from "@/pages/FunctionalMentor/Profile/mentorProfilePage";
+import MentorAdvisory from "@/pages/FunctionalMentor/Advisory/mentorAdvisory";
+import DesignReview from "@/pages/FunctionalMentor/Advisory/designReview";
+import MentorDirectives from "@/pages/FunctionalMentor/Advisory/directives";
+import MentorLayout from "@/components/mentorLayout";
 
 // Main Pages
 import Dashboard from "@/pages/User/Dashboard/index";
@@ -69,6 +80,106 @@ function App() {
               <PublicOnlyRoute>
                 <Signup />
               </PublicOnlyRoute>
+            }
+          />
+
+          <Route
+            path={routes.mentorLogin}
+            element={
+              <PublicOnlyRoute>
+                <MentorLogin />
+              </PublicOnlyRoute>
+            }
+          />
+
+          <Route
+            path={routes.mentorDashboard}
+            element={
+              <ProtectedRoute>
+                <MentorLayout>
+                  <MentorDashboardContent />
+                </MentorLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path={routes.mentorProfile}
+            element={
+              <ProtectedRoute>
+                <MentorLayout>
+                  <MentorProfilePage />
+                </MentorLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path={routes.mentorGovernance}
+            element={
+              <ProtectedRoute>
+                <MentorLayout>
+                  <MentorGovernance />
+                </MentorLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path={routes.mentorSettings}
+            element={
+              <ProtectedRoute>
+                <MentorLayout>
+                  <MentorSettings />
+                </MentorLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path={routes.mentorNotifications}
+            element={
+              <ProtectedRoute>
+                <MentorLayout>
+                  <MentorNotifications />
+                </MentorLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path={routes.mentorAdvisory}
+            element={
+              <ProtectedRoute>
+                <MentorLayout>
+                  <MentorAdvisory />
+                </MentorLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path={routes.mentorDesignReview}
+            element={
+              <ProtectedRoute>
+                <MentorLayout>
+                  <DesignReview />
+                </MentorLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path={routes.mentorDirectives}
+            element={
+              <ProtectedRoute>
+                <MentorLayout>
+                  <MentorDirectives />
+                </MentorLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path={routes.mentorDashboard + "/analytics"}
+            element={
+              <ProtectedRoute>
+                <MentorLayout>
+                  <MentorAnalytics />
+                </MentorLayout>
+              </ProtectedRoute>
             }
           />
 

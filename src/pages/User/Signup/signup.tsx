@@ -454,7 +454,7 @@ const Register: React.FC = () => {
       await registerTeam({
         Firstname: firstName,
         Middlename: middleName || undefined,
-        Lastname: lastName,
+        lastname: lastName,
         email: email,
         username: username,
         password: password,
