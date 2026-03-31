@@ -1,7 +1,7 @@
 // src/pages/FunctionalMentor/Advisory/directives.tsx
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Zap, Send, Clock, BookOpen, AlertOctagon, MoreVertical, Plus } from 'lucide-react';
+import { Send, Clock, BookOpen, AlertOctagon, MoreVertical, Plus } from 'lucide-react';
 
 const colors = {
   espresso: "#2C1810",

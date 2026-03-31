@@ -6,7 +6,6 @@ import { FolderKanban, CheckSquare, Bell } from "lucide-react";
 import EmptyState from "@/pages/User/Dashboard/emptyState";
 import LoadingState from "@/pages/User/Dashboard/loadingState";
 import ProjectsSection from "@/pages/User/Dashboard/projectsSection";
-import InvitationsSection from "@/pages/User/Dashboard/invitationSection";
 import TaskStats from "@/pages/User/Dashboard/taskStats";
 import CreateProjectModal from "@/pages/User/Dashboard/createProjectModal";
 import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/index";
@@ -16,11 +15,9 @@ import { getMypersonalTasks } from "@/services/tms.service";
 import {
   DashboardProject,
   JoinRequest,
-  Invitation,
   Task,
   ApiTask,
 } from "@/pages/User/Dashboard/types";
-import { useAuth } from "@/hooks/useAuth";
 
 // ============ MOCK DATA ============
 
@@ -89,96 +86,6 @@ const MOCK_SENT_REQUESTS: JoinRequest[] = [
   },
 ];
 
-// Mock Invitations - Received by user to join projects
-const MOCK_RECEIVED_INVITATIONS: Invitation[] = [
-  {
-    id: "inv1",
-    projectId: "proj4",
-    projectTitle: "AI Chatbot",
-    projectName: "AI Chatbot",
-    Teamname: "AI Enthusiasts",
-    teamName: "AI Enthusiasts",
-    projectCategory: "Software+IoT",
-    category: "Software+IoT",
-    memberCount: 6,
-    teamSize: 6,
-    status: "pending",
-    invitedAt: "2024-01-12T11:20:00Z",
-    sentAt: "2024-01-12T11:20:00Z",
-    createdAt: "2024-01-12T11:20:00Z",
-    message:
-      "We're building a cutting-edge AI assistant and need your NLP expertise!",
-    invitedBy: "John Smith",
-    senderName: "John Smith",
-    inviterId: "user42",
-    role: "NLP Engineer",
-  },
-  {
-    id: "inv2",
-    projectId: "proj5",
-    projectTitle: "Robotics Project",
-    projectName: "Robotics Project",
-    Teamname: "Robot Masters",
-    teamName: "Robot Masters",
-    projectCategory: "Hardware+Software+Iot",
-    category: "Hardware+Software+Iot",
-    memberCount: 10,
-    teamSize: 10,
-    status: "pending",
-    invitedAt: "2024-01-08T16:40:00Z",
-    sentAt: "2024-01-08T16:40:00Z",
-    createdAt: "2024-01-08T16:40:00Z",
-    message:
-      "Your robotics background would be perfect for our autonomous navigation system.",
-    invitedBy: "Jane Doe",
-    senderName: "Jane Doe",
-    inviterId: "user43",
-    role: "Robotics Engineer",
-  },
-  {
-    id: "inv3",
-    projectId: "proj6",
-    projectTitle: "Cloud Migration",
-    projectName: "Cloud Migration",
-    Teamname: "Cloud Ninjas",
-    teamName: "Cloud Ninjas",
-    projectCategory: "Software",
-    category: "Software",
-    memberCount: 7,
-    teamSize: 7,
-    status: "accepted",
-    invitedAt: "2024-01-03T13:15:00Z",
-    sentAt: "2024-01-03T13:15:00Z",
-    createdAt: "2024-01-03T13:15:00Z",
-    message: "Join us in migrating enterprise applications to AWS.",
-    invitedBy: "Mike Johnson",
-    senderName: "Mike Johnson",
-    inviterId: "user44",
-    role: "DevOps Engineer",
-  },
-  {
-    id: "inv4",
-    projectId: "proj7",
-    projectTitle: "Data Visualization",
-    projectName: "Data Visualization",
-    Teamname: "Data Wizards",
-    teamName: "Data Wizards",
-    projectCategory: "Software",
-    category: "Software",
-    memberCount: 4,
-    teamSize: 4,
-    status: "declined",
-    invitedAt: "2023-12-28T10:00:00Z",
-    sentAt: "2023-12-28T10:00:00Z",
-    createdAt: "2023-12-28T10:00:00Z",
-    message: "Looking for a D3.js expert to build interactive dashboards.",
-    invitedBy: "Sarah Williams",
-    senderName: "Sarah Williams",
-    inviterId: "user45",
-    role: "Frontend Developer",
-  },
-];
-
 // Color palette
 const colors = {
   primary: "rgb(139, 105, 73)",
@@ -202,7 +109,6 @@ const colors = {
 
 const Dashboard: React.FC = () => {
   const navigate = useNavigate();
-  const { refreshUserProjectsCount } = useAuth();
   const [isLoading, setIsLoading] = useState(true);
   const [userHasProjects, setUserHasProjects] = useState(false);
   const [showJoinModal, setShowJoinModal] = useState(false);
@@ -218,14 +124,11 @@ const Dashboard: React.FC = () => {
 
   // Updated state types
   const [sentRequests, setSentRequests] = useState<JoinRequest[]>([]);
-  const [receivedInvitations, setReceivedInvitations] = useState<Invitation[]>(
-    [],
-  );
-  const [selectedProject, setSelectedProject] = useState<
-    DashboardProject | JoinRequest | Invitation | null
+  const [selectedProject] = useState<
+    DashboardProject | JoinRequest | null
   >(null);
-  const [selectedProjectType, setSelectedProjectType] = useState<
-    "myProject" | "joinRequest" | "invitation"
+  const [selectedProjectType] = useState<
+    "myProject" | "joinRequest"
   >("myProject");
   const [showProjectDetails, setShowProjectDetails] = useState(false);
 
@@ -249,8 +152,7 @@ const Dashboard: React.FC = () => {
       id: "notifications" as const,
       label: "Notifications",
       icon: <Bell size={18} />,
-      count: receivedInvitations.filter((inv) => inv.status === "pending")
-        .length,
+      count: sentRequests.filter((req) => req.status === "pending").length,
       color: colors.warning,
     },
   ];
@@ -261,88 +163,6 @@ const Dashboard: React.FC = () => {
     },
     [navigate],
   );
-
-  const handleJoinRequestClick = useCallback((request: JoinRequest) => {
-    setSelectedProject(request);
-    setSelectedProjectType("joinRequest");
-    setShowProjectDetails(true);
-  }, []);
-
-  const handleInvitationClick = useCallback((invitation: Invitation) => {
-    setSelectedProject(invitation);
-    setSelectedProjectType("invitation");
-    setShowProjectDetails(true);
-  }, []);
-
-  const handleAcceptInvitation = useCallback(
-    async (invitationId: string) => {
-      try {
-        // API call to accept invitation
-        console.log("Accepting invitation:", invitationId);
-
-        // Update local state
-        setReceivedInvitations((prev) =>
-          prev.map((inv) =>
-            inv.id === invitationId
-              ? { ...inv, status: "accepted" as const }
-              : inv,
-          ),
-        );
-
-        // Refresh projects after accepting
-        const projectsRes = await getMyProjects();
-        const projectData: DashboardProject[] = projectsRes.data.data || [];
-        const normalizedData = projectData.map((project) => ({
-          ...project,
-          memberCount:
-            typeof project.memberCount === "number" ? project.memberCount : 1,
-          progress: Math.floor(Math.random() * 100) + 1,
-        }));
-        setProjects(normalizedData);
-        setUserHasProjects(normalizedData.length > 0);
-
-        // Refresh the projects count in auth context
-        await refreshUserProjectsCount();
-      } catch (err) {
-        console.error("Failed to accept invitation", err);
-      }
-    },
-    [refreshUserProjectsCount],
-  );
-
-  const handleRejectInvitation = useCallback(async (invitationId: string) => {
-    try {
-      // API call to reject/decline invitation
-      console.log("Rejecting invitation:", invitationId);
-
-      // Update local state
-      setReceivedInvitations((prev) =>
-        prev.map((inv) =>
-          inv.id === invitationId
-            ? { ...inv, status: "declined" as const }
-            : inv,
-        ),
-      );
-    } catch (err) {
-      console.error("Failed to reject invitation", err);
-    }
-  }, []);
-
-  const handleCancelRequest = useCallback(async (requestId: string) => {
-    try {
-      // API call to cancel join request
-      console.log("Canceling request:", requestId);
-
-      // Update local state
-      setSentRequests((prev) =>
-        prev.map((req) =>
-          req.id === requestId ? { ...req, status: "rejected" as const } : req,
-        ),
-      );
-    } catch (err) {
-      console.error("Failed to cancel request", err);
-    }
-  }, []);
 
   const refreshProjects = useCallback(async () => {
     try {
@@ -407,14 +227,12 @@ const Dashboard: React.FC = () => {
 
         setTasks(formattedTasks);
         setSentRequests(MOCK_SENT_REQUESTS);
-        setReceivedInvitations(MOCK_RECEIVED_INVITATIONS);
       } catch (err) {
         console.error("Failed to fetch dashboard data", err);
         setTasks([]);
         setProjects([]);
         setUserHasProjects(false);
         setSentRequests([]);
-        setReceivedInvitations([]);
       } finally {
         setIsLoading(false);
       }
@@ -512,26 +330,16 @@ const Dashboard: React.FC = () => {
             {activeTab === "tasks" && <TaskStats tasks={tasks} />}
 
             {activeTab === "notifications" && (
-              <InvitationsSection
-                sentInvitations={sentRequests}
-                receivedInvitations={receivedInvitations}
-                onProjectClick={(item) => {
-                  if ("invitedBy" in item) {
-                    handleInvitationClick(item as Invitation);
-                  } else {
-                    handleJoinRequestClick(item as JoinRequest);
-                  }
-                }}
-                onAcceptInvitation={handleAcceptInvitation}
-                onRejectInvitation={handleRejectInvitation}
-                onCancelRequest={handleCancelRequest}
-              />
+              <div>
+                {/* You can add a simple notifications section here if needed */}
+                <p>Notifications section - coming soon</p>
+              </div>
             )}
           </motion.div>
         </AnimatePresence>
       </div>
 
-      {/* Project Details Modal - Now supports all three types */}
+      {/* Project Details Modal - Now supports project and join request types */}
       <ProjectDetailsModal
         project={selectedProject}
         isOpen={showProjectDetails}
