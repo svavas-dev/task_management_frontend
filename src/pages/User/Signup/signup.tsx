@@ -453,7 +453,7 @@ const Register: React.FC = () => {
       // Send fields exactly as backend expects
       await registerTeam({
         Firstname: firstName,
-        Middlename: middleName || undefined,
+        middlename: middleName || undefined,
         lastname: lastName,
         email: email,
         username: username,
