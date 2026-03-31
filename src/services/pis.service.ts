@@ -8,6 +8,10 @@ import { pisClient } from "./pisclient";
 export const registerProject = (payload: any) => {
   return pisClient.post(`/projreg/register`, payload);
 };
+ 
+export const getNicCodes = () => {
+  return pisClient.get('/projreg/nic');
+};
 
 export const getMyProjects = () => {
   return pisClient.get(`/projreg/myprojects`);

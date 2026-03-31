@@ -1,45 +1,783 @@
 // @/pages/User/Dashboard/createProjectModal.tsx
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Loader2 } from "lucide-react";
+import { 
+  X, Loader2, ChevronDown, Search, 
+  Target, Rocket, Compass, Map, 
+  BarChart, Zap, Sparkles, Briefcase,
+  Users, CheckCircle2,
+  ArrowRight, Building2, Globe2,
+  Layers, Cpu, HardDrive, Factory,
+  Wrench, Package, 
+  Truck, Home, Coffee, 
+  School, Heart, Music, 
+  ShoppingBag, Umbrella, Crown,
+  TreePine, 
+  Droplets, 
+  Utensils, 
+  Laptop, 
+  Microscope, Megaphone, 
+  GraduationCap, Stethoscope,
+  Theater, Trophy,
+  Laptop as LaptopIcon, Globe2 as Globe2Icon
+} from "lucide-react";
 import ReactDOM from "react-dom";
-import { registerProject } from "@/services/pis.service";
+import { registerProject, getNicCodes } from "@/services/pis.service";
 import { useAuth } from "@/hooks/useAuth";
 import { CreateProjectModalProps } from "@/pages/User/Dashboard/types";
 import SuccessNotification from "@/pages/User/Dashboard/successNotification";
 
-// Color theme from sidebar (keep as is)
+// Enhanced color theme
 const colors = {
-  primary: "rgb(139, 105, 73)",
-  primaryLight: "rgb(168, 135, 105)",
-  primaryDark: "rgb(109, 84, 60)",
-  secondary: "rgb(181, 153, 127)",
-  tertiary: "rgb(198, 175, 154)",
-  background: "rgb(245, 240, 233)",
-  surface: "rgb(255, 253, 250)",
-  cardBg: "rgb(251, 247, 242)",
-  textPrimary: "rgb(79, 60, 42)",
-  textSecondary: "rgb(124, 94, 66)",
-  textTertiary: "rgb(156, 133, 109)",
-  textLight: "rgb(198, 175, 154)",
-  accentWarm: "rgb(206, 158, 106)",
-  accentCool: "rgb(156, 141, 124)",
-  success: "rgb(135, 157, 115)",
-  successLight: "rgb(155, 177, 135)",
-  successDark: "rgb(115, 137, 95)",
-  warning: "rgb(204, 160, 85)",
-  danger: "rgb(200, 130, 120)",
+  primary: {
+    DEFAULT: "rgb(139, 105, 73)",
+    light: "rgb(168, 135, 105)",
+    dark: "rgb(109, 84, 60)",
+    soft: "rgba(139, 105, 73, 0.1)",
+    medium: "rgba(139, 105, 73, 0.2)",
+    strong: "rgba(139, 105, 73, 0.3)",
+  },
+  secondary: {
+    warm: "rgb(206, 158, 106)",
+    cool: "rgb(156, 141, 124)",
+    accent: "rgb(204, 160, 85)",
+  },
+  surface: {
+    light: "rgb(255, 253, 250)",
+    DEFAULT: "rgb(251, 247, 242)",
+    dark: "rgb(245, 240, 233)",
+  },
+  text: {
+    primary: "rgb(79, 60, 42)",
+    secondary: "rgb(124, 94, 66)",
+    tertiary: "rgb(156, 133, 109)",
+    light: "rgb(198, 175, 154)",
+  },
+  status: {
+    success: "rgb(135, 157, 115)",
+    warning: "rgb(204, 160, 85)",
+    danger: "rgb(200, 130, 120)",
+    info: "rgb(156, 141, 124)",
+  },
+  gradients: {
+    primary: "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
+    secondary: "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
+    success: "linear-gradient(135deg, rgb(135, 157, 115), rgb(156, 141, 124))",
+    warm: "linear-gradient(135deg, rgb(206, 158, 106), rgb(204, 160, 85))",
+    cool: "linear-gradient(135deg, rgb(156, 141, 124), rgb(135, 157, 115))",
+    glass: "linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05))",
+  },
   border: "rgba(139, 105, 73, 0.15)",
-  divider: "rgba(139, 105, 73, 0.08)",
   shadow: "rgba(0, 0, 0, 0.05)",
-  highlight: "rgba(139, 105, 73, 0.08)",
-  activeHighlight: "rgba(139, 105, 73, 0.15)",
-  glow: "rgba(206, 158, 106, 0.3)",
-  gradientPrimary: "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
-  gradientSecondary: "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
-  gradientSuccess: "linear-gradient(135deg, rgb(135, 157, 115), rgb(156, 141, 124))",
 };
 
+// Define types for NIC structure based on backend response
+interface BackendNicCode {
+  code: string;
+  section: string;
+  division: string;
+  group_code: string;
+  name: string;
+  description: string;
+}
+
+// Define types for our UI structure
+interface NICSubclass {
+  code: string;
+  name: string;
+  description?: string;
+}
+
+interface NICGroup {
+  code: string;
+  name: string;
+  subclasses?: NICSubclass[];
+}
+
+interface NICDivision {
+  name: string;
+  icon: React.ElementType;
+  description: string;
+  groups: NICGroup[];
+}
+
+interface NICSection {
+  letter: string;
+  name: string;
+  icon: React.ElementType;
+  description: string;
+  divisions: NICDivision[];
+}
+
+interface PopularIndustry {
+  code: string;
+  name: string;
+  icon: React.ElementType;
+}
+
+// Popular industries with their icons
+const popularIndustries: PopularIndustry[] = [
+  { code: "620", name: "Software Development", icon: LaptopIcon },
+  { code: "721", name: "Research & Innovation", icon: Microscope },
+  { code: "631", name: "Data Platforms", icon: Globe2Icon },
+  { code: "731", name: "Marketing & Advertising", icon: Megaphone },
+  { code: "861", name: "Healthcare", icon: Stethoscope },
+  { code: "851", name: "Education", icon: GraduationCap },
+  { code: "702", name: "Business Consulting", icon: Briefcase },
+  { code: "561", name: "Food & Restaurants", icon: Utensils },
+  { code: "620", name: "IT Consultancy", icon: Users },
+  { code: "721", name: "Engineering R&D", icon: Wrench },
+  { code: "631", name: "Web Platforms", icon: Globe2 },
+  { code: "582", name: "Software Publishing", icon: Package },
+  { code: "620", name: "Tech Services", icon: Cpu },
+  { code: "851", name: "EdTech", icon: School },
+  { code: "869", name: "HealthTech", icon: Heart },
+  { code: "649", name: "Venture Capital", icon: Briefcase },
+  { code: "931", name: "Sports & Fitness", icon: Trophy },
+  { code: "900", name: "Creative Arts", icon: Theater },
+  { code: "749", name: "Professional Services", icon: Briefcase },
+  { code: "479", name: "E-commerce", icon: ShoppingBag },
+];
+
+// Map section letters to icons
+const sectionIcons: Record<string, React.ElementType> = {
+  'A': TreePine,
+  'B': HardDrive,
+  'C': Factory,
+  'D': Zap,
+  'E': Droplets,
+  'F': Building2,
+  'G': ShoppingBag,
+  'H': Truck,
+  'I': Coffee,
+  'J': Laptop,
+  'K': Briefcase,
+  'L': Home,
+  'M': Users,
+  'N': Wrench,
+  'O': Crown,
+  'P': School,
+  'Q': Heart,
+  'R': Music,
+  'S': Umbrella,
+  'T': Home,
+  'U': Globe2,
+};
+
+// Default icon for divisions without specific mapping
+const DefaultIcon = Briefcase;
+
+// Project Phases with descriptions
+interface ProjectPhase {
+  id: string;
+  name: string;
+  icon: React.ElementType;
+  description: string;
+  color: string;
+  details: string;
+  gradient: string;
+}
+
+const projectPhases: ProjectPhase[] = [
+  {
+    id: "initiation",
+    name: "Initiation",
+    icon: Sparkles,
+    description: "Ideation, feasibility, and project charter",
+    color: colors.secondary.warm,
+    details: "You're exploring ideas, assessing feasibility, and defining what success looks like. This is where great projects begin.",
+    gradient: "linear-gradient(135deg, rgb(206, 158, 106), rgb(204, 160, 85))",
+  },
+  {
+    id: "planning",
+    name: "Planning",
+    icon: Compass,
+    description: "Scope definition, scheduling, and resource planning",
+    color: colors.status.info,
+    details: "Creating your roadmap - defining scope, timelines, budgets, and assembling your team. Everything's ready to go.",
+    gradient: "linear-gradient(135deg, rgb(156, 141, 124), rgb(135, 157, 115))",
+  },
+  {
+    id: "execution_phase1",
+    name: "Early Execution",
+    icon: Rocket,
+    description: "MVP development and core features",
+    color: colors.status.success,
+    details: "Building the foundation, implementing core functionality, and delivering your first version.",
+    gradient: "linear-gradient(135deg, rgb(135, 157, 115), rgb(156, 141, 124))",
+  },
+  {
+    id: "execution_phase2",
+    name: "Active Development",
+    icon: Layers,
+    description: "Advanced features and optimization",
+    color: colors.status.success,
+    details: "Enhancing functionality, scaling infrastructure, and optimizing performance based on initial feedback.",
+    gradient: "linear-gradient(135deg, rgb(115, 137, 95), rgb(135, 157, 115))",
+  },
+  {
+    id: "control_monitoring",
+    name: "Monitoring & Control",
+    icon: BarChart,
+    description: "Performance tracking and quality control",
+    color: colors.secondary.cool,
+    details: "Tracking progress, managing changes, and ensuring quality standards are met throughout the project.",
+    gradient: "linear-gradient(135deg, rgb(156, 141, 124), rgb(124, 94, 66))",
+  },
+];
+
+// Phase Card Component
+interface PhaseCardProps {
+  phase: ProjectPhase;
+  isSelected: boolean;
+  onClick: () => void;
+}
+
+const PhaseCard: React.FC<PhaseCardProps> = ({ phase, isSelected, onClick }) => {
+  const Icon = phase.icon;
+  
+  return (
+    <motion.button
+      whileHover={{ y: -4, scale: 1.02 }}
+      whileTap={{ scale: 0.98 }}
+      onClick={onClick}
+      className="relative overflow-hidden rounded-xl p-4 text-left transition-all"
+      style={{
+        background: isSelected 
+          ? phase.gradient
+          : colors.surface.DEFAULT,
+        border: `2px solid ${isSelected ? phase.color : colors.border}`,
+        boxShadow: isSelected ? `0 10px 20px -5px ${phase.color}40` : 'none',
+      }}
+    >
+      {isSelected && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="absolute top-0 right-0 w-24 h-24 opacity-10"
+          style={{
+            background: `radial-gradient(circle at top right, ${phase.color}, transparent)`,
+          }}
+        />
+      )}
+      
+      <div className="relative z-10">
+        <div className="flex items-start gap-3">
+          <div
+            className="p-2 rounded-lg"
+            style={{
+              background: isSelected ? 'rgba(255,255,255,0.2)' : colors.primary.soft,
+            }}
+          >
+            <Icon
+              className="w-5 h-5"
+              style={{ color: isSelected ? 'white' : phase.color }}
+            />
+          </div>
+          <div className="flex-1">
+            <h4
+              className="font-semibold text-sm mb-1"
+              style={{ color: isSelected ? 'white' : colors.text.primary }}
+            >
+              {phase.name}
+            </h4>
+            <p
+              className="text-xs"
+              style={{ color: isSelected ? 'rgba(255,255,255,0.9)' : colors.text.tertiary }}
+            >
+              {phase.description}
+            </p>
+          </div>
+          {isSelected && (
+            <CheckCircle2 className="w-5 h-5 text-white" />
+          )}
+        </div>
+        
+        <AnimatePresence>
+          {isSelected && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="mt-3 pt-3 text-xs border-t border-white/20"
+            >
+              <p style={{ color: 'rgba(255,255,255,0.9)' }}>
+                {phase.details}
+              </p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </motion.button>
+  );
+};
+
+// Industry Category Selector Component
+interface IndustrySelectorProps {
+  value: string;
+  onChange: (code: string) => void;
+}
+
+const IndustrySelector: React.FC<IndustrySelectorProps> = ({ value, onChange }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedSection, setSelectedSection] = useState<string | null>(null);
+  const [selectedDivision, setSelectedDivision] = useState<string | null>(null);
+  const [nicSections, setNicSections] = useState<NICSection[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // Fetch NIC codes from backend
+// Update the fetchNicCodes function in IndustrySelector component
+useEffect(() => {
+  const fetchNicCodes = async () => {
+    try {
+      setLoading(true);
+      const response = await getNicCodes();
+      
+      // Check if response.data is the array or if it contains a data property
+      const nicData = response.data?.data || response.data || [];
+      
+      // Ensure nicData is an array
+      if (!Array.isArray(nicData)) {
+        console.error("Expected array but got:", nicData);
+        setError("Invalid data format received from server");
+        setLoading(false);
+        return;
+      }
+      
+      // Transform backend data into UI structure
+      const sections = transformNicData(nicData);
+      setNicSections(sections);
+      setError(null);
+    } catch (err) {
+      console.error("Failed to fetch NIC codes:", err);
+      setError("Failed to load industry categories");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  fetchNicCodes();
+}, []);
+
+  // Transform backend data to UI structure - Simplified approach without complex Maps
+  const transformNicData = (data: BackendNicCode[]): NICSection[] => {
+    const sectionMap: { [key: string]: any } = {};
+    
+    data.forEach(item => {
+      // Get or create section
+      if (!sectionMap[item.section]) {
+        sectionMap[item.section] = {
+          letter: item.section,
+          name: `Section ${item.section}`,
+          icon: sectionIcons[item.section] || DefaultIcon,
+          description: `Activities in section ${item.section}`,
+          divisions: {},
+        };
+      }
+      
+      const section = sectionMap[item.section];
+      
+      // Get or create division
+      const divisionKey = `${item.section}-${item.division}`;
+      if (!section.divisions[divisionKey]) {
+        section.divisions[divisionKey] = {
+          name: `Division ${item.division}`,
+          icon: DefaultIcon,
+          description: `Activities in division ${item.division}`,
+          groups: {},
+        };
+      }
+      
+      const division = section.divisions[divisionKey];
+      
+      // Get or create group
+      const groupKey = item.group_code;
+      if (!division.groups[groupKey]) {
+        division.groups[groupKey] = {
+          code: groupKey,
+          name: `Group ${groupKey}`,
+          subclasses: [],
+        };
+      }
+      
+      const group = division.groups[groupKey];
+      
+      // Add subclass
+      group.subclasses.push({
+        code: item.code,
+        name: item.name,
+        description: item.description,
+      });
+    });
+    
+    // Convert objects to arrays
+    return Object.values(sectionMap).map((section: any) => ({
+      ...section,
+      divisions: Object.values(section.divisions).map((division: any) => ({
+        ...division,
+        groups: Object.values(division.groups),
+      })),
+    }));
+  };
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+        setSelectedSection(null);
+        setSelectedDivision(null);
+        setSearchTerm("");
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const getSelectedDisplay = () => {
+    if (!value) return "Select your project's industry";
+    
+    // Find the selected subclass by code
+    for (const section of nicSections) {
+      for (const division of section.divisions) {
+        for (const group of division.groups) {
+          const subclass = group.subclasses?.find(s => s.code === value);
+          if (subclass) {
+            return `${section.name} → ${division.name} → ${group.name} → ${subclass.name}`;
+          }
+        }
+      }
+    }
+    return "Selected industry";
+  };
+
+  const handleSelectSubclass = (subclass: NICSubclass) => {
+    onChange(subclass.code);
+    setIsOpen(false);
+    setSelectedSection(null);
+    setSelectedDivision(null);
+    setSearchTerm("");
+  };
+
+  const handleSelectPopular = (industry: PopularIndustry) => {
+    // Find the first subclass under matching group codes
+    for (const section of nicSections) {
+      for (const division of section.divisions) {
+        for (const group of division.groups) {
+          if (group.code.startsWith(industry.code) && group.subclasses && group.subclasses.length > 0) {
+            onChange(group.subclasses[0].code);
+            setIsOpen(false);
+            setSelectedSection(null);
+            setSelectedDivision(null);
+            setSearchTerm("");
+            return;
+          }
+        }
+      }
+    }
+  };
+
+  // Filter sections based on search term
+  const filteredSections = searchTerm.trim() === "" 
+    ? nicSections
+    : nicSections
+        .map(section => ({
+          ...section,
+          divisions: section.divisions
+            .map(division => ({
+              ...division,
+              groups: division.groups
+                .map(group => ({
+                  ...group,
+                  subclasses: group.subclasses?.filter(subclass =>
+                    subclass.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                    subclass.code.includes(searchTerm)
+                  )
+                }))
+                .filter(group => group.subclasses && group.subclasses.length > 0)
+            }))
+            .filter(division => division.groups.length > 0)
+        }))
+        .filter(section => section.divisions.length > 0);
+
+  if (loading) {
+    return (
+      <div 
+        className="w-full px-4 py-3 rounded-xl flex items-center justify-center gap-2"
+        style={{
+          backgroundColor: colors.surface.dark,
+          border: `1px solid ${colors.border}`,
+          color: colors.text.tertiary,
+        }}
+      >
+        <Loader2 className="w-5 h-5 animate-spin" />
+        <span>Loading industries...</span>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div 
+        className="w-full px-4 py-3 rounded-xl flex items-center justify-center"
+        style={{
+          backgroundColor: colors.surface.dark,
+          border: `1px solid ${colors.status.danger}`,
+          color: colors.status.danger,
+        }}
+      >
+        <span>{error}</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative" ref={dropdownRef}>
+      <button
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-full px-4 py-3 rounded-xl text-left flex items-center justify-between transition-all"
+        style={{
+          backgroundColor: colors.surface.dark,
+          border: `1px solid ${colors.border}`,
+          color: value ? colors.text.primary : colors.text.tertiary,
+        }}
+      >
+        <span className="truncate">{getSelectedDisplay()}</span>
+        <ChevronDown
+          className={`w-5 h-5 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+          style={{ color: colors.text.tertiary }}
+        />
+      </button>
+
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="absolute z-50 w-full mt-2 rounded-xl shadow-xl overflow-hidden"
+            style={{
+              backgroundColor: colors.surface.light,
+              border: `1px solid ${colors.border}`,
+              maxHeight: '600px',
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+          >
+            {/* Search */}
+            <div className="p-3 border-b flex-shrink-0" style={{ borderColor: colors.border }}>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.text.tertiary }} />
+                <input
+                  type="text"
+                  placeholder="Search industries, activities, or services..."
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setSelectedSection(null);
+                    setSelectedDivision(null);
+                  }}
+                  className="w-full pl-9 pr-4 py-2 rounded-lg text-sm"
+                  style={{
+                    backgroundColor: colors.surface.dark,
+                    color: colors.text.primary,
+                    border: `1px solid ${colors.border}`,
+                  }}
+                />
+              </div>
+              {searchTerm && (
+                <p className="text-xs mt-2" style={{ color: colors.text.tertiary }}>
+                  Showing {filteredSections.reduce((acc, section) => 
+                    acc + section.divisions.reduce((divAcc, div) => 
+                      divAcc + div.groups.reduce((groupAcc, group) => 
+                        groupAcc + (group.subclasses?.length || 0), 0), 0), 0)} matching categories
+                </p>
+              )}
+            </div>
+
+            {/* Popular Industries Section */}
+            {!searchTerm && (
+              <div className="p-3 border-b flex-shrink-0" style={{ borderColor: colors.border }}>
+                <p className="text-xs font-semibold mb-2 flex items-center gap-1" style={{ color: colors.text.secondary }}>
+                  <Sparkles className="w-3 h-3" />
+                  Popular Industries
+                </p>
+                <div className="grid grid-cols-2 gap-2 max-h-[200px] overflow-y-auto pr-1">
+                  {popularIndustries.map((industry, index) => {
+                    const Icon = industry.icon;
+                    return (
+                      <button
+                        key={index}
+                        onClick={() => handleSelectPopular(industry)}
+                        className="flex items-center gap-2 p-2 rounded-lg transition-all hover:scale-[1.02]"
+                        style={{
+                          backgroundColor: colors.surface.dark,
+                          border: '1px solid transparent',
+                        }}
+                      >
+                        <div className="p-1.5 rounded-lg flex-shrink-0" style={{ backgroundColor: colors.primary.soft }}>
+                          <Icon className="w-3.5 h-3.5" style={{ color: colors.primary.DEFAULT }} />
+                        </div>
+                        <span className="text-xs truncate" style={{ color: colors.text.primary }}>
+                          {industry.name}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Sections List */}
+            <div className="overflow-y-auto flex-1 p-2">
+              {!searchTerm && (
+                <p className="text-xs font-semibold mb-2 px-2 flex items-center gap-1" style={{ color: colors.text.secondary }}>
+                  <Layers className="w-3 h-3" />
+                  Browse All Industries
+                </p>
+              )}
+              
+              {filteredSections.map((section) => {
+                const SectionIcon = section.icon;
+                const isSectionExpanded = selectedSection === section.letter;
+                
+                return (
+                  <div key={section.letter} className="mb-2">
+                    <button
+                      onClick={() => {
+                        setSelectedSection(isSectionExpanded ? null : section.letter);
+                        setSelectedDivision(null);
+                      }}
+                      className="w-full flex items-center gap-3 p-3 rounded-lg text-sm font-medium transition-all hover:scale-[1.02]"
+                      style={{
+                        backgroundColor: isSectionExpanded ? colors.primary.soft : 'transparent',
+                        color: colors.text.primary,
+                        border: `1px solid ${isSectionExpanded ? colors.primary.light : 'transparent'}`,
+                      }}
+                    >
+                      <div className="p-2 rounded-lg flex-shrink-0" style={{ backgroundColor: colors.primary.soft }}>
+                        <SectionIcon className="w-4 h-4" style={{ color: colors.primary.DEFAULT }} />
+                      </div>
+                      <span className="flex-1 text-left">
+                        <span className="font-semibold">{section.name}</span>
+                        <span className="block text-xs mt-0.5" style={{ color: colors.text.tertiary }}>
+                          {section.description}
+                        </span>
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 transition-transform flex-shrink-0 ${isSectionExpanded ? 'rotate-180' : ''}`}
+                        style={{ color: colors.text.tertiary }}
+                      />
+                    </button>
+                    
+                    <AnimatePresence>
+                      {isSectionExpanded && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          className="overflow-hidden"
+                        >
+                          <div className="pl-12 pr-2 py-2 space-y-2">
+                            {section.divisions.map((division, divIndex) => {
+                              const DivisionIcon = division.icon;
+                              const isDivisionExpanded = selectedDivision === division.name;
+                              
+                              return (
+                                <div key={divIndex}>
+                                  <button
+                                    onClick={() => setSelectedDivision(isDivisionExpanded ? null : division.name)}
+                                    className="w-full text-left px-3 py-2 rounded-lg transition-colors"
+                                    style={{
+                                      backgroundColor: isDivisionExpanded ? colors.primary.soft : 'transparent',
+                                    }}
+                                  >
+                                    <div className="flex items-center gap-2">
+                                      <DivisionIcon className="w-3.5 h-3.5 flex-shrink-0" style={{ color: colors.primary.DEFAULT }} />
+                                      <span className="text-sm font-medium" style={{ color: colors.text.secondary }}>
+                                        {division.name}
+                                      </span>
+                                    </div>
+                                    <p className="text-xs mt-1 pl-5" style={{ color: colors.text.tertiary }}>
+                                      {division.description}
+                                    </p>
+                                  </button>
+
+                                  <AnimatePresence>
+                                    {isDivisionExpanded && (
+                                      <motion.div
+                                        initial={{ opacity: 0, x: -10 }}
+                                        animate={{ opacity: 1, x: 0 }}
+                                        exit={{ opacity: 0, x: -10 }}
+                                        className="pl-5 mt-1 space-y-1"
+                                      >
+                                        {division.groups.map((group, groupIndex) => (
+                                          <div key={groupIndex}>
+                                            <div className="px-3 py-2">
+                                              <span className="text-sm font-medium" style={{ color: colors.text.secondary }}>
+                                                {group.name}
+                                              </span>
+                                            </div>
+                                            {group.subclasses?.map((subclass, subIndex) => (
+                                              <button
+                                                key={subIndex}
+                                                onClick={() => handleSelectSubclass(subclass)}
+                                                className="w-full text-left px-6 py-2 rounded-lg text-sm transition-all hover:scale-[1.02] group"
+                                                style={{
+                                                  backgroundColor: value === subclass.code ? colors.primary.soft : 'transparent',
+                                                  color: colors.text.primary,
+                                                  border: value === subclass.code ? `1px solid ${colors.primary.light}` : '1px solid transparent',
+                                                }}
+                                              >
+                                                <span className="block text-xs" style={{ color: colors.text.secondary }}>
+                                                  {subclass.name}
+                                                </span>
+                                                <span className="text-[10px] opacity-0 group-hover:opacity-100 transition-opacity" style={{ color: colors.text.tertiary }}>
+                                                  Code: {subclass.code}
+                                                </span>
+                                                {subclass.description && (
+                                                  <p className="text-[10px] mt-1 opacity-0 group-hover:opacity-100 transition-opacity" style={{ color: colors.text.tertiary }}>
+                                                    {subclass.description}
+                                                  </p>
+                                                )}
+                                              </button>
+                                            ))}
+                                          </div>
+                                        ))}
+                                      </motion.div>
+                                    )}
+                                  </AnimatePresence>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
+
+              {/* Show message if no results */}
+              {filteredSections.length === 0 && (
+                <div className="text-center py-8">
+                  <p className="text-sm" style={{ color: colors.text.tertiary }}>
+                    No categories found matching "{searchTerm}"
+                  </p>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};
+
+// Main Component
 const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
   isOpen,
   onClose,
@@ -49,22 +787,22 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
   const { refreshUserProjectsCount } = useAuth();
   const [teamName, setTeamName] = useState("");
   const [projectTitle, setProjectTitle] = useState("");
-  const [projectCategory, setProjectCategory] = useState("");
+  const [industryCode, setIndustryCode] = useState("");
+  const [projectPhase, setProjectPhase] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   
   const [showSuccess, setShowSuccess] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [showModal, setShowModal] = useState(isOpen);
   
-  // Add ref for modal content
   const modalContentRef = useRef<HTMLDivElement>(null);
 
-  React.useEffect(() => {
+  useEffect(() => {
     setShowModal(isOpen);
   }, [isOpen]);
 
   const handleCreateProjectSubmit = async () => {
-    if (!teamName.trim() || !projectTitle.trim() || !projectCategory.trim())
+    if (!teamName.trim() || !projectTitle.trim() || !industryCode || !projectPhase)
       return;
 
     setIsCreating(true);
@@ -73,7 +811,8 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
       const payload = {
         Teamname: teamName,
         projectTitle,
-        projectCategory,
+        projectCategory: industryCode,
+        projectPhase,
       };
 
       const response = await registerProject(payload);
@@ -96,7 +835,6 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
     } catch (err) {
       console.error(err);
       alert("Failed to create project");
-      setIsCreating(false);
     } finally {
       setIsCreating(false);
     }
@@ -106,7 +844,8 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
     setShowModal(false);
     setTeamName("");
     setProjectTitle("");
-    setProjectCategory("");
+    setIndustryCode("");
+    setProjectPhase("");
     setShowSuccess(false);
     onClose();
   };
@@ -115,9 +854,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
     setShowSuccess(false);
   };
 
-  // Handle click on overlay (outside modal)
   const handleOverlayClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    // Only close if clicking the overlay itself, not if clicking inside the modal content
     if (modalContentRef.current && !modalContentRef.current.contains(e.target as Node)) {
       handleClose();
     }
@@ -138,7 +875,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={handleOverlayClick} // Add click handler to overlay
+            onClick={handleOverlayClick}
             style={{
               position: 'fixed',
               inset: 0,
@@ -152,149 +889,168 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
             }}
           >
             <motion.div
-              ref={modalContentRef} // Add ref to modal content
+              ref={modalContentRef}
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
               style={{
-                backgroundColor: colors.surface,
-                backgroundImage: `linear-gradient(to bottom right, ${colors.surface}, ${colors.background})`,
-                borderRadius: '1rem',
-                padding: '1.5rem',
+                backgroundColor: colors.surface.light,
+                backgroundImage: `linear-gradient(to bottom right, ${colors.surface.light}, ${colors.surface.DEFAULT})`,
+                borderRadius: '1.5rem',
+                padding: '2rem',
                 width: '100%',
-                maxWidth: '28rem',
+                maxWidth: '48rem',
+                maxHeight: '90vh',
+                overflowY: 'auto',
                 border: `1px solid ${colors.border}`,
                 boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
                 position: 'relative',
                 zIndex: 10000
               }}
-              // Stop propagation to prevent clicks on modal content from closing
               onClick={(e) => e.stopPropagation()}
             >
+              {/* Header */}
               <div className="flex items-center justify-between mb-6">
-                <h3 className="text-xl font-bold" style={{ color: colors.textPrimary }}>
-                  Create New Project
-                </h3>
+                <div>
+                  <h3 className="text-2xl font-bold" style={{ color: colors.text.primary }}>
+                    Launch a New Project
+                  </h3>
+                  <p className="text-sm mt-1" style={{ color: colors.text.tertiary }}>
+                    Tell us about your project - we'll help you track its journey
+                  </p>
+                </div>
                 <button
                   onClick={handleClose}
                   className="p-2 rounded-lg transition-colors"
-                  style={{ 
-                    color: colors.textSecondary,
-                    backgroundColor: 'transparent'
-                  }}
+                  style={{ color: colors.text.secondary }}
                   disabled={isCreating}
-                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.highlight}
+                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.primary.soft}
                   onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium mb-2" style={{ color: colors.textSecondary }}>
-                    Team Name
-                  </label>
-                  <input
-                    type="text"
-                    value={teamName}
-                    onChange={(e) => setTeamName(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl focus:ring-2 transition-all"
-                    style={{
-                      backgroundColor: colors.background,
-                      border: `1px solid ${colors.border}`,
-                      color: colors.textPrimary
-                    }}
-                    placeholder="Enter your team name"
-                    disabled={isCreating}
-                  />
+              {/* Form */}
+              <div className="space-y-6">
+                {/* Team & Project Names */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium mb-2" style={{ color: colors.text.secondary }}>
+                      <Users className="w-4 h-4 inline mr-2" />
+                      Team Name
+                    </label>
+                    <input
+                      type="text"
+                      value={teamName}
+                      onChange={(e) => setTeamName(e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl transition-all"
+                      style={{
+                        backgroundColor: colors.surface.dark,
+                        border: `1px solid ${colors.border}`,
+                        color: colors.text.primary,
+                      }}
+                      placeholder="e.g., Innovation Labs"
+                      disabled={isCreating}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium mb-2" style={{ color: colors.text.secondary }}>
+                      <Target className="w-4 h-4 inline mr-2" />
+                      Project Title
+                    </label>
+                    <input
+                      type="text"
+                      value={projectTitle}
+                      onChange={(e) => setProjectTitle(e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl transition-all"
+                      style={{
+                        backgroundColor: colors.surface.dark,
+                        border: `1px solid ${colors.border}`,
+                        color: colors.text.primary,
+                      }}
+                      placeholder="What are you building?"
+                      disabled={isCreating}
+                    />
+                  </div>
                 </div>
 
+                {/* Industry Category */}
                 <div>
-                  <label className="block text-sm font-medium mb-2" style={{ color: colors.textSecondary }}>
-                    Project Title
+                  <label className="block text-sm font-medium mb-2" style={{ color: colors.text.secondary }}>
+                    <Briefcase className="w-4 h-4 inline mr-2" />
+                    Industry Category
                   </label>
-                  <input
-                    type="text"
-                    value={projectTitle}
-                    onChange={(e) => setProjectTitle(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl focus:ring-2 transition-all"
-                    style={{
-                      backgroundColor: colors.background,
-                      border: `1px solid ${colors.border}`,
-                      color: colors.textPrimary
-                    }}
-                    placeholder="What are you building?"
-                    disabled={isCreating}
-                  />
+                  <IndustrySelector value={industryCode} onChange={setIndustryCode} />
+                  <p className="text-xs mt-2" style={{ color: colors.text.tertiary }}>
+                    Help us understand your project's focus area
+                  </p>
                 </div>
 
+                {/* Project Phase */}
                 <div>
-                  <label className="block text-sm font-medium mb-2" style={{ color: colors.textSecondary }}>
-                    Project Category
+                  <label className="block text-sm font-medium mb-3" style={{ color: colors.text.secondary }}>
+                    <Map className="w-4 h-4 inline mr-2" />
+                    Current Project Phase
                   </label>
-                  <select
-                    value={projectCategory}
-                    onChange={(e) => setProjectCategory(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl focus:ring-2 transition-all"
-                    style={{
-                      backgroundColor: colors.background,
-                      border: `1px solid ${colors.border}`,
-                      color: colors.textPrimary,
-                      position: 'relative',
-                      zIndex: 10001
-                    }}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {projectPhases.map((phase) => (
+                      <PhaseCard
+                        key={phase.id}
+                        phase={phase}
+                        isSelected={projectPhase === phase.id}
+                        onClick={() => setProjectPhase(phase.id)}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex gap-3 pt-4">
+                  <button
+                    onClick={handleClose}
                     disabled={isCreating}
+                    className="flex-1 px-4 py-3 font-medium rounded-xl transition-all disabled:opacity-50"
+                    style={{
+                      backgroundColor: colors.primary.soft,
+                      color: colors.text.primary,
+                      border: `1px solid ${colors.border}`,
+                    }}
+                    onMouseEnter={(e) => !isCreating && (e.currentTarget.style.backgroundColor = colors.primary.medium)}
+                    onMouseLeave={(e) => !isCreating && (e.currentTarget.style.backgroundColor = colors.primary.soft)}
                   >
-                    <option value="" style={{ color: colors.textTertiary }}>Select category</option>
-                    <option value="Software" style={{ color: colors.textPrimary }}>Software</option>
-                    <option value="Hardware" style={{ color: colors.textPrimary }}>Hardware</option>
-                    <option value="IoT" style={{ color: colors.textPrimary }}>IoT</option>
-                    <option value="Hardware+Iot" style={{ color: colors.textPrimary }}>Hardware + IoT</option>
-                    <option value="Software+IoT" style={{ color: colors.textPrimary }}>Software + IoT</option>
-                    <option value="Hardware+Software+Iot" style={{ color: colors.textPrimary }}>
-                      Hardware + Software + IoT
-                    </option>
-                  </select>
+                    Cancel
+                  </button>
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={handleCreateProjectSubmit}
+                    disabled={
+                      !teamName.trim() ||
+                      !projectTitle.trim() ||
+                      !industryCode ||
+                      !projectPhase ||
+                      isCreating
+                    }
+                    className="flex-1 px-4 py-3 text-white font-medium rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
+                    style={{
+                      background: colors.gradients.primary,
+                    }}
+                  >
+                    {isCreating ? (
+                      <>
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                        Creating...
+                      </>
+                    ) : (
+                      <>
+                        Launch Project
+                        <ArrowRight className="w-4 h-4" />
+                      </>
+                    )}
+                  </motion.button>
                 </div>
-              </div>
-
-              <div className="flex gap-3 mt-8">
-                <button
-                  onClick={handleClose}
-                  disabled={isCreating}
-                  className="flex-1 px-4 py-3 font-medium rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                  style={{
-                    backgroundColor: colors.highlight,
-                    color: colors.textPrimary
-                  }}
-                  onMouseEnter={(e) => !isCreating && (e.currentTarget.style.backgroundColor = colors.activeHighlight)}
-                  onMouseLeave={(e) => !isCreating && (e.currentTarget.style.backgroundColor = colors.highlight)}
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleCreateProjectSubmit}
-                  disabled={
-                    !teamName.trim() ||
-                    !projectTitle.trim() ||
-                    !projectCategory ||
-                    isCreating
-                  }
-                  className="flex-1 px-4 py-3 text-white font-medium rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center"
-                  style={{
-                    background: colors.gradientPrimary,
-                  }}
-                >
-                  {isCreating ? (
-                    <>
-                      <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                      Creating...
-                    </>
-                  ) : (
-                    "Create Project"
-                  )}
-                </button>
               </div>
             </motion.div>
           </motion.div>
