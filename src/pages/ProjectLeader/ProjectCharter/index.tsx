@@ -120,17 +120,20 @@ const ProjectCharter: React.FC = () => {
       try {
         setIsLoading(true);
 
+
         const res = await getProjectById(projectId);
-        const { data } = res.data;
-const projectRole = data.projectRole;
+
+        const { data, role } = res.data;
+
+        const projectRole = role?.projectRole;
 
         setProjectName(data.projectTitle || data.Teamname || "Project");
 
-      const normalizedRole = String(projectRole || "").toLowerCase();
+        const normalizedRole = String(projectRole || "").toLowerCase();
 
-if (normalizedRole === "leader") setUserRole("LEADER");
-else if (normalizedRole === "co_leader") setUserRole("CO_LEADER");
-else setUserRole("MEMBER");
+        if (normalizedRole === "leader") setUserRole("LEADER");
+        else if (normalizedRole === "co_leader") setUserRole("CO_LEADER");
+        else setUserRole("MEMBER");
 
         await loadCharterData(projectId);
 
@@ -263,13 +266,13 @@ else setUserRole("MEMBER");
   const handleAcceptVersion = async (versionId: string) => {
     try {
       setState(prev => ({ ...prev, isLoading: true }));
-      
+
       await acceptCharterVersion(versionId);
-      
+
       // Refresh data after accepting
       await loadCharterData(projectId!);
       setViewingVersionId(null);
-      
+
     } catch (err) {
       console.error("Failed to accept version", err);
       alert("Failed to accept charter version");
@@ -373,7 +376,7 @@ else setUserRole("MEMBER");
           <div className="text-center">
             <div className="relative">
               <div className="w-16 h-16 border-3 rounded-full animate-spin"
-                style={{ 
+                style={{
                   borderColor: `${colors.primary.DEFAULT}20`,
                   borderTopColor: colors.primary.DEFAULT
                 }}
@@ -403,7 +406,7 @@ else setUserRole("MEMBER");
             <button
               onClick={handleBackToDashboard}
               className="px-6 py-2 rounded-lg text-sm font-medium transition-all hover:shadow-md"
-              style={{ 
+              style={{
                 backgroundColor: colors.primary.DEFAULT,
                 color: 'white'
               }}
