@@ -121,11 +121,12 @@ const ProjectCharter: React.FC = () => {
         setIsLoading(true);
 
         const res = await getProjectById(projectId);
-        const { data, role } = res.data;
+        const { data } = res.data;
+const projectRole = data.projectRole;
 
         setProjectName(data.projectTitle || data.Teamname || "Project");
 
-       const normalizedRole = String(role || "").toLowerCase();
+      const normalizedRole = String(projectRole || "").toLowerCase();
 
 if (normalizedRole === "leader") setUserRole("LEADER");
 else if (normalizedRole === "co_leader") setUserRole("CO_LEADER");
