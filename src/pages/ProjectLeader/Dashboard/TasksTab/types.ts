@@ -332,5 +332,6 @@ export interface ApiMember {
   name?: string;
   username?: string;
   email?: string;
+    projectRole: "LEADER" | "MEMBER";
   role?: string;
 }

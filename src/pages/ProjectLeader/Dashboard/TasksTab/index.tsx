@@ -438,7 +438,10 @@ const TasksTab: React.FC = () => {
           return {
             id: userId,
             name: displayName,
-            role: member.role === "TEAM_LEAD" ? "Team Lead" : "Team Member",
+            role:
+  member.projectRole === "LEADER"
+    ? "Team Lead"
+    : "Team Member",
             avatar: displayName.substring(0, 2).toUpperCase(),
           };
         })
