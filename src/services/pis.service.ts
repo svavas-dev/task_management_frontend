@@ -143,18 +143,24 @@ export const getProjectTeamMembers = (projectId: string) => {
 // PROJECT INVITES APIs
 // ============================================================================
 
-export const sendInviteByUsername = (payload: {
+/**
+ * Send Invite (Internal + External)
+ * POST /api/invites/send-by-username
+ */
+export const sendInvite = (payload: {
   projectId: string;
-  username: string;
+
+  // 🔥 one of these required
+  username?: string;
+  email?: string;
+
+  // 🔥 REQUIRED
+  role: string;
+  category: string;
+
   message?: string;
 }) => {
-  const url = `/invites/send-by-username`;
-
-  console.log("🚀 Sending Invite Request");
-  console.log("➡️ URL:", url);
-  console.log("📦 Payload:", payload);
-
-  return pisClient.post(url, payload);
+  return pisClient.post(`/invites/send-by-username`, payload);
 };
 
 /**
