@@ -9,7 +9,7 @@ import {
   ChevronLeft, Users, Building2,
   Clock, Target, 
   Network} from 'lucide-react';
-import { sendInviteByUsername } from '@/services/pis.service';
+import { sendInvite } from '@/services/pis.service';
 import { searchUsers as searchUsersApi } from '@/services/auth.service';
 import { 
   getReceivedProjectRequests, 
@@ -222,6 +222,10 @@ interface ApiInvitation {
     email?: string;
   };
   role?: string;
+  roleData?: {
+    role: string;
+    category: string;
+  };
   createdAt?: string;
   status?: string;
   projectId?: string;
@@ -641,7 +645,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
     }
   }, [projectId]);
 
-  // Fetch Sent Invitations
+  // Fetch Sent Invitations - FIXED: Now uses roleData.role instead of inv.role
   const fetchSentInvites = useCallback(async () => {
     if (!projectId) return;
     
@@ -671,8 +675,8 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
           return 'pending';
         };
         
-        // Format the role properly
-        const rawRole = inv.role || 'Team Member';
+        // 🔥 FIX: Use roleData.role if available, fallback to inv.role
+        const rawRole = inv.roleData?.role || inv.role || 'Team Member';
         const formattedRole = formatRoleDisplay(rawRole);
         
         return {
@@ -2271,7 +2275,7 @@ const JoinRequestModal: React.FC<{
   );
 };
 
-// ==================== INVITE MODAL ====================
+// ==================== INVITE MODAL - UPDATED WITH ROLE + CATEGORY ====================
 
 const InviteModal: React.FC<{
   isOpen: boolean;
@@ -2287,6 +2291,36 @@ const InviteModal: React.FC<{
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [profileUser, setProfileUser] = useState<SearchUser | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
+  
+  // 🔥 NEW: Role and Category states
+  const [selectedRole, setSelectedRole] = useState<string>('TEAM_MEMBER');
+  const [selectedCategory, setSelectedCategory] = useState<string>('TEAM');
+  const [inviteType, setInviteType] = useState<'username' | 'email'>('username');
+  const [emailInput, setEmailInput] = useState('');
+  const [emailError, setEmailError] = useState<string | null>(null);
+
+  // Role options based on backend expectations
+  const roleOptions = [
+    { value: 'FRONTEND_DEV', label: 'Frontend Developer' },
+    { value: 'BACKEND_DEV', label: 'Backend Developer' },
+    { value: 'FULLSTACK_DEV', label: 'Fullstack Developer' },
+    { value: 'UX_DESIGNER', label: 'UX Designer' },
+    { value: 'QA_ENGINEER', label: 'QA Engineer' },
+    { value: 'DEVOPS_ENGINEER', label: 'DevOps Engineer' },
+    { value: 'SENIOR_DEV', label: 'Senior Developer' },
+    { value: 'PRODUCT_MANAGER', label: 'Product Manager' },
+    { value: 'TEAM_LEAD', label: 'Team Lead' },
+    { value: 'TEAM_MEMBER', label: 'Team Member' },
+  ];
+
+  // Category options
+  const categoryOptions = [
+    { value: 'TEAM', label: 'Team Member' },
+    { value: 'MANAGEMENT', label: 'Management' },
+    { value: 'STAKEHOLDER', label: 'Stakeholder' },
+    { value: 'EXTERNAL', label: 'External' },
+    { value: 'CONTRACTOR', label: 'Contractor' },
+  ];
 
   const searchUsers = useCallback(async (query: string): Promise<SearchUser[]> => {
     try {
@@ -2353,6 +2387,7 @@ const InviteModal: React.FC<{
     setSearchQuery('');
     setSearchResults([]);
     setSearchError(null);
+    setInviteType('username');
   }, []);
 
   const handleViewProfile = useCallback((user: SearchUser) => {
@@ -2360,25 +2395,53 @@ const InviteModal: React.FC<{
     setShowProfileModal(true);
   }, []);
 
-  const handleSendInvite = useCallback(async () => {
-    if (!selectedUser) {
-      alert('Please select a user to invite');
-      return;
-    }
+  const validateEmail = (email: string): boolean => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(email);
+  };
 
+  // 🔥 UPDATED: Send invite with role + category
+  const handleSendInvite = useCallback(async () => {
     setInviteSending(true);
+    setEmailError(null);
     
     try {
-      const payload = {
+      let payload: any = {
         projectId: projectId,
-        username: selectedUser.username,
+        role: selectedRole,
+        category: selectedCategory,
         message: inviteMessage.trim() || undefined,
       };
 
-      const response = await sendInviteByUsername(payload);
+      if (inviteType === 'username') {
+        if (!selectedUser) {
+          alert('Please select a user to invite');
+          setInviteSending(false);
+          return;
+        }
+        payload.username = selectedUser.username;
+      } else {
+        if (!emailInput.trim()) {
+          setEmailError('Please enter an email address');
+          setInviteSending(false);
+          return;
+        }
+        if (!validateEmail(emailInput.trim())) {
+          setEmailError('Please enter a valid email address');
+          setInviteSending(false);
+          return;
+        }
+        payload.email = emailInput.trim();
+      }
+
+      // 🔥 Using the updated sendInvite function
+      const response = await sendInvite(payload);
       
       if (response.status === 201 || response.status === 200) {
-        alert(`Invitation sent successfully to ${selectedUser.fullName || selectedUser.username}!`);
+        const successMessage = inviteType === 'username' 
+          ? `Invitation sent successfully to ${selectedUser?.fullName || selectedUser?.username}!`
+          : `Invitation sent successfully to ${emailInput}!`;
+        alert(successMessage);
         handleClose();
       }
     } catch (error: unknown) {
@@ -2389,12 +2452,17 @@ const InviteModal: React.FC<{
       if (error && typeof error === 'object' && 'response' in error) {
         const err = error as { response?: { status?: number } };
         if (err.response?.status === 404) {
-          alert(`User "${selectedUser.username}" not found.`);
+          if (inviteType === 'username') {
+            alert(`User "${selectedUser?.username}" not found.`);
+          } else {
+            alert(`User with email "${emailInput}" not found.`);
+          }
         } else if (err.response?.status === 400) {
           if (errorMessage.toLowerCase().includes('cannot invite yourself')) {
             alert('You cannot invite yourself to the project.');
           } else if (errorMessage.toLowerCase().includes('already')) {
-            alert(`An invitation has already been sent to ${selectedUser.username}.`);
+            const identifier = inviteType === 'username' ? selectedUser?.username : emailInput;
+            alert(`An invitation has already been sent to ${identifier}.`);
           } else {
             alert(`Invalid request: ${errorMessage}`);
           }
@@ -2407,7 +2475,7 @@ const InviteModal: React.FC<{
     } finally {
       setInviteSending(false);
     }
-  }, [selectedUser, projectId, inviteMessage]);
+  }, [selectedUser, projectId, inviteMessage, inviteType, emailInput, selectedRole, selectedCategory]);
 
   const handleClose = useCallback(() => {
     setSearchQuery('');
@@ -2416,8 +2484,22 @@ const InviteModal: React.FC<{
     setInviteMessage('');
     setInviteSending(false);
     setSearchError(null);
+    setEmailInput('');
+    setEmailError(null);
+    setSelectedRole('TEAM_MEMBER');
+    setSelectedCategory('TEAM');
+    setInviteType('username');
     onClose();
   }, [onClose]);
+
+  const resetAndSwitchToUsername = useCallback(() => {
+    setInviteType('username');
+    setEmailInput('');
+    setEmailError(null);
+    setSelectedUser(null);
+    setSearchQuery('');
+    setSearchResults([]);
+  }, []);
 
   if (!isOpen) return null;
 
@@ -2444,7 +2526,7 @@ const InviteModal: React.FC<{
             <div>
               <h3 className="text-lg font-bold" style={{ color: colors.textPrimary }}>Invite Team Member</h3>
               <p className="text-xs mt-1" style={{ color: colors.textTertiary }}>
-                Search and invite users to join your project
+                Send an invitation to join your project
               </p>
             </div>
             <button
@@ -2457,179 +2539,293 @@ const InviteModal: React.FC<{
           </div>
 
           <div className="p-6 overflow-y-auto max-h-[calc(90vh-120px)]">
-            {!selectedUser ? (
-              <div className="space-y-4">
-                <div className="relative">
-                  <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2"
-                          style={{ color: colors.textTertiary }} />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search by username..."
-                    className="w-full pl-9 pr-4 py-2.5 rounded-lg text-sm outline-none"
-                    style={{
-                      backgroundColor: colors.background,
-                      color: colors.textPrimary,
-                      border: `1px solid ${colors.border}`,
-                    }}
-                    autoFocus
-                  />
-                </div>
-
-                {isSearching && (
-                  <div className="text-center py-6">
-                    <div className="inline-block animate-spin rounded-full h-6 w-6 border-t-2 border-b-2"
-                         style={{ borderColor: colors.primary }} />
-                    <p className="text-xs mt-2" style={{ color: colors.textTertiary }}>Searching users...</p>
-                  </div>
-                )}
-
-                {searchError && !isSearching && (
-                  <div className="text-center py-4">
-                    <p className="text-xs" style={{ color: colors.danger }}>{searchError}</p>
-                  </div>
-                )}
-
-                {!isSearching && searchResults.length > 0 && (
-                  <div className="space-y-2">
-                    <p className="text-xs font-medium" style={{ color: colors.textTertiary }}>Search Results</p>
-                    {searchResults.map((user) => (
-                      <div key={user.id}
-                           className="flex items-center justify-between p-3 rounded-lg"
-                           style={{ backgroundColor: colors.background, border: `1px solid ${colors.border}` }}>
-                        <div className="flex items-center gap-3 flex-1 min-w-0">
-                          <div 
-                            className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-medium shrink-0"
-                            style={{ backgroundColor: generateAvatarColor(user.fullName || user.username) }}
-                          >
-                            {getInitials(user.fullName || user.username)}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium truncate" style={{ color: colors.textPrimary }}>
-                              {user.fullName || user.username}
-                            </p>
-                            <p className="text-xs truncate" style={{ color: colors.textTertiary }}>
-                              @{user.username}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1 ml-2">
-                          <button
-                            onClick={() => handleViewProfile(user)}
-                            className="p-1.5 rounded-md transition-colors"
-                            style={{ color: colors.textSecondary, backgroundColor: colors.highlight }}
-                            title="View Profile"
-                          >
-                            <User size={14} />
-                          </button>
-                          <button
-                            onClick={() => handleSelectUser(user)}
-                            className="px-2 py-1 rounded-md text-xs font-medium"
-                            style={{ background: colors.gradientPrimary, color: 'white' }}
-                          >
-                            Select
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {!isSearching && searchQuery.length >= 2 && searchResults.length === 0 && !searchError && (
-                  <div className="text-center py-8">
-                    <User size={32} className="mx-auto mb-2" style={{ color: colors.textTertiary }} />
-                    <p className="text-sm font-medium" style={{ color: colors.textPrimary }}>No users found</p>
-                    <p className="text-xs mt-1" style={{ color: colors.textTertiary }}>Try a different search term</p>
-                  </div>
-                )}
+            {/* 🔥 NEW: Invite Type Toggle */}
+            <div className="mb-6">
+              <label className="block text-xs font-medium mb-2" style={{ color: colors.textTertiary }}>
+                Invite Method
+              </label>
+              <div className="flex gap-2 p-1 rounded-lg" style={{ backgroundColor: colors.highlight }}>
+                <button
+                  onClick={() => resetAndSwitchToUsername()}
+                  className={`flex-1 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+                    inviteType === 'username'
+                      ? 'bg-white shadow-sm'
+                      : 'text-gray-600'
+                  }`}
+                  style={{
+                    backgroundColor: inviteType === 'username' ? colors.surface : 'transparent',
+                    color: inviteType === 'username' ? colors.primary : colors.textSecondary,
+                  }}
+                >
+                  By Username
+                </button>
+                <button
+                  onClick={() => {
+                    setInviteType('email');
+                    setSelectedUser(null);
+                    setSearchQuery('');
+                    setSearchResults([]);
+                  }}
+                  className={`flex-1 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+                    inviteType === 'email'
+                      ? 'bg-white shadow-sm'
+                      : 'text-gray-600'
+                  }`}
+                  style={{
+                    backgroundColor: inviteType === 'email' ? colors.surface : 'transparent',
+                    color: inviteType === 'email' ? colors.primary : colors.textSecondary,
+                  }}
+                >
+                  By Email
+                </button>
               </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="p-4 rounded-lg" style={{ backgroundColor: colors.background }}>
-                  <div className="flex items-center gap-3 mb-3">
-                    <div 
-                      className="w-12 h-12 rounded-lg flex items-center justify-center text-white font-medium text-lg shrink-0"
-                      style={{ backgroundColor: generateAvatarColor(selectedUser?.fullName || selectedUser?.username || '') }}
-                    >
-                      {getInitials(selectedUser?.fullName || selectedUser?.username || '')}
-                    </div>
-                    <div className="flex-1">
-                      <p className="font-medium" style={{ color: colors.textPrimary }}>
-                        {selectedUser?.fullName || selectedUser?.username}
-                      </p>
-                      <p className="text-xs mt-0.5" style={{ color: colors.textTertiary }}>@{selectedUser?.username}</p>
-                    </div>
-                    <button
-                      onClick={() => setSelectedUser(null)}
-                      className="p-1.5 rounded-md"
-                      style={{ backgroundColor: colors.highlight }}
-                    >
-                      <X size={14} style={{ color: colors.textSecondary }} />
-                    </button>
+            </div>
+
+            {/* 🔥 NEW: Role Selection */}
+            <div className="mb-4">
+              <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textTertiary }}>
+                Role <span className="text-red-500">*</span>
+              </label>
+              <select
+                value={selectedRole}
+                onChange={(e) => setSelectedRole(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
+                style={{
+                  backgroundColor: colors.background,
+                  color: colors.textPrimary,
+                  border: `1px solid ${colors.border}`,
+                }}
+                disabled={inviteSending}
+              >
+                {roleOptions.map(option => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* 🔥 NEW: Category Selection */}
+            <div className="mb-4">
+              <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textTertiary }}>
+                Category <span className="text-red-500">*</span>
+              </label>
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
+                style={{
+                  backgroundColor: colors.background,
+                  color: colors.textPrimary,
+                  border: `1px solid ${colors.border}`,
+                }}
+                disabled={inviteSending}
+              >
+                {categoryOptions.map(option => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* User Selection / Email Input */}
+            {inviteType === 'username' ? (
+              !selectedUser ? (
+                <div className="space-y-4 mb-4">
+                  <div className="relative">
+                    <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2"
+                            style={{ color: colors.textTertiary }} />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search by username..."
+                      className="w-full pl-9 pr-4 py-2.5 rounded-lg text-sm outline-none"
+                      style={{
+                        backgroundColor: colors.background,
+                        color: colors.textPrimary,
+                        border: `1px solid ${colors.border}`,
+                      }}
+                      autoFocus
+                    />
                   </div>
-                  <p className="text-xs" style={{ color: colors.textTertiary }}>{selectedUser?.email}</p>
-                </div>
 
-                <div>
-                  <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textTertiary }}>
-                    Invitation Message (Optional)
-                  </label>
-                  <textarea
-                    value={inviteMessage}
-                    onChange={(e) => setInviteMessage(e.target.value)}
-                    placeholder="Add a personal message..."
-                    rows={3}
-                    className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none"
-                    style={{
-                      backgroundColor: colors.background,
-                      color: colors.textPrimary,
-                      border: `1px solid ${colors.border}`,
-                    }}
-                    disabled={inviteSending}
-                  />
-                </div>
+                  {isSearching && (
+                    <div className="text-center py-4">
+                      <div className="inline-block animate-spin rounded-full h-5 w-5 border-t-2 border-b-2"
+                           style={{ borderColor: colors.primary }} />
+                      <p className="text-xs mt-2" style={{ color: colors.textTertiary }}>Searching users...</p>
+                    </div>
+                  )}
 
-                <div className="flex gap-3 pt-2">
-                  <button
-                    onClick={() => setSelectedUser(null)}
-                    disabled={inviteSending}
-                    className="flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-all"
-                    style={{
-                      backgroundColor: colors.highlight,
-                      color: colors.textSecondary,
-                      border: `1px solid ${colors.border}`,
-                      opacity: inviteSending ? 0.5 : 1,
-                      cursor: inviteSending ? 'not-allowed' : 'pointer',
-                    }}
-                  >
-                    Back
-                  </button>
-                  <button
-                    onClick={handleSendInvite}
-                    disabled={inviteSending}
-                    className="flex-1 px-4 py-2 rounded-lg text-sm font-medium text-white transition-all flex items-center justify-center gap-2"
-                    style={{
-                      background: colors.gradientPrimary,
-                      opacity: inviteSending ? 0.5 : 1,
-                      cursor: inviteSending ? 'not-allowed' : 'pointer',
-                    }}
-                  >
-                    {inviteSending ? (
-                      <>
-                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                        Sending...
-                      </>
-                    ) : (
-                      <>
-                        <Send size={14} />
-                        Send Invite
-                      </>
-                    )}
-                  </button>
+                  {searchError && !isSearching && (
+                    <div className="text-center py-3">
+                      <p className="text-xs" style={{ color: colors.danger }}>{searchError}</p>
+                    </div>
+                  )}
+
+                  {!isSearching && searchResults.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-xs font-medium" style={{ color: colors.textTertiary }}>Search Results</p>
+                      {searchResults.map((user) => (
+                        <div key={user.id}
+                             className="flex items-center justify-between p-3 rounded-lg"
+                             style={{ backgroundColor: colors.background, border: `1px solid ${colors.border}` }}>
+                          <div className="flex items-center gap-3 flex-1 min-w-0">
+                            <div 
+                              className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-medium shrink-0"
+                              style={{ backgroundColor: generateAvatarColor(user.fullName || user.username) }}
+                            >
+                              {getInitials(user.fullName || user.username)}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-medium truncate" style={{ color: colors.textPrimary }}>
+                                {user.fullName || user.username}
+                              </p>
+                              <p className="text-xs truncate" style={{ color: colors.textTertiary }}>
+                                @{user.username}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 ml-2">
+                            <button
+                              onClick={() => handleViewProfile(user)}
+                              className="p-1.5 rounded-md transition-colors"
+                              style={{ color: colors.textSecondary, backgroundColor: colors.highlight }}
+                              title="View Profile"
+                            >
+                              <User size={14} />
+                            </button>
+                            <button
+                              onClick={() => handleSelectUser(user)}
+                              className="px-2 py-1 rounded-md text-xs font-medium"
+                              style={{ background: colors.gradientPrimary, color: 'white' }}
+                            >
+                              Select
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
+              ) : (
+                <div className="space-y-4 mb-4">
+                  <div className="p-4 rounded-lg" style={{ backgroundColor: colors.background }}>
+                    <div className="flex items-center gap-3 mb-3">
+                      <div 
+                        className="w-12 h-12 rounded-lg flex items-center justify-center text-white font-medium text-lg shrink-0"
+                        style={{ backgroundColor: generateAvatarColor(selectedUser?.fullName || selectedUser?.username || '') }}
+                      >
+                        {getInitials(selectedUser?.fullName || selectedUser?.username || '')}
+                      </div>
+                      <div className="flex-1">
+                        <p className="font-medium" style={{ color: colors.textPrimary }}>
+                          {selectedUser?.fullName || selectedUser?.username}
+                        </p>
+                        <p className="text-xs mt-0.5" style={{ color: colors.textTertiary }}>@{selectedUser?.username}</p>
+                      </div>
+                      <button
+                        onClick={() => setSelectedUser(null)}
+                        className="p-1.5 rounded-md"
+                        style={{ backgroundColor: colors.highlight }}
+                      >
+                        <X size={14} style={{ color: colors.textSecondary }} />
+                      </button>
+                    </div>
+                    <p className="text-xs" style={{ color: colors.textTertiary }}>{selectedUser?.email}</p>
+                  </div>
+                </div>
+              )
+            ) : (
+              <div className="mb-4">
+                <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textTertiary }}>
+                  Email Address <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="email"
+                  value={emailInput}
+                  onChange={(e) => {
+                    setEmailInput(e.target.value);
+                    setEmailError(null);
+                  }}
+                  placeholder="user@example.com"
+                  className={`w-full px-3 py-2 rounded-lg text-sm outline-none ${
+                    emailError ? 'border-red-500' : ''
+                  }`}
+                  style={{
+                    backgroundColor: colors.background,
+                    color: colors.textPrimary,
+                    border: `1px solid ${emailError ? colors.danger : colors.border}`,
+                  }}
+                  disabled={inviteSending}
+                />
+                {emailError && (
+                  <p className="text-xs mt-1" style={{ color: colors.danger }}>{emailError}</p>
+                )}
               </div>
             )}
+
+            {/* Message Input */}
+            <div className="mb-4">
+              <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textTertiary }}>
+                Invitation Message (Optional)
+              </label>
+              <textarea
+                value={inviteMessage}
+                onChange={(e) => setInviteMessage(e.target.value)}
+                placeholder="Add a personal message..."
+                rows={3}
+                className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none"
+                style={{
+                  backgroundColor: colors.background,
+                  color: colors.textPrimary,
+                  border: `1px solid ${colors.border}`,
+                }}
+                disabled={inviteSending}
+              />
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex gap-3 pt-2">
+              <button
+                onClick={handleClose}
+                disabled={inviteSending}
+                className="flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-all"
+                style={{
+                  backgroundColor: colors.highlight,
+                  color: colors.textSecondary,
+                  border: `1px solid ${colors.border}`,
+                  opacity: inviteSending ? 0.5 : 1,
+                  cursor: inviteSending ? 'not-allowed' : 'pointer',
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSendInvite}
+                disabled={inviteSending || (inviteType === 'username' && !selectedUser)}
+                className="flex-1 px-4 py-2 rounded-lg text-sm font-medium text-white transition-all flex items-center justify-center gap-2"
+                style={{
+                  background: colors.gradientPrimary,
+                  opacity: (inviteSending || (inviteType === 'username' && !selectedUser)) ? 0.5 : 1,
+                  cursor: (inviteSending || (inviteType === 'username' && !selectedUser)) ? 'not-allowed' : 'pointer',
+                }}
+              >
+                {inviteSending ? (
+                  <>
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                    Sending...
+                  </>
+                ) : (
+                  <>
+                    <Send size={14} />
+                    Send Invite
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       </motion.div>
