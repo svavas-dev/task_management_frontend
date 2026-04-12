@@ -1,17 +1,23 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { UserPlus, Send, Search, X, Mail, User } from 'lucide-react';
-import { sendInvite } from '@/services/pis.service';
+import { UserPlus, Send, Search, X, Mail, User, Briefcase } from 'lucide-react';
+import { sendInvite, getprojectroles } from '@/services/pis.service';
 import { searchUsers as searchUsersApi } from '@/services/auth.service';
 import debounce from 'lodash/debounce';
 import { colors } from '../constants/colors';
 import { SearchUser } from '../types';
 import { generateAvatarColor, getInitials, handleApiError } from '../utils/helpers';
-// redploying this 
+
 interface InviteModalProps {
   isOpen: boolean;
   onClose: () => void;
   projectId: string;
+}
+
+interface RoleOption {
+  value: string;
+  label: string;
+  description?: string;
 }
 
 export const InviteModal: React.FC<InviteModalProps> = ({ isOpen, onClose, projectId }) => {
@@ -21,27 +27,15 @@ export const InviteModal: React.FC<InviteModalProps> = ({ isOpen, onClose, proje
   const [inviteMessage, setInviteMessage] = useState('');
   const [inviteSending, setInviteSending] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
-  const [] = useState(false);
-  const [] = useState<SearchUser | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
-  const [selectedRole, setSelectedRole] = useState<string>('TEAM_MEMBER');
+  const [selectedRole, setSelectedRole] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('TEAM');
   const [inviteType, setInviteType] = useState<'username' | 'email'>('username');
   const [emailInput, setEmailInput] = useState('');
   const [emailError, setEmailError] = useState<string | null>(null);
-
-  const roleOptions = [
-    { value: 'FRONTEND_DEV', label: 'Frontend Developer', icon: '💻', gradient: 'from-blue-500 to-blue-600' },
-    { value: 'BACKEND_DEV', label: 'Backend Developer', icon: '⚙️', gradient: 'from-green-500 to-green-600' },
-    { value: 'FULLSTACK_DEV', label: 'Fullstack Developer', icon: '🔄', gradient: 'from-purple-500 to-purple-600' },
-    { value: 'UX_DESIGNER', label: 'UX Designer', icon: '🎨', gradient: 'from-pink-500 to-pink-600' },
-    { value: 'QA_ENGINEER', label: 'QA Engineer', icon: '🔍', gradient: 'from-yellow-500 to-yellow-600' },
-    { value: 'DEVOPS_ENGINEER', label: 'DevOps Engineer', icon: '🚀', gradient: 'from-cyan-500 to-cyan-600' },
-    { value: 'SENIOR_DEV', label: 'Senior Developer', icon: '👨‍💻', gradient: 'from-red-500 to-red-600' },
-    { value: 'PRODUCT_MANAGER', label: 'Product Manager', icon: '📋', gradient: 'from-teal-500 to-teal-600' },
-    { value: 'TEAM_LEAD', label: 'Team Lead', icon: '👥', gradient: 'from-indigo-500 to-indigo-600' },
-    { value: 'TEAM_MEMBER', label: 'Team Member', icon: '🤝', gradient: 'from-gray-500 to-gray-600' },
-  ];
+  const [availableRoles, setAvailableRoles] = useState<RoleOption[]>([]);
+  const [isLoadingRoles, setIsLoadingRoles] = useState(false);
+  const [rolesError, setRolesError] = useState<string | null>(null);
 
   const categoryOptions = [
     { value: 'TEAM', label: 'Core Team', icon: '⭐', description: 'Full-time team members', color: '#8b5cf6' },
@@ -50,6 +44,58 @@ export const InviteModal: React.FC<InviteModalProps> = ({ isOpen, onClose, proje
     { value: 'EXTERNAL', label: 'External', icon: '🌐', description: 'External collaborators', color: '#f59e0b' },
     { value: 'CONTRACTOR', label: 'Contractor', icon: '📝', description: 'Contract-based members', color: '#ef4444' },
   ];
+
+  // Fetch roles from project charter
+  useEffect(() => {
+    const fetchProjectRoles = async () => {
+      if (!projectId || !isOpen) return;
+      
+      setIsLoadingRoles(true);
+      setRolesError(null);
+      
+      try {
+        // Fix: getprojectroles expects only projectId parameter
+        const response = await getprojectroles(projectId);
+        
+        // Extract roles from response
+        let rolesData = [];
+        if (response?.data?.data && Array.isArray(response.data.data)) {
+          rolesData = response.data.data;
+        } else if (response?.data && Array.isArray(response.data)) {
+          rolesData = response.data;
+        } else if (Array.isArray(response)) {
+          rolesData = response;
+        } else if (response?.data?.rolesAndResponsibilities && Array.isArray(response.data.rolesAndResponsibilities)) {
+          rolesData = response.data.rolesAndResponsibilities;
+        }
+        
+        if (rolesData.length === 0) {
+          setRolesError('No roles defined in project charter. Please define roles first.');
+          setAvailableRoles([]);
+        } else {
+          // Transform roles to option format
+          const roleOptions = rolesData.map((role: any) => ({
+            value: role.role.toUpperCase().replace(/\s+/g, '_'),
+            label: role.role,
+            description: `${role.responsibilities?.length || 0} responsibilities • ${role.expectations?.length || 0} expectations`
+          }));
+          setAvailableRoles(roleOptions);
+          // Set default selected role to the first available role
+          if (roleOptions.length > 0 && !selectedRole) {
+            setSelectedRole(roleOptions[0].value);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch project roles:', error);
+        setRolesError(handleApiError(error, 'Failed to load roles from charter'));
+        setAvailableRoles([]);
+      } finally {
+        setIsLoadingRoles(false);
+      }
+    };
+    
+    fetchProjectRoles();
+  }, [projectId, isOpen]);
 
   const searchUsers = useCallback(async (query: string): Promise<SearchUser[]> => {
     try {
@@ -115,6 +161,13 @@ export const InviteModal: React.FC<InviteModalProps> = ({ isOpen, onClose, proje
     setEmailError(null);
     
     try {
+      // Validate role selection
+      if (!selectedRole) {
+        alert('Please select a role for the invitation');
+        setInviteSending(false);
+        return;
+      }
+      
       const payload: any = {
         projectId,
         role: selectedRole,
@@ -166,7 +219,7 @@ export const InviteModal: React.FC<InviteModalProps> = ({ isOpen, onClose, proje
     setSearchError(null);
     setEmailInput('');
     setEmailError(null);
-    setSelectedRole('TEAM_MEMBER');
+    setSelectedRole('');
     setSelectedCategory('TEAM');
     setInviteType('username');
     onClose();
@@ -216,14 +269,16 @@ export const InviteModal: React.FC<InviteModalProps> = ({ isOpen, onClose, proje
             <div className="space-y-2">
               <label className="block text-xs font-semibold uppercase tracking-wider" style={{ color: colors.textTertiary }}>Invitation Method</label>
               <div className="flex gap-2 p-1 rounded-xl" style={{ backgroundColor: colors.highlight }}>
-                <button onClick={() => { setInviteType('username'); setSelectedUser(null); setSearchQuery(''); setSearchResults([]); }}
+                <button 
+                  onClick={() => { setInviteType('username'); setSelectedUser(null); setSearchQuery(''); setSearchResults([]); }}
                   className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
                     inviteType === 'username' ? 'text-white shadow-lg' : ''
                   }`}
                   style={inviteType === 'username' ? { background: colors.gradientPrimary } : { color: colors.textSecondary }}>
                   <User size={16} /> By Username
                 </button>
-                <button onClick={() => { setInviteType('email'); setSelectedUser(null); setSearchQuery(''); setSearchResults([]); }}
+                <button 
+                  onClick={() => { setInviteType('email'); setSelectedUser(null); setSearchQuery(''); setSearchResults([]); }}
                   className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
                     inviteType === 'email' ? 'text-white shadow-lg' : ''
                   }`}
@@ -233,29 +288,56 @@ export const InviteModal: React.FC<InviteModalProps> = ({ isOpen, onClose, proje
               </div>
             </div>
 
-            {/* Role Selection - Grid with Icons */}
+            {/* Role Selection - Fetched from Charter */}
             <div className="space-y-2">
-              <label className="block text-xs font-semibold uppercase tracking-wider" style={{ color: colors.textTertiary }}>Role <span className="text-red-500">*</span></label>
-              <div className="grid grid-cols-2 gap-2">
-                {roleOptions.map((role) => (
-                  <motion.button
-                    key={role.value}
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                    onClick={() => setSelectedRole(role.value)}
-                    className="relative p-3 rounded-xl text-left transition-all duration-200 overflow-hidden"
-                    style={{
-                      background: selectedRole === role.value ? `linear-gradient(135deg, ${colors.primary}20, ${colors.secondary}20)` : colors.background,
-                      border: `2px solid ${selectedRole === role.value ? colors.primary : colors.border}`,
-                    }}>
-                    <div className="flex items-center gap-3">
-                      <span className="text-2xl">{role.icon}</span>
-                      <span className="text-sm font-medium" style={{ color: colors.textPrimary }}>{role.label}</span>
-                    </div>
-                    {selectedRole === role.value && <div className="absolute top-2 right-2 w-2 h-2 rounded-full" style={{ backgroundColor: colors.primary }} />}
-                  </motion.button>
-                ))}
-              </div>
+              <label className="block text-xs font-semibold uppercase tracking-wider flex items-center gap-2" style={{ color: colors.textTertiary }}>
+                <Briefcase size={12} />
+                Role from Charter <span className="text-red-500">*</span>
+              </label>
+              
+              {isLoadingRoles ? (
+                <div className="text-center py-8">
+                  <div className="inline-block animate-spin rounded-full h-8 w-8 border-2" style={{ borderColor: `${colors.primary} transparent ${colors.primary} transparent` }} />
+                  <p className="text-xs mt-3" style={{ color: colors.textTertiary }}>Loading roles from charter...</p>
+                </div>
+              ) : rolesError ? (
+                <div className="p-4 rounded-xl text-center" style={{ backgroundColor: `${colors.danger}10`, border: `1px solid ${colors.danger}30` }}>
+                  <p className="text-sm" style={{ color: colors.danger }}>{rolesError}</p>
+                  <p className="text-xs mt-2" style={{ color: colors.textTertiary }}>Please define roles in the project charter first.</p>
+                </div>
+              ) : availableRoles.length === 0 ? (
+                <div className="p-4 rounded-xl text-center" style={{ backgroundColor: `${colors.warning}10`, border: `1px solid ${colors.warning}30` }}>
+                  <p className="text-sm" style={{ color: colors.warning }}>No roles defined in project charter</p>
+                  <p className="text-xs mt-2" style={{ color: colors.textTertiary }}>Please define roles in the charter before inviting members.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-2">
+                  {availableRoles.map((role) => (
+                    <motion.button
+                      key={role.value}
+                      whileHover={{ scale: 1.01 }}
+                      whileTap={{ scale: 0.99 }}
+                      onClick={() => setSelectedRole(role.value)}
+                      className="p-3 rounded-xl text-left transition-all duration-200"
+                      style={{
+                        background: selectedRole === role.value ? `linear-gradient(135deg, ${colors.primary}20, ${colors.secondary}20)` : colors.background,
+                        border: `2px solid ${selectedRole === role.value ? colors.primary : colors.border}`,
+                      }}>
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1">
+                          <p className="text-sm font-semibold" style={{ color: colors.textPrimary }}>{role.label}</p>
+                          {role.description && (
+                            <p className="text-xs mt-1" style={{ color: colors.textTertiary }}>{role.description}</p>
+                          )}
+                        </div>
+                        {selectedRole === role.value && (
+                          <div className="w-2 h-2 rounded-full" style={{ backgroundColor: colors.primary }} />
+                        )}
+                      </div>
+                    </motion.button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Category Selection - Cards */}
@@ -377,10 +459,20 @@ export const InviteModal: React.FC<InviteModalProps> = ({ isOpen, onClose, proje
                 Cancel
               </motion.button>
               <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={handleSendInvite}
-                disabled={inviteSending || (inviteType === 'username' && !selectedUser)}
+                disabled={inviteSending || (inviteType === 'username' && !selectedUser) || !selectedRole || availableRoles.length === 0}
                 className="flex-1 px-6 py-3 rounded-xl text-sm font-semibold text-white transition-all duration-200 flex items-center justify-center gap-2 shadow-lg"
-                style={{ background: colors.gradientPrimary, opacity: (inviteSending || (inviteType === 'username' && !selectedUser)) ? 0.5 : 1 }}>
-                {inviteSending ? <><div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" /> Sending...</> : <><Send size={16} /> Send Invitation</>}
+                style={{ background: colors.gradientPrimary, opacity: (inviteSending || (inviteType === 'username' && !selectedUser) || !selectedRole || availableRoles.length === 0) ? 0.5 : 1 }}>
+                {inviteSending ? (
+                  <>
+                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" /> 
+                    Sending...
+                  </>
+                ) : (
+                  <>
+                    <Send size={16} /> 
+                    Send Invitation
+                  </>
+                )}
               </motion.button>
             </div>
           </div>

@@ -11,19 +11,54 @@ export const StatusBadge: React.FC<Props> = ({ status, isActive }) => {
   const getStatusConfig = (status: CharterStatus) => {
     switch (status) {
       case 'ACCEPTED':
-        return { color: colors.success.DEFAULT, bg: colors.success.soft, icon: CheckCircle, label: 'Accepted' };
+        return { 
+          color: colors.success, 
+          bg: `${colors.success}15`, 
+          icon: CheckCircle, 
+          label: 'Accepted' 
+        };
       case 'DRAFT':
-        return { color: colors.neutral[600], bg: colors.neutral[100], icon: Edit, label: 'Draft' };
+        return { 
+          color: colors.textTertiary, 
+          bg: colors.highlight, 
+          icon: Edit, 
+          label: 'Draft' 
+        };
       case 'NEEDS_REVISION':
-        return { color: colors.warning.DEFAULT, bg: colors.warning.soft, icon: RotateCcw, label: 'Needs Revision' };
+        return { 
+          color: colors.warning, 
+          bg: `${colors.warning}15`, 
+          icon: RotateCcw, 
+          label: 'Needs Revision' 
+        };
       case 'REJECTED':
-        return { color: colors.danger.DEFAULT, bg: colors.danger.soft, icon: X, label: 'Rejected' };
+        return { 
+          color: colors.danger, 
+          bg: `${colors.danger}15`, 
+          icon: X, 
+          label: 'Rejected' 
+        };
       case 'SUBMITTED':
-        return { color: colors.accent.DEFAULT, bg: colors.accent.soft, icon: Check, label: 'Submitted' };
+        return { 
+          color: colors.accentWarm, 
+          bg: `${colors.accentWarm}15`, 
+          icon: Check, 
+          label: 'Submitted' 
+        };
       case 'ARCHIVED':
-        return { color: colors.neutral[400], bg: colors.neutral[100], icon: History, label: 'Archived' };
+        return { 
+          color: colors.textTertiary, 
+          bg: colors.highlight, 
+          icon: History, 
+          label: 'Archived' 
+        };
       default:
-        return { color: colors.neutral[400], bg: colors.neutral[100], icon: FileText, label: status };
+        return { 
+          color: colors.textTertiary, 
+          bg: colors.highlight, 
+          icon: FileText, 
+          label: status 
+        };
     }
   };
 
@@ -31,7 +66,8 @@ export const StatusBadge: React.FC<Props> = ({ status, isActive }) => {
   const Icon = config.icon;
 
   return (
-    <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium"
+    <div 
+      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium"
       style={{ backgroundColor: config.bg, color: config.color }}
     >
       <Icon size={12} />
@@ -39,7 +75,7 @@ export const StatusBadge: React.FC<Props> = ({ status, isActive }) => {
       {isActive && (
         <>
           <span className="mx-1">•</span>
-          <Check size={10} />
+          <CheckCircle size={10} />
         </>
       )}
     </div>

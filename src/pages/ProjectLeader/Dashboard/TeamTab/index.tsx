@@ -7,19 +7,19 @@ import {
   getReceivedProjectRequests, 
   respondToProjectRequest, 
   getSentProjectInvites,
-  getallprojectmembers 
+  getProjectTeamMembers
 } from '@/services/pis.service';
 
 // Import components
 import { ViewToggle } from './components/ViewToggle';
 import { BreadcrumbNav } from './components/BreadcrumbNav';
 import { InviteModal } from './components/InviteModal';
+import MemberPerformanceDashboard from './components/memberPerformanceDashboard';
 
-// Import types
 // Import types
 import type { 
   TeamMember, Department, JoinRequest, Invitation, 
-  ApiMember, ApiJoinRequest, ApiInvitation,
+  ApiJoinRequest, ApiInvitation,
   MemberRole, WorkloadStatus, ViewLevel, DisplayMode, ListSubMode,
   TeamTabProps, JoinRequestStatus, InvitationStatus
 } from './types';
@@ -79,8 +79,12 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
   const [isRespondingToRequest, setIsRespondingToRequest] = useState<boolean>(false);
   const [showInviteModal, setShowInviteModal] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  
+  // Performance Dashboard State
+  const [showPerformanceDashboard, setShowPerformanceDashboard] = useState<boolean>(false);
+  const [selectedMemberForDashboard, setSelectedMemberForDashboard] = useState<TeamMember | null>(null);
+  const [selectedDepartmentForDashboard, setSelectedDepartmentForDashboard] = useState<Department | null>(null);
  
-
   // Save preferences to localStorage
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.DISPLAY_MODE, displayMode);
@@ -94,7 +98,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
     localStorage.setItem(STORAGE_KEYS.TREE_VIEW, currentView);
   }, [currentView]);
 
-  // Fetch Team Members
+  // Fetch Team Members using getProjectTeamMembers API
   useEffect(() => {
     const fetchTeamMembers = async () => {
       if (!projectId) {
@@ -107,57 +111,90 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
       setMembersError(null);
       
       try {
-        const res = await getallprojectmembers(projectId);
-        const apiMembers = res as ApiMember[];
+        // Call the API endpoint
+        const response = await getProjectTeamMembers(projectId);
         
-        if (!Array.isArray(apiMembers)) {
-          throw new Error('Invalid response format');
+        // Extract the data array from the response structure: { data: [...] }
+        let apiMembers: any[] = [];
+        
+        // Handle the response structure from your backend
+        if (response?.data?.data && Array.isArray(response.data.data)) {
+          // Structure: { data: { data: [...] } }
+          apiMembers = response.data.data;
+        } else if (response?.data && Array.isArray(response.data)) {
+          // Structure: { data: [...] }
+          apiMembers = response.data;
+        } else if (response?.data?.data && typeof response.data.data === 'object' && !Array.isArray(response.data.data)) {
+          // Handle if data is an object with members property
+          apiMembers = response.data.data.members || [];
+        } else if (Array.isArray(response)) {
+          // Structure: directly an array
+          apiMembers = response;
+        } else {
+          console.warn('Unexpected API response structure:', response);
+          apiMembers = [];
         }
         
-        const formatted: TeamMember[] = apiMembers.map((m: ApiMember, index: number) => {
+        if (!Array.isArray(apiMembers)) {
+          throw new Error('Invalid response format: expected array of members');
+        }
+        
+        // Transform API members to TeamMember format
+        const formatted: TeamMember[] = apiMembers.map((member: any, index: number) => {
+          // Define available roles based on what the API might return
           const roles: MemberRole[] = ['frontend', 'backend', 'fullstack', 'ux', 'qa', 'devops', 'senior', 'product', 'design', 'engineering'];
-          const randomWorkload = Math.floor(Math.random() * 6) + 10;
+          
+          // Calculate workload (generate realistic data since API doesn't provide it)
+          const randomWorkload = Math.floor(Math.random() * 10) + 5; // 5-15 tasks
           
           let workloadStatus: WorkloadStatus = 'manageable';
-          if (randomWorkload >= 15) workloadStatus = 'at-limit';
+          if (randomWorkload >= 14) workloadStatus = 'at-limit';
           if (randomWorkload >= 16) workloadStatus = 'overloaded';
-          if (randomWorkload <= 11) workloadStatus = 'available';
+          if (randomWorkload <= 8) workloadStatus = 'available';
           
-          const department = m.department || 
+          // Get department from API response or generate based on index
+          const department = member.department || 
             (index % 3 === 0 ? 'Engineering' : 
              index % 3 === 1 ? 'Design' : 'Product');
           
-          const rawRole = m.role || roles[index % roles.length];
+          // Get role from API or use default
+          const rawRole = (member.role as MemberRole) || roles[index % roles.length];
           const roleDisplay = formatRoleDisplay(rawRole);
           
+          // Generate member name from available fields
+          const memberName = member.name || 
+                            (member.Firstname && member.lastname ? `${member.Firstname} ${member.lastname}`.trim() : 
+                            member.fullName || 
+                            `Team Member ${index + 1}`);
+          
           return {
-            id: m.id || `member-${Date.now()}-${index}`,
-            name: m.name || `Team Member ${index + 1}`,
-            email: m.email || `member${index + 1}@example.com`,
-            role: roles[index % roles.length],
+            id: member.userId || member.id || `member-${Date.now()}-${index}`,
+            name: memberName,
+            email: member.email || `member${index + 1}@example.com`,
+            role: rawRole,
             roleDisplay: roleDisplay,
             workload: {
-              current: randomWorkload,
+              current: member.currentTasks || randomWorkload,
               capacity: 15,
-              percentage: Math.round((randomWorkload / 15) * 100),
+              percentage: Math.round(((member.currentTasks || randomWorkload) / 15) * 100),
               status: workloadStatus,
             },
-            skills: ['React', 'TypeScript', 'Node.js', 'Python', 'Figma', 'UI/UX'].slice(0, Math.floor(Math.random() * 3) + 1),
-            avatarColor: generateAvatarColor(m.name || `Member ${index}`),
+            skills: member.skills || ['React', 'TypeScript', 'Node.js', 'Python', 'Figma', 'UI/UX'].slice(0, Math.floor(Math.random() * 3) + 1),
+            avatarColor: generateAvatarColor(memberName),
             department: department,
-            joinDate: m.joinedAt || new Date().toISOString(),
-            lastActive: new Date(Date.now() - Math.random() * 3600000).toISOString(),
-            // Add required fields
-            availability: 85,
-            currentTasks: randomWorkload,
-            completedTasks: 24,
-            performance: 92,
-            status: 'active' as const,
+            joinDate: member.joinedAt || member.joinDate || new Date().toISOString(),
+            lastActive: member.lastActive || new Date(Date.now() - Math.random() * 3600000).toISOString(),
+            availability: member.availability ?? Math.floor(Math.random() * 30) + 70, // 70-100%
+            currentTasks: member.currentTasks ?? randomWorkload,
+            completedTasks: member.completedTasks ?? Math.floor(Math.random() * 30) + 10,
+            performance: member.performance ?? Math.floor(Math.random() * 20) + 80, // 80-100%
+            status: member.status || 'active',
           };
         });
         
         setTeamMembers(formatted);
         
+        // Group members by department
         const deptMap = new Map<string, TeamMember[]>();
         formatted.forEach(member => {
           const dept = member.department;
@@ -167,6 +204,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
           deptMap.get(dept)?.push(member);
         });
         
+        // Create departments list
         const deptList: Department[] = Array.from(deptMap.entries()).map(([name, members], index) => {
           const hodNames = ['Dr. Sarah Chen', 'Prof. Michael Roberts', 'Alex Thompson', 'Dr. Emily Parker', 'James Wilson'];
           const hodIndex = index % hodNames.length;
@@ -229,6 +267,13 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
       { label: member.name, onClick: () => {} },
     ]);
   }, [selectedDepartment, navigateToDepartments, navigateToDepartment]);
+
+  // Handler to open performance dashboard from list view
+  const handleOpenPerformanceDashboard = useCallback((member: TeamMember, department: Department) => {
+    setSelectedMemberForDashboard(member);
+    setSelectedDepartmentForDashboard(department);
+    setShowPerformanceDashboard(true);
+  }, []);
 
   // Fetch Received Join Requests
   const fetchReceivedRequests = useCallback(async () => {
@@ -361,28 +406,28 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
     setShowRequestModal(true);
   };
 
- const handleAcceptRequest = async (requestId: string, role: string, category: string) => {
-  setIsRespondingToRequest(true);
-  try {
-    const payload = { 
-      requestId, 
-      action: 'ACCEPTED' as const,
-      role,
-      category
-    };
-    await respondToProjectRequest(payload);
-    setJoinRequests(prev => prev.map(req => 
-      req.id === requestId ? { ...req, status: 'accepted' } : req
-    ));
-    setShowRequestModal(false);
-    setSelectedRequest(null);
-  } catch (error) {
-    console.error('Error accepting request:', error);
-    alert(handleApiError(error, 'Failed to accept request'));
-  } finally {
-    setIsRespondingToRequest(false);
-  }
-};
+  const handleAcceptRequest = async (requestId: string, role: string, category: string) => {
+    setIsRespondingToRequest(true);
+    try {
+      const payload = { 
+        requestId, 
+        action: 'ACCEPTED' as const,
+        role,
+        category
+      };
+      await respondToProjectRequest(payload);
+      setJoinRequests(prev => prev.map(req => 
+        req.id === requestId ? { ...req, status: 'accepted' } : req
+      ));
+      setShowRequestModal(false);
+      setSelectedRequest(null);
+    } catch (error) {
+      console.error('Error accepting request:', error);
+      alert(handleApiError(error, 'Failed to accept request'));
+    } finally {
+      setIsRespondingToRequest(false);
+    }
+  };
 
   const handleRejectRequest = async (requestId: string) => {
     setIsRespondingToRequest(true);
@@ -404,7 +449,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
     await fetchSentInvites();
   };
 
-  // Filter team members - FIXED: added optional chaining for roleDisplay
+  // Filter team members
   const filteredMembers = useMemo(() => {
     return teamMembers.filter(member => {
       const matchesSearch = searchQuery === '' || 
@@ -469,6 +514,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
               setBreadcrumbs={setBreadcrumbs}
               navigateToDepartments={navigateToDepartments}
               navigateToDepartment={navigateToDepartment}
+              onOpenPerformanceDashboard={handleOpenPerformanceDashboard}
             />
           ) : (
             <>
@@ -492,6 +538,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
                   filteredDepartmentMembers={filteredDepartmentMembers}
                   navigateToDepartments={navigateToDepartments}
                   navigateToMemberDashboard={navigateToMemberDashboard}
+                  onOpenPerformanceDashboard={handleOpenPerformanceDashboard}
                 />
               )}
               {currentView === 'member-dashboard' && selectedMember && selectedDepartment && (
@@ -538,6 +585,21 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
         onClose={() => setShowInviteModal(false)}
         projectId={projectId}
       />
+
+      {/* Member Performance Dashboard Modal */}
+      <AnimatePresence>
+        {showPerformanceDashboard && selectedMemberForDashboard && selectedDepartmentForDashboard && (
+          <MemberPerformanceDashboard
+            member={selectedMemberForDashboard}
+            department={selectedDepartmentForDashboard}
+            onClose={() => {
+              setShowPerformanceDashboard(false);
+              setSelectedMemberForDashboard(null);
+              setSelectedDepartmentForDashboard(null);
+            }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 };

@@ -31,6 +31,16 @@ export const getProjectInfoCard = async (projectId: string) => {
   }
 };
 
+export const getProjectmeta = async (projectId: string) => {
+  try {
+    const res = await pisClient.get(`/projreg/project/${projectId}/meta`);
+    return res.data; 
+  } catch (error) {
+    console.error("Failed to fetch project title and industry:", error);
+    return null;
+  }
+};
+
 // ============================================================================
 // PROJECT REQUEST APIs
 // ============================================================================
@@ -75,6 +85,9 @@ export const createProjectCharter = (projectId: string, payload: any) => {
   return pisClient.post(`/charter/project/${projectId}/charter`, payload);
 };
 
+export const getprojectroles = (projectId: string) => {
+  return pisClient.get(`/charter/project/${projectId}/roles`);
+};
 /**
  * Get active project charter
  * GET /api/charter/project/:projectId/charter/active

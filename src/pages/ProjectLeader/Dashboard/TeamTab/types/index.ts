@@ -145,6 +145,87 @@ export interface TeamTabProps {
   projectId: string;
 }
 
+// Performance Dashboard Types
+export interface MemberPerformanceData {
+  memberId: string;
+  memberName: string;
+  role: string;
+  department: string;
+  avatarColor: string;
+  joinDate: string;
+  
+  accountability: {
+    completionRate: number;
+    onTimeDeliveryRate: number;
+    missedDeadlines: number;
+    carriedForwardWork: number;
+    renegedCommitments: number;
+    reliabilityScore: number;
+    trendData: Array<{ month: string; completionRate: number; onTimeDelivery: number }>;
+  };
+  
+  workload: {
+    totalAssigned: number;
+    inProgress: number;
+    completed: number;
+    blocked: number;
+    rejected: number;
+    csfsContribution: number;
+    tasksByPriority: { high: number; medium: number; low: number };
+    workloadTrend: Array<{ month: string; assigned: number; completed: number }>;
+    distributionByType: Array<{ name: string; value: number; color: string }>;
+  };
+  
+  quality: {
+    submissionRate: number;
+    reworkRate: number;
+    avgReworkCycles: number;
+    firstTimeAcceptance: number;
+    bugEscapeRate: number;
+    qualityScore: number;
+    impactScore: number;
+    reworkBreakdown: { minor: number; moderate: number; major: number };
+    trendData: Array<{ month: string; reworkRate: number; qualityScore: number }>;
+  };
+  
+  collaboration: {
+    whiteboardSessions: number;
+    chatMessages: number;
+    standupParticipation: number;
+    meetingsAttended: number;
+    knowledgeSharing: number;
+    peerReviews: number;
+    collaborationScore: number;
+    trendData: Array<{ month: string; participation: number; contributions: number }>;
+  };
+  
+  communication: {
+    updateFrequency: number;
+    issueFlaggingRate: number;
+    negotiationsRaised: number;
+    responseTime: number;
+    clarityScore: number;
+    proactiveAlerts: number;
+    communicationScore: number;
+    trendData: Array<{ month: string; updates: number; issuesFlagged: number }>;
+  };
+  
+  executiveSummary: {
+    overallScore: number;
+    strengths: string[];
+    improvements: string[];
+    riskLevel: 'Low' | 'Medium' | 'High';
+    recommendation: string;
+    kpiSummary: Array<{ label: string; value: number; target: number; trend: 'up' | 'down' | 'stable' }>;
+  };
+}
+
+export interface MemberPerformanceDashboardProps {
+  member: TeamMember;
+  department: Department;
+  onClose: () => void;
+}
+
 // Also export everything as default for compatibility
 const types = {
   MemberRole: {} as MemberRole,
@@ -163,6 +244,8 @@ const types = {
   ApiInvitation: {} as ApiInvitation,
   ApiMember: {} as ApiMember,
   TeamTabProps: {} as TeamTabProps,
+  MemberPerformanceData: {} as MemberPerformanceData,
+  MemberPerformanceDashboardProps: {} as MemberPerformanceDashboardProps,
 };
 
 export default types;

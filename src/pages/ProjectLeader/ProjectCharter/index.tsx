@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, Shield } from 'lucide-react';
-import { colors, UserRole, ProjectCharterState, CharterVersion, CharterStatus, Stakeholder } from './types';
+import { colors, UserRole, ProjectCharterState, CharterVersion, CharterStatus, Stakeholder, RoleResponsibility, ProjectType } from './types';
 import { ProjectCharterView } from '@/pages/ProjectLeader/ProjectCharter/projectCharterView';
 import { CharterEditor } from '@/pages/ProjectLeader/ProjectCharter/charterEditor';
 import {
@@ -11,7 +11,8 @@ import {
   createNewCharterVersion,
   updatecharterVersion,
   getCharterVersionById,
-  acceptCharterVersion
+  acceptCharterVersion,
+  getProjectmeta
 } from "@/services/pis.service";
 
 const ProjectCharter: React.FC = () => {
@@ -20,6 +21,7 @@ const ProjectCharter: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [userRole, setUserRole] = useState<UserRole>('MEMBER');
   const [projectName, setProjectName] = useState('Project');
+  const [projectIndustry, setProjectIndustry] = useState('');
 
   const [state, setState] = useState<ProjectCharterState>({
     activeVersionId: null,
@@ -43,8 +45,21 @@ const ProjectCharter: React.FC = () => {
         id: string;
         versionNumber: number;
         validationStatus: CharterStatus;
-        projectAim: string;
+        projectName?: string;
+        projectType?: ProjectType;
+        industry?: string;
+        aim?: string;
+        projectAim?: string;
+        mission?: string;
+        vision?: string;
+        problemIdentified?: string;
         stakeholders: Stakeholder[];
+        rolesAndResponsibilities?: RoleResponsibility[];
+        timeline?: {
+          startDate: string;
+          endDate: string;
+          milestones?: any[];
+        };
         csfs?: Array<{
           id: string;
           objective: string;
@@ -69,8 +84,28 @@ const ProjectCharter: React.FC = () => {
         version: `v${v.versionNumber}`,
         versionNumber: v.versionNumber,
         status: v.validationStatus || "DRAFT",
-        projectAim: v.projectAim || "",
+        
+        // New fields
+        projectName: v.projectName || projectName,
+        projectType: v.projectType || 'PRODUCT',
+        industry: v.industry || projectIndustry,
+        aim: v.aim || v.projectAim || '',
+        mission: v.mission || '',
+        vision: v.vision || '',
+        problemIdentified: v.problemIdentified || '',
+        
+        // Stakeholders & Roles
         stakeholders: v.stakeholders || [],
+        rolesAndResponsibilities: v.rolesAndResponsibilities || [],
+        
+        // Timeline
+        timeline: v.timeline || {
+          startDate: v.projectstart || '',
+          endDate: v.projectend || '',
+          milestones: []
+        },
+        
+        // Success Factors
         successFactors: (v.csfs || []).map((csf) => ({
           id: csf.id,
           objective: csf.objective || "",
@@ -81,6 +116,8 @@ const ProjectCharter: React.FC = () => {
           deadline: csf.endDate || "",
           budget: Number(csf.projectedBudget) || 0,
         })),
+        
+        // Legacy fields for backward compatibility
         risksAndChallenges: v.risksAndChallenges || "",
         approvalDate: v.approvalDate || "",
         createdBy: v.createdBy || "",
@@ -90,6 +127,7 @@ const ProjectCharter: React.FC = () => {
         validationFeedback: [],
         projectstart: v.projectstart,
         projectend: v.projectend,
+        projectAim: v.projectAim || v.aim || '',
       }));
 
       setState({
@@ -120,14 +158,27 @@ const ProjectCharter: React.FC = () => {
       try {
         setIsLoading(true);
 
+        // Fetch project metadata (name and industry)
+        const metaData = await getProjectmeta(projectId);
+        
+        // Handle the response structure correctly
+        if (metaData?.data) {
+          setProjectName(metaData.data.projectName || metaData.data.name || "Project");
+          setProjectIndustry(metaData.data.industry || metaData.data.sector || '');
+        } else if (metaData?.projectName) {
+          setProjectName(metaData.projectName || "Project");
+          setProjectIndustry(metaData.industry || '');
+        }
 
+        // Fetch project role and other details
         const res = await getProjectById(projectId);
-
         const { data, role } = res.data;
-
         const projectRole = role?.projectRole;
 
-        setProjectName(data.projectTitle || data.Teamname || "Project");
+        // Use metadata name if available, otherwise fallback to project data
+        if ((!metaData?.data?.projectName && !metaData?.projectName) && (data.projectTitle || data.Teamname)) {
+          setProjectName(data.projectTitle || data.Teamname || "Project");
+        }
 
         const normalizedRole = String(projectRole || "").toLowerCase();
 
@@ -186,8 +237,21 @@ const ProjectCharter: React.FC = () => {
         id: string;
         versionNumber: number;
         validationStatus: CharterStatus;
-        projectAim: string;
+        projectName?: string;
+        projectType?: ProjectType;
+        industry?: string;
+        aim?: string;
+        projectAim?: string;
+        mission?: string;
+        vision?: string;
+        problemIdentified?: string;
         stakeholders: Stakeholder[];
+        rolesAndResponsibilities?: RoleResponsibility[];
+        timeline?: {
+          startDate: string;
+          endDate: string;
+          milestones?: any[];
+        };
         csfs?: Array<{
           id: string;
           objective: string;
@@ -214,8 +278,28 @@ const ProjectCharter: React.FC = () => {
         version: `v${backendVersion.versionNumber}`,
         versionNumber: backendVersion.versionNumber,
         status: backendVersion.validationStatus,
-        projectAim: backendVersion.projectAim || "",
+        
+        // New fields
+        projectName: backendVersion.projectName || projectName,
+        projectType: backendVersion.projectType || 'PRODUCT',
+        industry: backendVersion.industry || projectIndustry,
+        aim: backendVersion.aim || backendVersion.projectAim || '',
+        mission: backendVersion.mission || '',
+        vision: backendVersion.vision || '',
+        problemIdentified: backendVersion.problemIdentified || '',
+        
+        // Stakeholders & Roles
         stakeholders: backendVersion.stakeholders || [],
+        rolesAndResponsibilities: backendVersion.rolesAndResponsibilities || [],
+        
+        // Timeline
+        timeline: backendVersion.timeline || {
+          startDate: backendVersion.projectstart || '',
+          endDate: backendVersion.projectend || '',
+          milestones: []
+        },
+        
+        // Success Factors
         successFactors: (backendVersion.csfs || []).map((csf) => ({
           id: csf.id,
           objective: csf.objective || "",
@@ -226,6 +310,8 @@ const ProjectCharter: React.FC = () => {
           deadline: csf.endDate || "",
           budget: Number(csf.projectedBudget) || 0,
         })),
+        
+        // Legacy fields
         risksAndChallenges: backendVersion.risksAndChallenges || "",
         approvalDate: backendVersion.approvalDate || "",
         createdBy: backendVersion.createdBy || "",
@@ -235,6 +321,7 @@ const ProjectCharter: React.FC = () => {
         validationFeedback: [],
         projectstart: backendVersion.projectstart,
         projectend: backendVersion.projectend,
+        projectAim: backendVersion.projectAim || backendVersion.aim || '',
       };
 
       setState((prev): ProjectCharterState => ({
@@ -305,11 +392,18 @@ const ProjectCharter: React.FC = () => {
     try {
       setState(prev => ({ ...prev, isLoading: true, error: null }));
 
+      // Auto-populate project name and industry from fetched data if not provided
+      const enrichedData = {
+        ...data,
+        projectName: data.projectName || projectName,
+        industry: data.industry || projectIndustry,
+      };
+
       if (editingVersionId && !isCreatingNewVersion) {
-        await updatecharterVersion(editingVersionId, data);
+        await updatecharterVersion(editingVersionId, enrichedData);
       }
       else if (!state.activeVersionId) {
-        await createProjectCharter(projectId, data);
+        await createProjectCharter(projectId, enrichedData);
       }
       else if (isCreatingNewVersion) {
         const acceptedVersion = state.versions.find(v => v.status === "ACCEPTED");
@@ -321,7 +415,7 @@ const ProjectCharter: React.FC = () => {
         const res = await createNewCharterVersion(acceptedVersion.id);
         const newVersionId = res.data.versionId;
 
-        await updatecharterVersion(newVersionId, data);
+        await updatecharterVersion(newVersionId, enrichedData);
       }
 
       await loadCharterData(projectId);
@@ -353,9 +447,22 @@ const ProjectCharter: React.FC = () => {
     ...displayVersion,
     successFactors: displayVersion.successFactors || [],
     stakeholders: displayVersion.stakeholders || [],
+    rolesAndResponsibilities: displayVersion.rolesAndResponsibilities || [],
     validationFeedback: displayVersion.validationFeedback || [],
     risksAndChallenges: displayVersion.risksAndChallenges || '',
-    projectAim: displayVersion.projectAim || '',
+    projectAim: displayVersion.projectAim || displayVersion.aim || '',
+    aim: displayVersion.aim || '',
+    mission: displayVersion.mission || '',
+    vision: displayVersion.vision || '',
+    problemIdentified: displayVersion.problemIdentified || '',
+    projectName: displayVersion.projectName || projectName,
+    projectType: displayVersion.projectType || 'PRODUCT',
+    industry: displayVersion.industry || projectIndustry,
+    timeline: displayVersion.timeline || {
+      startDate: displayVersion.projectstart || '',
+      endDate: displayVersion.projectend || '',
+      milestones: []
+    },
     approvalDate: displayVersion.approvalDate || '',
     version: displayVersion.version || 'v1',
     versionNumber: displayVersion.versionNumber || 1,
@@ -377,12 +484,12 @@ const ProjectCharter: React.FC = () => {
             <div className="relative">
               <div className="w-16 h-16 border-3 rounded-full animate-spin"
                 style={{
-                  borderColor: `${colors.primary.DEFAULT}20`,
-                  borderTopColor: colors.primary.DEFAULT
+                  borderColor: `${colors.primary}20`,
+                  borderTopColor: colors.primary
                 }}
               />
             </div>
-            <p className="mt-4 text-sm" style={{ color: colors.neutral[500] }}>Loading charter...</p>
+            <p className="mt-4 text-sm" style={{ color: colors.textTertiary }}>Loading charter...</p>
           </div>
         </div>
       </div>
@@ -393,21 +500,21 @@ const ProjectCharter: React.FC = () => {
     return (
       <div className="min-h-screen p-8" style={{ backgroundColor: colors.background }}>
         <div className="max-w-md mx-auto mt-16">
-          <div className="bg-white rounded-2xl border p-8 text-center" style={{ borderColor: colors.divider }}>
+          <div className="bg-white rounded-2xl border p-8 text-center" style={{ borderColor: colors.border, backgroundColor: colors.surface }}>
             <div className="w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center"
-              style={{ backgroundColor: colors.danger.soft }}
+              style={{ backgroundColor: `${colors.danger}15` }}
             >
-              <Shield size={32} style={{ color: colors.danger.DEFAULT }} />
+              <Shield size={32} style={{ color: colors.danger }} />
             </div>
-            <h2 className="text-xl font-light mb-2" style={{ color: colors.neutral[800] }}>Access Restricted</h2>
-            <p className="text-sm mb-6" style={{ color: colors.neutral[500] }}>
+            <h2 className="text-xl font-light mb-2" style={{ color: colors.textPrimary }}>Access Restricted</h2>
+            <p className="text-sm mb-6" style={{ color: colors.textSecondary }}>
               Only project leaders and co-leaders can view the project charter.
             </p>
             <button
               onClick={handleBackToDashboard}
               className="px-6 py-2 rounded-lg text-sm font-medium transition-all hover:shadow-md"
               style={{
-                backgroundColor: colors.primary.DEFAULT,
+                background: colors.gradientPrimary,
                 color: 'white'
               }}
             >
@@ -426,7 +533,7 @@ const ProjectCharter: React.FC = () => {
           <button
             onClick={handleCancelEdit}
             className="flex items-center text-sm mb-6 transition-colors hover:opacity-80"
-            style={{ color: colors.neutral[500] }}
+            style={{ color: colors.textTertiary }}
           >
             <ArrowLeft size={16} className="mr-2" />
             Back to Charter
@@ -435,6 +542,7 @@ const ProjectCharter: React.FC = () => {
             initialData={editingVersionId ? state.versions.find(v => v.id === editingVersionId) : undefined}
             userRole={userRole}
             isCreatingNewVersion={isCreatingNewVersion}
+            projectId={projectId}
             onSubmit={handleSubmitCharter}
             onCancel={handleCancelEdit}
           />
@@ -451,14 +559,14 @@ const ProjectCharter: React.FC = () => {
           <button
             onClick={handleBackToDashboard}
             className="transition-colors hover:opacity-80"
-            style={{ color: colors.neutral[500] }}
+            style={{ color: colors.textTertiary }}
           >
             Projects
           </button>
-          <ChevronRight size={14} style={{ color: colors.neutral[400] }} />
-          <span style={{ color: colors.neutral[700] }}>{projectName}</span>
-          <ChevronRight size={14} style={{ color: colors.neutral[400] }} />
-          <span style={{ color: colors.neutral[900] }}>Charter</span>
+          <ChevronRight size={14} style={{ color: colors.textTertiary }} />
+          <span style={{ color: colors.textSecondary }}>{projectName}</span>
+          <ChevronRight size={14} style={{ color: colors.textTertiary }} />
+          <span style={{ color: colors.textPrimary }}>Charter</span>
         </div>
 
         <ProjectCharterView

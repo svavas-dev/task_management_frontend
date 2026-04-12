@@ -1,4 +1,5 @@
-// components/ListView.tsx
+// @/pages/ProjectLeader/Dashboard/TeamTab/components/ListView.tsx
+
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Search, Mail, Building2, Target, Users, X, ChevronRight, LayoutGrid, List } from 'lucide-react';
@@ -22,6 +23,7 @@ interface ListViewProps {
   setBreadcrumbs: (crumbs: Array<{ label: string; onClick: () => void }>) => void;
   navigateToDepartments: () => void;
   navigateToDepartment: (dept: Department) => void;
+  onOpenPerformanceDashboard: (member: TeamMember, department: Department) => void; // New prop
 }
 
 const ListSubModeToggle: React.FC<{ listSubMode: ListSubMode; setListSubMode: (mode: ListSubMode) => void }> = ({ listSubMode, setListSubMode }) => (
@@ -68,7 +70,7 @@ const TeamMemberCard: React.FC<{ member: TeamMember; onClick: () => void; index:
       ))}</div>
     </div>
     <div className="mt-4 pt-3 border-t flex items-center justify-between" style={{ borderColor: colors.divider }}>
-      <span className="text-xs" style={{ color: colors.primary }}>View Details</span>
+      <span className="text-xs" style={{ color: colors.primary }}>View Performance Dashboard</span>
       <ChevronRight size={14} style={{ color: colors.textTertiary }} />
     </div>
   </motion.button>
@@ -101,8 +103,9 @@ const TeamMemberRow: React.FC<{ member: TeamMember; onClick: () => void }> = ({ 
 
 export const ListView: React.FC<ListViewProps> = ({
   loadingMembers, membersError, filteredMembers, searchQuery, setSearchQuery,
-  listSubMode, setListSubMode, departments, setDisplayMode, setSelectedDepartment,
-  setSelectedMember, setCurrentView, setBreadcrumbs, navigateToDepartments, navigateToDepartment
+  listSubMode, setListSubMode, departments, 
+  
+  onOpenPerformanceDashboard
 }) => {
   if (loadingMembers) {
     return (<div className="flex items-center justify-center py-16"><div className="text-center">
@@ -126,15 +129,8 @@ export const ListView: React.FC<ListViewProps> = ({
   const handleMemberClick = (member: TeamMember) => {
     const dept = departments.find(d => d.name === member.department);
     if (dept) {
-      setDisplayMode('tree');
-      setSelectedDepartment(dept);
-      setSelectedMember(member);
-      setCurrentView('member-dashboard');
-      setBreadcrumbs([
-        { label: 'All Departments', onClick: navigateToDepartments },
-        { label: dept.name, onClick: () => navigateToDepartment(dept) },
-        { label: member.name, onClick: () => {} },
-      ]);
+      // Open the performance dashboard directly
+      onOpenPerformanceDashboard(member, dept);
     }
   };
 
