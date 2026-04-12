@@ -290,7 +290,7 @@ export const InviteModal: React.FC<InviteModalProps> = ({ isOpen, onClose, proje
 
             {/* Role Selection - Fetched from Charter */}
             <div className="space-y-2">
-              <label className="block text-xs font-semibold uppercase tracking-wider flex items-center gap-2" style={{ color: colors.textTertiary }}>
+              <label className="block text-xs font-semibold uppercase tracking-wider items-center gap-2" style={{ color: colors.textTertiary }}>
                 <Briefcase size={12} />
                 Role from Charter <span className="text-red-500">*</span>
               </label>
