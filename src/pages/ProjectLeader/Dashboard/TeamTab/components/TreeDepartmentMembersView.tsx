@@ -1,4 +1,3 @@
-// components/TreeDepartmentMembersView.tsx
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Search, ChevronLeft, Mail, Target, Users, ChevronRight } from 'lucide-react';
@@ -14,11 +13,17 @@ interface TreeDepartmentMembersViewProps {
   filteredDepartmentMembers: TeamMember[];
   navigateToDepartments: () => void;
   navigateToMemberDashboard: (member: TeamMember) => void;
+  onOpenPerformanceDashboard: (member: TeamMember, department: Department) => void;
 }
 
 export const TreeDepartmentMembersView: React.FC<TreeDepartmentMembersViewProps> = ({
-  loadingMembers, selectedDepartment, searchQuery, setSearchQuery,
-  filteredDepartmentMembers, navigateToDepartments, navigateToMemberDashboard
+  loadingMembers, 
+  selectedDepartment, 
+  searchQuery, 
+  setSearchQuery,
+  filteredDepartmentMembers, 
+  navigateToDepartments, 
+  onOpenPerformanceDashboard
 }) => {
   if (loadingMembers) {
     return (<div className="flex items-center justify-center py-16"><div className="text-center">
@@ -26,6 +31,11 @@ export const TreeDepartmentMembersView: React.FC<TreeDepartmentMembersViewProps>
       <p style={{ color: colors.textSecondary }}>Loading department members...</p>
     </div></div>);
   }
+
+  const handleMemberClick = (member: TeamMember) => {
+    // Open performance dashboard directly
+    onOpenPerformanceDashboard(member, selectedDepartment);
+  };
 
   return (
     <div className="space-y-6">
@@ -68,7 +78,7 @@ export const TreeDepartmentMembersView: React.FC<TreeDepartmentMembersViewProps>
                   style={{ backgroundColor: member.avatarColor }}>{getInitials(member.name)}</div>
               </div>
               <div className="flex-1">
-                <motion.button onClick={() => navigateToMemberDashboard(member)} whileHover={{ x: 4 }}
+                <motion.button onClick={() => handleMemberClick(member)} whileHover={{ x: 4 }}
                   className="w-full text-left rounded-xl overflow-hidden transition-all hover:shadow-lg"
                   style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
                   <div className="p-4">
@@ -92,6 +102,9 @@ export const TreeDepartmentMembersView: React.FC<TreeDepartmentMembersViewProps>
                     <div className="mt-2 flex flex-wrap gap-1">{member.skills.slice(0, 3).map((skill, i) => (
                       <span key={i} className="px-1.5 py-0.5 text-[10px] rounded" style={{ backgroundColor: colors.highlight, color: colors.textSecondary }}>{skill}</span>
                     ))}</div>
+                    <div className="mt-3 pt-2 border-t text-xs" style={{ borderColor: colors.divider, color: colors.primary }}>
+                      Click to view performance dashboard →
+                    </div>
                   </div>
                 </motion.button>
               </div>

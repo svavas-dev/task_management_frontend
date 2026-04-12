@@ -30,29 +30,33 @@ export const TimelineSection: React.FC<Props> = ({ projectstart, projectend }) =
   const duration = getDuration();
 
   return (
-    <div className="bg-white rounded-xl border p-5" style={{ borderColor: colors.divider }}>
-      <h3 className="text-sm font-medium mb-4 flex items-center gap-2" style={{ color: colors.neutral[700] }}>
-        <Calendar size={16} style={{ color: colors.primary.DEFAULT }} />
-        Project Timeline
-      </h3>
-      <div className="flex items-center gap-4">
-        <div className="flex-1">
-          <div className="flex items-center justify-between mb-2">
+    <div className="rounded-lg" style={{ backgroundColor: colors.highlight, border: `1px solid ${colors.border}` }}>
+      <div className="p-4">
+        <div className="flex items-center gap-2 mb-3">
+          <Calendar size={16} style={{ color: colors.primary }} />
+          <h3 className="text-sm font-medium" style={{ color: colors.textPrimary }}>
+            Project Timeline
+          </h3>
+        </div>
+        
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-4">
             <div>
-              <p className="text-xs font-medium mb-1" style={{ color: colors.neutral[500] }}>Start</p>
-              <p className="text-base font-light" style={{ color: colors.neutral[800] }}>{formatDate(projectstart)}</p>
+              <p className="text-xs font-medium mb-1" style={{ color: colors.textTertiary }}>Start Date</p>
+              <p className="text-sm font-medium" style={{ color: colors.textPrimary }}>{formatDate(projectstart)}</p>
             </div>
-            <div className="text-right">
-              <p className="text-xs font-medium mb-1" style={{ color: colors.neutral[500] }}>End</p>
-              <p className="text-base font-light" style={{ color: colors.neutral[800] }}>{formatDate(projectend)}</p>
+            <div>
+              <p className="text-xs font-medium mb-1" style={{ color: colors.textTertiary }}>End Date</p>
+              <p className="text-sm font-medium" style={{ color: colors.textPrimary }}>{formatDate(projectend)}</p>
             </div>
           </div>
+          
           {duration && (
-            <div className="mt-3 pt-3 border-t" style={{ borderColor: colors.divider }}>
+            <div className="pt-3 border-t" style={{ borderColor: colors.divider }}>
               <div className="flex items-center gap-2">
-                <Clock size={14} style={{ color: colors.accent.DEFAULT }} />
-                <span className="text-sm" style={{ color: colors.neutral[600] }}>
-                  Duration: <span className="font-medium" style={{ color: colors.neutral[800] }}>{duration} days</span>
+                <Clock size={14} style={{ color: colors.accentWarm }} />
+                <span className="text-xs" style={{ color: colors.textSecondary }}>
+                  Duration: <span className="font-semibold" style={{ color: colors.primary }}>{duration} days</span>
                 </span>
               </div>
             </div>
