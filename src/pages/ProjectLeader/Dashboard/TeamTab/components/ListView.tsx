@@ -1,4 +1,4 @@
-// @/pages/ProjectLeader/Dashboard/TeamTab/components/ListView.tsx
+// @/pages/ProjectLeader/Dashboard/TeamTab/components/
 
 import React from 'react';
 import { motion } from 'framer-motion';
