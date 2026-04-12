@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { Loader2, TrendingUp, Award, Clock } from "lucide-react";
 import { getMyProjects, registerProject } from "@/services/pis.service";
 import { DashboardProject } from "@/pages/User/Dashboard/types";
-import CreateProjectModal from "@/pages/User/Dashboard/createProjectModal";
+import CreateProjectModal from "@/pages/User/Dashboard/CreateProjectModal/createProjectModal";
 import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/joinProjectModal";
 import { colors } from "@/pages/User/MyProjects/constants/colours";
 import { useProjectData } from "@/hooks/useProjectData";

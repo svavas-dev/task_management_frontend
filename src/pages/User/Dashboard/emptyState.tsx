@@ -11,7 +11,7 @@ import {
   LayoutGrid,
 } from "lucide-react";
 import { EmptyStateProps } from "@/pages/User/Dashboard/types";
-import CreateProjectModal from "@/pages/User/Dashboard/createProjectModal";
+import CreateProjectModal from "@/pages/User/Dashboard/CreateProjectModal/createProjectModal";
 import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/joinProjectModal";
 
 // Your elegant cream/beige color palette
@@ -108,9 +108,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
   };
 
   return (
-    <div
-      className="min-h-screen flex items-center justify-center p-6"
-    >
+    <div className="min-h-screen flex items-center justify-center p-6">
       {/* Decorative Background Elements */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
         {/* Warm gradient orbs */}

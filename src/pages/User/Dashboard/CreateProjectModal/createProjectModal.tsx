@@ -1,4 +1,4 @@
-// @/pages/User/Dashboard/createProjectModal.tsx
+// @/pages/User/Dashboard/CreateProjectModal.tsx/createProjectModal.tsx
 import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 

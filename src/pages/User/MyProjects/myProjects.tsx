@@ -33,7 +33,7 @@ import {
 } from "@/services/pis.service";
 import { getProjectProgress } from "@/services/tms.service";
 import { DashboardProject } from "@/pages/User/Dashboard/types";
-import CreateProjectModal from "@/pages/User/Dashboard/createProjectModal";
+import CreateProjectModal from "@/pages/User/Dashboard/CreateProjectModal/createProjectModal";
 import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/joinProjectModal";
 
 // Elegant brown color palette

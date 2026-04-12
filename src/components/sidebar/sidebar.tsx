@@ -21,7 +21,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { routes } from "@/config/routes";
 import { getMyProjects, registerProject } from "@/services/pis.service";
 import { useAuth } from "@/hooks/useAuth";
-import CreateProjectModal from "@/pages/User/Dashboard/createProjectModal";
+import CreateProjectModal from "@/pages/User/Dashboard/CreateProjectModal/createProjectModal";
 import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/joinProjectModal";
 
 interface Project {

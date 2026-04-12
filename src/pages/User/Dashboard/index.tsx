@@ -7,7 +7,7 @@ import EmptyState from "@/pages/User/Dashboard/emptyState";
 import LoadingState from "@/pages/User/Dashboard/loadingState";
 import ProjectsSection from "@/pages/User/Dashboard/projectsSection";
 import TaskStats from "@/pages/User/Dashboard/taskStats";
-import CreateProjectModal from "@/pages/User/Dashboard/createProjectModal";
+import CreateProjectModal from "@/pages/User/Dashboard/CreateProjectModal/index";
 import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/index";
 import ProjectDetailsModal from "@/pages/User/Dashboard/projectDetailsModal";
 import { getMyProjects } from "@/services/pis.service";
@@ -124,12 +124,12 @@ const Dashboard: React.FC = () => {
 
   // Updated state types
   const [sentRequests, setSentRequests] = useState<JoinRequest[]>([]);
-  const [selectedProject] = useState<
-    DashboardProject | JoinRequest | null
-  >(null);
-  const [selectedProjectType] = useState<
-    "myProject" | "joinRequest"
-  >("myProject");
+  const [selectedProject] = useState<DashboardProject | JoinRequest | null>(
+    null,
+  );
+  const [selectedProjectType] = useState<"myProject" | "joinRequest">(
+    "myProject",
+  );
   const [showProjectDetails, setShowProjectDetails] = useState(false);
 
   // Tab configuration
@@ -166,16 +166,34 @@ const Dashboard: React.FC = () => {
 
   const refreshProjects = useCallback(async () => {
     try {
+      console.log("=== refreshProjects START ===");
+      console.log("Fetching projects from API...");
       const projectsRes = await getMyProjects();
+      console.log("API Response:", projectsRes);
+
       const projectData: DashboardProject[] = projectsRes.data.data || [];
+      console.log("Raw project data:", projectData);
+
       const normalizedData = projectData.map((project) => ({
         ...project,
         memberCount:
           typeof project.memberCount === "number" ? project.memberCount : 1,
         progress: Math.floor(Math.random() * 100) + 1,
       }));
+
+      console.log("Normalized data:", normalizedData);
+      console.log(
+        "Setting projects state with",
+        normalizedData.length,
+        "projects",
+      );
+
       setProjects(normalizedData);
-      setUserHasProjects(normalizedData.length > 0);
+      const hasProjects = normalizedData.length > 0;
+      setUserHasProjects(hasProjects);
+
+      console.log("userHasProjects set to:", hasProjects);
+      console.log("=== refreshProjects END ===");
     } catch (err) {
       console.error("Failed to refresh projects", err);
     }
