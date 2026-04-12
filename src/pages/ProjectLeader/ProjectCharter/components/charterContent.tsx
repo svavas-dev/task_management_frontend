@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, GitBranch, Target, Calendar, UserCheck, Clock, DollarSign, Users, Briefcase } from 'lucide-react';
+import { AlertCircle, GitBranch, Target, Calendar, UserCheck, Clock, DollarSign,  } from 'lucide-react';
 import { colors, CharterVersion, RoleResponsibility } from '@/pages/ProjectLeader/ProjectCharter/types';
 import { TimelineSection } from '@/pages/ProjectLeader/ProjectCharter/components/timelineSection';
 import { StakeholderCard } from '@/pages/ProjectLeader/ProjectCharter/components/stakeHolderCard';

@@ -1,5 +1,3 @@
-// @/pages/ProjectLeader/Dashboard/TeamTab/components/MemberPerformanceDashboard.tsx
-
 import React, { useState, useEffect } from 'react';
 import { 
   X, 
@@ -245,7 +243,7 @@ const PerformanceGauge: React.FC<{ value: number; title: string }> = ({ value, t
           startAngle={180} 
           endAngle={0}
         >
-          <RadialBar background={true} clockWise={true} dataKey="value" cornerRadius={8} />
+          <RadialBar background={true} dataKey="value" cornerRadius={8} />
         </RadialBarChart>
       </ResponsiveContainer>
       <div className="text-sm font-medium mt-1" style={{ color: colors.weatheredSaddle }}>{title}</div>
