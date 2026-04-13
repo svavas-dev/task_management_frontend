@@ -1,0 +1,337 @@
+// @/pages/ProjectLeader/Dashboard/TeamTab/joinRequestsSection.tsx
+
+// JoinRequestsSection.tsx
+import React, { useState, useCallback } from "react";
+import { motion } from "framer-motion";
+import { UserPlus, Send, Clock } from "lucide-react";
+import { colors } from "@/pages/ProjectLeader/Dashboard/TeamTab/tsFiles/constants";
+import {
+  JoinRequest,
+  Invitation,
+  JoinRequestStatus,
+  InvitationStatus,
+} from "@/pages/ProjectLeader/Dashboard/TeamTab/tsFiles/types";
+import { getInitials } from "@/pages/ProjectLeader/Dashboard/TeamTab/tsFiles/utils";
+
+interface JoinRequestsSectionProps {
+  loadingRequests: boolean;
+  joinRequests: JoinRequest[];
+  invitations: Invitation[];
+  requestsError: string | null;
+  activeRequestTab: "requests" | "invitations";
+  setActiveRequestTab: (tab: "requests" | "invitations") => void;
+  handleViewRequest: (request: JoinRequest) => void;
+  handleRefreshRequests: () => Promise<void>;
+  setShowInviteModal: (show: boolean) => void;
+}
+
+const getRequestStatusColor = (status: JoinRequestStatus): string => {
+  switch (status) {
+    case "pending":
+      return "bg-yellow-100 text-yellow-800 border border-yellow-200";
+    case "accepted":
+      return "bg-green-100 text-green-800 border border-green-200";
+    case "rejected":
+      return "bg-red-100 text-red-800 border border-red-200";
+    default:
+      return "bg-gray-100 text-gray-800 border border-gray-200";
+  }
+};
+
+const getInvitationStatusColor = (status: InvitationStatus): string => {
+  switch (status) {
+    case "pending":
+      return "bg-yellow-100 text-yellow-800 border border-yellow-200";
+    case "accepted":
+      return "bg-green-100 text-green-800 border border-green-200";
+    case "declined":
+      return "bg-red-100 text-red-800 border border-red-200";
+    case "expired":
+      return "bg-gray-100 text-gray-800 border border-gray-200";
+    default:
+      return "bg-gray-100 text-gray-800 border border-gray-200";
+  }
+};
+
+export const JoinRequestsSection: React.FC<JoinRequestsSectionProps> = ({
+  loadingRequests,
+  joinRequests,
+  invitations,
+  requestsError,
+  activeRequestTab,
+  setActiveRequestTab,
+  handleViewRequest,
+  handleRefreshRequests,
+  setShowInviteModal,
+}) => {
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const handleRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    await handleRefreshRequests();
+    setTimeout(() => setIsRefreshing(false), 1000);
+  }, [handleRefreshRequests]);
+
+  const renderRequests = () => {
+    if (loadingRequests && joinRequests.length === 0) {
+      return (
+        <div className="text-center py-8">
+          <div
+            className="inline-block animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 mb-3"
+            style={{ borderColor: colors.primary }}
+          />
+          <p className="text-xs" style={{ color: colors.textSecondary }}>
+            Loading requests...
+          </p>
+        </div>
+      );
+    }
+
+    if (requestsError) {
+      return (
+        <div className="text-center py-6">
+          <p className="text-xs" style={{ color: colors.danger }}>
+            {requestsError}
+          </p>
+          <button
+            onClick={handleRefresh}
+            className="mt-2 text-xs underline"
+            style={{ color: colors.primary }}
+          >
+            Try again
+          </button>
+        </div>
+      );
+    }
+
+    if (joinRequests.length === 0) {
+      return (
+        <div className="text-center py-8">
+          <div
+            className="inline-flex items-center justify-center w-12 h-12 rounded-full mb-3"
+            style={{ backgroundColor: `${colors.primary}10` }}
+          >
+            <UserPlus size={20} style={{ color: colors.primary }} />
+          </div>
+          <p
+            className="text-sm font-medium"
+            style={{ color: colors.textPrimary }}
+          >
+            No Join Requests
+          </p>
+          <p className="text-xs mt-1" style={{ color: colors.textTertiary }}>
+            You don't have any pending requests
+          </p>
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-2">
+        {joinRequests.slice(0, 3).map((request) => (
+          <motion.button
+            key={request.id}
+            onClick={() => handleViewRequest(request)}
+            whileHover={{ x: 2 }}
+            className="w-full p-3 rounded-lg text-left transition-all"
+            style={{
+              backgroundColor: colors.background,
+              border: `1px solid ${colors.border}`,
+            }}
+          >
+            <div className="flex items-start gap-2">
+              <div
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-medium shrink-0"
+                style={{ backgroundColor: request.avatarColor }}
+              >
+                {getInitials(request.name)}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p
+                      className="text-xs font-medium truncate"
+                      style={{ color: colors.textPrimary }}
+                    >
+                      {request.name}
+                    </p>
+                    <p
+                      className="text-xs truncate"
+                      style={{ color: colors.textTertiary }}
+                    >
+                      {request.role}
+                    </p>
+                  </div>
+                  <span
+                    className={`px-1.5 py-0.5 text-[10px] rounded ${getRequestStatusColor(request.status)}`}
+                  >
+                    {request.status}
+                  </span>
+                </div>
+                <p
+                  className="text-[10px] mt-1"
+                  style={{ color: colors.textTertiary }}
+                >
+                  {new Date(request.requestedAt).toLocaleDateString()}
+                </p>
+              </div>
+            </div>
+          </motion.button>
+        ))}
+        {joinRequests.length > 3 && (
+          <button
+            className="w-full text-xs py-2 text-center rounded"
+            style={{ color: colors.primary, backgroundColor: colors.highlight }}
+          >
+            View all {joinRequests.length} requests
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  const renderInvitations = () => {
+    if (invitations.length === 0) {
+      return (
+        <div className="text-center py-8">
+          <div
+            className="inline-flex items-center justify-center w-12 h-12 rounded-full mb-3"
+            style={{ backgroundColor: `${colors.primary}10` }}
+          >
+            <Send size={20} style={{ color: colors.primary }} />
+          </div>
+          <p
+            className="text-sm font-medium"
+            style={{ color: colors.textPrimary }}
+          >
+            No Pending Invitations
+          </p>
+          <p
+            className="text-xs mt-1 mb-3"
+            style={{ color: colors.textTertiary }}
+          >
+            Invite members to join your project
+          </p>
+          <button
+            onClick={() => setShowInviteModal(true)}
+            className="px-3 py-1.5 rounded-lg text-xs font-medium"
+            style={{ background: colors.gradientPrimary, color: "white" }}
+          >
+            Send Invitation
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-2">
+        {invitations.slice(0, 3).map((invitation) => (
+          <div
+            key={invitation.id}
+            className="p-3 rounded-lg"
+            style={{
+              backgroundColor: colors.background,
+              border: `1px solid ${colors.border}`,
+            }}
+          >
+            <div className="flex items-start gap-2">
+              <div
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-medium shrink-0"
+                style={{ backgroundColor: invitation.avatarColor }}
+              >
+                {getInitials(invitation.name)}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p
+                      className="text-xs font-medium truncate"
+                      style={{ color: colors.textPrimary }}
+                    >
+                      {invitation.name}
+                    </p>
+                    <p
+                      className="text-xs truncate"
+                      style={{ color: colors.textTertiary }}
+                    >
+                      {invitation.role}
+                    </p>
+                  </div>
+                  <span
+                    className={`px-1.5 py-0.5 text-[10px] rounded ${getInvitationStatusColor(invitation.status)}`}
+                  >
+                    {invitation.status}
+                  </span>
+                </div>
+                <p
+                  className="text-[10px] mt-1"
+                  style={{ color: colors.textTertiary }}
+                >
+                  Sent: {new Date(invitation.invitedAt).toLocaleDateString()}
+                </p>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  return (
+    <div
+      className="rounded-xl p-5"
+      style={{
+        backgroundColor: colors.surface,
+        border: `1px solid ${colors.border}`,
+      }}
+    >
+      <div className="flex items-center justify-between mb-4">
+        <h3
+          className="text-sm font-semibold"
+          style={{ color: colors.textPrimary }}
+        >
+          Requests & Invites
+        </h3>
+        <button
+          onClick={handleRefresh}
+          disabled={isRefreshing}
+          className="p-1 rounded"
+          style={{ color: colors.textTertiary }}
+        >
+          <Clock size={14} className={isRefreshing ? "animate-spin" : ""} />
+        </button>
+      </div>
+      <div
+        className="flex gap-1 mb-4 p-1 rounded-lg"
+        style={{ backgroundColor: colors.highlight }}
+      >
+        {(["requests", "invitations"] as const).map((tab) => (
+          <button
+            key={tab}
+            onClick={() => setActiveRequestTab(tab)}
+            className="flex-1 px-2 py-1.5 rounded-md text-xs font-medium transition-all"
+            style={{
+              backgroundColor:
+                activeRequestTab === tab ? colors.surface : "transparent",
+              color:
+                activeRequestTab === tab
+                  ? colors.primary
+                  : colors.textSecondary,
+            }}
+          >
+            {tab === "requests" ? "Join Requests" : "Invitations"}
+            {tab === "requests" && joinRequests.length > 0 && (
+              <span
+                className="ml-1 px-1 rounded-full text-[10px]"
+                style={{ backgroundColor: colors.primary, color: "white" }}
+              >
+                {joinRequests.length}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+      {activeRequestTab === "requests" ? renderRequests() : renderInvitations()}
+    </div>
+  );
+};

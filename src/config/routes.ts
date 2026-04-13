@@ -36,10 +36,10 @@ export const routes = {
   profile: "/profile",
   help: "/help",
   calendar: "/my-calendar",
-  
+
   // Sprint Manager routes
   sprintManager: "/projects/:projectId/sprints",
-  
+
   // Notifications page
   notifications: "/notifications",
 
@@ -52,24 +52,27 @@ export const routes = {
 
   // --- Project-specific Forms (in Resources Tab) ---
   projectForms: "/projects/:projectId/forms",
+
+  // --- Member Performance Dashboard ---
+  memberPerformance: "/projects/:projectId/:memberId/performance",
 };
 
-// Helper function to generate task detail URL
+// Helper function to generate member performance URL
+export const getMemberPerformanceUrl = (projectId: string, memberId: string) =>
+  `/projects/${projectId}/${memberId}/performance`;
+
+// ... rest of existing helper functions remain the same
 export const getTaskDetailUrl = (taskId: string) => `/tasks/${taskId}`;
-export const getProjectDetailUrl = (projectId: string) => `/projects/${projectId}`;
-
-// Helper for sprint manager
-export const getSprintManagerUrl = (projectId: string) => `/projects/${projectId}/sprints`;
-
-// Helper for notifications
+export const getProjectDetailUrl = (projectId: string) =>
+  `/projects/${projectId}`;
+export const getSprintManagerUrl = (projectId: string) =>
+  `/projects/${projectId}/sprints`;
 export const getNotificationsUrl = () => `/notifications`;
-
-// --- Form Builder Helper Functions ---
 export const getFormBuilderUrl = () => `/forms`;
 export const getFormCreateUrl = () => `/forms/create`;
 export const getFormEditUrl = (formId: string) => `/forms/edit/${formId}`;
 export const getFormShareUrl = (formId: string) => `/forms/share/${formId}`;
-export const getFormResponsesUrl = (formId: string) => `/forms/${formId}/responses`;
-
-// --- Project Forms Helper Function ---
-export const getProjectFormsUrl = (projectId: string) => `/projects/${projectId}/forms`;
+export const getFormResponsesUrl = (formId: string) =>
+  `/forms/${formId}/responses`;
+export const getProjectFormsUrl = (projectId: string) =>
+  `/projects/${projectId}/forms`;

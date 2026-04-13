@@ -1,5 +1,3 @@
-// @/App.tsx
-
 import {
   BrowserRouter as Router,
   Routes,
@@ -53,10 +51,23 @@ import ShareFormPage from "@/pages/FormBuilder/shareFormPage";
 // Import Project-specific Forms Tab
 import FormsTab from "@/pages/ProjectLeader/Dashboard/ResourcesTab/FormsTab/formsTab";
 
+// Import Member Performance Dashboard
+import MemberPerformanceDashboard from "@/pages/ProjectLeader/Dashboard/TeamTab/memberPerformanceDashboard";
+
 // Create a wrapper component to extract projectId from URL params
 const FormsTabWrapper = () => {
   const { projectId } = useParams<{ projectId: string }>();
   return <FormsTab projectId={projectId || ''} />;
+};
+
+// Create a wrapper component for Member Performance Dashboard
+const MemberPerformanceWrapper = () => {
+  const { projectId, memberId } = useParams<{ projectId: string; memberId: string }>();
+  return <MemberPerformanceDashboard 
+    memberId={memberId || ''} 
+    projectId={projectId || ''}
+    isPage={true} 
+  />;
 };
 
 function App() {
@@ -246,6 +257,18 @@ function App() {
               <ProtectedRoute>
                 <Layout>
                   <ProjectLogs />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Member Performance Dashboard Route */}
+          <Route
+            path="/projects/:projectId/:memberId/performance"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <MemberPerformanceWrapper />
                 </Layout>
               </ProtectedRoute>
             }

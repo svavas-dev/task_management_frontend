@@ -1,3 +1,5 @@
+// @/pages/ProjectLeader/Dashboard/TeamTab/constants.ts
+
 export const colors = {
   primary: "rgb(139, 105, 73)",
   primaryLight: "rgb(168, 135, 105)",
@@ -22,4 +24,23 @@ export const colors = {
   highlight: "rgba(139, 105, 73, 0.08)",
   gradientPrimary: "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
   gradientSecondary: "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
+  
+  // Performance dashboard colors
+  cream: '#FDF8F0',
+  espresso: '#2C1810',
+  weatheredSaddle: '#8B6914',
+  desertSaddle: '#CD853F',
+  beige: '#F5E6D3',
+  sage: '#87A96B',
+  terracotta: '#E2725B',
+  olive: '#556B2F',
+  parchment: '#F9F6F0',
 };
+
+export const STORAGE_KEYS = {
+  DISPLAY_MODE: 'teamTab_displayMode',
+  LIST_SUB_MODE: 'teamTab_listSubMode',
+  TREE_VIEW: 'teamTab_treeView',
+  SELECTED_DEPARTMENT_ID: 'teamTab_selectedDepartmentId',
+  SELECTED_MEMBER_ID: 'teamTab_selectedMemberId',
+} as const;
