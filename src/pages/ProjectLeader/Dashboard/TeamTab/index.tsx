@@ -1,4 +1,3 @@
-// index.tsx (Combined - replaces both File 14 and File 15)
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { AnimatePresence } from "framer-motion";
 import { UserPlus } from "lucide-react";
@@ -42,7 +41,8 @@ import { ListView } from "@/pages/ProjectLeader/Dashboard/TeamTab/listView";
 import { TreeDepartmentsView } from "@/pages/ProjectLeader/Dashboard/TeamTab/treeDepartmentsView";
 import { TreeDepartmentMembersView } from "@/pages/ProjectLeader/Dashboard/TeamTab/treeDepartmentMembersView";
 import { TreeMemberDashboardView } from "@/pages/ProjectLeader/Dashboard/TeamTab/treeMemberDashboardView";
-import { MemberPerformanceDashboard } from "@/pages/ProjectLeader/Dashboard/TeamTab/memberPerformanceDashboard";
+// Remove the modal import since we're using route-based navigation
+// import MemberPerformanceDashboard from "@/pages/ProjectLeader/Dashboard/TeamTab/memberPerformanceDashboard";
 
 // ==================== MAIN TEAM TAB COMPONENT ====================
 const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
@@ -96,12 +96,11 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
   const [showInviteModal, setShowInviteModal] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
 
-  const [showPerformanceDashboard, setShowPerformanceDashboard] =
-    useState<boolean>(false);
-  const [selectedMemberForDashboard, setSelectedMemberForDashboard] =
-    useState<TeamMember | null>(null);
-  const [selectedDepartmentForDashboard, setSelectedDepartmentForDashboard] =
-    useState<Department | null>(null);
+  // REMOVED: modal-based performance dashboard states (not needed for route-based navigation)
+  // const [showPerformanceDashboard, setShowPerformanceDashboard] = useState<boolean>(false);
+  // const [selectedMemberForDashboard, setSelectedMemberForDashboard] = useState<TeamMember | null>(null);
+  // const [selectedDepartmentForDashboard, setSelectedDepartmentForDashboard] = useState<Department | null>(null);
+  
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -317,13 +316,13 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
     [navigateToDepartments],
   );
 
-const handleOpenPerformanceDashboard = useCallback(
-  (member: TeamMember, _department: Department) => {
-    // Navigate to the performance page instead of opening modal
-    navigate(getMemberPerformanceUrl(projectId, member.id));
-  },
-  [navigate, projectId],
-);
+  // Route-based navigation - opens performance dashboard in a new page
+  const handleOpenPerformanceDashboard = useCallback(
+    (member: TeamMember, _department: Department) => {
+      navigate(getMemberPerformanceUrl(projectId, member.id));
+    },
+    [navigate, projectId],
+  );
 
   const fetchReceivedRequests = useCallback(async () => {
     if (!projectId) {
@@ -679,21 +678,7 @@ const handleOpenPerformanceDashboard = useCallback(
         projectId={projectId}
       />
 
-      <AnimatePresence>
-        {showPerformanceDashboard &&
-          selectedMemberForDashboard &&
-          selectedDepartmentForDashboard && (
-            <MemberPerformanceDashboard
-              member={selectedMemberForDashboard}
-              department={selectedDepartmentForDashboard}
-              onClose={() => {
-                setShowPerformanceDashboard(false);
-                setSelectedMemberForDashboard(null);
-                setSelectedDepartmentForDashboard(null);
-              }}
-            />
-          )}
-      </AnimatePresence>
+      {/* REMOVED: Modal-based performance dashboard - using route-based navigation instead */}
     </div>
   );
 };

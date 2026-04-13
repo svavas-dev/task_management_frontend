@@ -48,6 +48,12 @@ export const getTasksByStatus = (projectId: string, status: string) => {
   return tmsClient.get(`/tasks/project/${projectId}/status/${status}`);
 };
 
+
+export const getMemberPerformance = (projectId: string, userId: string) => {
+  const url = `/tasks/kpi/project/${projectId}/users/${userId}/performance`;
+  console.log("🚀 FINAL URL:", url);
+  return tmsClient.get(url);
+};
 /**
  * Task Detail (card click)
  * GET /api/tasks/:taskId

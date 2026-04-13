@@ -60,16 +60,6 @@ const FormsTabWrapper = () => {
   return <FormsTab projectId={projectId || ''} />;
 };
 
-// Create a wrapper component for Member Performance Dashboard
-const MemberPerformanceWrapper = () => {
-  const { projectId, memberId } = useParams<{ projectId: string; memberId: string }>();
-  return <MemberPerformanceDashboard 
-    memberId={memberId || ''} 
-    projectId={projectId || ''}
-    isPage={true} 
-  />;
-};
-
 function App() {
   return (
     <Router>
@@ -268,7 +258,7 @@ function App() {
             element={
               <ProtectedRoute>
                 <Layout>
-                  <MemberPerformanceWrapper />
+                  <MemberPerformanceDashboard />
                 </Layout>
               </ProtectedRoute>
             }
@@ -369,7 +359,7 @@ function App() {
             element={
               <ProtectedRoute>
                 <Layout>
-                <FormBuilderHome />
+                  <FormBuilderHome />
                 </Layout>
               </ProtectedRoute>
             }
@@ -380,7 +370,7 @@ function App() {
             element={
               <ProtectedRoute>
                 <Layout>
-                <FormEditor />
+                  <FormEditor />
                 </Layout>
               </ProtectedRoute>
             }
@@ -391,7 +381,7 @@ function App() {
             element={
               <ProtectedRoute>
                 <Layout>
-                <FormEditor />
+                  <FormEditor />
                 </Layout>
               </ProtectedRoute>
             }
@@ -402,7 +392,7 @@ function App() {
             element={
               <ProtectedRoute>
                 <Layout>
-                <ShareFormPage />
+                  <ShareFormPage />
                 </Layout>
               </ProtectedRoute>
             }
@@ -413,7 +403,7 @@ function App() {
             element={
               <ProtectedRoute>
                 <Layout>
-                <div>Form Responses Page - Coming Soon</div>
+                  <div>Form Responses Page - Coming Soon</div>
                 </Layout>
               </ProtectedRoute>
             }
