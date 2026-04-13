@@ -21,6 +21,7 @@ import {
   getTaskComments as fetchTaskCommentsAPI,
   getTaskVersions as fetchTaskHistoryAPI,
 } from "@/services/tms.service";
+import { getUserRoleInProject } from "@/services/pis.service";
 
 import { useParams } from "react-router-dom";
 import {
@@ -124,7 +125,11 @@ const mapSubtaskStatus = (status: string): SubTask["status"] => {
 
 const TeamMemberDashboard: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
-
+  const [userInfo, setUserInfo] = useState<{
+    name: string;
+    role: string;
+    department: string;
+  } | null>(null);
   // ========== State Management ==========
   const [activeTab, setActiveTab] = useState<
     "dashboard" | "tasks" | "collaboration" | "documents"
@@ -298,6 +303,39 @@ const TeamMemberDashboard: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   // ========== Effects ==========
+  // Fetch user role from PIS API
+  useEffect(() => {
+    const fetchUserRole = async () => {
+      if (!projectId) return;
+
+      try {
+        const response = await getUserRoleInProject(projectId);
+        const roleFromApi = response?.role || "TEAM_MEMBER";
+        
+        const formatRole = (role: string) =>
+          role
+            .toLowerCase()
+            .replace("_", " ")
+            .replace(/\b\w/g, (c) => c.toUpperCase());
+
+        setUserInfo((prev) => ({
+          name: prev?.name || "You",
+          role: formatRole(roleFromApi),
+          department: prev?.department || "Engineering",
+        }));
+      } catch (err) {
+        console.error("Failed to fetch user role:", err);
+        setUserInfo((prev) => ({
+          name: prev?.name || "You",
+          role: "Team Member",
+          department: prev?.department || "Engineering",
+        }));
+      }
+    };
+
+    fetchUserRole();
+  }, [projectId]);
+
   useEffect(() => {
     if (!projectId) return;
 
@@ -306,15 +344,52 @@ const TeamMemberDashboard: React.FC = () => {
         setIsLoading(true);
 
         const res = await getMyTasks(projectId);
-        const tasksData = res.data.data || [];
+        const rawResponse = res.data;
 
+        const tasksData = rawResponse?.data || [];
+
+        // ================== ✅ ROLE NORMALIZATION (fallback if userInfo not set yet) ==================
+        let roleFromApi: string | undefined;
+
+        if (typeof rawResponse === "string") {
+          roleFromApi = rawResponse;
+        } else if (typeof rawResponse?.role === "string") {
+          roleFromApi = rawResponse.role;
+        } else if (typeof rawResponse?.projectRole === "string") {
+          roleFromApi = rawResponse.projectRole;
+        } else if (typeof rawResponse?.data?.role === "string") {
+          roleFromApi = rawResponse.data.role;
+        } else if (typeof rawResponse?.data === "string") {
+          roleFromApi = rawResponse.data;
+        }
+
+        // ================== ✅ FORMAT ROLE ==================
+        const formatRole = (role: string) =>
+          role
+            .toLowerCase()
+            .replace("_", " ")
+            .replace(/\b\w/g, (c) => c.toUpperCase());
+
+        // ================== ✅ DEPARTMENT ==================
+        const departmentFromApi =
+          rawResponse?.department ||
+          rawResponse?.data?.department ||
+          "Engineering";
+
+        // ================== ✅ SET USER INFO (if not already set by PIS API) ==================
+        setUserInfo((prev) => ({
+          name: rawResponse?.user?.name || prev?.name || "You",
+          role: prev?.role || formatRole(roleFromApi || "TEAM_MEMBER"),
+          department: prev?.department || departmentFromApi,
+        }));
+
+        // ================== ✅ TASK + SUBTASK LOGIC ==================
         const tasksWithSubtasks = await Promise.all(
           tasksData.map(async (task: Task) => {
             try {
               const subRes = await getSubtasks(task.id);
               const subtasks = subRes.data.data || [];
 
-              // ✅ EXACT BACKEND SUBTASK STATUS - PRESERVE ALL VALUES
               const subtasksWithMappedStatus = subtasks.map((st: SubTask) => ({
                 ...st,
                 status: mapSubtaskStatus(st.status),
@@ -1060,13 +1135,14 @@ const TeamMemberDashboard: React.FC = () => {
                       className="w-1.5 h-1.5 rounded-full animate-pulse"
                       style={{ backgroundColor: colors.success }}
                     />
-                    Active • Frontend Developer
+                    Active • {userInfo?.role || "Unknown Role"}
                   </span>
+
                   <span
                     className="text-xs"
                     style={{ color: colors.textTertiary }}
                   >
-                    Team: Engineering
+                    Team: {userInfo?.department || "Unassigned"}
                   </span>
                 </div>
                 <p
@@ -1092,7 +1168,7 @@ const TeamMemberDashboard: React.FC = () => {
               }}
             >
               <UserCheck size={14} color={colors.primary} />
-              <span>John Doe</span>
+              <span>{userInfo?.name || "User"}</span>
             </motion.div>
 
             <motion.button
