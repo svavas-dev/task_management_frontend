@@ -1,13 +1,11 @@
-// @/pages/ProjectLeader/Dashboard/TasksTab/index.tsx
 import React, { useState, useEffect, useCallback } from "react";
 import { useParams } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import {
   AlertCircle,
   CheckSquare,
   TrendingUp,
   User,
-  RefreshCw,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 
@@ -47,78 +45,66 @@ import {
   Submission,
 } from "@/pages/ProjectLeader/Dashboard/TasksTab/types";
 
-const TasksTab: React.FC = () => {
+interface TasksTabProps {
+  onOpenCreateModal?: () => void;
+  showTaskModal?: boolean;
+  onCloseCreateModal?: () => void;
+}
+
+const TasksTab: React.FC<TasksTabProps> = ({ 
+  showTaskModal: externalShowTaskModal,
+  onCloseCreateModal 
+}) => {
   // Get project ID from route params
   const { projectId } = useParams<{ projectId: string }>();
 
   // Harmonious color palette matching the rest of the app
   const colors = {
-    // Primary colors - Earthy, sophisticated browns
     primary: "rgb(139, 105, 73)",
     primaryLight: "rgb(168, 135, 105)",
     primaryDark: "rgb(109, 84, 60)",
-
-    // Secondary colors - Warm neutrals
     secondary: "rgb(181, 153, 127)",
     tertiary: "rgb(198, 175, 154)",
-
-    // Background colors
     background: "rgb(245, 240, 233)",
     surface: "rgb(255, 253, 250)",
     cardBg: "rgb(251, 247, 242)",
-
-    // Text colors - All from the brown family
     textPrimary: "rgb(79, 60, 42)",
     textSecondary: "rgb(124, 94, 66)",
     textTertiary: "rgb(156, 133, 109)",
     textLight: "rgb(198, 175, 154)",
-
-    // Status colors - Professional variants
     statusAssigned: "rgb(125, 110, 89)",
     statusInProgress: "rgb(156, 116, 66)",
     statusUnderReview: "rgb(102, 85, 68)",
     statusCompleted: "rgb(76, 125, 80)",
-
-    // Priority colors - Professional variants
     priorityHigh: "rgb(183, 84, 87)",
     priorityMedium: "rgb(204, 160, 85)",
     priorityLow: "rgb(135, 157, 115)",
-
-    // Accent colors
     accentWarm: "rgb(206, 158, 106)",
     accentCool: "rgb(156, 141, 124)",
     success: "rgb(135, 157, 115)",
     warning: "rgb(204, 160, 85)",
     danger: "rgb(200, 130, 120)",
     info: "rgb(138, 158, 188)",
-
-    // UI elements
     border: "rgba(139, 105, 73, 0.12)",
     divider: "rgba(139, 105, 73, 0.06)",
     shadow: "rgba(0, 0, 0, 0.05)",
     shadowStrong: "rgba(0, 0, 0, 0.08)",
     highlight: "rgba(245, 240, 233, 0.6)",
-
-    // Gradients
-    gradientPrimary:
-      "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
-    gradientSecondary:
-      "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
+    gradientPrimary: "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
+    gradientSecondary: "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
   };
 
   const [tasks, setTasks] = useState<Task[]>([]);
   const today = new Date().toISOString().split("T")[0];
   const [projectMembers, setProjectMembers] = useState<ProjectMember[]>([]);
   const [csfs, setCsfs] = useState<CSF[]>([]);
-  const [activeView, setActiveView] = useState<"kanban" | "list" | "gantt">(
-    "kanban",
-  );
-  const [showTaskModal, setShowTaskModal] = useState<boolean>(false);
+  const [activeView] = useState<"kanban">("kanban");
+  const [internalShowTaskModal, setInternalShowTaskModal] = useState<boolean>(false);
   const [showTaskDetailsModal, setShowTaskDetailsModal] =
     useState<boolean>(false);
   const [selectedTaskDetails, setSelectedTaskDetails] =
     useState<TaskDetails | null>(null);
-  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  
   const resolvedTasks = React.useMemo(() => {
     if (!tasks.length) return [];
     if (!projectMembers.length) return tasks;
@@ -209,6 +195,8 @@ const TasksTab: React.FC = () => {
     },
   ];
 
+  const showTaskModal = externalShowTaskModal !== undefined ? externalShowTaskModal : internalShowTaskModal;
+
   const handleTaskAction = async (
     taskId: string,
     action: string,
@@ -270,7 +258,6 @@ const TasksTab: React.FC = () => {
         return;
       }
 
-      // ✅ Keep only parent tasks
       const parentTasksOnly = apiTasks.filter(
         (task: ApiTask) => task.level === 0,
       );
@@ -285,7 +272,6 @@ const TasksTab: React.FC = () => {
           ? task.assigneeIds.filter(Boolean)
           : [];
 
-        // ✅ Resolve assignee names directly here
         const assigneeNames = assigneeIds
           .map((id) => {
             const member = projectMembers.find((m) => m.id === id);
@@ -303,7 +289,6 @@ const TasksTab: React.FC = () => {
         const startDate = task.startDate ?? task.start ?? null;
         const deadline = task.deadline ?? task.end ?? null;
 
-        // ✅ Calculate duration dynamically
         let diffDays = 0;
 
         if (startDate && deadline) {
@@ -438,10 +423,7 @@ const TasksTab: React.FC = () => {
           return {
             id: userId,
             name: displayName,
-            role:
-  member.projectRole === "LEADER"
-    ? "Team Lead"
-    : "Team Member",
+            role: member.projectRole === "LEADER" ? "Team Lead" : "Team Member",
             avatar: displayName.substring(0, 2).toUpperCase(),
           };
         })
@@ -465,9 +447,7 @@ const TasksTab: React.FC = () => {
       return;
     }
 
-    setIsRefreshing(true);
     await Promise.all([fetchTasks(), fetchCSFs(), fetchProjectMembers()]);
-    setIsRefreshing(false);
   }, [projectId, fetchTasks, fetchCSFs, fetchProjectMembers]);
 
   useEffect(() => {
@@ -559,7 +539,6 @@ const TasksTab: React.FC = () => {
           priority: newTask.priority,
           assignee: displayAssignee,
           assigneeIds: newTask.assigneeIds,
-
           startDate: newTask.startDate,
           deadline: newTask.deadline,
           duration: duration,
@@ -570,7 +549,11 @@ const TasksTab: React.FC = () => {
 
         setTasks((prev) => [...prev, newTaskItem]);
         toast.success("Task created successfully!");
-        setShowTaskModal(false);
+        if (onCloseCreateModal) {
+          onCloseCreateModal();
+        } else {
+          setInternalShowTaskModal(false);
+        }
         resetNewTaskForm();
       }
     } catch (error: unknown) {
@@ -747,17 +730,9 @@ const TasksTab: React.FC = () => {
         if (isParentTask) {
           try {
             const subRes = await getSubtasks(taskId);
-
-            console.log("Raw subtask response:", subRes);
-
             const subtaskArray =
               subRes?.data?.data?.subtasks || subRes?.data?.data || [];
-
-            console.log("Extracted subtask array:", subtaskArray);
-
             subtasksData = formatSubtasks(subtaskArray);
-
-            console.log("Formatted Subtasks:", subtasksData);
           } catch (error) {
             console.log("Error fetching subtasks:", error);
           }
@@ -1070,12 +1045,6 @@ const TasksTab: React.FC = () => {
     }
   };
 
-  const handleRefresh = async () => {
-    setIsRefreshing(true);
-    await fetchAllData();
-    setIsRefreshing(false);
-  };
-
   const getPriorityColor = (priority: Task["priority"]): string => {
     switch (priority) {
       case "high":
@@ -1160,19 +1129,6 @@ const TasksTab: React.FC = () => {
     }
   };
 
-  const calculateMetrics = () => {
-    const total = tasks.length;
-    const completed = tasks.filter((t) => t.status === "completed").length;
-    const inProgress = tasks.filter((t) => t.status === "in-progress").length;
-    const overdue = tasks.filter(
-      (t) => new Date(t.deadline) < new Date() && t.status !== "completed",
-    ).length;
-
-    return { total, completed, inProgress, overdue };
-  };
-
-  const metrics = calculateMetrics();
-
   if (!projectId) {
     return (
       <div
@@ -1205,119 +1161,6 @@ const TasksTab: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      {/* Header with refreshed styling */}
-      <div
-        className="rounded-xl p-5"
-        style={{
-          backgroundColor: colors.surface,
-          border: `1px solid ${colors.border}`,
-          boxShadow: `0 4px 12px ${colors.shadow}`,
-        }}
-      >
-        <div className="flex items-center justify-between mb-3">
-          <div>
-            <h1
-              className="text-xl font-semibold mb-1"
-              style={{ color: colors.textPrimary }}
-            >
-              Task Management
-            </h1>
-            <div className="flex items-center gap-2">
-              <div
-                className="flex items-center gap-1.5 px-2 py-1 rounded text-xs font-medium"
-                style={{
-                  backgroundColor: `${colors.primary}10`,
-                  color: colors.primary,
-                  border: `1px solid ${colors.primary}20`,
-                }}
-              >
-                <div
-                  className="w-1.5 h-1.5 rounded-full"
-                  style={{ backgroundColor: colors.primary }}
-                />
-                {metrics.total} Total Tasks
-              </div>
-              <div
-                className="flex items-center gap-1.5 px-2 py-1 rounded text-xs font-medium"
-                style={{
-                  backgroundColor: `${colors.success}10`,
-                  color: colors.success,
-                  border: `1px solid ${colors.success}20`,
-                }}
-              >
-                <CheckSquare size={12} />
-                {metrics.completed} Completed
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-              className="p-2 rounded-lg transition-colors"
-              style={{
-                backgroundColor: isRefreshing
-                  ? colors.highlight
-                  : "transparent",
-                color: colors.primary,
-              }}
-            >
-              <RefreshCw
-                size={18}
-                className={isRefreshing ? "animate-spin" : ""}
-              />
-            </motion.button>
-
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => setShowTaskModal(true)}
-              className="px-4 py-2.5 rounded-lg transition-all duration-200 font-medium shadow-sm hover:shadow"
-              style={{
-                background: colors.gradientPrimary,
-                color: "white",
-              }}
-            >
-              + New Task
-            </motion.button>
-          </div>
-        </div>
-
-        {/* View Toggle */}
-        <div className="flex gap-1.5">
-          {[
-            { id: "kanban" as const, label: "Kanban", icon: "📋" },
-            { id: "list" as const, label: "List", icon: "📝" },
-            { id: "gantt" as const, label: "Timeline", icon: "📅" },
-          ].map((view) => (
-            <motion.button
-              key={view.id}
-              onClick={() => setActiveView(view.id)}
-              whileHover={{ y: -1 }}
-              whileTap={{ scale: 0.98 }}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-all ${
-                activeView === view.id ? "shadow-sm" : ""
-              }`}
-              style={{
-                backgroundColor:
-                  activeView === view.id ? colors.surface : colors.cardBg,
-                border: `1px solid ${activeView === view.id ? colors.primary + "30" : colors.border}`,
-                color:
-                  activeView === view.id
-                    ? colors.primaryDark
-                    : colors.textPrimary,
-              }}
-            >
-              <span className="text-base">{view.icon}</span>
-              {view.label}
-            </motion.button>
-          ))}
-        </div>
-      </div>
-
       {/* Loading State */}
       {loading.tasks && tasks.length === 0 && (
         <div
@@ -1368,7 +1211,7 @@ const TasksTab: React.FC = () => {
               </p>
             </div>
             <button
-              onClick={handleRefresh}
+              onClick={fetchAllData}
               className="ml-auto px-3 py-1.5 text-xs rounded-lg font-medium transition-colors"
               style={{
                 backgroundColor: colors.highlight,
@@ -1387,9 +1230,9 @@ const TasksTab: React.FC = () => {
           <TaskViews
             activeView={activeView}
             tasks={resolvedTasks}
-            projectId={projectId} // ✅ ADD THIS
-            projectMembers={projectMembers} // ✅ ADD THIS
-            csfs={csfs} // ✅ ADD THIS
+            projectId={projectId}
+            projectMembers={projectMembers}
+            csfs={csfs}
             handleTaskClick={handleTaskClick}
             getPriorityColor={getPriorityColor}
             getStatusColor={getStatusColor}
@@ -1436,18 +1279,6 @@ const TasksTab: React.FC = () => {
                 Create your first task to get started with project management
               </p>
             </div>
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => setShowTaskModal(true)}
-              className="px-5 py-2.5 rounded-lg font-medium shadow-sm hover:shadow"
-              style={{
-                background: colors.gradientPrimary,
-                color: "white",
-              }}
-            >
-              Create First Task
-            </motion.button>
           </div>
         </div>
       )}
@@ -1464,7 +1295,7 @@ const TasksTab: React.FC = () => {
             csfs={csfs}
             loading={loading}
             errors={errors}
-            setShowTaskModal={setShowTaskModal}
+            setShowTaskModal={onCloseCreateModal || setInternalShowTaskModal}
             handleCreateTask={handleCreateTask}
             colors={colors}
           />

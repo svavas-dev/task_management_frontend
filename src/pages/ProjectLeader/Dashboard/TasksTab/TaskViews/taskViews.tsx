@@ -1,21 +1,18 @@
-// @/pages/ProjectLeader/Dashboard/TasksTab/TaskViews/taskViews.tsx
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import KanbanView from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskViews/kanbanView";
-import ListView from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskViews/listView";
-import GanttView from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskViews/ganttView";
 import StatusTabViews from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskViews/statusTabViews";
-import { Task, GanttTask, ProjectMember, CSF } from "@/pages/ProjectLeader/Dashboard/TasksTab/types";
+import { Task, ProjectMember, CSF } from "@/pages/ProjectLeader/Dashboard/TasksTab/types";
 
 interface TaskViewsProps {
-  activeView: "kanban" | "list" | "gantt";
+  activeView: "kanban";
   tasks: Task[];
   handleTaskClick: (taskId: string) => Promise<void>;
   getPriorityColor: (priority: Task["priority"]) => string;
   getStatusColor: (status: Task["status"]) => string;
   getStatusIcon: (status: Task["status"]) => React.ReactNode;
-  ganttTasks: GanttTask[];
+  ganttTasks?: any[];
   loading: boolean;
   errors: {
     tasks: string;
@@ -25,8 +22,8 @@ interface TaskViewsProps {
   projectId: string;
   projectMembers: ProjectMember[];
   csfs: CSF[];
-  onEditTask?: (task: Task) => Promise<void>;  // Add this for StatusTabViews
-  onRestartTask?: (taskId: string) => Promise<void>; // Add this for StatusTabViews
+  onEditTask?: (task: Task) => Promise<void>;
+  onRestartTask?: (taskId: string) => Promise<void>;
 }
 
 const TaskViews: React.FC<TaskViewsProps> = ({
@@ -34,7 +31,6 @@ const TaskViews: React.FC<TaskViewsProps> = ({
   tasks,
   handleTaskClick,
   getPriorityColor,
-  getStatusColor,
   getStatusIcon,
   loading,
   errors,
@@ -46,7 +42,7 @@ const TaskViews: React.FC<TaskViewsProps> = ({
   onEditTask, 
   onRestartTask, 
 }) => {
-  // Define which statuses go in Kanban and which go in StatusTabViews
+  // Define which statuses go in Kanban
   const kanbanStatuses = ["assigned", "accepted", "in-progress", "under-review", "completed"];
 
   // Filter tasks for Kanban view
@@ -88,51 +84,35 @@ const TaskViews: React.FC<TaskViewsProps> = ({
       );
     }
 
-    switch (activeView) {
-      case "kanban":
-        return (
-          <>
-            <KanbanView
-              tasks={kanbanTasks}
-              handleTaskClick={handleTaskClick}
-              getPriorityColor={getPriorityColor}
-              getStatusIcon={getStatusIcon}
-              colors={colors}
-            />
+    // Only Kanban view is available now
+    return (
+      <>
+        <KanbanView
+          tasks={kanbanTasks}
+          handleTaskClick={handleTaskClick}
+          getPriorityColor={getPriorityColor}
+          getStatusIcon={getStatusIcon}
+          colors={colors}
+        />
 
-            {/* ALWAYS show StatusTabViews in Kanban mode - it handles empty state internally */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-            >
-              <StatusTabViews
-                tasks={tasks}
-                getPriorityColor={getPriorityColor}
-                onEditTask={onEditTask}
-                onRestartTask={onRestartTask}
-                projectId={projectId}
-                projectMembers={projectMembers}
-                csfs={csfs}
-              />
-            </motion.div>
-          </>
-        );
-      case "list":
-        return (
-          <ListView
+        {/* StatusTabViews for additional task management */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+        >
+          <StatusTabViews
             tasks={tasks}
-            handleTaskClick={handleTaskClick}
             getPriorityColor={getPriorityColor}
-            getStatusColor={getStatusColor}
-            colors={colors}
+            onEditTask={onEditTask}
+            onRestartTask={onRestartTask}
+            projectId={projectId}
+            projectMembers={projectMembers}
+            csfs={csfs}
           />
-        );
-case "gantt":
-  return <GanttView />; 
-      default:
-        return null;
-    }
+        </motion.div>
+      </>
+    );
   };
 
   return (

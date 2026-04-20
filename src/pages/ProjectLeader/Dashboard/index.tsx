@@ -8,7 +8,7 @@ import TeamTab from '@/pages/ProjectLeader/Dashboard/TeamTab/index';
 import CollaborationTab from '@/pages/ProjectLeader/Dashboard/collaborationTab';
 import AnalyticsTab from '@/pages/ProjectLeader/Dashboard/analyticsTab';
 import { useParams, useSearchParams, useNavigate } from "react-router-dom";
-import { Users, FileText, ArrowRight, RefreshCw, Target, TrendingUp, Settings, MessageSquare, Sprout } from 'lucide-react';
+import { Users, FileText, ArrowRight, Target, TrendingUp, Settings, MessageSquare, Sprout, Plus } from 'lucide-react';
 import { getSprintManagerUrl } from '@/config/routes';
 
 const DashboardIndex: React.FC = () => {
@@ -68,12 +68,11 @@ const DashboardIndex: React.FC = () => {
   };
 
   const [activeTab, setActiveTab] = useState<string>(getInitialTab);
-  const [projectName, setProjectName] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [, setError] = useState<string>('');
   const [hasActiveCharter, setHasActiveCharter] = useState<boolean>(false);
   const [charterLoading, setCharterLoading] = useState<boolean>(true);
-  const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [showTaskModal, setShowTaskModal] = useState<boolean>(false);
 
   const fetchProjectName = useCallback(async () => {
     if (!projectId) return;
@@ -82,13 +81,10 @@ const DashboardIndex: React.FC = () => {
     setError('');
 
     try {
-      const response = await getProjectById(projectId);
-      const projectData = response.data.data;
-      setProjectName(projectData?.projectTitle || 'Project Dashboard');
+      await getProjectById(projectId);
     } catch (error) {
       console.error('Failed to fetch project name:', error);
       setError('Failed to load project details');
-      setProjectName('Project Dashboard');
     } finally {
       setIsLoading(false);
     }
@@ -138,12 +134,6 @@ const DashboardIndex: React.FC = () => {
     }
   }, [projectId]);
 
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await Promise.all([fetchProjectName(), checkActiveCharter()]);
-    setRefreshing(false);
-  };
-
   useEffect(() => {
     if (projectId) {
       fetchProjectName();
@@ -173,10 +163,6 @@ const DashboardIndex: React.FC = () => {
     { id: 'analytics', label: 'Analytics', icon: <TrendingUp size={16} /> }
   ];
 
-  const handleManageTeamClick = () => {
-    setActiveTab('team');
-  };
-
   const handleProjectCharterClick = () => {
     if (projectId) {
       navigate(`/projects/${projectId}/charter`);
@@ -199,15 +185,26 @@ const DashboardIndex: React.FC = () => {
     }
   };
 
+  const handleNewTaskClick = () => {
+    if (activeTab !== 'tasks') {
+      setActiveTab('tasks');
+    }
+    setShowTaskModal(true);
+  };
+
   const getActiveComponent = () => {
     switch (activeTab) {
-      case 'overview': return <OverviewTab projectName={projectName} />;
-      case 'tasks': return <TasksTab />;
+      case 'overview': return <OverviewTab projectName="" />;
+      case 'tasks': return <TasksTab 
+        onOpenCreateModal={() => setShowTaskModal(true)}
+        showTaskModal={showTaskModal}
+        onCloseCreateModal={() => setShowTaskModal(false)}
+      />;
       case 'resources': return projectId ? <ResourcesTab projectId={projectId} /> : null;
       case 'team': return <TeamTab projectId={projectId!} />;
       case 'collaboration': return <CollaborationTab />;
       case 'analytics': return <AnalyticsTab />;
-      default: return <OverviewTab projectName={projectName} />;
+      default: return <OverviewTab projectName="" />;
     }
   };
 
@@ -326,56 +323,61 @@ const DashboardIndex: React.FC = () => {
 
   return (
     <div className="min-h-screen">
-      {/* Elegant Top Bar */}
+      {/* Top Bar with Tabs and Buttons in One Line */}
       <motion.div 
         initial={{ y: -20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         className="px-8 pt-8 pb-4"
       >
-        <div className="flex items-start justify-between">
-          <div className="space-y-1">
-            <div className="flex items-center gap-3">
-              <div className="relative">
-                <div className="w-3 h-3 rounded-full animate-pulse absolute -right-1 -top-1" 
-                  style={{ backgroundColor: colors.success }} 
-                />
-                <div 
-                  className="w-10 h-10 rounded-xl flex items-center justify-center"
-                  style={{ 
-                    background: colors.gradientSubtle,
-                    border: `1px solid ${colors.border}`
-                  }}
-                >
-                  <Target size={20} style={{ color: colors.primary }} />
-                </div>
-              </div>
-              <div>
-                <h1 className="text-2xl font-semibold tracking-tight" style={{ color: colors.textPrimary }}>
-                  {projectName}
-                </h1>
-                <div className="flex items-center gap-3 mt-1.5">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium"
-                    style={{ 
-                      backgroundColor: `${colors.success}15`,
-                      color: colors.success,
-                    }}
-                  >
-                    <div className="w-1.5 h-1.5 rounded-full animate-pulse" 
-                      style={{ backgroundColor: colors.success }} 
-                    />
-                    Active • Charter Ready
-                  </span>
-                  <span className="text-xs" style={{ color: colors.textTertiary }}>
-                    Last updated {new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-                  </span>
-                </div>
-              </div>
-            </div>
+        <div className="flex items-center justify-between">
+          {/* Tab Switchers */}
+          <div 
+            className="flex items-center gap-1 p-1.5 rounded-2xl"
+            style={{ 
+              backgroundColor: colors.tertiary,
+              border: `1px solid ${colors.border}`,
+            }}
+          >
+            {tabs.map((tab) => (
+              <motion.button
+                key={tab.id}
+                onClick={() => handleTabChange(tab.id)}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                className={`
+                  relative px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2
+                  transition-all duration-200
+                  ${activeTab === tab.id ? '' : 'hover:bg-white/50'}
+                `}
+                style={{
+                  backgroundColor: activeTab === tab.id ? colors.surface : 'transparent',
+                  color: activeTab === tab.id ? colors.textPrimary : colors.textSecondary,
+                  boxShadow: activeTab === tab.id ? `0 2px 8px ${colors.shadow}` : 'none',
+                }}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+              </motion.button>
+            ))}
           </div>
 
-          {/* Action Buttons - Updated with Sprint Manager button */}
+          {/* Action Buttons */}
           <div className="flex items-center gap-2">
-            {/* New Sprint Manager Button */}
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={handleNewTaskClick}
+              className="px-3 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 transition-all"
+              style={{ 
+                background: colors.gradientPrimary,
+                color: 'white',
+                boxShadow: `0 4px 12px ${colors.primary}30`
+              }}
+            >
+              <Plus size={14} />
+              New Task
+            </motion.button>
+
             <motion.button
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
@@ -405,77 +407,7 @@ const DashboardIndex: React.FC = () => {
               <FileText size={14} />
               Charter
             </motion.button>
-            
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={handleRefresh}
-              disabled={refreshing}
-              className="p-2.5 rounded-xl transition-all"
-              style={{ 
-                backgroundColor: colors.surface,
-                border: `1px solid ${colors.border}`,
-                color: colors.textSecondary
-              }}
-            >
-              <RefreshCw 
-                size={16}
-                className={refreshing ? 'animate-spin' : ''}
-              />
-            </motion.button>
-            
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={handleManageTeamClick}
-              className="px-3 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 transition-all"
-              style={{ 
-                background: colors.gradientPrimary,
-                color: 'white',
-              }}
-            >
-              <Users size={14} />
-              Team
-            </motion.button>
           </div>
-        </div>
-      </motion.div>
-
-      {/* Floating Navigation */}
-      <motion.div 
-        initial={{ y: 10, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ delay: 0.1 }}
-        className="px-8 pb-2"
-      >
-        <div 
-          className="flex items-center gap-1 p-1.5 rounded-2xl max-w-fit"
-          style={{ 
-            backgroundColor: colors.tertiary,
-            border: `1px solid ${colors.border}`,
-          }}
-        >
-          {tabs.map((tab) => (
-            <motion.button
-              key={tab.id}
-              onClick={() => handleTabChange(tab.id)}
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              className={`
-                relative px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2
-                transition-all duration-200
-                ${activeTab === tab.id ? '' : 'hover:bg-white/50'}
-              `}
-              style={{
-                backgroundColor: activeTab === tab.id ? colors.surface : 'transparent',
-                color: activeTab === tab.id ? colors.textPrimary : colors.textSecondary,
-                boxShadow: activeTab === tab.id ? `0 2px 8px ${colors.shadow}` : 'none',
-              }}
-            >
-              {tab.icon}
-              <span>{tab.label}</span>
-            </motion.button>
-          ))}
         </div>
       </motion.div>
 
