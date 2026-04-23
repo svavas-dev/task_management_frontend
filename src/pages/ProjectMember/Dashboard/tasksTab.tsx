@@ -23,9 +23,14 @@ import {
   Flag,
   Filter,
   Calendar,
-  GanttChartSquare
+  GanttChartSquare,
+  Shield,
+  ShieldAlert,
+  Handshake,
+  Ban,
+  RefreshCw
 } from 'lucide-react';
-import { Task, TaskAction, TaskSubmissionData, TaskBlockNegotiateData, ModalType, SubTask } from '@/pages/ProjectMember/Dashboard/types';
+import { Task, TaskAction, TaskSubmissionData, TaskBlockNegotiateData, ModalType, SubTask } from './types';
 
 // Professional color palette
 const colors = {
@@ -49,14 +54,13 @@ const colors = {
   shadow: "0 4px 12px rgba(0, 0, 0, 0.03)",
   shadowHover: "0 8px 24px rgba(0, 0, 0, 0.06)",
   
-  // Status colors
   submitted: "rgb(135, 157, 115)",
   review: "rgb(204, 160, 85)",
   blocked: "rgb(200, 130, 120)",
   progress: "rgb(139, 105, 73)",
+  negotiation: "rgb(204, 160, 85)",
 };
 
-// Types
 interface TimelineItem {
   id: string;
   title: string;
@@ -68,12 +72,12 @@ interface TimelineItem {
   level: number;
 }
 
-// Props interface
 interface TasksTabProps {
   tasks: Task[];
   completedTasks: number;
   pendingTasks: number;
   atRiskTasks: number;
+  blockedTasks: number;
   currentTaskFilter: string;
   searchQuery: string;
   isLoading: boolean;
@@ -101,6 +105,7 @@ interface TasksTabProps {
   onOpenSubmissionModal: (task: Task) => void;
   onOpenSubtaskSubmissionModal: (task: Task, subtask: SubTask) => void;
   onOpenBlockNegotiateModal: (task: Task, action: 'RAISE_BLOCKER' | 'NEGOTIATE' | 'REJECT_TASK') => void;
+  onOpenBlockModal: (task: Task) => void;
   onTaskAction: (taskId: string, action: TaskAction, data?: Record<string, unknown>) => Promise<void>;
   onCloseModal: () => void;
   onFileUpload: (event: React.ChangeEvent<HTMLInputElement>, isSubmission: boolean) => void;
@@ -110,6 +115,8 @@ interface TasksTabProps {
   onSetSubmissionData: React.Dispatch<React.SetStateAction<TaskSubmissionData>>;
   onSetBlockNegotiateData: React.Dispatch<React.SetStateAction<TaskBlockNegotiateData>>;
   onMarkTaskAsDone: (taskId: string) => Promise<void>;
+  onResolveBlock: (taskId: string) => Promise<void>;
+  onCancelNegotiation: (taskId: string) => Promise<void>;
   
   getStatusIcon: (status: Task['status']) => React.ReactNode;
   getStatusColor: (status: Task['status']) => string;
@@ -117,6 +124,8 @@ interface TasksTabProps {
   getPriorityColor: (priority: Task['priority']) => string;
   getAvailableActions: (status: Task['status']) => TaskAction[];
   areAllSubtasksCompleted: (task: Task) => boolean;
+  isTaskBlocked: (task: Task) => boolean;
+  getBlockReason: (task: Task) => string | null;
 }
 
 const TasksTab: React.FC<TasksTabProps> = (props) => {
@@ -125,10 +134,12 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
     completedTasks = 0,
     pendingTasks = 0,
     atRiskTasks = 0,
+    blockedTasks = 0,
     currentTaskFilter = 'all',
     searchQuery = '',
     isLoading = false,
     activeModal = null,
+    selectedTask,
     submissionData,
     blockNegotiateData,
     isSubmitting = false,
@@ -146,6 +157,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
     onSetSearchQuery,
     onOpenSubtaskSubmissionModal,
     onOpenBlockNegotiateModal,
+    onOpenBlockModal,
     onTaskAction,
     onCloseModal,
     onFileUpload,
@@ -155,30 +167,35 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
     onSetSubmissionData,
     onSetBlockNegotiateData,
     onMarkTaskAsDone,
+    onResolveBlock,
+    onCancelNegotiation,
     
     getStatusIcon,
     getStatusColor,
     getPriorityColor,
-    areAllSubtasksCompleted
+    areAllSubtasksCompleted,
+    isTaskBlocked,
+    getBlockReason
   } = props;
 
   const [showFilters, setShowFilters] = useState(false);
   const [viewMode, setViewMode] = useState<'list' | 'board' | 'gantt'>('list');
   const [ganttZoom, setGanttZoom] = useState<'week' | 'month' | 'quarter'>('week');
   
-  // EXISTING SUBTASK STATE - PRESERVED EXACTLY
   const [newSubTaskInput, setNewSubTaskInput] = useState<Record<string, string>>({});
   const [addingSubTaskFor, setAddingSubTaskFor] = useState<string | null>(null);
   const [newSubTaskDescription, setNewSubTaskDescription] = useState<Record<string, string>>({});
 
   const filteredTasks = tasks.filter((task) => {
-    if (currentTaskFilter !== 'all' && task.status !== currentTaskFilter) return false;
+    if (currentTaskFilter !== 'all') {
+      if (currentTaskFilter === 'blocked' && !isTaskBlocked(task)) return false;
+      if (currentTaskFilter !== 'blocked' && task.status !== currentTaskFilter) return false;
+    }
     if (searchQuery && !task.title.toLowerCase().includes(searchQuery.toLowerCase()) && 
         !task.description?.toLowerCase().includes(searchQuery.toLowerCase())) return false;
     return true;
   });
 
-  // EXISTING FUNCTIONS - PRESERVED EXACTLY
   const getSubtasks = React.useCallback((task: Task): SubTask[] => {
     if (!task) return [];
     const subtasks = (task as { subtasks?: SubTask[] }).subtasks || [];
@@ -198,7 +215,6 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
     setAddingSubTaskFor(null);
   };
 
-  // ========== SUBTASK RENDERER (WITH BUTTONS) - Only for IN_PROGRESS state ==========
   const renderSubTaskAccordion = (task: Task, subtask: SubTask, depth: number = 0): React.ReactNode => {
     const allSubtasks = getSubtasks(task);
     const childSubtasks = allSubtasks.filter(st => st.parentTaskId === subtask.id);
@@ -207,6 +223,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
     
     const parentTask = tasks.find(t => t.id === task.id);
     const parentTaskStatus = parentTask?.status || 'ASSIGNED';
+    const isBlocked = isTaskBlocked(task);
     
     const isMainSubTask = depth === 0;
     const isSubSubTask = depth >= 1;
@@ -214,22 +231,24 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
     const isSubmitted = subtask.status === 'SUBMITTED';
     const isCompleted = subtask.status === 'COMPLETED';
     
-    // Only show buttons when task is IN_PROGRESS
     const showSubmitButton = isMainSubTask && 
                            parentTaskStatus === 'IN_PROGRESS' && 
                            subtask.status === 'IN_PROGRESS' && 
-                           !subtask.isExpectedOutcome;
+                           !subtask.isExpectedOutcome &&
+                           !isBlocked;
     
     const showMarkCompleteButton = isSubSubTask && 
                                  parentTaskStatus === 'IN_PROGRESS' && 
-                                 subtask.status === 'IN_PROGRESS';
+                                 subtask.status === 'IN_PROGRESS' &&
+                                 !isBlocked;
     
     const canAddSubSubTasks = isMainSubTask && 
                             !subtask.isExpectedOutcome && 
                             parentTaskStatus === 'IN_PROGRESS' && 
-                            subtask.status === 'IN_PROGRESS';
+                            subtask.status === 'IN_PROGRESS' &&
+                            !isBlocked;
     
-    const canDelete = isSubSubTask && !subtask.isExpectedOutcome && subtask.status === 'IN_PROGRESS';
+    const canDelete = isSubSubTask && !subtask.isExpectedOutcome && subtask.status === 'IN_PROGRESS' && !isBlocked;
 
     const getStatusStyle = () => {
       if (isSubmitted) return { bg: 'rgba(135, 157, 115, 0.08)', border: colors.submitted };
@@ -242,7 +261,6 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
 
     return (
       <div className="mt-2" key={subtask.id}>
-        {/* Subtask Header */}
         <div 
           className="flex items-center gap-2 p-3 rounded-xl transition-all hover:shadow-sm"
           style={{ 
@@ -250,7 +268,6 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
             borderLeft: `3px solid ${style.border}`,
           }}
         >
-          {/* Expand/Collapse */}
           {hasChildren && (
             <button
               onClick={() => onToggleSubTaskExpansion(subtask.id)}
@@ -265,7 +282,6 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
             </button>
           )}
           
-          {/* Status Indicator */}
           <div 
             className="p-1.5 rounded-lg flex-shrink-0"
             style={{ backgroundColor: 'rgba(255,255,255,0.5)' }}
@@ -275,7 +291,6 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
             {subtask.status === 'IN_PROGRESS' && <Loader2 className="w-4 h-4 animate-spin" style={{ color: colors.progress }} />}
           </div>
           
-          {/* Subtask Info */}
           <div 
             className="flex-1 min-w-0 cursor-pointer"
             onClick={() => hasChildren && onToggleSubTaskExpansion(subtask.id)}
@@ -296,7 +311,6 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                 </span>
               )}
               
-              {/* Status Badges */}
               {isSubmitted && (
                 <span className="px-2 py-0.5 text-xs rounded-full" style={{ backgroundColor: 'rgba(135, 157, 115, 0.1)', color: colors.submitted }}>
                   Submitted
@@ -313,8 +327,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
             )}
           </div>
           
-          {/* Actions - Only shown when task is IN_PROGRESS */}
-          {parentTaskStatus === 'IN_PROGRESS' && (
+          {parentTaskStatus === 'IN_PROGRESS' && !isBlocked && (
             <div className="flex items-center gap-1 flex-shrink-0">
               {showSubmitButton && (
                 <button
@@ -376,7 +389,6 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
           )}
         </div>
 
-        {/* Add Sub-Sub Task Form */}
         <AnimatePresence>
           {addingSubTaskFor === subtask.id && (
             <motion.div
@@ -456,7 +468,6 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
           )}
         </AnimatePresence>
 
-        {/* Child Subtasks */}
         <AnimatePresence>
           {isExpanded && hasChildren && (
             <motion.div
@@ -478,7 +489,6 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
     );
   };
 
-  // ========== TASK ACCORDION - Click on whole row toggles expansion ==========
   const renderTaskAccordion = (task: Task): React.ReactNode => {
     const isExpanded = expandedTasks.includes(task.id);
     const subtasks = getSubtasks(task);
@@ -487,14 +497,78 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
     const allSubtasksSubmitted = areAllSubtasksCompleted(task);
     const totalSubtasks = subtasks.length;
     const progress = task.progress || 0;
+    const isBlocked = isTaskBlocked(task);
+    const blockReason = getBlockReason(task);
     
     const showMarkAsDoneButton = task.status === 'IN_PROGRESS' && 
                                task.level === 0 && 
                                allSubtasksSubmitted && 
-                               totalSubtasks > 0;
+                               totalSubtasks > 0 &&
+                               !isBlocked;
 
-    // Determine which buttons to show based on task status
     const renderTaskButtons = () => {
+      if (isBlocked && task.status === 'BLOCKED') {
+        return (
+          <>
+            <button
+              onClick={(e) => { e.stopPropagation(); onOpenBlockModal(task); }}
+              className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+              style={{ 
+                backgroundColor: colors.danger,
+                color: 'white'
+              }}
+              type="button"
+            >
+              <ShieldAlert className="w-3 h-3" />
+              View Block
+            </button>
+            <button
+              onClick={(e) => { e.stopPropagation(); onResolveBlock(task.id); }}
+              className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+              style={{ 
+                backgroundColor: colors.success,
+                color: 'white'
+              }}
+              type="button"
+            >
+              <RefreshCw className="w-3 h-3" />
+              Resolve Block
+            </button>
+          </>
+        );
+      }
+
+      if (task.status === 'NEGOTIATION') {
+        return (
+          <>
+            <button
+              onClick={(e) => { e.stopPropagation(); onOpenBlockNegotiateModal(task, 'NEGOTIATE'); }}
+              className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+              style={{ 
+                backgroundColor: colors.warning,
+                color: 'white'
+              }}
+              type="button"
+            >
+              <Handshake className="w-3 h-3" />
+              Update Negotiation
+            </button>
+            <button
+              onClick={(e) => { e.stopPropagation(); onCancelNegotiation(task.id); }}
+              className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+              style={{ 
+                backgroundColor: colors.danger,
+                color: 'white'
+              }}
+              type="button"
+            >
+              <Ban className="w-3 h-3" />
+              Cancel Negotiation
+            </button>
+          </>
+        );
+      }
+      
       switch(task.status) {
         case 'ASSIGNED':
           return (
@@ -565,6 +639,18 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                 <MessageSquareText className="w-3 h-3" />
                 Negotiate
               </button>
+              <button
+                onClick={(e) => { e.stopPropagation(); onOpenBlockNegotiateModal(task, 'RAISE_BLOCKER'); }}
+                className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+                style={{ 
+                  backgroundColor: colors.danger,
+                  color: 'white'
+                }}
+                type="button"
+              >
+                <Shield className="w-3 h-3" />
+                Raise Blocker
+              </button>
             </>
           );
         
@@ -585,7 +671,20 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
               </button>
             );
           }
-          return null;
+          return (
+            <button
+              onClick={(e) => { e.stopPropagation(); onOpenBlockNegotiateModal(task, 'RAISE_BLOCKER'); }}
+              className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+              style={{ 
+                backgroundColor: colors.danger,
+                color: 'white'
+              }}
+              type="button"
+            >
+              <Shield className="w-3 h-3" />
+              Raise Blocker
+            </button>
+          );
         
         default:
           return null;
@@ -596,17 +695,18 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="rounded-xl overflow-hidden mb-4 shadow-sm hover:shadow-md transition-all cursor-pointer"
+        className={`rounded-xl overflow-hidden mb-4 shadow-sm hover:shadow-md transition-all cursor-pointer ${
+          isBlocked ? 'ring-2 ring-offset-2' : ''
+        }`}
         style={{ 
           backgroundColor: colors.surface,
-          border: `1px solid ${colors.border}`
+          border: `1px solid ${isBlocked ? colors.danger : colors.border}`,
+          boxShadow: isBlocked ? `0 0 0 1px ${colors.danger}20` : colors.shadow
         }}
         onClick={() => onToggleTaskExpansion(task.id)}
       >
-        {/* Task Header */}
         <div className="p-5">
           <div className="flex items-start gap-4">
-            {/* Expand/Collapse Icon */}
             <div className="p-2 rounded-lg transition-colors mt-1" style={{ backgroundColor: colors.divider }}>
               {isExpanded ? (
                 <ChevronDown className="w-5 h-5" style={{ color: colors.primary }} />
@@ -615,7 +715,6 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
               )}
             </div>
             
-            {/* Task Info */}
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 mb-2">
                 <div className="p-1.5 rounded-lg" style={{ backgroundColor: colors.divider }}>
@@ -635,12 +734,52 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                     Parent
                   </span>
                 )}
+                {isBlocked && (
+                  <span 
+                    className="px-2 py-0.5 text-xs rounded-full flex items-center gap-1"
+                    style={{ 
+                      backgroundColor: `${colors.danger}20`,
+                      color: colors.danger
+                    }}
+                  >
+                    <ShieldAlert className="w-3 h-3" />
+                    Blocked
+                  </span>
+                )}
+                {task.status === 'NEGOTIATION' && (
+                  <span 
+                    className="px-2 py-0.5 text-xs rounded-full flex items-center gap-1"
+                    style={{ 
+                      backgroundColor: `${colors.warning}20`,
+                      color: colors.warning
+                    }}
+                  >
+                    <Handshake className="w-3 h-3" />
+                    Negotiation
+                  </span>
+                )}
               </div>
               
               {task.description && (
                 <p className="text-sm mb-3 line-clamp-2" style={{ color: colors.textSecondary }}>
                   {task.description}
                 </p>
+              )}
+              
+              {isBlocked && blockReason && (
+                <div 
+                  className="mb-3 p-2 rounded-lg flex items-start gap-2"
+                  style={{ 
+                    backgroundColor: `${colors.danger}10`,
+                    borderLeft: `3px solid ${colors.danger}`
+                  }}
+                >
+                  <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: colors.danger }} />
+                  <p className="text-xs" style={{ color: colors.textSecondary }}>
+                    <span className="font-medium" style={{ color: colors.danger }}>Blocked: </span>
+                    {blockReason}
+                  </p>
+                </div>
               )}
               
               <div className="flex flex-wrap items-center gap-3">
@@ -681,7 +820,6 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
               </div>
             </div>
             
-            {/* Progress and Actions */}
             <div className="flex flex-col items-end gap-3 flex-shrink-0 w-48" onClick={(e) => e.stopPropagation()}>
               <div className="w-full">
                 <div className="flex justify-between text-xs mb-1">
@@ -709,7 +847,6 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
           </div>
         </div>
 
-        {/* Expanded Content */}
         <AnimatePresence>
           {isExpanded && (
             <motion.div
@@ -720,15 +857,24 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
               style={{ borderColor: colors.divider }}
             >
               <div className="p-5" style={{ backgroundColor: colors.background }}>
-                {/* Subtasks Header */}
                 <div className="flex items-center gap-2 mb-4">
                   <ListTodo className="w-4 h-4" style={{ color: colors.primary }} />
                   <h4 className="font-medium" style={{ color: colors.textPrimary }}>
                     Task Breakdown
                   </h4>
+                  {isBlocked && (
+                    <span 
+                      className="px-2 py-0.5 text-xs rounded-full"
+                      style={{ 
+                        backgroundColor: `${colors.danger}20`,
+                        color: colors.danger
+                      }}
+                    >
+                      Actions Disabled - Task Blocked
+                    </span>
+                  )}
                 </div>
                 
-                {/* Subtasks List */}
                 {rootSubtasks.length > 0 ? (
                   <div className="space-y-3">
                     {rootSubtasks.map(subtask => (
@@ -756,17 +902,18 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
     );
   };
 
-  // ========== BOARD VIEW ==========
   const renderBoardView = () => {
     const columns = [
       { id: 'assigned', label: 'Assigned', statuses: ['ASSIGNED'], color: colors.textTertiary },
       { id: 'accepted', label: 'Accepted', statuses: ['ACCEPTED'], color: colors.warning },
       { id: 'progress', label: 'In Progress', statuses: ['IN_PROGRESS'], color: colors.progress },
+      { id: 'blocked', label: 'Blocked', statuses: ['BLOCKED'], color: colors.danger },
+      { id: 'negotiation', label: 'Negotiation', statuses: ['NEGOTIATION'], color: colors.warning },
       { id: 'done', label: 'Done', statuses: ['COMPLETED', 'MARK_AS_DONE'], color: colors.success }
     ];
 
     return (
-      <div className="grid grid-cols-4 gap-4 h-[calc(100vh-280px)]">
+      <div className="grid grid-cols-6 gap-4 h-[calc(100vh-280px)]">
         {columns.map(column => {
           const columnTasks = filteredTasks.filter(t => column.statuses.includes(t.status));
           
@@ -787,10 +934,12 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                   <motion.div
                     key={task.id}
                     layout
-                    className="p-4 rounded-xl cursor-pointer transition-all hover:shadow-lg"
+                    className={`p-4 rounded-xl cursor-pointer transition-all hover:shadow-lg ${
+                      isTaskBlocked(task) ? 'ring-1 ring-offset-1' : ''
+                    }`}
                     style={{ 
                       backgroundColor: colors.surface,
-                      border: `1px solid ${colors.border}`,
+                      border: `1px solid ${isTaskBlocked(task) ? colors.danger : colors.border}`,
                       boxShadow: colors.shadow
                     }}
                     onClick={() => onToggleTaskExpansion(task.id)}
@@ -799,6 +948,9 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                       <div className="p-2 rounded-lg" style={{ backgroundColor: `${colors.primary}08` }}>
                         {getStatusIcon(task.status)}
                       </div>
+                      {isTaskBlocked(task) && (
+                        <ShieldAlert className="w-4 h-4" style={{ color: colors.danger }} />
+                      )}
                     </div>
                     
                     <h4 className="text-sm font-medium mb-2" style={{ color: colors.textPrimary }}>
@@ -832,6 +984,12 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                         background: `linear-gradient(90deg, ${colors.primary}, ${colors.primaryLight})`
                       }} />
                     </div>
+                    
+                    {isTaskBlocked(task) && getBlockReason(task) && (
+                      <p className="text-[10px] mt-2 truncate" style={{ color: colors.danger }}>
+                        Blocked: {getBlockReason(task)}
+                      </p>
+                    )}
                   </motion.div>
                 ))}
               </div>
@@ -842,13 +1000,12 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
     );
   };
 
-  // ========== GANTT VIEW ==========
   const renderGanttView = () => {
     const timelineData: TimelineItem[] = [];
     filteredTasks.forEach(task => {
       if (task.deadline) {
         const deadline = new Date(task.deadline);
-        const startDate = task.createdAt ? new Date(task.createdAt) : new Date(deadline.getTime() - 7 * 24 * 60 * 60 * 1000);
+        const startDate = task.startDate ? new Date(task.startDate) : new Date(deadline.getTime() - 7 * 24 * 60 * 60 * 1000);
         timelineData.push({ 
           id: task.id, 
           title: task.title, 
@@ -896,7 +1053,6 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
       <div className="rounded-xl border overflow-hidden" style={{ borderColor: colors.border }}>
         <div className="overflow-x-auto">
           <div style={{ minWidth: `${days.length * dayWidth + 240}px` }}>
-            {/* Header */}
             <div className="flex border-b" style={{ borderColor: colors.divider }}>
               <div className="w-[240px] flex-shrink-0 p-3 text-sm font-medium" style={{ color: colors.textSecondary }}>
                 Tasks
@@ -920,11 +1076,13 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
               </div>
             </div>
 
-            {/* Rows */}
             {timelineData.map((item) => {
               const startX = days.findIndex(d => d.toDateString() === item.startDate.toDateString());
               const endX = days.findIndex(d => d.toDateString() === item.deadline.toDateString());
               if (startX === -1 || endX === -1) return null;
+              
+              const task = tasks.find(t => t.id === item.id);
+              const isBlocked = task ? isTaskBlocked(task) : false;
               
               return (
                 <div key={item.id} className="flex border-b" style={{ borderColor: colors.divider }}>
@@ -933,6 +1091,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                       backgroundColor: 
                         item.status === 'COMPLETED' ? colors.success :
                         item.status === 'IN_PROGRESS' ? colors.primary :
+                        item.status === 'BLOCKED' ? colors.danger :
                         colors.warning
                     }} />
                     <span className="text-sm truncate" style={{ 
@@ -941,6 +1100,9 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                     }}>
                       {item.title}
                     </span>
+                    {isBlocked && (
+                      <ShieldAlert className="w-3 h-3 flex-shrink-0" style={{ color: colors.danger }} />
+                    )}
                   </div>
                   
                   <div className="flex relative">
@@ -949,10 +1111,12 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                     <motion.div
                       initial={{ width: 0 }}
                       animate={{ width: (endX - startX) * dayWidth }}
-                      className="relative h-8 rounded cursor-pointer group"
+                      className={`relative h-8 rounded cursor-pointer group ${
+                        isBlocked ? 'opacity-60' : ''
+                      }`}
                       style={{ 
-                        backgroundColor: `${colors.primary}08`,
-                        border: `1px solid ${colors.primary}20`,
+                        backgroundColor: `${isBlocked ? colors.danger : colors.primary}08`,
+                        border: `1px solid ${isBlocked ? colors.danger : colors.primary}20`,
                         marginTop: 4
                       }}
                       onClick={() => onToggleTaskExpansion(item.id)}
@@ -961,18 +1125,17 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                         className="absolute inset-y-0 left-0 rounded-l"
                         style={{ 
                           width: `${item.progress}%`,
-                          background: `linear-gradient(90deg, ${colors.primary}, ${colors.primaryLight})`,
+                          background: `linear-gradient(90deg, ${isBlocked ? colors.danger : colors.primary}, ${isBlocked ? colors.danger : colors.primaryLight})`,
                           opacity: 0.8
                         }} 
                       />
                       
-                      {/* Tooltip */}
                       <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 hidden group-hover:block z-10">
                         <div className="px-2 py-1 rounded text-xs whitespace-nowrap" style={{ 
                           backgroundColor: colors.primaryDark,
                           color: 'white'
                         }}>
-                          {item.progress}% complete
+                          {item.progress}% complete {isBlocked ? '(Blocked)' : ''}
                         </div>
                       </div>
                     </motion.div>
@@ -986,10 +1149,8 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
     );
   };
 
-  // ========== MAIN LAYOUT ==========
   return (
     <div className="min-h-screen" style={{ backgroundColor: colors.background }}>
-      {/* Header Section */}
       <div className="border-b" style={{ borderColor: colors.divider, backgroundColor: colors.surface }}>
         <div className="px-6 py-4">
           <div className="flex items-center justify-between mb-4">
@@ -1000,7 +1161,6 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
               </p>
             </div>
             
-            {/* View Toggle */}
             <div className="flex items-center gap-2 p-1 rounded-lg" style={{ backgroundColor: colors.background }}>
               <button
                 onClick={() => setViewMode('list')}
@@ -1032,8 +1192,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
             </div>
           </div>
 
-          {/* Stats Grid */}
-          <div className="grid grid-cols-4 gap-4">
+          <div className="grid grid-cols-5 gap-4">
             <div className="p-4 rounded-lg" style={{ backgroundColor: colors.background }}>
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-lg" style={{ backgroundColor: `${colors.primary}10` }}>
@@ -1073,6 +1232,18 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
             <div className="p-4 rounded-lg" style={{ backgroundColor: colors.background }}>
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-lg" style={{ backgroundColor: `${colors.danger}10` }}>
+                  <ShieldAlert size={18} color={colors.danger} />
+                </div>
+                <div>
+                  <p className="text-xs" style={{ color: colors.textTertiary }}>Blocked</p>
+                  <p className="text-xl font-semibold" style={{ color: colors.textPrimary }}>{blockedTasks}</p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="p-4 rounded-lg" style={{ backgroundColor: colors.background }}>
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg" style={{ backgroundColor: `${colors.danger}10` }}>
                   <AlertCircle size={18} color={colors.danger} />
                 </div>
                 <div>
@@ -1083,7 +1254,6 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
             </div>
           </div>
 
-          {/* Search & Filters */}
           <div className="flex items-center gap-3 mt-4">
             <div className="flex-1 relative">
               <Search size={16} className="absolute left-3 top-1/2 transform -translate-y-1/2" color={colors.textTertiary} />
@@ -1115,7 +1285,6 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
             </button>
           </div>
 
-          {/* Filter Chips */}
           <AnimatePresence>
             {showFilters && (
               <motion.div
@@ -1125,7 +1294,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                 className="overflow-hidden"
               >
                 <div className="flex flex-wrap gap-2 pt-4">
-                  {['all', 'ASSIGNED', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED'].map(filter => (
+                  {['all', 'ASSIGNED', 'ACCEPTED', 'IN_PROGRESS', 'BLOCKED', 'NEGOTIATION', 'COMPLETED'].map(filter => (
                     <button
                       key={filter}
                       onClick={() => onSetCurrentTaskFilter(filter)}
@@ -1148,7 +1317,6 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
         </div>
       </div>
 
-      {/* Content Area */}
       <div className="p-6">
         {viewMode === 'gantt' && (
           <div className="flex justify-end mb-4">
@@ -1323,7 +1491,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
               <div className="px-4 py-3 border-b flex items-center justify-between" style={{ borderColor: colors.divider }}>
                 <h3 className="text-sm font-medium" style={{ color: colors.textPrimary }}>
                   {blockNegotiateData?.action === 'REJECT_TASK' ? 'Reject Task' :
-                   blockNegotiateData?.action === 'NEGOTIATE' ? 'Negotiate' : 'Raise Blocker'}
+                   blockNegotiateData?.action === 'NEGOTIATE' ? 'Negotiate Task' : 'Raise Blocker'}
                 </h3>
                 <button onClick={onCloseModal} className="p-1 rounded hover:bg-black/5">
                   <X size={14} color={colors.textTertiary} />
@@ -1387,11 +1555,102 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                   disabled={isSubmitting || !blockNegotiateData?.reason?.trim() || !blockNegotiateData?.details?.trim()}
                   className="px-3 py-1.5 text-xs rounded disabled:opacity-50"
                   style={{ 
-                    backgroundColor: blockNegotiateData?.action === 'REJECT_TASK' ? colors.danger : colors.warning,
+                    backgroundColor: blockNegotiateData?.action === 'REJECT_TASK' ? colors.danger : 
+                                   blockNegotiateData?.action === 'RAISE_BLOCKER' ? colors.danger : colors.warning,
                     color: 'white'
                   }}
                 >
                   {isSubmitting ? 'Processing...' : 'Submit'}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+
+        {activeModal === 'viewBlock' && selectedTask && (
+          <div 
+            className="fixed inset-0 flex items-center justify-center p-4 z-[100]"
+            style={{ backgroundColor: 'rgba(0, 0, 0, 0.3)' }}
+            onClick={onCloseModal}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="rounded-lg shadow-xl w-full max-w-md overflow-hidden"
+              style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-4 py-3 border-b flex items-center justify-between" style={{ borderColor: colors.divider }}>
+                <h3 className="text-sm font-medium flex items-center gap-2" style={{ color: colors.textPrimary }}>
+                  <ShieldAlert size={16} style={{ color: colors.danger }} />
+                  Task Blocked
+                </h3>
+                <button onClick={onCloseModal} className="p-1 rounded hover:bg-black/5 transition-colors">
+                  <X size={14} color={colors.textTertiary} />
+                </button>
+              </div>
+
+              <div className="p-4 space-y-3">
+                <div>
+                  <label className="block text-[10px] font-medium mb-1 uppercase tracking-wider" style={{ color: colors.textSecondary }}>
+                    Block Reason
+                  </label>
+                  <div className="p-3 rounded-lg text-sm" style={{ backgroundColor: colors.background, color: colors.textPrimary }}>
+                    {selectedTask.blockReason || blockNegotiateData?.reason || 'No reason provided'}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-medium mb-1 uppercase tracking-wider" style={{ color: colors.textSecondary }}>
+                    Details
+                  </label>
+                  <div className="p-3 rounded-lg text-sm whitespace-pre-wrap" style={{ backgroundColor: colors.background, color: colors.textSecondary }}>
+                    {selectedTask.blockDetails || blockNegotiateData?.details || 'No details provided'}
+                  </div>
+                </div>
+
+                {selectedTask.blockedAt && (
+                  <div>
+                    <label className="block text-[10px] font-medium mb-1 uppercase tracking-wider" style={{ color: colors.textSecondary }}>
+                      Blocked On
+                    </label>
+                    <div className="p-3 rounded-lg text-sm" style={{ backgroundColor: colors.background, color: colors.textPrimary }}>
+                      {new Date(selectedTask.blockedAt).toLocaleString()}
+                    </div>
+                  </div>
+                )}
+
+                {(selectedTask.suggestedDeadline || blockNegotiateData?.suggestedDeadline) && (
+                  <div>
+                    <label className="block text-[10px] font-medium mb-1 uppercase tracking-wider" style={{ color: colors.textSecondary }}>
+                      Suggested Deadline
+                    </label>
+                    <div className="p-3 rounded-lg text-sm" style={{ backgroundColor: colors.background, color: colors.textPrimary }}>
+                      {new Date(selectedTask.suggestedDeadline || blockNegotiateData?.suggestedDeadline || '').toLocaleDateString()}
+                    </div>
+                  </div>
+                )}
+
+                {selectedTask.negotiationCount !== undefined && selectedTask.negotiationCount > 0 && (
+                  <div>
+                    <label className="block text-[10px] font-medium mb-1 uppercase tracking-wider" style={{ color: colors.textSecondary }}>
+                      Negotiation Attempts
+                    </label>
+                    <div className="p-3 rounded-lg text-sm" style={{ backgroundColor: colors.background, color: colors.textPrimary }}>
+                      {selectedTask.negotiationCount}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="px-4 py-3 border-t flex justify-end gap-2" style={{ borderColor: colors.divider }}>
+                <button 
+                  onClick={onCloseModal} 
+                  className="px-4 py-1.5 text-sm rounded-lg transition-all hover:shadow-sm"
+                  style={{ backgroundColor: colors.primary, color: 'white' }}
+                >
+                  Close
                 </button>
               </div>
             </motion.div>

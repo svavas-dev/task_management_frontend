@@ -168,10 +168,9 @@ const TeamMemberDashboard: React.FC = () => {
     notes: "",
   });
 
-  // Fixed: Initialize with all required properties including 'action'
   const [blockNegotiateData, setBlockNegotiateData] =
     useState<TaskBlockNegotiateData>({
-      action: "RAISE_BLOCKER", // Default action
+      action: "RAISE_BLOCKER",
       reason: "",
       details: "",
       suggestedDeadline: "",
@@ -303,14 +302,13 @@ const TeamMemberDashboard: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   // ========== Effects ==========
-  // Fetch user role from PIS API
   useEffect(() => {
     const fetchUserRole = async () => {
       if (!projectId) return;
 
       try {
         const response = await getUserRoleInProject(projectId);
-        const roleFromApi = response?.role || "TEAM_MEMBER";
+        const roleFromApi = response?.role || "MEMBER";
         
         const formatRole = (role: string) =>
           role
@@ -348,7 +346,6 @@ const TeamMemberDashboard: React.FC = () => {
 
         const tasksData = rawResponse?.data || [];
 
-        // ================== ✅ ROLE NORMALIZATION (fallback if userInfo not set yet) ==================
         let roleFromApi: string | undefined;
 
         if (typeof rawResponse === "string") {
@@ -363,27 +360,23 @@ const TeamMemberDashboard: React.FC = () => {
           roleFromApi = rawResponse.data;
         }
 
-        // ================== ✅ FORMAT ROLE ==================
         const formatRole = (role: string) =>
           role
             .toLowerCase()
             .replace("_", " ")
             .replace(/\b\w/g, (c) => c.toUpperCase());
 
-        // ================== ✅ DEPARTMENT ==================
         const departmentFromApi =
           rawResponse?.department ||
           rawResponse?.data?.department ||
           "Engineering";
 
-        // ================== ✅ SET USER INFO (if not already set by PIS API) ==================
         setUserInfo((prev) => ({
           name: rawResponse?.user?.name || prev?.name || "You",
-          role: prev?.role || formatRole(roleFromApi || "TEAM_MEMBER"),
+          role: prev?.role || formatRole(roleFromApi || "MEMBER"),
           department: prev?.department || departmentFromApi,
         }));
 
-        // ================== ✅ TASK + SUBTASK LOGIC ==================
         const tasksWithSubtasks = await Promise.all(
           tasksData.map(async (task: Task) => {
             try {
@@ -402,6 +395,12 @@ const TeamMemberDashboard: React.FC = () => {
                 status: mapBackendStatusToUI(task.status),
                 level: task.level || 0,
                 subtasks: subtasksWithMappedStatus,
+                // Add block-related fields if they exist
+                blockReason: task.blockReason,
+                blockDetails: task.blockDetails,
+                blockedAt: task.blockedAt,
+                suggestedDeadline: task.suggestedDeadline,
+                negotiationCount: task.negotiationCount,
               };
             } catch {
               return {
@@ -440,10 +439,13 @@ const TeamMemberDashboard: React.FC = () => {
     (task) => !["COMPLETED", "MISSED", "FAILED"].includes(task.status),
   ).length;
   const atRiskTasks = tasks.filter((task) => task.isAtRisk).length;
+  const blockedTasks = tasks.filter((task) => task.status === "BLOCKED").length;
 
   const filteredTasks = tasks.filter((task) => {
-    if (currentTaskFilter !== "all" && task.status !== currentTaskFilter)
-      return false;
+    if (currentTaskFilter !== "all") {
+      if (currentTaskFilter === "blocked" && task.status !== "BLOCKED") return false;
+      if (currentTaskFilter !== "blocked" && task.status !== currentTaskFilter) return false;
+    }
     if (
       searchQuery &&
       !task.title.toLowerCase().includes(searchQuery.toLowerCase()) &&
@@ -476,8 +478,8 @@ const TeamMemberDashboard: React.FC = () => {
       READY_FOR_REVIEW: [],
       UNDER_REVIEW: [],
       MARK_AS_DONE: [],
-      BLOCKED: ["RAISE_BLOCKER", "NEGOTIATE"],
-      NEGOTIATION: [],
+      BLOCKED: ["RESOLVE_BLOCKER"],
+      NEGOTIATION: ["APPROVE_NEGOTIATION", "CANCEL_NEGOTIATION"],
       COMPLETED: [],
       MISSED: [],
       FAILED: [],
@@ -488,6 +490,15 @@ const TeamMemberDashboard: React.FC = () => {
   const getTaskStatus = (taskId: string): Task["status"] => {
     const task = tasks.find((t) => t.id === taskId);
     return task?.status || "ASSIGNED";
+  };
+
+  // NEW: Helper functions for block and negotiation
+  const isTaskBlocked = (task: Task): boolean => {
+    return task.status === "BLOCKED";
+  };
+
+  const getBlockReason = (task: Task): string | null => {
+    return task.blockReason || null;
   };
 
   // ========== Subtask Management Functions ==========
@@ -752,6 +763,11 @@ const TeamMemberDashboard: React.FC = () => {
         status: mapBackendStatusToUI(updatedTask.status),
         level: updatedTask.level || 0,
         subtasks: subtasksWithMappedStatus,
+        blockReason: updatedTask.blockReason,
+        blockDetails: updatedTask.blockDetails,
+        blockedAt: updatedTask.blockedAt,
+        suggestedDeadline: updatedTask.suggestedDeadline,
+        negotiationCount: updatedTask.negotiationCount,
       };
 
       setTasks((prev) =>
@@ -785,6 +801,59 @@ const TeamMemberDashboard: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  // NEW: Handle resolve block
+  const handleResolveBlock = async (taskId: string): Promise<void> => {
+    setIsLoading(true);
+    try {
+      await handleTaskAction(taskId, "RESOLVE_BLOCKER", {
+        resolvedAt: new Date().toISOString(),
+      });
+
+      if (projectId) {
+        const res = await getMyTasks(projectId);
+        const tasksData = res.data.data || [];
+        setTasks(tasksData);
+      }
+    } catch (err) {
+      console.error("❌ Failed to resolve block:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // NEW: Handle cancel negotiation
+  const handleCancelNegotiation = async (taskId: string): Promise<void> => {
+    setIsLoading(true);
+    try {
+      await handleTaskAction(taskId, "CANCEL_NEGOTIATION", {
+        cancelledAt: new Date().toISOString(),
+      });
+
+      if (projectId) {
+        const res = await getMyTasks(projectId);
+        const tasksData = res.data.data || [];
+        setTasks(tasksData);
+      }
+    } catch (err) {
+      console.error("❌ Failed to cancel negotiation:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // NEW: Handle open block modal
+  const handleOpenBlockModal = (task: Task): void => {
+    setSelectedTask(task);
+    setBlockNegotiateData({
+      action: "RAISE_BLOCKER",
+      reason: task.blockReason || "",
+      details: task.blockDetails || "",
+      suggestedDeadline: task.suggestedDeadline || "",
+      attachments: [],
+    });
+    setActiveModal("viewBlock");
   };
 
   const handleSendMessage = (): void => {
@@ -834,7 +903,6 @@ const TeamMemberDashboard: React.FC = () => {
   ): void => {
     setSelectedTask(task);
     setActiveModal("blockNegotiate");
-    // Fixed: Include action in the state update
     setBlockNegotiateData({
       action: action,
       reason: "",
@@ -853,7 +921,6 @@ const TeamMemberDashboard: React.FC = () => {
       attachments: [],
       notes: "",
     });
-    // Fixed: Include action when resetting
     setBlockNegotiateData({
       action: "RAISE_BLOCKER",
       reason: "",
@@ -1026,6 +1093,7 @@ const TeamMemberDashboard: React.FC = () => {
             completedTasks={completedTasks}
             pendingTasks={pendingTasks}
             atRiskTasks={atRiskTasks}
+            blockedTasks={blockedTasks}
             currentTaskFilter={currentTaskFilter}
             searchQuery={searchQuery}
             isLoading={isLoading}
@@ -1042,13 +1110,14 @@ const TeamMemberDashboard: React.FC = () => {
             onToggleSubTaskExpansion={handleToggleSubTaskExpansion}
             onAddSubTask={handleAddSubTask}
             onUpdateSubTaskStatus={handleUpdateSubTaskStatus}
-            onOpenSubtaskSubmissionModal={openSubtaskSubmissionModal}
             onDeleteSubTask={handleDeleteSubTask}
             onSetCurrentTaskFilter={setCurrentTaskFilter}
             onSetSearchQuery={setSearchQuery}
             onOpenTaskDetailModal={openTaskDetailModal}
             onOpenSubmissionModal={openSubmissionModal}
+            onOpenSubtaskSubmissionModal={openSubtaskSubmissionModal}
             onOpenBlockNegotiateModal={openBlockNegotiateModal}
+            onOpenBlockModal={handleOpenBlockModal}
             onTaskAction={handleTaskAction}
             onCloseModal={closeModal}
             onFileUpload={handleFileUpload}
@@ -1057,14 +1126,18 @@ const TeamMemberDashboard: React.FC = () => {
             onBlockNegotiateSubmit={handleBlockNegotiateSubmit}
             onSetSubmissionData={setSubmissionData}
             onSetBlockNegotiateData={setBlockNegotiateData}
+            onMarkTaskAsDone={handleMarkTaskAsDone}
+            onResolveBlock={handleResolveBlock}
+            onCancelNegotiation={handleCancelNegotiation}
             getStatusIcon={getStatusIcon}
             getStatusColor={getStatusColor}
             getStatusLabel={getStatusLabel}
             getPriorityColor={getPriorityColor}
             getAvailableActions={getAvailableActions}
             getAvailableActionsForTask={undefined}
-            onMarkTaskAsDone={handleMarkTaskAsDone}
             areAllSubtasksCompleted={areAllSubtasksCompleted}
+            isTaskBlocked={isTaskBlocked}
+            getBlockReason={getBlockReason}
           />
         );
       case "collaboration":

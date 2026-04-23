@@ -40,7 +40,7 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
   const categoryColor = getCategoryColor(project.projectCategory);
   const categoryGradient = getCategoryGradient(project.projectCategory);
   const displayMembers = members.slice(0, 3);
-  const isTeamMember = role === "TEAM_MEMBER";
+  const isTeamMember = role === "MEMBER";
 
   return (
     <motion.div
@@ -202,7 +202,7 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
           className="flex items-center justify-between pt-3"
           style={{ borderTop: `1px solid ${colors.divider}` }}
         >
-          {/* Members section - hidden for TEAM_MEMBER */}
+          {/* Members section - hidden for MEMBER */}
           {!isTeamMember && (
             <div className="flex items-center gap-1.5">
               <div className="flex -space-x-2">

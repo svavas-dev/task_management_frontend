@@ -9,7 +9,7 @@ export interface Task {
   description?: string;
   expectedOutcome: string[];
   priority: 'LOW' | 'MEDIUM' | 'HIGH';
-  // ✅ ADDED MISSING STATUSES: MARK_AS_DONE (matches your backend ENUM)
+  // ✅ COMPLETE STATUS LIST MATCHING BACKEND ENUM
   status: 'ASSIGNED' | 'ACCEPTED' | 'IN_PROGRESS' | 'SUBMITTED' | 'READY_FOR_REVIEW' | 'UNDER_REVIEW' | 'MARK_AS_DONE' | 'BLOCKED' | 'NEGOTIATION' | 'COMPLETED' | 'MISSED' | 'FAILED';
   parentTaskId?: string;
   level: number;
@@ -21,6 +21,17 @@ export interface Task {
   createdAt: string;
   updatedAt: string;
   subtasks?: SubTask[];
+  
+  // ✅ BLOCK & NEGOTIATION FIELDS
+  blockReason?: string;
+  blockDetails?: string;
+  blockedAt?: string;
+  blockedBy?: string;
+  suggestedDeadline?: string;
+  negotiationCount?: number;
+  lastNegotiationAt?: string;
+  resolvedAt?: string;
+  resolvedBy?: string;
 }
 
 export interface SubTask {
@@ -30,13 +41,17 @@ export interface SubTask {
   parentTaskId: string | null;
   title: string;
   description?: string;
-  // ✅ ADDED MISSING STATUSES: MARK_AS_DONE, READY_FOR_REVIEW, UNDER_REVIEW
+  // ✅ COMPLETE STATUS LIST FOR SUBTASKS
   status: 'PENDING' | 'IN_PROGRESS' | 'SUBMITTED' | 'READY_FOR_REVIEW' | 'UNDER_REVIEW' | 'MARK_AS_DONE' | 'COMPLETED' | 'BLOCKED';
   isExpectedOutcome: boolean;
   createdAt: string;
   updatedAt: string;
   assignedTo?: string;
   submittedAt?: string;
+  
+  // ✅ BLOCK FIELDS FOR SUBTASKS
+  blockReason?: string;
+  blockDetails?: string;
 }
 
 export type TaskAction = 
@@ -49,11 +64,12 @@ export type TaskAction =
   | 'APPROVE_WORK'     // ⭐ Team Lead → COMPLETED
   | 'REJECT_WORK'      // ⭐ Team Lead → IN_PROGRESS
   | 'REOPEN_TASK'      // ⭐ Team Lead → IN_PROGRESS
-  | 'RAISE_BLOCKER' 
-  | 'NEGOTIATE'
-  | 'RESOLVE_BLOCKER'
-  | 'APPROVE_NEGOTIATION'
-  | 'REASSIGN_TASK';
+  | 'RAISE_BLOCKER'    // ⭐ Team Member → BLOCKED
+  | 'NEGOTIATE'        // ⭐ Team Member → NEGOTIATION
+  | 'RESOLVE_BLOCKER'  // ⭐ Team Lead/Manager → IN_PROGRESS
+  | 'APPROVE_NEGOTIATION' // ⭐ Team Lead/Manager → IN_PROGRESS
+  | 'REASSIGN_TASK'
+  | 'CANCEL_NEGOTIATION'; // ⭐ Team Member → IN_PROGRESS
 
 export interface TaskAttachment {
   id: string;
@@ -129,7 +145,6 @@ export interface Meeting {
   agenda: string[];
 }
 
-
 export interface TaskSubmissionData {
   workDescription: string;
   attachments: File[];
@@ -137,14 +152,17 @@ export interface TaskSubmissionData {
 }
 
 export interface TaskBlockNegotiateData {
-  action: string;
+  action: 'RAISE_BLOCKER' | 'NEGOTIATE' | 'REJECT_TASK' | 'RESOLVE_BLOCKER' | 'APPROVE_NEGOTIATION';
   reason: string;
   details: string;
   suggestedDeadline?: string;
   attachments?: File[];
+  blockId?: string;
+  negotiationId?: string;
 }
 
-export type ModalType = 'taskDetail' | 'taskSubmission' | 'subtaskSubmission' | 'blockNegotiate' | null;
+// ✅ UPDATED MODAL TYPES - Added viewBlock
+export type ModalType = 'taskDetail' | 'taskSubmission' | 'subtaskSubmission' | 'blockNegotiate' | 'viewBlock' | null;
 
 export interface CollaborationMessage {
   id: string;
@@ -152,4 +170,76 @@ export interface CollaborationMessage {
   content: string;
   timestamp: string;
   type: 'text' | 'file' | 'meeting';
+}
+
+// ✅ NEW: Block Information Interface
+export interface BlockInfo {
+  id: string;
+  taskId: string;
+  reason: string;
+  details: string;
+  raisedBy: string;
+  raisedAt: string;
+  resolvedAt?: string;
+  resolvedBy?: string;
+  resolution?: string;
+  status: 'ACTIVE' | 'RESOLVED' | 'REJECTED';
+  suggestedDeadline?: string;
+}
+
+// ✅ NEW: Negotiation Information Interface
+export interface NegotiationInfo {
+  id: string;
+  taskId: string;
+  proposedBy: string;
+  proposedAt: string;
+  reason: string;
+  details: string;
+  suggestedDeadline?: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+  responseMessage?: string;
+  respondedBy?: string;
+  respondedAt?: string;
+}
+
+// ✅ NEW: Task Activity Log Entry
+export interface TaskActivityLog {
+  id: string;
+  taskId: string;
+  action: TaskAction;
+  performedBy: string;
+  performedAt: string;
+  previousStatus?: string;
+  newStatus?: string;
+  metadata?: Record<string, unknown>;
+  comment?: string;
+}
+
+// ✅ NEW: Dashboard Filter Options
+export interface TaskFilterOptions {
+  status?: Task['status'][];
+  priority?: Task['priority'][];
+  assigneeId?: string;
+  searchQuery?: string;
+  showBlockedOnly?: boolean;
+  showAtRiskOnly?: boolean;
+  dateRange?: {
+    start: string;
+    end: string;
+  };
+}
+
+// ✅ NEW: Task Statistics
+export interface TaskStatistics {
+  total: number;
+  completed: number;
+  inProgress: number;
+  pending: number;
+  blocked: number;
+  atRisk: number;
+  negotiation: number;
+  completionRate: number;
+  averageCompletionTime: number;
+  blockedTasksCount: number;
+  negotiatedTasksCount: number;
 }

@@ -36,7 +36,7 @@ const roleOptions = [
   { value: "SENIOR_DEV", label: "Senior Developer", icon: "👨‍💻" },
   { value: "PRODUCT_MANAGER", label: "Product Manager", icon: "📋" },
   { value: "TEAM_LEAD", label: "Team Lead", icon: "👥" },
-  { value: "TEAM_MEMBER", label: "Team Member", icon: "🤝" },
+  { value: "MEMBER", label: "Team Member", icon: "🤝" },
 ];
 
 const categoryOptions = [

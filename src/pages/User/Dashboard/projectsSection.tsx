@@ -319,8 +319,8 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
             // Get first 3 members for avatars
             const displayMembers = members.slice(0, 3);
 
-            // Check if role is TEAM_MEMBER - DON'T show members count
-            const isTeamMember = role === 'TEAM_MEMBER';
+            // Check if role is MEMBER - DON'T show members count
+            const isTeamMember = role === 'MEMBER';
 
             return (
               <motion.div
@@ -472,7 +472,7 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                     </div>
                   </div>
 
-                  {/* Footer - Conditionally show members section only if NOT TEAM_MEMBER */}
+                  {/* Footer - Conditionally show members section only if NOT MEMBER */}
                   {!isTeamMember && (
                     <div
                       className="flex items-center justify-between pt-3"
@@ -574,7 +574,7 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                     </div>
                   )}
 
-                  {/* If TEAM_MEMBER, show a simpler footer or just the status */}
+                  {/* If MEMBER, show a simpler footer or just the status */}
                   {isTeamMember && (
                     <div
                       className="flex items-center justify-end pt-3"
