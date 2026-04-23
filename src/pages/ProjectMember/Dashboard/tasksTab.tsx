@@ -27,9 +27,7 @@ import {
   Shield,
   ShieldAlert,
   Handshake,
-  Ban,
-  RefreshCw
-} from 'lucide-react';
+  Ban} from 'lucide-react';
 import { Task, TaskAction, TaskSubmissionData, TaskBlockNegotiateData, ModalType, SubTask } from './types';
 
 // Professional color palette
@@ -115,7 +113,7 @@ interface TasksTabProps {
   onSetSubmissionData: React.Dispatch<React.SetStateAction<TaskSubmissionData>>;
   onSetBlockNegotiateData: React.Dispatch<React.SetStateAction<TaskBlockNegotiateData>>;
   onMarkTaskAsDone: (taskId: string) => Promise<void>;
-  onResolveBlock: (taskId: string) => Promise<void>;
+ 
   onCancelNegotiation: (taskId: string) => Promise<void>;
   
   getStatusIcon: (status: Task['status']) => React.ReactNode;
@@ -167,7 +165,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
     onSetSubmissionData,
     onSetBlockNegotiateData,
     onMarkTaskAsDone,
-    onResolveBlock,
+
     onCancelNegotiation,
     
     getStatusIcon,
@@ -506,190 +504,156 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                                totalSubtasks > 0 &&
                                !isBlocked;
 
-    const renderTaskButtons = () => {
-      if (isBlocked && task.status === 'BLOCKED') {
-        return (
-          <>
-            <button
-              onClick={(e) => { e.stopPropagation(); onOpenBlockModal(task); }}
-              className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
-              style={{ 
-                backgroundColor: colors.danger,
-                color: 'white'
-              }}
-              type="button"
-            >
-              <ShieldAlert className="w-3 h-3" />
-              View Block
-            </button>
-            <button
-              onClick={(e) => { e.stopPropagation(); onResolveBlock(task.id); }}
-              className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
-              style={{ 
-                backgroundColor: colors.success,
-                color: 'white'
-              }}
-              type="button"
-            >
-              <RefreshCw className="w-3 h-3" />
-              Resolve Block
-            </button>
-          </>
-        );
-      }
+  // Determine which buttons to show based on task status and block state
+const renderTaskButtons = () => {
+  // If task is blocked - Team Member can only VIEW, not resolve
+  if (isBlocked && task.status === 'BLOCKED') {
+    return (
+      <button
+        onClick={(e) => { e.stopPropagation(); onOpenBlockModal(task); }}
+        className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+        style={{ 
+          backgroundColor: colors.info,
+          color: 'white'
+        }}
+        type="button"
+      >
+        <ShieldAlert className="w-3 h-3" />
+        View Block Details
+      </button>
+    );
+  }
 
-      if (task.status === 'NEGOTIATION') {
+  // If in negotiation state - Team Member can update or cancel
+  if (task.status === 'NEGOTIATION') {
+    return (
+      <>
+        <button
+          onClick={(e) => { e.stopPropagation(); onOpenBlockNegotiateModal(task, 'NEGOTIATE'); }}
+          className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+          style={{ 
+            backgroundColor: colors.warning,
+            color: 'white'
+          }}
+          type="button"
+        >
+          <Handshake className="w-3 h-3" />
+          Update Negotiation
+        </button>
+        <button
+          onClick={(e) => { e.stopPropagation(); onCancelNegotiation(task.id); }}
+          className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+          style={{ 
+            backgroundColor: colors.danger,
+            color: 'white'
+          }}
+          type="button"
+        >
+          <Ban className="w-3 h-3" />
+          Cancel Negotiation
+        </button>
+      </>
+    );
+  }
+  
+  // Normal flow for Team Member
+  switch(task.status) {
+    case 'ASSIGNED':
+      return (
+        <>
+          <button
+            onClick={(e) => { e.stopPropagation(); onTaskAction(task.id, 'ACCEPT_TASK'); }}
+            className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+            style={{ backgroundColor: colors.success, color: 'white' }}
+            type="button"
+          >
+            <Check className="w-3 h-3" />
+            Accept
+          </button>
+          <button
+            onClick={(e) => { e.stopPropagation(); onOpenBlockNegotiateModal(task, 'REJECT_TASK'); }}
+            className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+            style={{ backgroundColor: colors.danger, color: 'white' }}
+            type="button"
+          >
+            <X className="w-3 h-3" />
+            Reject
+          </button>
+          <button
+            onClick={(e) => { e.stopPropagation(); onOpenBlockNegotiateModal(task, 'NEGOTIATE'); }}
+            className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+            style={{ backgroundColor: colors.warning, color: 'white' }}
+            type="button"
+          >
+            <MessageSquareText className="w-3 h-3" />
+            Negotiate
+          </button>
+        </>
+      );
+    
+    case 'ACCEPTED':
+      return (
+        <>
+          <button
+            onClick={(e) => { e.stopPropagation(); onTaskAction(task.id, 'START_WORK'); }}
+            className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+            style={{ backgroundColor: colors.primary, color: 'white' }}
+            type="button"
+          >
+            <Play className="w-3 h-3" />
+            Start Task
+          </button>
+          <button
+            onClick={(e) => { e.stopPropagation(); onOpenBlockNegotiateModal(task, 'NEGOTIATE'); }}
+            className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+            style={{ backgroundColor: colors.warning, color: 'white' }}
+            type="button"
+          >
+            <MessageSquareText className="w-3 h-3" />
+            Negotiate
+          </button>
+          <button
+            onClick={(e) => { e.stopPropagation(); onOpenBlockNegotiateModal(task, 'RAISE_BLOCKER'); }}
+            className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+            style={{ backgroundColor: colors.danger, color: 'white' }}
+            type="button"
+          >
+            <Shield className="w-3 h-3" />
+            Raise Blocker
+          </button>
+        </>
+      );
+    
+    case 'IN_PROGRESS':
+      if (showMarkAsDoneButton) {
         return (
-          <>
-            <button
-              onClick={(e) => { e.stopPropagation(); onOpenBlockNegotiateModal(task, 'NEGOTIATE'); }}
-              className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
-              style={{ 
-                backgroundColor: colors.warning,
-                color: 'white'
-              }}
-              type="button"
-            >
-              <Handshake className="w-3 h-3" />
-              Update Negotiation
-            </button>
-            <button
-              onClick={(e) => { e.stopPropagation(); onCancelNegotiation(task.id); }}
-              className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
-              style={{ 
-                backgroundColor: colors.danger,
-                color: 'white'
-              }}
-              type="button"
-            >
-              <Ban className="w-3 h-3" />
-              Cancel Negotiation
-            </button>
-          </>
+          <button
+            onClick={(e) => { e.stopPropagation(); onMarkTaskAsDone(task.id); }}
+            className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+            style={{ backgroundColor: colors.primary, color: 'white' }}
+            type="button"
+          >
+            <Flag className="w-3 h-3" />
+            Mark as Done
+          </button>
         );
       }
-      
-      switch(task.status) {
-        case 'ASSIGNED':
-          return (
-            <>
-              <button
-                onClick={(e) => { e.stopPropagation(); onTaskAction(task.id, 'ACCEPT_TASK'); }}
-                className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
-                style={{ 
-                  backgroundColor: colors.success,
-                  color: 'white'
-                }}
-                type="button"
-              >
-                <Check className="w-3 h-3" />
-                Accept
-              </button>
-              <button
-                onClick={(e) => { e.stopPropagation(); onOpenBlockNegotiateModal(task, 'REJECT_TASK'); }}
-                className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
-                style={{ 
-                  backgroundColor: colors.danger,
-                  color: 'white'
-                }}
-                type="button"
-              >
-                <X className="w-3 h-3" />
-                Reject
-              </button>
-              <button
-                onClick={(e) => { e.stopPropagation(); onOpenBlockNegotiateModal(task, 'NEGOTIATE'); }}
-                className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
-                style={{ 
-                  backgroundColor: colors.warning,
-                  color: 'white'
-                }}
-                type="button"
-              >
-                <MessageSquareText className="w-3 h-3" />
-                Negotiate
-              </button>
-            </>
-          );
-        
-        case 'ACCEPTED':
-          return (
-            <>
-              <button
-                onClick={(e) => { e.stopPropagation(); onTaskAction(task.id, 'START_WORK'); }}
-                className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
-                style={{ 
-                  backgroundColor: colors.primary,
-                  color: 'white'
-                }}
-                type="button"
-              >
-                <Play className="w-3 h-3" />
-                Start Task
-              </button>
-              <button
-                onClick={(e) => { e.stopPropagation(); onOpenBlockNegotiateModal(task, 'NEGOTIATE'); }}
-                className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
-                style={{ 
-                  backgroundColor: colors.warning,
-                  color: 'white'
-                }}
-                type="button"
-              >
-                <MessageSquareText className="w-3 h-3" />
-                Negotiate
-              </button>
-              <button
-                onClick={(e) => { e.stopPropagation(); onOpenBlockNegotiateModal(task, 'RAISE_BLOCKER'); }}
-                className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
-                style={{ 
-                  backgroundColor: colors.danger,
-                  color: 'white'
-                }}
-                type="button"
-              >
-                <Shield className="w-3 h-3" />
-                Raise Blocker
-              </button>
-            </>
-          );
-        
-        case 'IN_PROGRESS':
-          if (showMarkAsDoneButton) {
-            return (
-              <button
-                onClick={(e) => { e.stopPropagation(); onMarkTaskAsDone(task.id); }}
-                className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
-                style={{ 
-                  backgroundColor: colors.primary,
-                  color: 'white'
-                }}
-                type="button"
-              >
-                <Flag className="w-3 h-3" />
-                Mark as Done
-              </button>
-            );
-          }
-          return (
-            <button
-              onClick={(e) => { e.stopPropagation(); onOpenBlockNegotiateModal(task, 'RAISE_BLOCKER'); }}
-              className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
-              style={{ 
-                backgroundColor: colors.danger,
-                color: 'white'
-              }}
-              type="button"
-            >
-              <Shield className="w-3 h-3" />
-              Raise Blocker
-            </button>
-          );
-        
-        default:
-          return null;
-      }
-    };
+      return (
+        <button
+          onClick={(e) => { e.stopPropagation(); onOpenBlockNegotiateModal(task, 'RAISE_BLOCKER'); }}
+          className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1"
+          style={{ backgroundColor: colors.danger, color: 'white' }}
+          type="button"
+        >
+          <Shield className="w-3 h-3" />
+          Raise Blocker
+        </button>
+      );
+    
+    default:
+      return null;
+  }
+};
 
     return (
       <motion.div

@@ -68,8 +68,6 @@ export type TaskAction =
   | 'REOPEN_TASK'      // ⭐ Team Lead → IN_PROGRESS
   | 'RAISE_BLOCKER'    // ⭐ Team Member → BLOCKED
   | 'NEGOTIATE'        // ⭐ Team Member → NEGOTIATION
-  | 'RESOLVE_BLOCKER'  // ⭐ Team Lead/Manager → IN_PROGRESS
-  | 'APPROVE_NEGOTIATION' // ⭐ Team Lead/Manager → IN_PROGRESS
   | 'REASSIGN_TASK'
   | 'CANCEL_NEGOTIATION'; // ⭐ Team Member → IN_PROGRESS
 

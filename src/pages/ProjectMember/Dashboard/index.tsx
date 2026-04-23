@@ -465,28 +465,23 @@ const TeamMemberDashboard: React.FC = () => {
     return allSubtasksSubmitted;
   };
 
-  const getAvailableActions = (status: Task["status"]): TaskAction[] => {
-    const workflow: Record<Task["status"], TaskAction[]> = {
-      ASSIGNED: ["ACCEPT_TASK", "REJECT_TASK", "NEGOTIATE"],
-      ACCEPTED: ["START_WORK", "RAISE_BLOCKER", "NEGOTIATE"],
-      IN_PROGRESS: [
-        "SUBMIT_WORK",
-        "RAISE_BLOCKER",
-        "NEGOTIATE",
-        "MARK_AS_DONE",
-      ],
-      SUBMITTED: [],
-      READY_FOR_REVIEW: [],
-      UNDER_REVIEW: [],
-      MARK_AS_DONE: [],
-      BLOCKED: ["RESOLVE_BLOCKER"],
-      NEGOTIATION: ["APPROVE_NEGOTIATION", "CANCEL_NEGOTIATION"],
-      COMPLETED: [],
-      MISSED: [],
-      FAILED: [],
-    };
-    return workflow[status] || [];
+const getAvailableActions = (status: Task["status"]): TaskAction[] => {
+  const workflow: Record<Task["status"], TaskAction[]> = {
+    ASSIGNED: ["ACCEPT_TASK", "REJECT_TASK", "NEGOTIATE"],
+    ACCEPTED: ["START_WORK", "RAISE_BLOCKER", "NEGOTIATE"],
+    IN_PROGRESS: ["SUBMIT_WORK", "RAISE_BLOCKER", "NEGOTIATE", "MARK_AS_DONE"],
+    SUBMITTED: [],
+    READY_FOR_REVIEW: [],
+    UNDER_REVIEW: [],
+    MARK_AS_DONE: [],
+    BLOCKED: [], // Team Member can't do anything to blocked tasks except view
+    NEGOTIATION: ["CANCEL_NEGOTIATION"], // Can cancel their negotiation request
+    COMPLETED: [],
+    MISSED: [],
+    FAILED: [],
   };
+  return workflow[status] || [];
+};
 
   const getTaskStatus = (taskId: string): Task["status"] => {
     const task = tasks.find((t) => t.id === taskId);
@@ -805,24 +800,7 @@ const TeamMemberDashboard: React.FC = () => {
   };
 
   // NEW: Handle resolve block
-  const handleResolveBlock = async (taskId: string): Promise<void> => {
-    setIsLoading(true);
-    try {
-      await handleTaskAction(taskId, "RESOLVE_BLOCKER", {
-        resolvedAt: new Date().toISOString(),
-      });
 
-      if (projectId) {
-        const res = await getMyTasks(projectId);
-        const tasksData = res.data.data || [];
-        setTasks(tasksData);
-      }
-    } catch (err) {
-      console.error("❌ Failed to resolve block:", err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   // NEW: Handle cancel negotiation
   const handleCancelNegotiation = async (taskId: string): Promise<void> => {
@@ -1138,7 +1116,6 @@ const handleBlockNegotiateSubmit = async (
             onSetSubmissionData={setSubmissionData}
             onSetBlockNegotiateData={setBlockNegotiateData}
             onMarkTaskAsDone={handleMarkTaskAsDone}
-            onResolveBlock={handleResolveBlock}
             onCancelNegotiation={handleCancelNegotiation}
             getStatusIcon={getStatusIcon}
             getStatusColor={getStatusColor}
