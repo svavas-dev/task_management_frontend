@@ -175,6 +175,7 @@ const TeamMemberDashboard: React.FC = () => {
       details: "",
       suggestedDeadline: "",
       attachments: [],
+      blockerType: "",
     });
 
   const [performanceMetrics] = useState<PerformanceMetric[]>([
@@ -897,39 +898,41 @@ const TeamMemberDashboard: React.FC = () => {
     console.warn("Direct task submission disabled. Use subtask submission.");
   };
 
-  const openBlockNegotiateModal = (
-    task: Task,
-    action: "RAISE_BLOCKER" | "NEGOTIATE" | "REJECT_TASK",
-  ): void => {
-    setSelectedTask(task);
-    setActiveModal("blockNegotiate");
-    setBlockNegotiateData({
-      action: action,
-      reason: "",
-      details: "",
-      suggestedDeadline: action === "NEGOTIATE" ? task.deadline || "" : "",
-      attachments: [],
-    });
-  };
+ const openBlockNegotiateModal = (
+  task: Task,
+  action: "RAISE_BLOCKER" | "NEGOTIATE" | "REJECT_TASK",
+): void => {
+  setSelectedTask(task);
+  setActiveModal("blockNegotiate");
+  setBlockNegotiateData({
+    action: action,
+    reason: "",
+    details: "",
+    suggestedDeadline: action === "NEGOTIATE" ? task.deadline || "" : "",
+    attachments: [],
+    blockerType: "", // Add this line
+  });
+};
 
-  const closeModal = (): void => {
-    setActiveModal(null);
-    setSelectedTask(null);
-    setSelectedSubTask(null);
-    setSubmissionData({
-      workDescription: "",
-      attachments: [],
-      notes: "",
-    });
-    setBlockNegotiateData({
-      action: "RAISE_BLOCKER",
-      reason: "",
-      details: "",
-      suggestedDeadline: "",
-      attachments: [],
-    });
-    setIsSubmitting(false);
-  };
+const closeModal = (): void => {
+  setActiveModal(null);
+  setSelectedTask(null);
+  setSelectedSubTask(null);
+  setSubmissionData({
+    workDescription: "",
+    attachments: [],
+    notes: "",
+  });
+  setBlockNegotiateData({
+    action: "RAISE_BLOCKER",
+    reason: "",
+    details: "",
+    suggestedDeadline: "",
+    attachments: [],
+    blockerType: "", // Add this line
+  });
+  setIsSubmitting(false);
+};
 
   const handleFileUpload = (
     event: React.ChangeEvent<HTMLInputElement>,
@@ -1000,29 +1003,37 @@ const TeamMemberDashboard: React.FC = () => {
     }
   };
 
-  const handleBlockNegotiateSubmit = async (
-    action: "RAISE_BLOCKER" | "NEGOTIATE" | "REJECT_TASK",
-  ): Promise<void> => {
-    if (
-      !selectedTask ||
-      !blockNegotiateData.reason.trim() ||
-      !blockNegotiateData.details.trim()
-    ) {
-      alert("Please provide reason and details");
-      return;
-    }
+const handleBlockNegotiateSubmit = async (
+  action: "RAISE_BLOCKER" | "NEGOTIATE" | "REJECT_TASK",
+): Promise<void> => {
+  if (
+    !selectedTask ||
+    !blockNegotiateData.reason.trim() ||
+    blockNegotiateData.reason.length < 5 ||
+    !blockNegotiateData.details.trim() ||
+    blockNegotiateData.details.length < 10
+  ) {
+    alert("Please provide a valid reason (min 5 chars) and detailed explanation (min 10 chars)");
+    return;
+  }
 
-    setIsSubmitting(true);
+  if (action === "RAISE_BLOCKER" && !blockNegotiateData.blockerType) {
+    alert("Please select a blocker type");
+    return;
+  }
 
-    await handleTaskAction(selectedTask.id, action, {
-      reason: blockNegotiateData.reason,
-      details: blockNegotiateData.details,
-      suggestedDeadline: blockNegotiateData.suggestedDeadline || undefined,
-    });
+  setIsSubmitting(true);
 
-    setIsSubmitting(false);
-    closeModal();
-  };
+  await handleTaskAction(selectedTask.id, action, {
+    reason: blockNegotiateData.reason,
+    details: blockNegotiateData.details,
+    suggestedDeadline: blockNegotiateData.suggestedDeadline || undefined,
+    blockerType: blockNegotiateData.blockerType || undefined, // Send blocker type for analytics
+  });
+
+  setIsSubmitting(false);
+  closeModal();
+};
 
   const isParentTask = (task: Task): boolean => {
     return task.level === 0;

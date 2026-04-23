@@ -25,6 +25,7 @@ export interface Task {
   // ✅ BLOCK & NEGOTIATION FIELDS
   blockReason?: string;
   blockDetails?: string;
+  blockType?: string; // Added for blocker type categorization
   blockedAt?: string;
   blockedBy?: string;
   suggestedDeadline?: string;
@@ -52,6 +53,7 @@ export interface SubTask {
   // ✅ BLOCK FIELDS FOR SUBTASKS
   blockReason?: string;
   blockDetails?: string;
+  blockType?: string; // Added for blocker type categorization
 }
 
 export type TaskAction = 
@@ -159,6 +161,7 @@ export interface TaskBlockNegotiateData {
   attachments?: File[];
   blockId?: string;
   negotiationId?: string;
+  blockerType?: string; // ✅ ADDED: For blocker type dropdown (Dependency Pending, Approval Needed, etc.)
 }
 
 // ✅ UPDATED MODAL TYPES - Added viewBlock
@@ -178,6 +181,7 @@ export interface BlockInfo {
   taskId: string;
   reason: string;
   details: string;
+  blockType?: string; // Added for blocker type
   raisedBy: string;
   raisedAt: string;
   resolvedAt?: string;
@@ -242,4 +246,31 @@ export interface TaskStatistics {
   averageCompletionTime: number;
   blockedTasksCount: number;
   negotiatedTasksCount: number;
+}
+
+// ✅ NEW: Blocker Type Enum for analytics
+export type BlockerType = 
+  | 'DEPENDENCY_PENDING'
+  | 'APPROVAL_NEEDED'
+  | 'NEED_CLARIFICATION'
+  | 'RESOURCE_UNAVAILABLE'
+  | 'ACCESS_ISSUE'
+  | 'EXTERNAL_DEPENDENCY'
+  | 'OTHER';
+
+// ✅ NEW: Blocker Analytics Interface
+export interface BlockerAnalytics {
+  type: BlockerType;
+  count: number;
+  averageResolutionTime: number;
+  mostAffectedProjects: string[];
+}
+
+// ✅ NEW: Negotiation Analytics Interface
+export interface NegotiationAnalytics {
+  totalNegotiations: number;
+  approvedNegotiations: number;
+  rejectedNegotiations: number;
+  averageResponseTime: number;
+  commonReasons: { reason: string; count: number }[];
 }
