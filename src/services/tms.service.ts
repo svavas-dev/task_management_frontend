@@ -47,7 +47,9 @@ export const getMypersonalTasks = ()=> {
 export const getTasksByStatus = (projectId: string, status: string) => {
   return tmsClient.get(`/tasks/project/${projectId}/status/${status}`);
 };
-
+export const getTaskdropdown = (projectId: string) => {
+  return tmsClient.get(`/tasks/project/${projectId}/dropdown`);
+};
 
 export const getMemberPerformance = (projectId: string, userId: string) => {
   const url = `/tasks/kpi/project/${projectId}/users/${userId}/performance`;

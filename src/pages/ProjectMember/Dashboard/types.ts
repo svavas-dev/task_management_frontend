@@ -152,14 +152,43 @@ export interface TaskSubmissionData {
 }
 
 export interface TaskBlockNegotiateData {
-  action: 'RAISE_BLOCKER' | 'NEGOTIATE' | 'REJECT_TASK' | 'RESOLVE_BLOCKER' | 'APPROVE_NEGOTIATION';
-  reason: string;
-  details: string;
+  action: 'RAISE_BLOCKER' | 'NEGOTIATE' | 'REJECT_TASK';
+  blockerType?: string;  // Only for RAISE_BLOCKER
+  
+  // For DEPENDENCY_TASK (RAISE_BLOCKER only)
+  blockedByTaskId?: string;
+  
+  // For REQUIREMENTS_MISSING (RAISE_BLOCKER only)
+  missingRequirements?: string[];
+  
+  // For EXTERNAL_DEPENDENCY (RAISE_BLOCKER only)
+  externalDependencyName?: string;
+  externalDependencyEta?: string;
+  
+  // For OTHER (RAISE_BLOCKER only) and NEGOTIATE/REJECT_TASK
+  reason?: string;
+  details?: string;
+  
+  // For NEGOTIATE only
   suggestedDeadline?: string;
+  
   attachments?: File[];
-  blockId?: string;
-  negotiationId?: string;
-  blockerType?: string; // ✅ ADDED: For blocker type dropdown (Dependency Pending, Approval Needed, etc.)
+}
+
+export interface TaskDropdownItem {
+  id: string;
+  title: string;
+  status: string;
+  assigneeName?: string;
+  progress?: number;
+}
+
+export interface TaskDropdownItem {
+  id: string;
+  title: string;
+  status: string;
+  assigneeName?: string;
+  progress?: number;
 }
 
 // ✅ UPDATED MODAL TYPES - Added viewBlock

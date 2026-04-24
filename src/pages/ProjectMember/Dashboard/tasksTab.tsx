@@ -27,7 +27,8 @@ import {
   Shield,
   ShieldAlert,
   Handshake,
-  Ban} from 'lucide-react';
+  Ban,
+  UserCheck} from 'lucide-react';
 import { Task, TaskAction, TaskSubmissionData, TaskBlockNegotiateData, ModalType, SubTask } from './types';
 
 // Professional color palette
@@ -113,7 +114,7 @@ interface TasksTabProps {
   onSetSubmissionData: React.Dispatch<React.SetStateAction<TaskSubmissionData>>;
   onSetBlockNegotiateData: React.Dispatch<React.SetStateAction<TaskBlockNegotiateData>>;
   onMarkTaskAsDone: (taskId: string) => Promise<void>;
- 
+  onResolveBlock?: (taskId: string) => Promise<void>;
   onCancelNegotiation: (taskId: string) => Promise<void>;
   
   getStatusIcon: (status: Task['status']) => React.ReactNode;
@@ -124,6 +125,15 @@ interface TasksTabProps {
   areAllSubtasksCompleted: (task: Task) => boolean;
   isTaskBlocked: (task: Task) => boolean;
   getBlockReason: (task: Task) => string | null;
+  
+  // ADD THIS LINE - the missing prop
+  taskDropdownList: Array<{
+    id: string;
+    title: string;
+    status: string;
+    assigneeName?: string;
+    progress?: number;
+  }>;
 }
 
 const TasksTab: React.FC<TasksTabProps> = (props) => {
@@ -173,7 +183,9 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
     getPriorityColor,
     areAllSubtasksCompleted,
     isTaskBlocked,
-    getBlockReason
+    getBlockReason,
+      
+    taskDropdownList = [],
   } = props;
 
   const [showFilters, setShowFilters] = useState(false);
@@ -1438,7 +1450,7 @@ const renderTaskButtons = () => {
           </div>
         )}
 
-     {activeModal === 'blockNegotiate' && (
+{activeModal === 'blockNegotiate' && blockNegotiateData && (
   <div 
     className="fixed inset-0 flex items-center justify-center p-4 z-[100]"
     style={{ backgroundColor: 'rgba(0, 0, 0, 0.3)' }}
@@ -1454,12 +1466,12 @@ const renderTaskButtons = () => {
     >
       <div className="px-4 py-3 border-b flex items-center justify-between" style={{ borderColor: colors.divider }}>
         <h3 className="text-sm font-medium flex items-center gap-2" style={{ color: colors.textPrimary }}>
-          {blockNegotiateData?.action === 'REJECT_TASK' ? (
+          {blockNegotiateData.action === 'REJECT_TASK' ? (
             <>
               <X size={16} style={{ color: colors.danger }} />
               Reject Task
             </>
-          ) : blockNegotiateData?.action === 'NEGOTIATE' ? (
+          ) : blockNegotiateData.action === 'NEGOTIATE' ? (
             <>
               <Handshake size={16} style={{ color: colors.warning }} />
               Negotiate Task
@@ -1477,118 +1489,421 @@ const renderTaskButtons = () => {
       </div>
 
       <div className="p-4 space-y-4">
-        {/* Blocker Type Dropdown - Only for RAISE_BLOCKER action */}
-        {blockNegotiateData?.action === 'RAISE_BLOCKER' && (
-          <div>
-            <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textSecondary }}>
-              What is blocking this task? <span style={{ color: colors.danger }}>*</span>
-            </label>
-            <select
-              value={blockNegotiateData?.blockerType || ''}
-              onChange={(e) => onSetBlockNegotiateData(prev => ({ ...prev, blockerType: e.target.value }))}
-              className="w-full px-3 py-2 text-sm rounded-lg transition-all focus:outline-none focus:ring-1"
-              style={{ 
-                backgroundColor: colors.background, 
-                border: `1px solid ${colors.border}`,
-                color: colors.textPrimary
-              }}
-              required
-            >
-              <option value="">Select blocker type...</option>
-              <option value="DEPENDENCY_PENDING">Dependency Pending</option>
-              <option value="APPROVAL_NEEDED">Approval Needed</option>
-              <option value="NEED_CLARIFICATION">Need Clarification</option>
-              <option value="RESOURCE_UNAVAILABLE">Resource Unavailable</option>
-              <option value="ACCESS_ISSUE">Access Issue</option>
-              <option value="EXTERNAL_DEPENDENCY">External Dependency</option>
-              <option value="OTHER">Other</option>
-            </select>
-            <p className="text-[10px] mt-1" style={{ color: colors.textTertiary }}>
-              Select the type of blocker for better analytics
-            </p>
-          </div>
+        {/* NEGOTIATE or REJECT_TASK flow - simple reason/details */}
+        {(blockNegotiateData.action === 'NEGOTIATE' || blockNegotiateData.action === 'REJECT_TASK') && (
+          <>
+            <div>
+              <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textSecondary }}>
+                {blockNegotiateData.action === 'NEGOTIATE' ? 'Negotiation Summary' : 'Rejection Reason'} <span style={{ color: colors.danger }}>*</span>
+              </label>
+              <input
+                type="text"
+                value={blockNegotiateData.reason || ''}
+                onChange={(e) => onSetBlockNegotiateData(prev => ({ ...prev, reason: e.target.value }))}
+                placeholder={blockNegotiateData.action === 'NEGOTIATE' ? 
+                  "What would you like to negotiate?" : 
+                  "Why are you rejecting this task?"}
+                className="w-full px-3 py-2 text-sm rounded-lg transition-all focus:outline-none focus:ring-1"
+                style={{ 
+                  backgroundColor: colors.background, 
+                  border: `1px solid ${colors.border}`,
+                  color: colors.textPrimary
+                }}
+              />
+              {blockNegotiateData.reason && blockNegotiateData.reason.length < 5 && (
+                <p className="text-[10px] mt-1" style={{ color: colors.danger }}>
+                  Please provide at least 5 characters
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textSecondary }}>
+                Detailed Explanation <span style={{ color: colors.danger }}>*</span>
+              </label>
+              <textarea
+                value={blockNegotiateData.details || ''}
+                onChange={(e) => onSetBlockNegotiateData(prev => ({ ...prev, details: e.target.value }))}
+                placeholder="Provide detailed explanation..."
+                rows={4}
+                className="w-full px-3 py-2 text-sm rounded-lg transition-all focus:outline-none focus:ring-1 resize-none"
+                style={{ 
+                  backgroundColor: colors.background, 
+                  border: `1px solid ${colors.border}`,
+                  color: colors.textPrimary
+                }}
+              />
+              {blockNegotiateData.details && blockNegotiateData.details.length < 10 && (
+                <p className="text-[10px] mt-1" style={{ color: colors.danger }}>
+                  Please provide at least 10 characters
+                </p>
+              )}
+            </div>
+
+            {blockNegotiateData.action === 'NEGOTIATE' && (
+              <div>
+                <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textSecondary }}>
+                  Suggested Deadline <span style={{ color: colors.textTertiary }}>(Optional)</span>
+                </label>
+                <input
+                  type="date"
+                  value={blockNegotiateData.suggestedDeadline?.split('T')[0] || ''}
+                  onChange={(e) => onSetBlockNegotiateData(prev => ({ 
+                    ...prev, 
+                    suggestedDeadline: e.target.value ? new Date(e.target.value).toISOString() : ''
+                  }))}
+                  min={new Date().toISOString().split('T')[0]}
+                  className="w-full px-3 py-2 text-sm rounded-lg transition-all focus:outline-none focus:ring-1"
+                  style={{ 
+                    backgroundColor: colors.background, 
+                    border: `1px solid ${colors.border}`,
+                    color: colors.textPrimary
+                  }}
+                />
+              </div>
+            )}
+          </>
         )}
 
-        {/* Blocker Summary / Reason */}
-        <div>
-          <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textSecondary }}>
-            {blockNegotiateData?.action === 'RAISE_BLOCKER' ? 'Blocker Summary' : 
-             blockNegotiateData?.action === 'NEGOTIATE' ? 'Negotiation Summary' : 
-             'Rejection Reason'} <span style={{ color: colors.danger }}>*</span>
-          </label>
-          <input
-            type="text"
-            value={blockNegotiateData?.reason || ''}
-            onChange={(e) => onSetBlockNegotiateData(prev => ({ ...prev, reason: e.target.value }))}
-            placeholder={blockNegotiateData?.action === 'RAISE_BLOCKER' ? 
-              "What's blocking your progress? (min. 5 characters)" : 
-              "Brief summary of the issue..."}
-            className="w-full px-3 py-2 text-sm rounded-lg transition-all focus:outline-none focus:ring-1"
-            style={{ 
-              backgroundColor: colors.background, 
-              border: `1px solid ${colors.border}`,
-              color: colors.textPrimary
-            }}
-          />
-          {blockNegotiateData?.reason && blockNegotiateData.reason.length < 5 && (
-            <p className="text-[10px] mt-1" style={{ color: colors.danger }}>
-              Please provide at least 5 characters
-            </p>
-          )}
-        </div>
+        {/* RAISE_BLOCKER flow - dynamic fields based on blockerType */}
+        {blockNegotiateData.action === 'RAISE_BLOCKER' && (
+          <>
+            {/* Blocker Type Dropdown */}
+            <div>
+              <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textSecondary }}>
+                What is blocking this task? <span style={{ color: colors.danger }}>*</span>
+              </label>
+              <select
+                value={blockNegotiateData.blockerType || ''}
+                onChange={(e) => {
+                  const newType = e.target.value;
+                  onSetBlockNegotiateData(prev => ({ 
+                    ...prev, 
+                    blockerType: newType,
+                    blockedByTaskId: undefined,
+                    missingRequirements: undefined,
+                    externalDependencyName: undefined,
+                    externalDependencyEta: undefined,
+                    reason: undefined,
+                    details: undefined,
+                  }));
+                }}
+                className="w-full px-3 py-2 text-sm rounded-lg transition-all focus:outline-none focus:ring-1"
+                style={{ 
+                  backgroundColor: colors.background, 
+                  border: `1px solid ${colors.border}`,
+                  color: colors.textPrimary
+                }}
+              >
+                <option value="">Select blocker type...</option>
+                <option value="DEPENDENCY_TASK">Blocked by Another Task</option>
+                <option value="REQUIREMENTS_MISSING">Requirements Missing</option>
+                <option value="EXTERNAL_DEPENDENCY">External Dependency</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </div>
 
-        {/* Detailed Explanation / Details */}
-        <div>
-          <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textSecondary }}>
-            {blockNegotiateData?.action === 'RAISE_BLOCKER' ? 'Detailed Explanation' : 
-             blockNegotiateData?.action === 'NEGOTIATE' ? 'Negotiation Details' : 
-             'Detailed Reason'} <span style={{ color: colors.danger }}>*</span>
-          </label>
-          <textarea
-            value={blockNegotiateData?.details || ''}
-            onChange={(e) => onSetBlockNegotiateData(prev => ({ ...prev, details: e.target.value }))}
-            placeholder={blockNegotiateData?.action === 'RAISE_BLOCKER' ?
-              "Provide detailed explanation of what's blocking you... (min. 10 characters)" :
-              "Provide detailed explanation..."}
-            rows={4}
-            className="w-full px-3 py-2 text-sm rounded-lg transition-all focus:outline-none focus:ring-1 resize-none"
-            style={{ 
-              backgroundColor: colors.background, 
-              border: `1px solid ${colors.border}`,
-              color: colors.textPrimary
-            }}
-          />
-          {blockNegotiateData?.details && blockNegotiateData.details.length < 10 && (
-            <p className="text-[10px] mt-1" style={{ color: colors.danger }}>
-              Please provide at least 10 characters
-            </p>
-          )}
-        </div>
+            {/* DEPENDENCY_TASK Fields */}
+            {blockNegotiateData.blockerType === 'DEPENDENCY_TASK' && (
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textSecondary }}>
+                    Select blocking task <span style={{ color: colors.danger }}>*</span>
+                  </label>
+                  <select
+                    value={blockNegotiateData.blockedByTaskId || ''}
+                    onChange={(e) => onSetBlockNegotiateData(prev => ({ 
+                      ...prev, 
+                      blockedByTaskId: e.target.value 
+                    }))}
+                    className="w-full px-3 py-2 text-sm rounded-lg transition-all focus:outline-none focus:ring-1"
+                    style={{ 
+                      backgroundColor: colors.background, 
+                      border: `1px solid ${colors.border}`,
+                      color: colors.textPrimary
+                    }}
+                  >
+                    <option value="">Select a task...</option>
+                    {taskDropdownList.map((task) => (
+                      <option key={task.id} value={task.id}>
+                        {task.title} ({task.status})
+                      </option>
+                    ))}
+                  </select>
+                  
+                  {/* Show selected task details */}
+                  {blockNegotiateData.blockedByTaskId && (
+                    <div 
+                      className="mt-2 p-3 rounded-lg"
+                      style={{ 
+                        backgroundColor: `${colors.info}10`,
+                        border: `1px solid ${colors.info}20`
+                      }}
+                    >
+                      {(() => {
+                        const selectedTask = taskDropdownList.find(t => t.id === blockNegotiateData.blockedByTaskId);
+                        return selectedTask ? (
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-medium" style={{ color: colors.textPrimary }}>
+                                Task #{selectedTask.id.slice(0, 8)}
+                              </span>
+                              <span 
+                                className="px-2 py-0.5 rounded-full text-[10px] font-medium"
+                                style={{ 
+                                  backgroundColor: selectedTask.status === 'IN_PROGRESS' ? `${colors.warning}20` : 
+                                                 selectedTask.status === 'COMPLETED' ? `${colors.success}20` : 
+                                                 `${colors.danger}20`,
+                                  color: selectedTask.status === 'IN_PROGRESS' ? colors.warning : 
+                                         selectedTask.status === 'COMPLETED' ? colors.success : 
+                                         colors.danger
+                                }}
+                              >
+                                {selectedTask.status}
+                              </span>
+                            </div>
+                            <p className="text-sm font-medium" style={{ color: colors.textPrimary }}>
+                              {selectedTask.title}
+                            </p>
+                            {selectedTask.assigneeName && (
+                              <p className="text-xs flex items-center gap-1" style={{ color: colors.textSecondary }}>
+                                <UserCheck size={12} />
+                                Owner: {selectedTask.assigneeName}
+                              </p>
+                            )}
+                            {selectedTask.progress !== undefined && (
+                              <div className="space-y-1">
+                                <div className="flex justify-between text-[10px]">
+                                  <span style={{ color: colors.textSecondary }}>Progress</span>
+                                  <span style={{ color: colors.textPrimary }}>{selectedTask.progress}%</span>
+                                </div>
+                                <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: colors.divider }}>
+                                  <div 
+                                    className="h-full rounded-full transition-all" 
+                                    style={{ 
+                                      width: `${selectedTask.progress}%`,
+                                      backgroundColor: colors.success
+                                    }} 
+                                  />
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        ) : null;
+                      })()}
+                    </div>
+                  )}
+                </div>
 
-        {/* Suggested Deadline - Only for NEGOTIATE action */}
-        {blockNegotiateData?.action === 'NEGOTIATE' && (
-          <div>
-            <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textSecondary }}>
-              Suggested Deadline
-            </label>
-            <input
-              type="date"
-              value={blockNegotiateData?.suggestedDeadline?.split('T')[0] || ''}
-              onChange={(e) => onSetBlockNegotiateData(prev => ({ 
-                ...prev, 
-                suggestedDeadline: e.target.value ? new Date(e.target.value).toISOString() : ''
-              }))}
-              className="w-full px-3 py-2 text-sm rounded-lg transition-all focus:outline-none focus:ring-1"
-              style={{ 
-                backgroundColor: colors.background, 
-                border: `1px solid ${colors.border}`,
-                color: colors.textPrimary
-              }}
-            />
-          </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textSecondary }}>
+                    Why does this task block you? <span style={{ color: colors.textTertiary }}>(Optional)</span>
+                  </label>
+                  <textarea
+                    value={blockNegotiateData.details || ''}
+                    onChange={(e) => onSetBlockNegotiateData(prev => ({ ...prev, details: e.target.value }))}
+                    placeholder="Explain how this task is blocking your progress..."
+                    rows={3}
+                    className="w-full px-3 py-2 text-sm rounded-lg transition-all focus:outline-none focus:ring-1 resize-none"
+                    style={{ 
+                      backgroundColor: colors.background, 
+                      border: `1px solid ${colors.border}`,
+                      color: colors.textPrimary
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* REQUIREMENTS_MISSING Fields */}
+            {blockNegotiateData.blockerType === 'REQUIREMENTS_MISSING' && (
+              <div>
+                <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textSecondary }}>
+                  Missing Requirements <span style={{ color: colors.danger }}>*</span>
+                </label>
+                <div className="space-y-2">
+                  {(blockNegotiateData.missingRequirements?.length ? blockNegotiateData.missingRequirements : ['']).map((req, index) => (
+                    <div key={index} className="flex gap-2">
+                      <input
+                        type="text"
+                        value={req || ''}
+                        onChange={(e) => {
+                          const newReqs = [...(blockNegotiateData.missingRequirements || [''])];
+                          newReqs[index] = e.target.value;
+                          onSetBlockNegotiateData(prev => ({ ...prev, missingRequirements: newReqs }));
+                        }}
+                        placeholder="e.g., Laptop access, API credentials, Staging URL"
+                        className="flex-1 px-3 py-2 text-sm rounded-lg transition-all focus:outline-none focus:ring-1"
+                        style={{ 
+                          backgroundColor: colors.background, 
+                          border: `1px solid ${colors.border}`,
+                          color: colors.textPrimary
+                        }}
+                      />
+                      {index > 0 && (
+                        <button
+                          onClick={() => {
+                            const newReqs = (blockNegotiateData.missingRequirements || []).filter((_, i) => i !== index);
+                            onSetBlockNegotiateData(prev => ({ ...prev, missingRequirements: newReqs }));
+                          }}
+                          className="p-2 rounded-lg hover:bg-black/5 transition-colors"
+                          type="button"
+                        >
+                          <X size={16} style={{ color: colors.danger }} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  <button
+                    onClick={() => {
+                      const newReqs = [...(blockNegotiateData.missingRequirements || []), ''];
+                      onSetBlockNegotiateData(prev => ({ ...prev, missingRequirements: newReqs }));
+                    }}
+                    className="text-xs flex items-center gap-1 mt-2 transition-colors hover:opacity-70"
+                    style={{ color: colors.primary }}
+                    type="button"
+                  >
+                    <PlusCircle size={12} />
+                    Add Requirement
+                  </button>
+                </div>
+                
+                <div className="mt-3">
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textSecondary }}>
+                    Additional Notes <span style={{ color: colors.textTertiary }}>(Optional)</span>
+                  </label>
+                  <textarea
+                    value={blockNegotiateData.details || ''}
+                    onChange={(e) => onSetBlockNegotiateData(prev => ({ ...prev, details: e.target.value }))}
+                    placeholder="Any additional context..."
+                    rows={2}
+                    className="w-full px-3 py-2 text-sm rounded-lg transition-all focus:outline-none focus:ring-1 resize-none"
+                    style={{ 
+                      backgroundColor: colors.background, 
+                      border: `1px solid ${colors.border}`,
+                      color: colors.textPrimary
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* EXTERNAL_DEPENDENCY Fields */}
+            {blockNegotiateData.blockerType === 'EXTERNAL_DEPENDENCY' && (
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textSecondary }}>
+                    Dependency Name <span style={{ color: colors.danger }}>*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={blockNegotiateData.externalDependencyName || ''}
+                    onChange={(e) => onSetBlockNegotiateData(prev => ({ ...prev, externalDependencyName: e.target.value }))}
+                    placeholder="e.g., Client Approval, Vendor Response, Legal Review"
+                    className="w-full px-3 py-2 text-sm rounded-lg transition-all focus:outline-none focus:ring-1"
+                    style={{ 
+                      backgroundColor: colors.background, 
+                      border: `1px solid ${colors.border}`,
+                      color: colors.textPrimary
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textSecondary }}>
+                    Expected Resolution Date <span style={{ color: colors.textTertiary }}>(Optional)</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={blockNegotiateData.externalDependencyEta?.split('T')[0] || ''}
+                    onChange={(e) => onSetBlockNegotiateData(prev => ({ 
+                      ...prev, 
+                      externalDependencyEta: e.target.value ? new Date(e.target.value).toISOString() : ''
+                    }))}
+                    min={new Date().toISOString().split('T')[0]}
+                    className="w-full px-3 py-2 text-sm rounded-lg transition-all focus:outline-none focus:ring-1"
+                    style={{ 
+                      backgroundColor: colors.background, 
+                      border: `1px solid ${colors.border}`,
+                      color: colors.textPrimary
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textSecondary }}>
+                    Details <span style={{ color: colors.textTertiary }}>(Optional)</span>
+                  </label>
+                  <textarea
+                    value={blockNegotiateData.details || ''}
+                    onChange={(e) => onSetBlockNegotiateData(prev => ({ ...prev, details: e.target.value }))}
+                    placeholder="Additional details about this external dependency..."
+                    rows={3}
+                    className="w-full px-3 py-2 text-sm rounded-lg transition-all focus:outline-none focus:ring-1 resize-none"
+                    style={{ 
+                      backgroundColor: colors.background, 
+                      border: `1px solid ${colors.border}`,
+                      color: colors.textPrimary
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* OTHER Fields */}
+            {blockNegotiateData.blockerType === 'OTHER' && (
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textSecondary }}>
+                    Reason <span style={{ color: colors.danger }}>*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={blockNegotiateData.reason || ''}
+                    onChange={(e) => onSetBlockNegotiateData(prev => ({ ...prev, reason: e.target.value }))}
+                    placeholder="What's blocking your progress?"
+                    className="w-full px-3 py-2 text-sm rounded-lg transition-all focus:outline-none focus:ring-1"
+                    style={{ 
+                      backgroundColor: colors.background, 
+                      border: `1px solid ${colors.border}`,
+                      color: colors.textPrimary
+                    }}
+                  />
+                  {blockNegotiateData.reason && blockNegotiateData.reason.length < 5 && (
+                    <p className="text-[10px] mt-1" style={{ color: colors.danger }}>
+                      Please provide at least 5 characters
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textSecondary }}>
+                    Detailed Explanation <span style={{ color: colors.danger }}>*</span>
+                  </label>
+                  <textarea
+                    value={blockNegotiateData.details || ''}
+                    onChange={(e) => onSetBlockNegotiateData(prev => ({ ...prev, details: e.target.value }))}
+                    placeholder="Provide detailed explanation..."
+                    rows={4}
+                    className="w-full px-3 py-2 text-sm rounded-lg transition-all focus:outline-none focus:ring-1 resize-none"
+                    style={{ 
+                      backgroundColor: colors.background, 
+                      border: `1px solid ${colors.border}`,
+                      color: colors.textPrimary
+                    }}
+                  />
+                  {blockNegotiateData.details && blockNegotiateData.details.length < 10 && (
+                    <p className="text-[10px] mt-1" style={{ color: colors.danger }}>
+                      Please provide at least 10 characters
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </>
         )}
 
-        {/* Attachments (Optional) */}
+        {/* Attachments (Always available) */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
             <label className="block text-xs font-medium" style={{ color: colors.textSecondary }}>
@@ -1612,7 +1927,7 @@ const renderTaskButtons = () => {
             className="hidden" 
           />
           
-          {blockNegotiateData?.attachments && blockNegotiateData.attachments.length > 0 ? (
+          {blockNegotiateData.attachments && blockNegotiateData.attachments.length > 0 ? (
             <div className="space-y-1.5 mt-2">
               {blockNegotiateData.attachments.map((file, i) => (
                 <div 
@@ -1668,19 +1983,35 @@ const renderTaskButtons = () => {
           Cancel
         </button>
         <button
-          onClick={() => onBlockNegotiateSubmit(blockNegotiateData?.action as 'RAISE_BLOCKER' | 'NEGOTIATE' | 'REJECT_TASK')}
-          disabled={
-            isSubmitting || 
-            !blockNegotiateData?.reason?.trim() || 
-            blockNegotiateData.reason.length < 5 ||
-            !blockNegotiateData?.details?.trim() ||
-            blockNegotiateData.details.length < 10 ||
-            (blockNegotiateData?.action === 'RAISE_BLOCKER' && !blockNegotiateData?.blockerType)
-          }
+          onClick={() => onBlockNegotiateSubmit(blockNegotiateData.action)}
+          disabled={(() => {
+            if (isSubmitting) return true;
+            if (blockNegotiateData.action === 'RAISE_BLOCKER') {
+              if (!blockNegotiateData.blockerType) return true;
+              switch (blockNegotiateData.blockerType) {
+                case 'DEPENDENCY_TASK':
+                  return !blockNegotiateData.blockedByTaskId;
+                case 'REQUIREMENTS_MISSING':
+                  return !blockNegotiateData.missingRequirements?.length || 
+                         blockNegotiateData.missingRequirements.every(r => !r?.trim());
+                case 'EXTERNAL_DEPENDENCY':
+                  return !blockNegotiateData.externalDependencyName?.trim();
+                case 'OTHER':
+                  return !blockNegotiateData.reason?.trim() || blockNegotiateData.reason.length < 5 ||
+                         !blockNegotiateData.details?.trim() || blockNegotiateData.details.length < 10;
+                default:
+                  return true;
+              }
+            } else if (blockNegotiateData.action === 'NEGOTIATE' || blockNegotiateData.action === 'REJECT_TASK') {
+              return !blockNegotiateData.reason?.trim() || blockNegotiateData.reason.length < 5 ||
+                     !blockNegotiateData.details?.trim() || blockNegotiateData.details.length < 10;
+            }
+            return false;
+          })()}
           className="px-4 py-1.5 text-sm rounded-lg transition-all hover:shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
           style={{ 
-            backgroundColor: blockNegotiateData?.action === 'REJECT_TASK' ? colors.danger : 
-                           blockNegotiateData?.action === 'RAISE_BLOCKER' ? colors.danger : colors.warning,
+            backgroundColor: blockNegotiateData.action === 'REJECT_TASK' ? colors.danger : 
+                           blockNegotiateData.action === 'NEGOTIATE' ? colors.warning : colors.danger,
             color: 'white'
           }}
         >
@@ -1688,15 +2019,21 @@ const renderTaskButtons = () => {
             <div className="flex items-center gap-2">
               <Loader2 size={14} className="animate-spin" />
               <span>
-                {blockNegotiateData?.action === 'REJECT_TASK' ? 'Rejecting...' : 
-                 blockNegotiateData?.action === 'NEGOTIATE' ? 'Negotiating...' : 
-                 'Raising...'}
+                {blockNegotiateData.action === 'REJECT_TASK' ? 'Rejecting...' : 
+                 blockNegotiateData.action === 'NEGOTIATE' ? 'Submitting...' : 
+                 blockNegotiateData.blockerType === 'DEPENDENCY_TASK' ? 'Blocking on Task...' :
+                 blockNegotiateData.blockerType === 'REQUIREMENTS_MISSING' ? 'Requesting Requirements...' :
+                 blockNegotiateData.blockerType === 'EXTERNAL_DEPENDENCY' ? 'Raising External Blocker...' :
+                 'Raising Blocker...'}
               </span>
             </div>
           ) : (
             <span>
-              {blockNegotiateData?.action === 'REJECT_TASK' ? 'Reject Task' : 
-               blockNegotiateData?.action === 'NEGOTIATE' ? 'Submit Negotiation' : 
+              {blockNegotiateData.action === 'REJECT_TASK' ? 'Reject Task' : 
+               blockNegotiateData.action === 'NEGOTIATE' ? 'Submit Negotiation' :
+               blockNegotiateData.blockerType === 'DEPENDENCY_TASK' ? 'Block on Task' :
+               blockNegotiateData.blockerType === 'REQUIREMENTS_MISSING' ? 'Request Requirements' :
+               blockNegotiateData.blockerType === 'EXTERNAL_DEPENDENCY' ? 'Raise External Blocker' :
                'Raise Blocker'}
             </span>
           )}

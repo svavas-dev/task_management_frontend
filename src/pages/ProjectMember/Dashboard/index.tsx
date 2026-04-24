@@ -22,7 +22,7 @@ import {
   getTaskVersions as fetchTaskHistoryAPI,
 } from "@/services/tms.service";
 import { getUserRoleInProject } from "@/services/pis.service";
-
+import { getTaskdropdown } from "@/services/tms.service";
 import { useParams } from "react-router-dom";
 import {
   Task,
@@ -75,7 +75,13 @@ const colors = {
   gradientSubtle:
     "linear-gradient(135deg, rgba(139, 105, 73, 0.05), rgba(181, 153, 127, 0.05))",
 };
-
+interface TaskDropdownItem {
+  id: string;
+  title: string;
+  status: string;
+  assigneeName?: string;
+  progress?: number;
+}
 // ========== STATUS MAPPER - EXACT BACKEND MATCH ==========
 const mapBackendStatusToUI = (status: string): Task["status"] => {
   const validStatuses: Task["status"][] = [
@@ -142,6 +148,7 @@ const TeamMemberDashboard: React.FC = () => {
   });
 
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [taskDropdownList, setTaskDropdownList] = useState<TaskDropdownItem[]>([]);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [selectedSubTask, setSelectedSubTask] = useState<SubTask | null>(null);
   const [activeModal, setActiveModal] = useState<ModalType>(null);
@@ -303,6 +310,22 @@ const TeamMemberDashboard: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   // ========== Effects ==========
+
+
+  useEffect(() => {
+  if (projectId && activeModal === 'blockNegotiate') {
+    const fetchTasksForDropdown = async () => {
+      try {
+        const res = await getTaskdropdown(projectId);
+        setTaskDropdownList(res.data.data || []);
+      } catch (error) {
+        console.error('Failed to fetch tasks for dropdown:', error);
+      }
+    };
+    fetchTasksForDropdown();
+  }
+}, [projectId, activeModal]);
+
   useEffect(() => {
     const fetchUserRole = async () => {
       if (!projectId) return;
@@ -876,20 +899,34 @@ const getAvailableActions = (status: Task["status"]): TaskAction[] => {
     console.warn("Direct task submission disabled. Use subtask submission.");
   };
 
- const openBlockNegotiateModal = (
+const openBlockNegotiateModal = (
   task: Task,
   action: "RAISE_BLOCKER" | "NEGOTIATE" | "REJECT_TASK",
 ): void => {
   setSelectedTask(task);
   setActiveModal("blockNegotiate");
-  setBlockNegotiateData({
-    action: action,
-    reason: "",
-    details: "",
-    suggestedDeadline: action === "NEGOTIATE" ? task.deadline || "" : "",
-    attachments: [],
-    blockerType: "", // Add this line
-  });
+  
+  if (action === 'NEGOTIATE') {
+    setBlockNegotiateData({
+      action: action,
+      reason: "",
+      details: "",
+      suggestedDeadline: task.deadline || "",
+      attachments: [],
+    });
+  } else {
+    setBlockNegotiateData({
+      action: action,
+      blockerType: "",
+      blockedByTaskId: undefined,
+      missingRequirements: undefined,
+      externalDependencyName: undefined,
+      externalDependencyEta: undefined,
+      reason: "",
+      details: "",
+      attachments: [],
+    });
+  }
 };
 
 const closeModal = (): void => {
@@ -903,11 +940,14 @@ const closeModal = (): void => {
   });
   setBlockNegotiateData({
     action: "RAISE_BLOCKER",
+    blockerType: "",
+    blockedByTaskId: undefined,
+    missingRequirements: undefined,
+    externalDependencyName: undefined,
+    externalDependencyEta: undefined,
     reason: "",
     details: "",
-    suggestedDeadline: "",
     attachments: [],
-    blockerType: "", // Add this line
   });
   setIsSubmitting(false);
 };
@@ -980,35 +1020,114 @@ const closeModal = (): void => {
       setIsSubmitting(false);
     }
   };
-
 const handleBlockNegotiateSubmit = async (
   action: "RAISE_BLOCKER" | "NEGOTIATE" | "REJECT_TASK",
 ): Promise<void> => {
-  if (
-    !selectedTask ||
-    !blockNegotiateData.reason.trim() ||
-    blockNegotiateData.reason.length < 5 ||
-    !blockNegotiateData.details.trim() ||
-    blockNegotiateData.details.length < 10
-  ) {
-    alert("Please provide a valid reason (min 5 chars) and detailed explanation (min 10 chars)");
-    return;
+  if (!selectedTask) return;
+  
+  // Validation
+  if (action === 'RAISE_BLOCKER') {
+    if (!blockNegotiateData.blockerType) {
+      alert("Please select a blocker type");
+      return;
+    }
+    
+    switch (blockNegotiateData.blockerType) {
+      case 'DEPENDENCY_TASK':
+        if (!blockNegotiateData.blockedByTaskId) {
+          alert("Please select a blocking task");
+          return;
+        }
+        break;
+      case 'REQUIREMENTS_MISSING':
+        if (!blockNegotiateData.missingRequirements?.length || 
+            blockNegotiateData.missingRequirements.every(r => !r?.trim())) {
+          alert("Please add at least one missing requirement");
+          return;
+        }
+        break;
+      case 'EXTERNAL_DEPENDENCY':
+        if (!blockNegotiateData.externalDependencyName?.trim()) {
+          alert("Please enter the external dependency name");
+          return;
+        }
+        break;
+      case 'OTHER':
+        if (!blockNegotiateData.reason?.trim() || blockNegotiateData.reason.length < 5) {
+          alert("Please provide a reason (min 5 characters)");
+          return;
+        }
+        if (!blockNegotiateData.details?.trim() || blockNegotiateData.details.length < 10) {
+          alert("Please provide detailed explanation (min 10 characters)");
+          return;
+        }
+        break;
+      default:
+        alert("Invalid blocker type");
+        return;
+    }
+  } else if (action === 'NEGOTIATE') {
+    if (!blockNegotiateData.reason?.trim() || blockNegotiateData.reason.length < 5) {
+      alert("Please provide a negotiation reason (min 5 characters)");
+      return;
+    }
+    if (!blockNegotiateData.details?.trim() || blockNegotiateData.details.length < 10) {
+      alert("Please provide detailed explanation (min 10 characters)");
+      return;
+    }
+  } else if (action === 'REJECT_TASK') {
+    if (!blockNegotiateData.reason?.trim() || blockNegotiateData.reason.length < 5) {
+      alert("Please provide a rejection reason (min 5 characters)");
+      return;
+    }
+    if (!blockNegotiateData.details?.trim() || blockNegotiateData.details.length < 10) {
+      alert("Please provide detailed explanation (min 10 characters)");
+      return;
+    }
   }
-
-  if (action === "RAISE_BLOCKER" && !blockNegotiateData.blockerType) {
-    alert("Please select a blocker type");
-    return;
+  
+  // Build payload based on action and blocker type
+  let payload: Record<string, unknown> = {
+    action: action,
+  };
+  
+  if (action === 'RAISE_BLOCKER') {
+    payload.blockerType = blockNegotiateData.blockerType;
+    
+    switch (blockNegotiateData.blockerType) {
+      case 'DEPENDENCY_TASK':
+        payload.blockedByTaskId = blockNegotiateData.blockedByTaskId;
+        if (blockNegotiateData.details) payload.details = blockNegotiateData.details;
+        break;
+      case 'REQUIREMENTS_MISSING':
+        payload.missingRequirements = blockNegotiateData.missingRequirements?.filter(r => r?.trim());
+        if (blockNegotiateData.details) payload.details = blockNegotiateData.details;
+        break;
+      case 'EXTERNAL_DEPENDENCY':
+        payload.externalDependencyName = blockNegotiateData.externalDependencyName;
+        if (blockNegotiateData.externalDependencyEta) payload.externalDependencyEta = blockNegotiateData.externalDependencyEta;
+        if (blockNegotiateData.details) payload.details = blockNegotiateData.details;
+        break;
+      case 'OTHER':
+        payload.reason = blockNegotiateData.reason;
+        payload.details = blockNegotiateData.details;
+        break;
+    }
+  } else if (action === 'NEGOTIATE') {
+    payload.reason = blockNegotiateData.reason;
+    payload.details = blockNegotiateData.details;
+    if (blockNegotiateData.suggestedDeadline) payload.suggestedDeadline = blockNegotiateData.suggestedDeadline;
+  } else if (action === 'REJECT_TASK') {
+    payload.reason = blockNegotiateData.reason;
+    payload.details = blockNegotiateData.details;
   }
-
+  
+  if (blockNegotiateData.attachments?.length) {
+    payload.attachments = blockNegotiateData.attachments;
+  }
+  
   setIsSubmitting(true);
-
-  await handleTaskAction(selectedTask.id, action, {
-    reason: blockNegotiateData.reason,
-    details: blockNegotiateData.details,
-    suggestedDeadline: blockNegotiateData.suggestedDeadline || undefined,
-    blockerType: blockNegotiateData.blockerType || undefined, // Send blocker type for analytics
-  });
-
+  await handleTaskAction(selectedTask.id, action, payload);
   setIsSubmitting(false);
   closeModal();
 };
@@ -1079,6 +1198,7 @@ const handleBlockNegotiateSubmit = async (
         return (
           <TasksTab
             tasks={filteredTasks}
+            
             completedTasks={completedTasks}
             pendingTasks={pendingTasks}
             atRiskTasks={atRiskTasks}
@@ -1126,6 +1246,7 @@ const handleBlockNegotiateSubmit = async (
             areAllSubtasksCompleted={areAllSubtasksCompleted}
             isTaskBlocked={isTaskBlocked}
             getBlockReason={getBlockReason}
+            taskDropdownList={taskDropdownList}  
           />
         );
       case "collaboration":
