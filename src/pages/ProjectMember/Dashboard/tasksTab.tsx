@@ -1610,12 +1610,17 @@ const renderTaskButtons = () => {
                   <label className="block text-xs font-medium mb-1.5" style={{ color: colors.textSecondary }}>
                     Select blocking task <span style={{ color: colors.danger }}>*</span>
                   </label>
-                  <select
-                    value={blockNegotiateData.blockedByTaskId || ''}
-                    onChange={(e) => onSetBlockNegotiateData(prev => ({ 
-                      ...prev, 
-                      blockedByTaskId: e.target.value 
-                    }))}
+              <select
+  value={blockNegotiateData.blockedByTaskId || ''}
+  onChange={(e) => {
+    console.log("Selected blocking task:", e.target.value);
+
+    onSetBlockNegotiateData(prev => ({
+      ...prev,
+      blockedByTaskId: e.target.value
+    }));
+  }}
+
                     className="w-full px-3 py-2 text-sm rounded-lg transition-all focus:outline-none focus:ring-1"
                     style={{ 
                       backgroundColor: colors.background, 
