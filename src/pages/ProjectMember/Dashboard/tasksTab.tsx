@@ -517,8 +517,25 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                                !isBlocked;
 
   // Determine which buttons to show based on task status and block state
+// In renderTaskButtons function - update the button logic
 const renderTaskButtons = () => {
-  // If task is blocked - Team Member can only VIEW, not resolve
+  // If task is pending approval - show waiting message, no buttons
+  if (task.status === 'BLOCKER_PENDING_APPROVAL') {
+    return (
+      <div 
+        className="px-3 py-1.5 text-xs rounded-lg flex items-center gap-2"
+        style={{ 
+          backgroundColor: `${colors.warning}20`,
+          color: colors.warning
+        }}
+      >
+        <Clock className="w-3 h-3 animate-pulse" />
+        Waiting for Team Leader Approval
+      </div>
+    );
+  }
+
+  // If task is truly blocked - show block details, NO resolve button
   if (isBlocked && task.status === 'BLOCKED') {
     return (
       <button
@@ -536,7 +553,7 @@ const renderTaskButtons = () => {
     );
   }
 
-  // If in negotiation state - Team Member can update or cancel
+  // If in negotiation state
   if (task.status === 'NEGOTIATION') {
     return (
       <>
@@ -568,7 +585,7 @@ const renderTaskButtons = () => {
     );
   }
   
-  // Normal flow for Team Member
+  // Normal flow for Team Member - Raise Blocker now goes to BLOCKER_PENDING_APPROVAL
   switch(task.status) {
     case 'ASSIGNED':
       return (
@@ -742,21 +759,84 @@ const renderTaskButtons = () => {
                 </p>
               )}
               
-              {isBlocked && blockReason && (
-                <div 
-                  className="mb-3 p-2 rounded-lg flex items-start gap-2"
-                  style={{ 
-                    backgroundColor: `${colors.danger}10`,
-                    borderLeft: `3px solid ${colors.danger}`
-                  }}
-                >
-                  <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: colors.danger }} />
-                  <p className="text-xs" style={{ color: colors.textSecondary }}>
-                    <span className="font-medium" style={{ color: colors.danger }}>Blocked: </span>
-                    {blockReason}
-                  </p>
-                </div>
-              )}
+           {isBlocked && blockReason && (
+  <div 
+    className="mb-3 p-2 rounded-lg flex items-start gap-2"
+    style={{ 
+      backgroundColor: `${colors.danger}10`,
+      borderLeft: `3px solid ${colors.danger}`
+    }}
+  >
+    <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: colors.danger }} />
+    <p className="text-xs" style={{ color: colors.textSecondary }}>
+      <span className="font-medium" style={{ color: colors.danger }}>Blocked: </span>
+      {blockReason}
+    </p>
+  </div>
+)}
+
+{/* ✅ STEP 6: Show block details for BLOCKED tasks - MOVED OUTSIDE */}
+{isBlocked && task.status === 'BLOCKED' && (
+  <div className="mt-2 mb-3 p-2 rounded-lg" style={{ backgroundColor: `${colors.danger}10` }}>
+    {task.blockType === 'DEPENDENCY_TASK' && (
+      <div className="flex items-center gap-2">
+        <Shield className="w-3 h-3" style={{ color: colors.danger }} />
+        <span className="text-xs">Blocked by: <span className="font-medium">{task.blockedByTaskTitle || 'Another Task'}</span></span>
+      </div>
+    )}
+    {task.blockType === 'REQUIREMENTS_MISSING' && (
+      <div className="flex items-start gap-2">
+        <Shield className="w-3 h-3 mt-0.5" style={{ color: colors.danger }} />
+        <div className="text-xs">
+          <span className="font-medium">Missing Requirements:</span>
+          <ul className="list-disc list-inside mt-1">
+            {task.missingRequirementsList?.map((req: string, idx: number) => (
+              <li key={idx}>{req}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    )}
+    {task.blockType === 'EXTERNAL_DEPENDENCY' && (
+      <div className="space-y-1">
+        <div className="flex items-center gap-2">
+          <Shield className="w-3 h-3" style={{ color: colors.danger }} />
+          <span className="text-xs">External: <span className="font-medium">{task.externalDependencyName}</span></span>
+        </div>
+        {task.externalDependencyEta && (
+          <p className="text-xs ml-5" style={{ color: colors.textTertiary }}>
+            Expected: {new Date(task.externalDependencyEta).toLocaleDateString()}
+          </p>
+        )}
+      </div>
+    )}
+    {!task.blockType && (
+      <div className="flex items-center gap-2">
+        <Shield className="w-3 h-3" style={{ color: colors.danger }} />
+        <span className="text-xs">Blocked: {task.blockReason || 'Task is blocked'}</span>
+      </div>
+    )}
+  </div>
+)}
+
+{/* ✅ STEP 7: Show timeline message based on status - MOVED OUTSIDE */}
+{task.status === 'BLOCKER_PENDING_APPROVAL' && (
+  <div className="mt-2 mb-3 p-2 rounded-lg flex items-center gap-2" style={{ backgroundColor: `${colors.warning}10` }}>
+    <Clock className="w-3 h-3 animate-pulse" style={{ color: colors.warning }} />
+    <span className="text-xs" style={{ color: colors.warning }}>
+      Blocker Raised • Waiting for Team Leader Approval
+    </span>
+  </div>
+)}
+
+{task.status === 'BLOCKED' && task.blockedAt && (
+  <div className="mt-2 mb-3 p-2 rounded-lg flex items-center gap-2" style={{ backgroundColor: `${colors.danger}10` }}>
+    <ShieldAlert className="w-3 h-3" style={{ color: colors.danger }} />
+    <span className="text-xs" style={{ color: colors.danger }}>
+      Blocker Approved • Task Paused
+    </span>
+  </div>
+)}
               
               <div className="flex flex-wrap items-center gap-3">
                 <span 

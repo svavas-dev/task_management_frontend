@@ -12,6 +12,8 @@ import {
   ArrowUpCircle,
   Target,
   Flag,
+  Handshake,
+  ShieldAlert,
 } from "lucide-react";
 import {
   getMyTasks,
@@ -83,6 +85,7 @@ interface TaskDropdownItem {
   progress?: number;
 }
 // ========== STATUS MAPPER - EXACT BACKEND MATCH ==========
+// ========== STATUS MAPPER - EXACT BACKEND MATCH ==========
 const mapBackendStatusToUI = (status: string): Task["status"] => {
   const validStatuses: Task["status"][] = [
     "ASSIGNED",
@@ -92,6 +95,7 @@ const mapBackendStatusToUI = (status: string): Task["status"] => {
     "READY_FOR_REVIEW",
     "UNDER_REVIEW",
     "MARK_AS_DONE",
+    "BLOCKER_PENDING_APPROVAL",  // ✅ ADD THIS
     "BLOCKED",
     "NEGOTIATION",
     "COMPLETED",
@@ -311,6 +315,107 @@ const TeamMemberDashboard: React.FC = () => {
 
   // ========== Effects ==========
 
+// Add this useEffect for polling
+// Add this useEffect for polling - REPLACE your existing fetch logic
+useEffect(() => {
+  if (!projectId) return;
+  
+  const fetchMyTasks = async () => {
+    try {
+      setIsLoading(true);
+      const res = await getMyTasks(projectId);
+      const rawResponse = res.data;
+      const tasksData = rawResponse?.data || [];
+
+      let roleFromApi: string | undefined;
+
+      if (typeof rawResponse === "string") {
+        roleFromApi = rawResponse;
+      } else if (typeof rawResponse?.role === "string") {
+        roleFromApi = rawResponse.role;
+      } else if (typeof rawResponse?.projectRole === "string") {
+        roleFromApi = rawResponse.projectRole;
+      } else if (typeof rawResponse?.data?.role === "string") {
+        roleFromApi = rawResponse.data.role;
+      } else if (typeof rawResponse?.data === "string") {
+        roleFromApi = rawResponse.data;
+      }
+
+      const formatRole = (role: string) =>
+        role
+          .toLowerCase()
+          .replace("_", " ")
+          .replace(/\b\w/g, (c) => c.toUpperCase());
+
+      const departmentFromApi =
+        rawResponse?.department ||
+        rawResponse?.data?.department ||
+        "Engineering";
+
+      setUserInfo((prev) => ({
+        name: rawResponse?.user?.name || prev?.name || "You",
+        role: prev?.role || formatRole(roleFromApi || "MEMBER"),
+        department: prev?.department || departmentFromApi,
+      }));
+
+      const tasksWithSubtasks = await Promise.all(
+        tasksData.map(async (task: Task) => {
+          try {
+            const subRes = await getSubtasks(task.id);
+            const subtasks = subRes.data.data || [];
+
+            const subtasksWithMappedStatus = subtasks.map((st: SubTask) => ({
+              ...st,
+              status: mapSubtaskStatus(st.status),
+              isSubmitted: st.status === "SUBMITTED",
+              submittedAt: st.updatedAt,
+            }));
+
+            return {
+              ...task,
+              status: mapBackendStatusToUI(task.status),
+              level: task.level || 0,
+              subtasks: subtasksWithMappedStatus,
+              blockReason: task.blockReason,
+              blockDetails: task.blockDetails,
+              blockedAt: task.blockedAt,
+              suggestedDeadline: task.suggestedDeadline,
+              negotiationCount: task.negotiationCount,
+              blockType: task.blockType,
+              blockedByTaskTitle: task.blockedByTaskTitle,
+              missingRequirementsList: task.missingRequirementsList,
+              externalDependencyName: task.externalDependencyName,
+              externalDependencyEta: task.externalDependencyEta,
+            };
+          } catch {
+            return {
+              ...task,
+              status: mapBackendStatusToUI(task.status),
+              level: task.level || 0,
+              subtasks: [],
+            };
+          }
+        }),
+      );
+
+      setTasks(tasksWithSubtasks);
+    } catch (err) {
+      console.error("Failed to fetch my tasks", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+  
+  // Initial fetch
+  fetchMyTasks();
+  
+  // Set up polling every 30 seconds
+  const intervalId = setInterval(() => {
+    fetchMyTasks();
+  }, 30000); // 30 seconds
+  
+  return () => clearInterval(intervalId);
+}, [projectId]);
 
   useEffect(() => {
   if (projectId && activeModal === 'blockNegotiate') {
@@ -463,7 +568,9 @@ const TeamMemberDashboard: React.FC = () => {
     (task) => !["COMPLETED", "MISSED", "FAILED"].includes(task.status),
   ).length;
   const atRiskTasks = tasks.filter((task) => task.isAtRisk).length;
-  const blockedTasks = tasks.filter((task) => task.status === "BLOCKED").length;
+  const blockedTasks = tasks.filter(
+  (task) => task.status === "BLOCKED" || task.status === "BLOCKER_PENDING_APPROVAL"
+).length;
 
   const filteredTasks = tasks.filter((task) => {
     if (currentTaskFilter !== "all") {
@@ -497,8 +604,9 @@ const getAvailableActions = (status: Task["status"]): TaskAction[] => {
     READY_FOR_REVIEW: [],
     UNDER_REVIEW: [],
     MARK_AS_DONE: [],
+    BLOCKER_PENDING_APPROVAL: [], // ✅ ADD THIS - Waiting for TL approval, no actions
     BLOCKED: [], // Team Member can't do anything to blocked tasks except view
-    NEGOTIATION: ["CANCEL_NEGOTIATION"], // Can cancel their negotiation request
+    NEGOTIATION: ["CANCEL_NEGOTIATION"],
     COMPLETED: [],
     MISSED: [],
     FAILED: [],
@@ -606,67 +714,71 @@ const getAvailableActions = (status: Task["status"]): TaskAction[] => {
   };
 
   // ========== UI Helper Functions ==========
-  const getStatusColor = (status: Task["status"]): string => {
-    switch (status) {
-      case "ASSIGNED":
-        return "bg-blue-50 text-blue-700 border border-blue-100";
-      case "ACCEPTED":
-        return "bg-purple-50 text-purple-700 border border-purple-100";
-      case "IN_PROGRESS":
-        return "bg-amber-50 text-amber-700 border border-amber-100";
-      case "SUBMITTED":
-        return "bg-emerald-50 text-emerald-700 border border-emerald-100";
-      case "READY_FOR_REVIEW":
-        return "bg-yellow-50 text-yellow-700 border border-yellow-100";
-      case "UNDER_REVIEW":
-        return "bg-yellow-50 text-yellow-700 border border-yellow-100";
-      case "MARK_AS_DONE":
-        return "bg-blue-50 text-blue-700 border border-blue-100";
-      case "BLOCKED":
-        return "bg-red-50 text-red-700 border border-red-100";
-      case "NEGOTIATION":
-        return "bg-orange-50 text-orange-700 border border-orange-100";
-      case "COMPLETED":
-        return "bg-emerald-50 text-emerald-700 border border-emerald-100";
-      case "MISSED":
-        return "bg-gray-50 text-gray-700 border border-gray-100";
-      case "FAILED":
-        return "bg-red-50 text-red-700 border border-red-100";
-      default:
-        return "bg-gray-50 text-gray-700 border border-gray-100";
-    }
-  };
+const getStatusColor = (status: Task["status"]): string => {
+  switch (status) {
+    case "ASSIGNED":
+      return "bg-blue-50 text-blue-700 border border-blue-100";
+    case "ACCEPTED":
+      return "bg-purple-50 text-purple-700 border border-purple-100";
+    case "IN_PROGRESS":
+      return "bg-amber-50 text-amber-700 border border-amber-100";
+    case "SUBMITTED":
+      return "bg-emerald-50 text-emerald-700 border border-emerald-100";
+    case "READY_FOR_REVIEW":
+      return "bg-yellow-50 text-yellow-700 border border-yellow-100";
+    case "UNDER_REVIEW":
+      return "bg-yellow-50 text-yellow-700 border border-yellow-100";
+    case "MARK_AS_DONE":
+      return "bg-blue-50 text-blue-700 border border-blue-100";
+    case "BLOCKER_PENDING_APPROVAL":  // ✅ ADD THIS
+      return "bg-amber-50 text-amber-700 border border-amber-200";
+    case "BLOCKED":
+      return "bg-red-50 text-red-700 border border-red-100";
+    case "NEGOTIATION":
+      return "bg-orange-50 text-orange-700 border border-orange-100";
+    case "COMPLETED":
+      return "bg-emerald-50 text-emerald-700 border border-emerald-100";
+    case "MISSED":
+      return "bg-gray-50 text-gray-700 border border-gray-100";
+    case "FAILED":
+      return "bg-red-50 text-red-700 border border-red-100";
+    default:
+      return "bg-gray-50 text-gray-700 border border-gray-100";
+  }
+};
 
-  const getStatusIcon = (status: Task["status"]): React.ReactNode => {
-    switch (status) {
-      case "ASSIGNED":
-        return <FileText className="w-4 h-4" />;
-      case "ACCEPTED":
-        return <CheckSquare className="w-4 h-4" />;
-      case "IN_PROGRESS":
-        return <Loader2 className="w-4 h-4" />;
-      case "SUBMITTED":
-        return <ArrowUpCircle className="w-4 h-4" />;
-      case "READY_FOR_REVIEW":
-        return <Clock className="w-4 h-4" />;
-      case "UNDER_REVIEW":
-        return <Clock className="w-4 h-4" />;
-      case "MARK_AS_DONE":
-        return <Flag className="w-4 h-4" />;
-      case "BLOCKED":
-        return <Bell className="w-4 h-4" />;
-      case "NEGOTIATION":
-        return <ChevronRight className="w-4 h-4" />;
-      case "COMPLETED":
-        return <CheckSquare className="w-4 h-4" />;
-      case "MISSED":
-        return <Bell className="w-4 h-4" />;
-      case "FAILED":
-        return <Bell className="w-4 h-4" />;
-      default:
-        return <FileText className="w-4 h-4" />;
-    }
-  };
+const getStatusIcon = (status: Task["status"]): React.ReactNode => {
+  switch (status) {
+    case "ASSIGNED":
+      return <FileText className="w-4 h-4" />;
+    case "ACCEPTED":
+      return <CheckSquare className="w-4 h-4" />;
+    case "IN_PROGRESS":
+      return <Loader2 className="w-4 h-4" />;
+    case "SUBMITTED":
+      return <ArrowUpCircle className="w-4 h-4" />;
+    case "READY_FOR_REVIEW":
+      return <Clock className="w-4 h-4" />;
+    case "UNDER_REVIEW":
+      return <Clock className="w-4 h-4" />;
+    case "MARK_AS_DONE":
+      return <Flag className="w-4 h-4" />;
+    case "BLOCKER_PENDING_APPROVAL":  // ✅ ADD THIS
+      return <Clock className="w-4 h-4" />;
+    case "BLOCKED":
+      return <ShieldAlert className="w-4 h-4" />;
+    case "NEGOTIATION":
+      return <Handshake className="w-4 h-4" />;
+    case "COMPLETED":
+      return <CheckSquare className="w-4 h-4" />;
+    case "MISSED":
+      return <Bell className="w-4 h-4" />;
+    case "FAILED":
+      return <Bell className="w-4 h-4" />;
+    default:
+      return <FileText className="w-4 h-4" />;
+  }
+};
 
   const openSubtaskSubmissionModal = (task: Task, subtask: SubTask): void => {
     setSelectedTask(task);
@@ -822,7 +934,7 @@ const getAvailableActions = (status: Task["status"]): TaskAction[] => {
     }
   };
 
-  // NEW: Handle resolve block
+
 
 
   // NEW: Handle cancel negotiation

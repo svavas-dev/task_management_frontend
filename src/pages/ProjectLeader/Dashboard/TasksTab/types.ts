@@ -335,3 +335,25 @@ export interface ApiMember {
     projectRole: "LEADER" | "MEMBER";
   role?: string;
 }
+
+// ========== BLOCKED TASKS EXTENDED TYPE (DOES NOT MODIFY EXISTING TASK INTERFACE) ==========
+export interface BlockedTask extends Task {
+  // Block & Negotiation Fields
+  blockReason?: string;
+  blockDetails?: string;
+  blockerType?: 'DEPENDENCY_TASK' | 'REQUIREMENTS_MISSING' | 'EXTERNAL_DEPENDENCY' | 'OTHER';
+  blockedByTaskId?: string;
+  blockedByTaskTitle?: string;
+  missingRequirementsList?: string[];
+  externalDependencyName?: string;
+  externalDependencyEta?: string;
+  blockedAt?: string;
+  blockedBy?: string;
+  suggestedDeadline?: string;
+  negotiationCount?: number;
+  lastNegotiationAt?: string;
+  resolvedAt?: string;
+  resolvedBy?: string;
+  // Extended status values for blocker states (used only for blocked tasks view)
+  blockerStatus?: 'BLOCKER_PENDING_APPROVAL' | 'BLOCKED' | 'NEGOTIATION' | 'MISSED' | 'FAILED';
+}

@@ -50,6 +50,15 @@ export const getTasksByStatus = (projectId: string, status: string) => {
 export const getTaskdropdown = (projectId: string) => {
   return tmsClient.get(`/tasks/project/${projectId}/dropdown`);
 };
+export const getPendingBlockers = (projectId: string) => {
+  return tmsClient.get(`/tasks/project/${projectId}/blockers/pending`);
+};
+export const getActiveBlockers = (projectId: string) => {
+  return tmsClient.get(`/tasks/project/${projectId}/blockers/active`);
+};
+export const getBlockersummary = (projectId: string) => {
+  return tmsClient.get(`/tasks/project/${projectId}/blockers/summary`);
+};
 
 export const getMemberPerformance = (projectId: string, userId: string) => {
   const url = `/tasks/kpi/project/${projectId}/users/${userId}/performance`;

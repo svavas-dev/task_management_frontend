@@ -10,7 +10,7 @@ export interface Task {
   expectedOutcome: string[];
   priority: 'LOW' | 'MEDIUM' | 'HIGH';
   // ✅ COMPLETE STATUS LIST MATCHING BACKEND ENUM
-  status: 'ASSIGNED' | 'ACCEPTED' | 'IN_PROGRESS' | 'SUBMITTED' | 'READY_FOR_REVIEW' | 'UNDER_REVIEW' | 'MARK_AS_DONE' | 'BLOCKED' | 'NEGOTIATION' | 'COMPLETED' | 'MISSED' | 'FAILED';
+   status: 'ASSIGNED' | 'ACCEPTED' | 'IN_PROGRESS' | 'SUBMITTED' | 'READY_FOR_REVIEW' | 'UNDER_REVIEW' | 'MARK_AS_DONE' | 'BLOCKER_PENDING_APPROVAL' | 'BLOCKED' | 'NEGOTIATION' | 'COMPLETED' | 'MISSED' | 'FAILED';
   parentTaskId?: string;
   level: number;
   startDate?: string;
@@ -25,9 +25,14 @@ export interface Task {
   // ✅ BLOCK & NEGOTIATION FIELDS
   blockReason?: string;
   blockDetails?: string;
-  blockType?: string; // Added for blocker type categorization
+ 
   blockedAt?: string;
   blockedBy?: string;
+    blockType?: 'DEPENDENCY_TASK' | 'REQUIREMENTS_MISSING' | 'EXTERNAL_DEPENDENCY' | 'OTHER';
+  blockedByTaskTitle?: string;
+  missingRequirementsList?: string[];
+  externalDependencyName?: string;
+  externalDependencyEta?: string;
   suggestedDeadline?: string;
   negotiationCount?: number;
   lastNegotiationAt?: string;
