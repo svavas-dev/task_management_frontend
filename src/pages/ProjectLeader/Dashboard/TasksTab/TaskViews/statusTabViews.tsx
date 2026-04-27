@@ -47,22 +47,11 @@ interface Colors {
 interface BlockerTask {
   id: string;
   title: string;
-  description?: string;
   assignee: string;
-  assigneeIds: string[];
-  deadline: string;
-  status: 'BLOCKER_PENDING_APPROVAL' | 'BLOCKED';
-  blockerType?: 'DEPENDENCY_TASK' | 'REQUIREMENTS_MISSING' | 'EXTERNAL_DEPENDENCY' | 'OTHER';
-  blockReason?: string;
-  blockDetails?: string;
-  blockedByTaskId?: string;
-  blockedByTaskTitle?: string;
-  missingRequirementsList?: string[];
-  externalDependencyName?: string;
-  externalDependencyEta?: string;
-  blockedAt?: string;
-  priority?: "low" | "medium" | "high";
-  requestedAt?: string;
+  blockerType: string;
+  blockReason: string;
+  status: 'PENDING_APPROVAL' | 'BLOCKED';
+  requestedAt: string;
 }
 
 interface StatusTabViewsProps {
@@ -88,10 +77,8 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
   const [rejectReason, setRejectReason] = useState("");
   const [isUpdating, setIsUpdating] = useState(false);
   const [containerHeight, setContainerHeight] = useState<number | null>(null);
-  const [pendingTasks, setPendingTasks] = useState<BlockerTask[]>([]);
-  const [blockedTasks, setBlockedTasks] = useState<BlockerTask[]>([]);
-  const [isLoadingBlocked, setIsLoadingBlocked] = useState(false);
-  const [projectMembers] = useState<any[]>([]);
+  const [blockerTasks, setBlockerTasks] = useState<BlockerTask[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
   const tableRef = useRef<HTMLDivElement>(null);
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -170,84 +157,65 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     { status: "NEGOTIATION", title: "Negotiation", icon: <RefreshCw size={16} /> },
   ];
 
-  // Transform API task to BlockerTask
-const transformToBlockerTask = (task: any, isPending: boolean): BlockerTask => {
-  // Just use a default value - assignee name is not critical for blocker approval
-  const assigneeName = task.assignee || (task.assigneeIds && task.assigneeIds.length > 0 ? "Team Member" : "Unassigned");
-
-  return {
-    id: task.id,
-    title: task.title || "Untitled",
-    description: task.description,
-    assignee: assigneeName,
-    assigneeIds: task.assigneeIds || [],
-    deadline: task.deadline ? new Date(task.deadline).toLocaleDateString() : "N/A",
-    status: isPending ? 'BLOCKER_PENDING_APPROVAL' : 'BLOCKED',
-    blockerType: task.blockerType,
-    blockReason: task.blockReason,
-    blockDetails: task.blockDetails,
-    blockedByTaskId: task.blockedByTaskId,
-    blockedByTaskTitle: task.blockedByTaskTitle,
-    missingRequirementsList: task.missingRequirementsList,
-    externalDependencyName: task.externalDependencyName,
-    externalDependencyEta: task.externalDependencyEta,
-    blockedAt: task.requestedAt || task.createdAt,
-    priority: task.priority?.toLowerCase() as "low" | "medium" | "high" || "medium",
-    requestedAt: task.requestedAt,
-  };
-};
-
-  // Fetch project members to get assignee names
-
-
-  // Fetch blocker tasks from API
+  // Fetch blocker tasks
   const fetchBlockerTasks = async () => {
     if (!projectId) return;
-    setIsLoadingBlocked(true);
+    setIsLoading(true);
     try {
       console.log("=== FETCHING BLOCKER TASKS ===");
-      console.log("Project ID:", projectId);
       
       const [pendingRes, activeRes] = await Promise.all([
         getPendingBlockers(projectId),
         getActiveBlockers(projectId),
       ]);
       
-      console.log("Pending Blockers Response:", pendingRes.data);
-      console.log("Active Blockers Response:", activeRes.data);
-      
-      // Extract data from response
       const pendingData = pendingRes.data?.data || [];
       const activeData = activeRes.data?.data || [];
       
-      // Transform and set data
-      const transformedPending = pendingData.map((task: any) => transformToBlockerTask(task, true));
-      const transformedActive = activeData.map((task: any) => transformToBlockerTask(task, false));
+      console.log("Pending tasks from API:", pendingData);
+      console.log("Active tasks from API:", activeData);
       
-      setPendingTasks(transformedPending);
-      setBlockedTasks(transformedActive);
+      // Transform pending tasks (these need approval)
+      const pendingTasks: BlockerTask[] = pendingData.map((task: any) => ({
+        id: task.id,
+        title: task.title,
+        assignee: "Team Member", // You can update this if you have assignee info
+        blockerType: task.blockerType === 'DEPENDENCY_TASK' ? 'Dependency Task' : 
+                     task.blockerType === 'REQUIREMENTS_MISSING' ? 'Requirements Missing' :
+                     task.blockerType === 'EXTERNAL_DEPENDENCY' ? 'External Dependency' : 'Other',
+        blockReason: task.blockReason || 'No reason provided',
+        status: 'PENDING_APPROVAL',  // KEY: This makes Approve/Reject buttons appear
+        requestedAt: task.requestedAt || task.createdAt,
+      }));
       
-      console.log("Transformed Pending:", transformedPending);
-      console.log("Transformed Active:", transformedActive);
+      // Transform active tasks (these are blocked and need resolution)
+      const activeTasks: BlockerTask[] = activeData.map((task: any) => ({
+        id: task.id,
+        title: task.title,
+        assignee: "Team Member",
+        blockerType: task.blockerType === 'DEPENDENCY_TASK' ? 'Dependency Task' : 
+                     task.blockerType === 'REQUIREMENTS_MISSING' ? 'Requirements Missing' :
+                     task.blockerType === 'EXTERNAL_DEPENDENCY' ? 'External Dependency' : 'Other',
+        blockReason: task.blockReason || 'No reason provided',
+        status: 'BLOCKED',  // KEY: This makes Resolve button appear
+        requestedAt: task.requestedAt || task.createdAt,
+      }));
+      
+      const allTasks = [...pendingTasks, ...activeTasks];
+      console.log("Transformed blocker tasks:", allTasks);
+      setBlockerTasks(allTasks);
     } catch (error) {
       console.error("Failed to fetch blocker tasks:", error);
     } finally {
-      setIsLoadingBlocked(false);
+      setIsLoading(false);
     }
   };
 
-
-
   useEffect(() => {
-    if (activeTab === "BLOCKED_TASKS" && projectMembers.length > 0) {
-      fetchBlockerTasks();
-    }
-  }, [activeTab, projectId, projectMembers.length]);
+    fetchBlockerTasks();
+  }, [projectId]);
 
-  // Combine pending and blocked for display
-  const allBlockerTasks = [...pendingTasks, ...blockedTasks];
-  
-  const activeTabTasks = activeTab === "BLOCKED_TASKS" ? allBlockerTasks : [];
+  const activeTabTasks = activeTab === "BLOCKED_TASKS" ? blockerTasks : [];
   const activeColor = statusColors[activeTab as keyof typeof statusColors] || statusColors.BLOCKED_TASKS;
   const totalPages = Math.ceil(activeTabTasks.length / itemsPerPage);
   const paginatedTasks = activeTabTasks.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
@@ -312,44 +280,20 @@ const transformToBlockerTask = (task: any, isPending: boolean): BlockerTask => {
     }
   };
 
-  const getBlockerTypeLabel = (task: BlockerTask): string => {
-    switch (task.blockerType) {
-      case 'DEPENDENCY_TASK': return 'Dependency Task';
-      case 'REQUIREMENTS_MISSING': return 'Requirements Missing';
-      case 'EXTERNAL_DEPENDENCY': return 'External Dependency';
-      default: return task.blockerType || 'Other';
-    }
-  };
-
-  const getBlockerReason = (task: BlockerTask): string => {
-    if (task.blockReason) return task.blockReason;
-    if (task.blockerType === 'DEPENDENCY_TASK') {
-      if (task.blockedByTaskTitle) return `Blocked by: ${task.blockedByTaskTitle}`;
-      if (task.blockedByTaskId) return `Blocked by task ID: ${task.blockedByTaskId.slice(0, 8)}...`;
-      return 'Waiting for dependent task to complete';
-    }
-    if (task.blockerType === 'REQUIREMENTS_MISSING') {
-      return `Missing: ${task.missingRequirementsList?.join(', ') || 'Requirements not provided'}`;
-    }
-    if (task.blockerType === 'EXTERNAL_DEPENDENCY') {
-      return task.externalDependencyName ? `Waiting for: ${task.externalDependencyName}` : 'Waiting for external dependency';
-    }
-    return task.blockReason || 'No reason provided';
-  };
-
   const getStatusBadge = (task: BlockerTask) => {
-    if (task.status === 'BLOCKER_PENDING_APPROVAL') {
+    if (task.status === 'PENDING_APPROVAL') {
       return <span className="px-2 py-1 rounded-full text-xs" style={{ backgroundColor: `${colors.warning}20`, color: colors.warning }}>Pending Approval</span>;
     }
     if (task.status === 'BLOCKED') {
       return <span className="px-2 py-1 rounded-full text-xs" style={{ backgroundColor: `${colors.danger}20`, color: colors.danger }}>Blocked</span>;
     }
-    return <span className="px-2 py-1 rounded-full text-xs" style={{ backgroundColor: `${colors.info}20`, color: colors.info }}>{task.status || 'Unknown'}</span>;
+    return <span className="px-2 py-1 rounded-full text-xs" style={{ backgroundColor: `${colors.info}20`, color: colors.info }}>{task.status}</span>;
   };
 
   const getActionButtons = (task: BlockerTask) => {
-    // PENDING APPROVAL - Show Approve/Reject buttons
-    if (task.status === 'BLOCKER_PENDING_APPROVAL') {
+    console.log("Getting action buttons for task:", task.id, "Status:", task.status);
+    
+    if (task.status === 'PENDING_APPROVAL') {
       return (
         <div className="flex gap-2">
           <button 
@@ -371,17 +315,8 @@ const transformToBlockerTask = (task: any, isPending: boolean): BlockerTask => {
         </div>
       );
     }
-
-    // BLOCKED - Show appropriate action based on blocker type
+    
     if (task.status === 'BLOCKED') {
-      if (task.blockerType === 'DEPENDENCY_TASK') {
-        return <span className="text-xs px-2 py-1 rounded-full" style={{ backgroundColor: `${colors.info}15`, color: colors.info }}>Auto Resolves</span>;
-      }
-      if (task.blockerType === 'EXTERNAL_DEPENDENCY') {
-        return <span className="text-xs px-2 py-1 rounded-full" style={{ backgroundColor: `${colors.warning}15`, color: colors.warning }}>
-          Waiting ETA: {task.externalDependencyEta ? new Date(task.externalDependencyEta).toLocaleDateString() : 'Unknown'}
-        </span>;
-      }
       return (
         <button 
           onClick={(e) => { e.stopPropagation(); handleResolveBlocker(task.id); }} 
@@ -393,12 +328,12 @@ const transformToBlockerTask = (task: any, isPending: boolean): BlockerTask => {
         </button>
       );
     }
-
+    
     return null;
   };
 
   const getTabTaskCount = (tabStatus: string): number => {
-    if (tabStatus === "BLOCKED_TASKS") return allBlockerTasks.length;
+    if (tabStatus === "BLOCKED_TASKS") return blockerTasks.length;
     return 0;
   };
 
@@ -421,11 +356,11 @@ const transformToBlockerTask = (task: any, isPending: boolean): BlockerTask => {
           </tr>
         </thead>
         <tbody>
-          {paginatedTasks.length === 0 && !isLoadingBlocked ? (
+          {paginatedTasks.length === 0 && !isLoading ? (
             <tr>
               <td colSpan={activeTab === "BLOCKED_TASKS" ? 7 : 3} className="py-8 text-center" style={{ color: colors.textSecondary }}>
                 No blocker requests found
-               </td>
+              </td>
             </tr>
           ) : (
             paginatedTasks.map((task) => (
@@ -437,7 +372,7 @@ const transformToBlockerTask = (task: any, isPending: boolean): BlockerTask => {
                 <td className="py-3 px-4" style={{ color: colors.textPrimary }}>
                   <div className="font-medium">{task.title}</div>
                   <div className="text-xs mt-1" style={{ color: colors.textTertiary }}>ID: {task.id?.slice(0, 8) || 'N/A'}</div>
-                 </td>
+                </td>
                 <td className="py-3 px-4">
                   <div className="flex items-center gap-2">
                     <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs" style={{ backgroundColor: `${colors.deepGreen}15`, color: colors.deepGreen }}>
@@ -445,37 +380,36 @@ const transformToBlockerTask = (task: any, isPending: boolean): BlockerTask => {
                     </div>
                     <span style={{ color: colors.textPrimary }}>{task.assignee || "Unassigned"}</span>
                   </div>
-                 </td>
+                </td>
                 {activeTab === "BLOCKED_TASKS" && (
                   <>
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-1">
                         <Shield size={12} style={{ color: colors.danger }} />
-                        <span style={{ color: colors.textPrimary }}>{getBlockerTypeLabel(task)}</span>
+                        <span style={{ color: colors.textPrimary }}>{task.blockerType}</span>
                       </div>
-                     </td>
+                    </td>
                     <td className="py-3 px-4">
                       <div className="max-w-[250px]">
-                        <p className="text-sm truncate" style={{ color: colors.textSecondary }}>{getBlockerReason(task)}</p>
+                        <p className="text-sm truncate" style={{ color: colors.textSecondary }}>{task.blockReason}</p>
                       </div>
-                     </td>
+                    </td>
                     <td className="py-3 px-4">{getStatusBadge(task)}</td>
                     <td className="py-3 px-4">
                       <span style={{ color: colors.textTertiary }}>
-                        {task.requestedAt ? new Date(task.requestedAt).toLocaleDateString() : 
-                         task.blockedAt ? new Date(task.blockedAt).toLocaleDateString() : 'N/A'}
+                        {task.requestedAt ? new Date(task.requestedAt).toLocaleDateString() : 'N/A'}
                       </span>
-                     </td>
+                    </td>
                   </>
                 )}
                 <td className="py-3 px-4">
                   {getActionButtons(task)}
-                 </td>
+                </td>
               </tr>
             ))
           )}
         </tbody>
-       </table>
+      </table>
 
       {totalPages > 1 && (
         <div className="flex items-center justify-between mt-4 pt-4" style={{ borderTop: `1px solid ${colors.divider}` }}>
@@ -556,7 +490,7 @@ const transformToBlockerTask = (task: any, isPending: boolean): BlockerTask => {
           </div>
 
           <div className="min-h-[200px]">
-            {isLoadingBlocked && activeTab === "BLOCKED_TASKS" ? (
+            {isLoading ? (
               <div className="h-48 flex flex-col items-center justify-center">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2" style={{ borderColor: colors.primary }} />
                 <p className="mt-3 text-sm" style={{ color: colors.textSecondary }}>Loading blocker requests...</p>
@@ -574,7 +508,7 @@ const transformToBlockerTask = (task: any, isPending: boolean): BlockerTask => {
           <div className="rounded-lg p-6 w-full max-w-md" style={{ backgroundColor: colors.surface }}>
             <h3 className="text-lg font-semibold mb-4" style={{ color: colors.textPrimary }}>Reject Blocker Request</h3>
             <p className="text-sm mb-4" style={{ color: colors.textSecondary }}>
-              Please provide a reason for rejecting this blocker request from {selectedTask.assignee}.
+              Please provide a reason for rejecting this blocker request.
             </p>
             <textarea
               value={rejectReason}
