@@ -91,7 +91,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
   const [pendingTasks, setPendingTasks] = useState<BlockerTask[]>([]);
   const [blockedTasks, setBlockedTasks] = useState<BlockerTask[]>([]);
   const [isLoadingBlocked, setIsLoadingBlocked] = useState(false);
-  const [projectMembers, setProjectMembers] = useState<any[]>([]);
+  const [projectMembers] = useState<any[]>([]);
   const tableRef = useRef<HTMLDivElement>(null);
 
   const [currentPage, setCurrentPage] = useState(1);
