@@ -463,95 +463,7 @@ useEffect(() => {
     fetchUserRole();
   }, [projectId]);
 
-  useEffect(() => {
-    if (!projectId) return;
 
-    const fetchMyTasks = async () => {
-      try {
-        setIsLoading(true);
-
-        const res = await getMyTasks(projectId);
-        const rawResponse = res.data;
-
-        const tasksData = rawResponse?.data || [];
-
-        let roleFromApi: string | undefined;
-
-        if (typeof rawResponse === "string") {
-          roleFromApi = rawResponse;
-        } else if (typeof rawResponse?.role === "string") {
-          roleFromApi = rawResponse.role;
-        } else if (typeof rawResponse?.projectRole === "string") {
-          roleFromApi = rawResponse.projectRole;
-        } else if (typeof rawResponse?.data?.role === "string") {
-          roleFromApi = rawResponse.data.role;
-        } else if (typeof rawResponse?.data === "string") {
-          roleFromApi = rawResponse.data;
-        }
-
-        const formatRole = (role: string) =>
-          role
-            .toLowerCase()
-            .replace("_", " ")
-            .replace(/\b\w/g, (c) => c.toUpperCase());
-
-        const departmentFromApi =
-          rawResponse?.department ||
-          rawResponse?.data?.department ||
-          "Engineering";
-
-        setUserInfo((prev) => ({
-          name: rawResponse?.user?.name || prev?.name || "You",
-          role: prev?.role || formatRole(roleFromApi || "MEMBER"),
-          department: prev?.department || departmentFromApi,
-        }));
-
-        const tasksWithSubtasks = await Promise.all(
-          tasksData.map(async (task: Task) => {
-            try {
-              const subRes = await getSubtasks(task.id);
-              const subtasks = subRes.data.data || [];
-
-              const subtasksWithMappedStatus = subtasks.map((st: SubTask) => ({
-                ...st,
-                status: mapSubtaskStatus(st.status),
-                isSubmitted: st.status === "SUBMITTED",
-                submittedAt: st.updatedAt,
-              }));
-
-              return {
-                ...task,
-                status: mapBackendStatusToUI(task.status),
-                level: task.level || 0,
-                subtasks: subtasksWithMappedStatus,
-                // Add block-related fields if they exist
-                blockReason: task.blockReason,
-                blockDetails: task.blockDetails,
-                blockedAt: task.blockedAt,
-                suggestedDeadline: task.suggestedDeadline,
-                negotiationCount: task.negotiationCount,
-              };
-            } catch {
-              return {
-                ...task,
-                status: mapBackendStatusToUI(task.status),
-                level: task.level || 0,
-                subtasks: [],
-              };
-            }
-          }),
-        );
-
-        setTasks(tasksWithSubtasks);
-      } catch (err) {
-        console.error("Failed to fetch my tasks", err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchMyTasks();
-  }, [projectId]);
 
   useEffect(() => {
     localStorage.setItem("teamMemberDashboardActiveTab", activeTab);
@@ -572,19 +484,31 @@ useEffect(() => {
   (task) => task.status === "BLOCKED" || task.status === "BLOCKER_PENDING_APPROVAL"
 ).length;
 
-  const filteredTasks = tasks.filter((task) => {
-    if (currentTaskFilter !== "all") {
-      if (currentTaskFilter === "blocked" && task.status !== "BLOCKED") return false;
-      if (currentTaskFilter !== "blocked" && task.status !== currentTaskFilter) return false;
+const filteredTasks = tasks.filter((task) => {
+  const status = String(task.status).toUpperCase();
+  const filter = String(currentTaskFilter).toUpperCase();
+
+  if (filter !== "ALL") {
+    if (filter === "BLOCKED") {
+      if (
+        status !== "BLOCKED" &&
+        status !== "BLOCKER_PENDING_APPROVAL"
+      ) return false;
+    } else {
+      if (status !== filter) return false;
     }
-    if (
-      searchQuery &&
-      !task.title.toLowerCase().includes(searchQuery.toLowerCase()) &&
-      !task.description?.toLowerCase().includes(searchQuery.toLowerCase())
-    )
-      return false;
-    return true;
-  });
+  }
+
+  if (
+    searchQuery &&
+    !task.title?.toLowerCase().includes(searchQuery.toLowerCase()) &&
+    !task.description?.toLowerCase().includes(searchQuery.toLowerCase())
+  ) {
+    return false;
+  }
+
+  return true;
+});
 
   // ========== Helper Functions ==========
   const areAllSubtasksCompleted = (task: Task): boolean => {
