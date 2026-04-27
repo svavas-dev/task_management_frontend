@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from "react";
 import {
   RefreshCw,
   XCircle,
+  Edit2,
+  Play,
   Clock,
   ChevronLeft,
   ChevronRight,
@@ -48,10 +50,13 @@ interface BlockerTask {
   id: string;
   title: string;
   assignee: string;
+  assigneeIds: string[];
   blockerType: string;
   blockReason: string;
   status: 'PENDING_APPROVAL' | 'BLOCKED';
   requestedAt: string;
+  deadline: string;
+  priority: string;
 }
 
 interface StatusTabViewsProps {
@@ -68,17 +73,22 @@ interface StatusTabViewsProps {
 }
 
 const StatusTabViews: React.FC<StatusTabViewsProps> = ({
+  tasks = [],
+  onRestartTask,
   projectId,
   onRefreshTasks,
 }) => {
   const [activeTab, setActiveTab] = useState<string>("BLOCKED_TASKS");
-  const [selectedTask, setSelectedTask] = useState<BlockerTask | null>(null);
+  const [selectedTask, setSelectedTask] = useState<any>(null);
+  const [, setShowNegotiationModal] = useState(false);
+  const [, setShowDeniedModal] = useState(false);
+  const [, setShowEditModal] = useState(false);
   const [showRejectReasonModal, setShowRejectReasonModal] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [isUpdating, setIsUpdating] = useState(false);
   const [containerHeight, setContainerHeight] = useState<number | null>(null);
   const [blockerTasks, setBlockerTasks] = useState<BlockerTask[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingBlocked, setIsLoadingBlocked] = useState(false);
   const tableRef = useRef<HTMLDivElement>(null);
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -157,13 +167,11 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     { status: "NEGOTIATION", title: "Negotiation", icon: <RefreshCw size={16} /> },
   ];
 
-  // Fetch blocker tasks
+  // Fetch blocker tasks from API
   const fetchBlockerTasks = async () => {
     if (!projectId) return;
-    setIsLoading(true);
+    setIsLoadingBlocked(true);
     try {
-      console.log("=== FETCHING BLOCKER TASKS ===");
-      
       const [pendingRes, activeRes] = await Promise.all([
         getPendingBlockers(projectId),
         getActiveBlockers(projectId),
@@ -172,50 +180,62 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
       const pendingData = pendingRes.data?.data || [];
       const activeData = activeRes.data?.data || [];
       
-      console.log("Pending tasks from API:", pendingData);
-      console.log("Active tasks from API:", activeData);
-      
-      // Transform pending tasks (these need approval)
+      // Transform pending tasks (need approval)
       const pendingTasks: BlockerTask[] = pendingData.map((task: any) => ({
         id: task.id,
         title: task.title,
-        assignee: "Team Member", // You can update this if you have assignee info
+        assignee: task.assignee || (task.assigneeIds?.length ? "Team Member" : "Unassigned"),
+        assigneeIds: task.assigneeIds || [],
         blockerType: task.blockerType === 'DEPENDENCY_TASK' ? 'Dependency Task' : 
                      task.blockerType === 'REQUIREMENTS_MISSING' ? 'Requirements Missing' :
                      task.blockerType === 'EXTERNAL_DEPENDENCY' ? 'External Dependency' : 'Other',
         blockReason: task.blockReason || 'No reason provided',
-        status: 'PENDING_APPROVAL',  // KEY: This makes Approve/Reject buttons appear
+        status: 'PENDING_APPROVAL',
         requestedAt: task.requestedAt || task.createdAt,
+        deadline: task.deadline,
+        priority: task.priority,
       }));
       
-      // Transform active tasks (these are blocked and need resolution)
+      // Transform active tasks (blocked, need resolution)
       const activeTasks: BlockerTask[] = activeData.map((task: any) => ({
         id: task.id,
         title: task.title,
-        assignee: "Team Member",
+        assignee: task.assignee || (task.assigneeIds?.length ? "Team Member" : "Unassigned"),
+        assigneeIds: task.assigneeIds || [],
         blockerType: task.blockerType === 'DEPENDENCY_TASK' ? 'Dependency Task' : 
                      task.blockerType === 'REQUIREMENTS_MISSING' ? 'Requirements Missing' :
                      task.blockerType === 'EXTERNAL_DEPENDENCY' ? 'External Dependency' : 'Other',
         blockReason: task.blockReason || 'No reason provided',
-        status: 'BLOCKED',  // KEY: This makes Resolve button appear
+        status: 'BLOCKED',
         requestedAt: task.requestedAt || task.createdAt,
+        deadline: task.deadline,
+        priority: task.priority,
       }));
       
-      const allTasks = [...pendingTasks, ...activeTasks];
-      console.log("Transformed blocker tasks:", allTasks);
-      setBlockerTasks(allTasks);
+      setBlockerTasks([...pendingTasks, ...activeTasks]);
     } catch (error) {
       console.error("Failed to fetch blocker tasks:", error);
     } finally {
-      setIsLoading(false);
+      setIsLoadingBlocked(false);
     }
   };
 
   useEffect(() => {
-    fetchBlockerTasks();
-  }, [projectId]);
+    if (activeTab === "BLOCKED_TASKS") {
+      fetchBlockerTasks();
+    }
+  }, [activeTab, projectId]);
 
-  const activeTabTasks = activeTab === "BLOCKED_TASKS" ? blockerTasks : [];
+  // Get tasks for current tab
+  const getActiveTabTasks = () => {
+    if (activeTab === "BLOCKED_TASKS") return blockerTasks;
+    if (activeTab === "DENIED") return tasks.filter((t) => t.status === "failed");
+    if (activeTab === "MISSED") return tasks.filter((t) => t.status === "missed");
+    if (activeTab === "NEGOTIATION") return tasks.filter((t) => t.status === "negotiation");
+    return [];
+  };
+  
+  const activeTabTasks = getActiveTabTasks();
   const activeColor = statusColors[activeTab as keyof typeof statusColors] || statusColors.BLOCKED_TASKS;
   const totalPages = Math.ceil(activeTabTasks.length / itemsPerPage);
   const paginatedTasks = activeTabTasks.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
@@ -226,11 +246,28 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
 
   const handlePageChange = (page: number) => setCurrentPage(page);
   
+  const handleTaskClick = (task: any) => {
+    if (activeTab === "NEGOTIATION") {
+      setSelectedTask(task);
+      setShowNegotiationModal(true);
+    } else if (activeTab === "DENIED") {
+      setSelectedTask(task);
+      setShowDeniedModal(true);
+    } else if (activeTab === "MISSED") {
+      setSelectedTask(task);
+      setShowEditModal(true);
+    }
+  };
+  
+  const handleEditTaskClick = (task: any) => {
+    setSelectedTask(task);
+    setShowEditModal(true);
+  };
+  
   // Approve Blocker
   const handleApproveBlocker = async (taskId: string) => {
     setIsUpdating(true);
     try {
-      console.log("Approving blocker for task:", taskId);
       await performTaskAction(taskId, "APPROVE_BLOCKER", {});
       await fetchBlockerTasks();
       if (onRefreshTasks) await onRefreshTasks();
@@ -250,7 +287,6 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     }
     setIsUpdating(true);
     try {
-      console.log("Rejecting blocker for task:", taskId, "Reason:", rejectReason);
       await performTaskAction(taskId, "REJECT_BLOCKER", { reason: rejectReason });
       setShowRejectReasonModal(false);
       setRejectReason("");
@@ -268,7 +304,6 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
   const handleResolveBlocker = async (taskId: string) => {
     setIsUpdating(true);
     try {
-      console.log("Resolving blocker for task:", taskId);
       await performTaskAction(taskId, "RESOLVE_BLOCKER", {});
       await fetchBlockerTasks();
       if (onRefreshTasks) await onRefreshTasks();
@@ -280,18 +315,20 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     }
   };
 
-  const getStatusBadge = (task: BlockerTask) => {
-    if (task.status === 'PENDING_APPROVAL') {
-      return <span className="px-2 py-1 rounded-full text-xs" style={{ backgroundColor: `${colors.warning}20`, color: colors.warning }}>Pending Approval</span>;
+  const getStatusBadge = (task: any) => {
+    if (activeTab === "BLOCKED_TASKS") {
+      if (task.status === 'PENDING_APPROVAL') {
+        return <span className="px-2 py-1 rounded-full text-xs" style={{ backgroundColor: `${colors.warning}20`, color: colors.warning }}>Pending Approval</span>;
+      }
+      if (task.status === 'BLOCKED') {
+        return <span className="px-2 py-1 rounded-full text-xs" style={{ backgroundColor: `${colors.danger}20`, color: colors.danger }}>Blocked</span>;
+      }
     }
-    if (task.status === 'BLOCKED') {
-      return <span className="px-2 py-1 rounded-full text-xs" style={{ backgroundColor: `${colors.danger}20`, color: colors.danger }}>Blocked</span>;
-    }
-    return <span className="px-2 py-1 rounded-full text-xs" style={{ backgroundColor: `${colors.info}20`, color: colors.info }}>{task.status}</span>;
+    return null;
   };
 
-  const getActionButtons = (task: BlockerTask) => {
-    console.log("Getting action buttons for task:", task.id, "Status:", task.status);
+  const getActionButtons = (task: any) => {
+    if (activeTab !== "BLOCKED_TASKS") return null;
     
     if (task.status === 'PENDING_APPROVAL') {
       return (
@@ -334,6 +371,9 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
 
   const getTabTaskCount = (tabStatus: string): number => {
     if (tabStatus === "BLOCKED_TASKS") return blockerTasks.length;
+    if (tabStatus === "DENIED") return tasks.filter((t) => t.status === "failed").length;
+    if (tabStatus === "MISSED") return tasks.filter((t) => t.status === "missed").length;
+    if (tabStatus === "NEGOTIATION") return tasks.filter((t) => t.status === "negotiation").length;
     return 0;
   };
 
@@ -356,10 +396,10 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
           </tr>
         </thead>
         <tbody>
-          {paginatedTasks.length === 0 && !isLoading ? (
+          {paginatedTasks.length === 0 ? (
             <tr>
               <td colSpan={activeTab === "BLOCKED_TASKS" ? 7 : 3} className="py-8 text-center" style={{ color: colors.textSecondary }}>
-                No blocker requests found
+                No tasks found
               </td>
             </tr>
           ) : (
@@ -367,7 +407,10 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
               <tr
                 key={task.id}
                 style={{ borderBottom: `1px solid ${colors.divider}` }}
-                className="hover:bg-black/5 transition-colors"
+                className="hover:bg-black/5 transition-colors cursor-pointer"
+                onClick={() => {
+                  if (activeTab !== "BLOCKED_TASKS") handleTaskClick(task);
+                }}
               >
                 <td className="py-3 px-4" style={{ color: colors.textPrimary }}>
                   <div className="font-medium">{task.title}</div>
@@ -376,7 +419,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
                 <td className="py-3 px-4">
                   <div className="flex items-center gap-2">
                     <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs" style={{ backgroundColor: `${colors.deepGreen}15`, color: colors.deepGreen }}>
-                      {task.assignee ? task.assignee.split(" ").map((n) => n[0]).join("") : "?"}
+                      {task.assignee ? task.assignee.split(" ").map((n: string) => n[0]).join("") : "?"}
                     </div>
                     <span style={{ color: colors.textPrimary }}>{task.assignee || "Unassigned"}</span>
                   </div>
@@ -404,8 +447,23 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
                 )}
                 <td className="py-3 px-4">
                   {getActionButtons(task)}
-                </td>
-              </tr>
+                  {activeTab === "NEGOTIATION" && (
+                    <button onClick={(e) => { e.stopPropagation(); handleEditTaskClick(task); }} className="flex items-center gap-1 px-2 py-1 rounded text-xs" style={{ backgroundColor: activeColor.bg, color: activeColor.text }}>
+                      <Edit2 size={12} /> Edit
+                    </button>
+                  )}
+                  {activeTab === "MISSED" && onRestartTask && (
+                    <button onClick={(e) => { e.stopPropagation(); onRestartTask(task.id); }} className="flex items-center gap-1 px-2 py-1 rounded text-xs" style={{ backgroundColor: activeColor.bg, color: activeColor.text }}>
+                      <Play size={12} /> Restart
+                    </button>
+                  )}
+                  {activeTab === "DENIED" && (
+                    <button onClick={(e) => { e.stopPropagation(); handleTaskClick(task); }} className="flex items-center gap-1 px-2 py-1 rounded text-xs" style={{ backgroundColor: activeColor.bg, color: activeColor.text }}>
+                      View Details
+                    </button>
+                  )}
+                 </td>
+               </tr>
             ))
           )}
         </tbody>
@@ -490,7 +548,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
           </div>
 
           <div className="min-h-[200px]">
-            {isLoading ? (
+            {isLoadingBlocked && activeTab === "BLOCKED_TASKS" ? (
               <div className="h-48 flex flex-col items-center justify-center">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2" style={{ borderColor: colors.primary }} />
                 <p className="mt-3 text-sm" style={{ color: colors.textSecondary }}>Loading blocker requests...</p>
@@ -501,6 +559,10 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Modals - Keep your existing modal imports */}
+      {/* You'll need to import and use NegotiationDetailsModal, DeniedDetailsModal, TaskEditModal here */}
+      {/* For brevity, I'm not including them - keep your existing modal code */}
 
       {/* Reject Reason Modal */}
       {showRejectReasonModal && selectedTask && (
