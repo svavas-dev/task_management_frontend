@@ -9,8 +9,14 @@ export interface Task {
     | "assigned"
     | "accepted"
     | "in-progress"
+    | "submitted"
     | "under-review"
-    | "completed";
+    | "completed"
+    | "blocked"
+    | "blocker-pending"
+    | "negotiation"
+    | "missed"
+    | "failed";
   priority: "low" | "medium" | "high";
   assignee: string;
   assigneeIds: string[];

@@ -6,6 +6,8 @@ import {
   CheckSquare,
   TrendingUp,
   User,
+  Clock,
+  RefreshCw,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 
@@ -265,7 +267,27 @@ const TasksTab: React.FC<TasksTabProps> = ({
       const formattedTasks: Task[] = parentTasksOnly.map((task: ApiTask) => {
         const taskId = task.id || task._id || `task-${Date.now()}`;
         const taskTitle = task.title || task.name || "Unnamed Task";
-        const taskStatus = task.status?.toLowerCase() || "assigned";
+   const normalizeTaskStatus = (status?: string): Task["status"] => {
+  const s = String(status || "ASSIGNED").toUpperCase();
+
+  const map: Record<string, Task["status"]> = {
+    ASSIGNED: "assigned",
+    ACCEPTED: "accepted",
+    IN_PROGRESS: "in-progress",
+    SUBMITTED: "submitted",
+    UNDER_REVIEW: "under-review",
+    COMPLETED: "completed",
+    BLOCKED: "blocked",
+    BLOCKER_PENDING_APPROVAL: "blocker-pending",
+    NEGOTIATION: "negotiation",
+    MISSED: "missed",
+    FAILED: "failed",
+  };
+
+  return map[s] || "assigned";
+};
+
+const taskStatus = normalizeTaskStatus(task.status);
         const taskPriority = task.priority?.toLowerCase() || "medium";
 
         const assigneeIds: string[] = Array.isArray(task.assigneeIds)
@@ -1058,45 +1080,63 @@ const TasksTab: React.FC<TasksTabProps> = ({
     }
   };
 
-  const getStatusColor = (status: Task["status"]): string => {
-    switch (status) {
-      case "assigned":
-        return colors.statusAssigned;
-      case "accepted":
-        return colors.primary;
-      case "in-progress":
-        return colors.statusInProgress;
-      case "under-review":
-        return colors.statusUnderReview;
-      case "completed":
-        return colors.statusCompleted;
-      default:
-        return colors.textTertiary;
-    }
-  };
+const getStatusColor = (status: Task["status"]): string => {
+  switch (status) {
+    case "assigned":
+      return colors.statusAssigned;
+    case "accepted":
+      return colors.primary;
+    case "in-progress":
+      return colors.statusInProgress;
+    case "submitted":
+      return colors.info;
+    case "under-review":
+      return colors.statusUnderReview;
+    case "completed":
+      return colors.statusCompleted;
+    case "blocked":
+      return colors.danger;
+    case "blocker-pending":
+      return colors.warning;
+    case "negotiation":
+      return colors.info;
+    case "missed":
+      return colors.warning;
+    case "failed":
+      return colors.danger;
+    default:
+      return colors.textTertiary;
+  }
+};
 
-  const getStatusIcon = (status: Task["status"]): React.ReactNode => {
-    switch (status) {
-      case "assigned":
-        return <User size={14} style={{ color: colors.statusAssigned }} />;
-      case "accepted":
-        return <CheckSquare size={14} style={{ color: colors.primary }} />;
-      case "in-progress":
-        return (
-          <TrendingUp size={14} style={{ color: colors.statusInProgress }} />
-        );
-      case "under-review":
-        return (
-          <AlertCircle size={14} style={{ color: colors.statusUnderReview }} />
-        );
-      case "completed":
-        return (
-          <CheckSquare size={14} style={{ color: colors.statusCompleted }} />
-        );
-      default:
-        return <User size={14} style={{ color: colors.textTertiary }} />;
-    }
-  };
+ const getStatusIcon = (status: Task["status"]): React.ReactNode => {
+  switch (status) {
+    case "assigned":
+      return <User size={14} style={{ color: colors.statusAssigned }} />;
+    case "accepted":
+      return <CheckSquare size={14} style={{ color: colors.primary }} />;
+    case "in-progress":
+      return <TrendingUp size={14} style={{ color: colors.statusInProgress }} />;
+    case "submitted":
+      return <CheckSquare size={14} style={{ color: colors.info }} />;
+    case "under-review":
+      return <AlertCircle size={14} style={{ color: colors.statusUnderReview }} />;
+    case "completed":
+      return <CheckSquare size={14} style={{ color: colors.statusCompleted }} />;
+    case "blocked":
+      return <AlertCircle size={14} style={{ color: colors.danger }} />;
+    case "blocker-pending":
+      return <Clock size={14} style={{ color: colors.warning }} />;
+    case "negotiation":
+      return <RefreshCw size={14} style={{ color: colors.info }} />;
+    case "missed":
+      return <AlertCircle size={14} style={{ color: colors.warning }} />;
+    case "failed":
+      return <AlertCircle size={14} style={{ color: colors.danger }} />;
+    default:
+      return <User size={14} style={{ color: colors.textTertiary }} />;
+  }
+};
 
   const getTaskDetailsPriorityColor = (
     priority: "low" | "medium" | "high" | "critical",
