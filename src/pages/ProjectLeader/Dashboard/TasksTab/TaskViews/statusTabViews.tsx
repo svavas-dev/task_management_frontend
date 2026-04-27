@@ -53,7 +53,7 @@ interface BlockerTask {
   assigneeIds: string[];
   blockerType: string;
   blockReason: string;
-  status: 'PENDING_APPROVAL' | 'BLOCKED';
+  status: "PENDING_APPROVAL" | "BLOCKED";
   requestedAt: string;
   deadline: string;
   priority: string;
@@ -180,17 +180,18 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
       const pendingData = pendingRes.data?.data || [];
       const activeData = activeRes.data?.data || [];
       
-      // Transform pending tasks (need approval)
+      // Transform pending tasks (need TL approval)
       const pendingTasks: BlockerTask[] = pendingData.map((task: any) => ({
         id: task.id,
         title: task.title,
         assignee: task.assignee || (task.assigneeIds?.length ? "Team Member" : "Unassigned"),
         assigneeIds: task.assigneeIds || [],
-        blockerType: task.blockerType === 'DEPENDENCY_TASK' ? 'Dependency Task' : 
-                     task.blockerType === 'REQUIREMENTS_MISSING' ? 'Requirements Missing' :
-                     task.blockerType === 'EXTERNAL_DEPENDENCY' ? 'External Dependency' : 'Other',
-        blockReason: task.blockReason || 'No reason provided',
-        status: 'PENDING_APPROVAL',
+        blockerType: task.blockerType === "DEPENDENCY_TASK" ? "Dependency Task" 
+          : task.blockerType === "REQUIREMENTS_MISSING" ? "Requirements Missing"
+          : task.blockerType === "EXTERNAL_DEPENDENCY" ? "External Dependency" 
+          : "Other",
+        blockReason: task.blockReason || "No reason provided",
+        status: "PENDING_APPROVAL",
         requestedAt: task.requestedAt || task.createdAt,
         deadline: task.deadline,
         priority: task.priority,
@@ -202,11 +203,12 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
         title: task.title,
         assignee: task.assignee || (task.assigneeIds?.length ? "Team Member" : "Unassigned"),
         assigneeIds: task.assigneeIds || [],
-        blockerType: task.blockerType === 'DEPENDENCY_TASK' ? 'Dependency Task' : 
-                     task.blockerType === 'REQUIREMENTS_MISSING' ? 'Requirements Missing' :
-                     task.blockerType === 'EXTERNAL_DEPENDENCY' ? 'External Dependency' : 'Other',
-        blockReason: task.blockReason || 'No reason provided',
-        status: 'BLOCKED',
+        blockerType: task.blockerType === "DEPENDENCY_TASK" ? "Dependency Task" 
+          : task.blockerType === "REQUIREMENTS_MISSING" ? "Requirements Missing"
+          : task.blockerType === "EXTERNAL_DEPENDENCY" ? "External Dependency" 
+          : "Other",
+        blockReason: task.blockReason || "No reason provided",
+        status: "BLOCKED",
         requestedAt: task.requestedAt || task.createdAt,
         deadline: task.deadline,
         priority: task.priority,
@@ -264,11 +266,12 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     setShowEditModal(true);
   };
   
-  // Approve Blocker
+  // Approve Blocker - Moves from PENDING_APPROVAL to BLOCKED
   const handleApproveBlocker = async (taskId: string) => {
     setIsUpdating(true);
     try {
       await performTaskAction(taskId, "APPROVE_BLOCKER", {});
+      // Refresh the blocker list after approval
       await fetchBlockerTasks();
       if (onRefreshTasks) await onRefreshTasks();
     } catch (error) { 
@@ -279,7 +282,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     }
   };
 
-  // Reject Blocker
+  // Reject Blocker - Sends task back to member
   const handleRejectBlocker = async (taskId: string) => {
     if (!rejectReason.trim()) { 
       alert("Please provide a reason for rejection"); 
@@ -300,7 +303,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     }
   };
 
-  // Resolve Blocker
+  // Resolve Blocker - For manually resolved blockers
   const handleResolveBlocker = async (taskId: string) => {
     setIsUpdating(true);
     try {
@@ -317,10 +320,10 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
 
   const getStatusBadge = (task: any) => {
     if (activeTab === "BLOCKED_TASKS") {
-      if (task.status === 'PENDING_APPROVAL') {
+      if (task.status === "PENDING_APPROVAL") {
         return <span className="px-2 py-1 rounded-full text-xs" style={{ backgroundColor: `${colors.warning}20`, color: colors.warning }}>Pending Approval</span>;
       }
-      if (task.status === 'BLOCKED') {
+      if (task.status === "BLOCKED") {
         return <span className="px-2 py-1 rounded-full text-xs" style={{ backgroundColor: `${colors.danger}20`, color: colors.danger }}>Blocked</span>;
       }
     }
@@ -330,7 +333,8 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
   const getActionButtons = (task: any) => {
     if (activeTab !== "BLOCKED_TASKS") return null;
     
-    if (task.status === 'PENDING_APPROVAL') {
+    // Show Approve/Reject for pending approval tasks
+    if (task.status === "PENDING_APPROVAL") {
       return (
         <div className="flex gap-2">
           <button 
@@ -353,7 +357,17 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
       );
     }
     
-    if (task.status === 'BLOCKED') {
+    // Show Resolve for blocked tasks with manual resolution
+    if (task.status === "BLOCKED") {
+      // For external dependencies, show waiting message
+      if (task.blockerType === "External Dependency") {
+        return <span className="text-xs px-2 py-1 rounded-full" style={{ backgroundColor: `${colors.warning}15`, color: colors.warning }}>Waiting for external resolution</span>;
+      }
+      // For dependency tasks, auto resolves
+      if (task.blockerType === "Dependency Task") {
+        return <span className="text-xs px-2 py-1 rounded-full" style={{ backgroundColor: `${colors.info}15`, color: colors.info }}>Auto Resolves when dependency completes</span>;
+      }
+      // For requirements missing or other, show manual resolve button
       return (
         <button 
           onClick={(e) => { e.stopPropagation(); handleResolveBlocker(task.id); }} 
@@ -361,7 +375,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
           className="flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors hover:opacity-80"
           style={{ backgroundColor: `${colors.primary}15`, color: colors.primary }}
         >
-          <CheckCircle size={12} /> Resolve
+          <CheckCircle size={12} /> Resolve Blocker
         </button>
       );
     }
@@ -414,7 +428,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
               >
                 <td className="py-3 px-4" style={{ color: colors.textPrimary }}>
                   <div className="font-medium">{task.title}</div>
-                  <div className="text-xs mt-1" style={{ color: colors.textTertiary }}>ID: {task.id?.slice(0, 8) || 'N/A'}</div>
+                  <div className="text-xs mt-1" style={{ color: colors.textTertiary }}>ID: {task.id?.slice(0, 8) || "N/A"}</div>
                 </td>
                 <td className="py-3 px-4">
                   <div className="flex items-center gap-2">
@@ -440,7 +454,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
                     <td className="py-3 px-4">{getStatusBadge(task)}</td>
                     <td className="py-3 px-4">
                       <span style={{ color: colors.textTertiary }}>
-                        {task.requestedAt ? new Date(task.requestedAt).toLocaleDateString() : 'N/A'}
+                        {task.requestedAt ? new Date(task.requestedAt).toLocaleDateString() : "N/A"}
                       </span>
                     </td>
                   </>
@@ -462,7 +476,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
                       View Details
                     </button>
                   )}
-                 </td>
+                </td>
                </tr>
             ))
           )}
@@ -560,9 +574,8 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
         </div>
       </div>
 
-      {/* Modals - Keep your existing modal imports */}
-      {/* You'll need to import and use NegotiationDetailsModal, DeniedDetailsModal, TaskEditModal here */}
-      {/* For brevity, I'm not including them - keep your existing modal code */}
+      {/* Modals - Placeholder for your existing modals */}
+      {/* Add your NegotiationDetailsModal, DeniedDetailsModal, TaskEditModal here */}
 
       {/* Reject Reason Modal */}
       {showRejectReasonModal && selectedTask && (
