@@ -261,13 +261,24 @@ const TasksTab: React.FC<TasksTabProps> = ({
       }
 
       const parentTasksOnly = apiTasks.filter(
+        
+
         (task: ApiTask) => task.level === 0,
       );
-
+console.log("RAW TASKS:", apiTasks);
       const formattedTasks: Task[] = parentTasksOnly.map((task: ApiTask) => {
+      console.log("TASK STATUS RAW:", {
+    id: task.id || task._id,
+    title: task.title,
+    rawStatus: task.status,
+    type: typeof task.status,
+    fullTask: task
+  })
         const taskId = task.id || task._id || `task-${Date.now()}`;
         const taskTitle = task.title || task.name || "Unnamed Task";
-const taskStatus = task.status?.toLowerCase() || "assigned"; const taskPriority = task.priority?.toLowerCase() || "medium";
+const taskStatus =
+  task.status?.toLowerCase().replace(/_/g, "-") || "assigned";
+   const taskPriority = task.priority?.toLowerCase() || "medium";
 
 
 
