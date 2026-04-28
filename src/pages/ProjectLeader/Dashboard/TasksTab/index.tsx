@@ -267,28 +267,9 @@ const TasksTab: React.FC<TasksTabProps> = ({
       const formattedTasks: Task[] = parentTasksOnly.map((task: ApiTask) => {
         const taskId = task.id || task._id || `task-${Date.now()}`;
         const taskTitle = task.title || task.name || "Unnamed Task";
-   const normalizeTaskStatus = (status?: string): Task["status"] => {
-  const s = String(status || "ASSIGNED").toUpperCase();
+const taskStatus = task.status?.toLowerCase() || "assigned"; const taskPriority = task.priority?.toLowerCase() || "medium";
 
-  const map: Record<string, Task["status"]> = {
-    ASSIGNED: "assigned",
-    ACCEPTED: "accepted",
-    IN_PROGRESS: "in-progress",
-    SUBMITTED: "submitted",
-    UNDER_REVIEW: "under-review",
-    COMPLETED: "completed",
-    BLOCKED: "blocked",
-    BLOCKER_PENDING_APPROVAL: "blocker-pending",
-    NEGOTIATION: "negotiation",
-    MISSED: "missed",
-    FAILED: "failed",
-  };
 
-  return map[s] || "assigned";
-};
-
-const taskStatus = normalizeTaskStatus(task.status);
-        const taskPriority = task.priority?.toLowerCase() || "medium";
 
         const assigneeIds: string[] = Array.isArray(task.assigneeIds)
           ? task.assigneeIds.filter(Boolean)
