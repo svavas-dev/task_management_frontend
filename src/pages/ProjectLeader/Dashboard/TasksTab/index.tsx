@@ -281,7 +281,23 @@ const colors = {
       const formattedTasks: Task[] = parentTasksOnly.map((task: ApiTask) => {
         const taskId = task.id || task._id || `task-${Date.now()}`;
         const taskTitle = task.title || task.name || "Unnamed Task";
-        const taskStatus = task.status?.toLowerCase().replace(/_/g, "-") || "assigned";
+      const taskStatus = (() => {
+  const rawStatus = task.status?.toLowerCase().replace(/_/g, "-") || "assigned";
+  
+  // Handle rejected status
+  if (rawStatus === "rejected") return "rejected";
+  if (rawStatus === "negotiation") return "negotiation";
+  if (rawStatus === "blocked") return "blocked";
+  if (rawStatus === "in-progress") return "in-progress";
+  if (rawStatus === "completed") return "completed";
+  if (rawStatus === "under-review") return "under-review";
+  if (rawStatus === "assigned") return "assigned";
+  if (rawStatus === "accepted") return "accepted";
+  if (rawStatus === "missed") return "missed";
+  if (rawStatus === "failed") return "failed";
+  
+  return "assigned";
+})();
         const taskPriority = task.priority?.toLowerCase() || "medium";
 
         const assigneeIds: string[] = Array.isArray(task.assigneeIds)
@@ -601,20 +617,7 @@ const fetchAllData = async () => {
     setDuration(0);
   };
 
-  const convertBackendToFrontendStatus = (
-    backendStatus: string,
-  ): TaskDetails["status"] => {
-    const statusMap: Record<string, TaskDetails["status"]> = {
-      ASSIGNED: "not-started",
-      ACCEPTED: "not-started",
-      IN_PROGRESS: "in-progress",
-      UNDER_REVIEW: "blocked",
-      COMPLETED: "completed",
-      BLOCKED: "blocked",
-    };
-
-    return statusMap[backendStatus] || "not-started";
-  };
+ // In tasksTab.tsx - update this function
 
   const formatAttachments = (attachments?: ApiAttachment[]): Attachment[] => {
     if (!attachments || !Array.isArray(attachments)) return [];
@@ -697,9 +700,9 @@ const handleTaskClick = async (taskId: string): Promise<void> => {
       setSelectedModalTask(fullTask);
       
       if (isDeniedTask) {
-        setShowDeniedModal(true);
+        setShowDeniedModal(true);  // Opens DeniedDetailsModal for REJECTED
       } else if (isNegotiationTask) {
-        setShowNegotiationModal(true);
+        setShowNegotiationModal(true);  // Opens NegotiationDetailsModal for NEGOTIATION
       }
     } catch (error) {
       console.error("Failed to fetch task details for modal:", error);
@@ -715,8 +718,8 @@ const handleTaskClick = async (taskId: string): Promise<void> => {
     return;
   }
   
-  // For all other tasks (assigned, in-progress, under-review, completed, blocked, etc.)
-  // Open the regular task details modal
+  // For all other tasks (assigned, in-progress, under-review, completed, BLOCKED, etc.)
+  // Open the regular task details modal (BLOCKED goes here, NOT to DeniedModal)
   setLoading((prev) => ({ ...prev, taskDetails: true }));
   setErrors((prev) => ({ ...prev, taskDetails: "" }));
 
@@ -738,7 +741,21 @@ const handleTaskClick = async (taskId: string): Promise<void> => {
         currentTask?.status ||
         "ASSIGNED"
       ).toUpperCase();
-      const frontendStatus = convertBackendToFrontendStatus(backendStatus);
+      
+      // Convert backend status to frontend status for TaskDetails
+      // REJECTED should NOT be mapped here because we already handled it above
+      const frontendStatus = (() => {
+        const statusMap: Record<string, TaskDetails["status"]> = {
+          "ASSIGNED": "not-started",
+          "ACCEPTED": "not-started",
+          "IN_PROGRESS": "in-progress",
+          "UNDER_REVIEW": "blocked",
+          "COMPLETED": "completed",
+          "BLOCKED": "blocked",
+          // REJECTED is NOT here - it's handled above
+        };
+        return statusMap[backendStatus] || "not-started";
+      })();
 
       const assigneeIds: string[] = (() => {
         if (Array.isArray(taskData.assigneeIds)) {
