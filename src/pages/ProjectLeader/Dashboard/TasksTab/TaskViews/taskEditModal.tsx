@@ -673,12 +673,12 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                   value={memberOptions.filter((option) =>
                     editedTask.assigneeIds?.includes(option.value),
                   )}
-                  onChange={(selected) => {
-                    const selectedIds = selected
-                      ? selected.map((option) => option.value)
-                      : [];
-                    setEditedTask({ ...editedTask, assigneeIds: selectedIds });
-                  }}
+               onChange={(selected: readonly { value: string; label: string; avatar: string }[] | null) => {
+  const selectedIds = selected
+    ? selected.map((option: { value: string; label: string; avatar: string }) => option.value)
+    : [];
+  setEditedTask({ ...editedTask, assigneeIds: selectedIds });
+}}
                   formatOptionLabel={formatOptionLabel}
                   placeholder="Select team members..."
                   className="react-select-container"
