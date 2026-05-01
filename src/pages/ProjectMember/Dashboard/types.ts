@@ -10,7 +10,7 @@ export interface Task {
   expectedOutcome: string[];
   priority: 'LOW' | 'MEDIUM' | 'HIGH';
   // ✅ COMPLETE STATUS LIST MATCHING BACKEND ENUM
-   status: 'ASSIGNED' | 'ACCEPTED' | 'IN_PROGRESS' | 'SUBMITTED' | 'READY_FOR_REVIEW' | 'UNDER_REVIEW' | 'MARK_AS_DONE' | 'BLOCKER_PENDING_APPROVAL' | 'BLOCKED' | 'NEGOTIATION' | 'COMPLETED' | 'MISSED' | 'FAILED';
+   status: 'ASSIGNED' | 'ACCEPTED' | 'IN_PROGRESS' | 'SUBMITTED' | 'READY_FOR_REVIEW' | 'UNDER_REVIEW' | 'MARK_AS_DONE' | 'BLOCKER_PENDING_APPROVAL' | 'BLOCKED' | 'NEGOTIATION' | 'COMPLETED' | 'MISSED' | 'FAILED' | 'REJECTED';
   parentTaskId?: string;
   level: number;
   startDate?: string;

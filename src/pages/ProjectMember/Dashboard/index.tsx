@@ -87,21 +87,22 @@ interface TaskDropdownItem {
 // ========== STATUS MAPPER - EXACT BACKEND MATCH ==========
 // ========== STATUS MAPPER - EXACT BACKEND MATCH ==========
 const mapBackendStatusToUI = (status: string): Task["status"] => {
-  const validStatuses: Task["status"][] = [
-    "ASSIGNED",
-    "ACCEPTED",
-    "IN_PROGRESS",
-    "SUBMITTED",
-    "READY_FOR_REVIEW",
-    "UNDER_REVIEW",
-    "MARK_AS_DONE",
-    "BLOCKER_PENDING_APPROVAL",  // ✅ ADD THIS
-    "BLOCKED",
-    "NEGOTIATION",
-    "COMPLETED",
-    "MISSED",
-    "FAILED",
-  ];
+ const validStatuses: Task["status"][] = [
+  "ASSIGNED",
+  "ACCEPTED",
+  "IN_PROGRESS",
+  "SUBMITTED",
+  "READY_FOR_REVIEW",
+  "UNDER_REVIEW",
+  "MARK_AS_DONE",
+  "BLOCKER_PENDING_APPROVAL",
+  "BLOCKED",
+  "NEGOTIATION",
+  "REJECTED", // ✅ ADD THIS
+  "COMPLETED",
+  "MISSED",
+  "FAILED",
+];
 
   if (validStatuses.includes(status as Task["status"])) {
     return status as Task["status"];
