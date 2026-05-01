@@ -535,6 +535,7 @@ const getAvailableActions = (status: Task["status"]): TaskAction[] => {
     COMPLETED: [],
     MISSED: [],
     FAILED: [],
+    REJECTED: []
   };
   return workflow[status] || [];
 };
