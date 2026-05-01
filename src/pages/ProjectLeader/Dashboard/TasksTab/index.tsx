@@ -19,6 +19,7 @@ import {
   getTaskDetail,
   performTaskAction,
   getSubtasks,
+  editTask,
 } from "@/services/tms.service";
 
 // Import subcomponents
@@ -26,6 +27,9 @@ import TaskViews from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskViews/taskVi
 import TaskCreateModal from "@/pages/ProjectLeader/Dashboard/TasksTab/taskCreateModal";
 import TaskDetailsModal from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskDetailsModal/index";
 import TaskCompletionTrend from "@/pages/ProjectLeader/Dashboard/TasksTab/taskCompletionTrend";
+import DeniedDetailsModal from "@/pages/ProjectLeader/Dashboard/TasksTab/deniedDetailsModal";
+import NegotiationDetailsModal from "@/pages/ProjectLeader/Dashboard/TasksTab/negotiationDetailsModal";
+import TaskEditModal from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskViews/taskEditModal";
 
 // Interfaces
 import {
@@ -61,51 +65,61 @@ const TasksTab: React.FC<TasksTabProps> = ({
   const { projectId } = useParams<{ projectId: string }>();
 
   // Harmonious color palette matching the rest of the app
-  const colors = {
-    primary: "rgb(139, 105, 73)",
-    primaryLight: "rgb(168, 135, 105)",
-    primaryDark: "rgb(109, 84, 60)",
-    secondary: "rgb(181, 153, 127)",
-    tertiary: "rgb(198, 175, 154)",
-    background: "rgb(245, 240, 233)",
-    surface: "rgb(255, 253, 250)",
-    cardBg: "rgb(251, 247, 242)",
-    textPrimary: "rgb(79, 60, 42)",
-    textSecondary: "rgb(124, 94, 66)",
-    textTertiary: "rgb(156, 133, 109)",
-    textLight: "rgb(198, 175, 154)",
-    statusAssigned: "rgb(125, 110, 89)",
-    statusInProgress: "rgb(156, 116, 66)",
-    statusUnderReview: "rgb(102, 85, 68)",
-    statusCompleted: "rgb(76, 125, 80)",
-    priorityHigh: "rgb(183, 84, 87)",
-    priorityMedium: "rgb(204, 160, 85)",
-    priorityLow: "rgb(135, 157, 115)",
-    accentWarm: "rgb(206, 158, 106)",
-    accentCool: "rgb(156, 141, 124)",
-    success: "rgb(135, 157, 115)",
-    warning: "rgb(204, 160, 85)",
-    danger: "rgb(200, 130, 120)",
-    info: "rgb(138, 158, 188)",
-    border: "rgba(139, 105, 73, 0.12)",
-    divider: "rgba(139, 105, 73, 0.06)",
-    shadow: "rgba(0, 0, 0, 0.05)",
-    shadowStrong: "rgba(0, 0, 0, 0.08)",
-    highlight: "rgba(245, 240, 233, 0.6)",
-    gradientPrimary: "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
-    gradientSecondary: "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
-  };
-
+const colors = {
+  primary: "rgb(139, 105, 73)",
+  primaryLight: "rgb(168, 135, 105)",
+  primaryDark: "rgb(109, 84, 60)",
+  secondary: "rgb(181, 153, 127)",
+  tertiary: "rgb(198, 175, 154)",
+  background: "rgb(245, 240, 233)",
+  surface: "rgb(255, 253, 250)",
+  cardBg: "rgb(251, 247, 242)",
+  textPrimary: "rgb(79, 60, 42)",
+  textSecondary: "rgb(124, 94, 66)",
+  textTertiary: "rgb(156, 133, 109)",
+  textLight: "rgb(198, 175, 154)",
+  statusAssigned: "rgb(125, 110, 89)",
+  statusInProgress: "rgb(156, 116, 66)",
+  statusUnderReview: "rgb(102, 85, 68)",
+  statusCompleted: "rgb(76, 125, 80)",
+  priorityHigh: "rgb(183, 84, 87)",
+  priorityMedium: "rgb(204, 160, 85)",
+  priorityLow: "rgb(135, 157, 115)",
+  accentWarm: "rgb(206, 158, 106)",
+  accentCool: "rgb(156, 141, 124)",
+  success: "rgb(135, 157, 115)",
+  warning: "rgb(204, 160, 85)",
+  danger: "rgb(200, 130, 120)",
+  info: "rgb(138, 158, 188)",
+  border: "rgba(139, 105, 73, 0.12)",
+  divider: "rgba(139, 105, 73, 0.06)",
+  shadow: "rgba(0, 0, 0, 0.05)",
+  shadowStrong: "rgba(0, 0, 0, 0.08)",
+  highlight: "rgba(245, 240, 233, 0.6)",
+  gradientPrimary: "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
+  gradientSecondary: "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
+  // Add missing properties required by DeniedDetailsModal and NegotiationDetailsModal
+  warmBrown: "rgb(181, 153, 127)",
+  deepGreen: "rgb(76, 125, 80)",
+};
   const [tasks, setTasks] = useState<Task[]>([]);
   const today = new Date().toISOString().split("T")[0];
   const [projectMembers, setProjectMembers] = useState<ProjectMember[]>([]);
   const [csfs, setCsfs] = useState<CSF[]>([]);
   const [activeView] = useState<"kanban">("kanban");
   const [internalShowTaskModal, setInternalShowTaskModal] = useState<boolean>(false);
-  const [showTaskDetailsModal, setShowTaskDetailsModal] =
-    useState<boolean>(false);
-  const [selectedTaskDetails, setSelectedTaskDetails] =
-    useState<TaskDetails | null>(null);
+  const [showTaskDetailsModal, setShowTaskDetailsModal] = useState<boolean>(false);
+  const [selectedTaskDetails, setSelectedTaskDetails] = useState<TaskDetails | null>(null);
+  
+  // State for Denied and Negotiation Modals
+  const [showDeniedModal, setShowDeniedModal] = useState<boolean>(false);
+  const [showNegotiationModal, setShowNegotiationModal] = useState<boolean>(false);
+  const [selectedModalTask, setSelectedModalTask] = useState<Task | null>(null);
+  
+  // State for Edit Modal
+  const [showEditModal, setShowEditModal] = useState<boolean>(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [isUpdatingTask, setIsUpdatingTask] = useState<boolean>(false);
   
   const resolvedTasks = React.useMemo(() => {
     if (!tasks.length) return [];
@@ -261,26 +275,14 @@ const TasksTab: React.FC<TasksTabProps> = ({
       }
 
       const parentTasksOnly = apiTasks.filter(
-        
-
         (task: ApiTask) => task.level === 0,
       );
-console.log("RAW TASKS:", apiTasks);
+
       const formattedTasks: Task[] = parentTasksOnly.map((task: ApiTask) => {
-      console.log("TASK STATUS RAW:", {
-    id: task.id || task._id,
-    title: task.title,
-    rawStatus: task.status,
-    type: typeof task.status,
-    fullTask: task
-  })
         const taskId = task.id || task._id || `task-${Date.now()}`;
         const taskTitle = task.title || task.name || "Unnamed Task";
-const taskStatus =
-  task.status?.toLowerCase().replace(/_/g, "-") || "assigned";
-   const taskPriority = task.priority?.toLowerCase() || "medium";
-
-
+        const taskStatus = task.status?.toLowerCase().replace(/_/g, "-") || "assigned";
+        const taskPriority = task.priority?.toLowerCase() || "medium";
 
         const assigneeIds: string[] = Array.isArray(task.assigneeIds)
           ? task.assigneeIds.filter(Boolean)
@@ -347,7 +349,7 @@ const taskStatus =
     } finally {
       setLoading((prev) => ({ ...prev, tasks: false }));
     }
-  }, [projectId]);
+  }, [projectId, projectMembers, today]);
 
   useEffect(() => {
     if (!projectMembers.length) return;
@@ -663,188 +665,265 @@ const taskStatus =
     }));
   };
 
-  const handleTaskClick = async (taskId: string): Promise<void> => {
-    setLoading((prev) => ({ ...prev, taskDetails: true }));
-    setErrors((prev) => ({ ...prev, taskDetails: "" }));
-
+  // Updated handleTaskClick to check for denied/negotiation status
+const handleTaskClick = async (taskId: string): Promise<void> => {
+  // Find the task in the list first
+  const taskFromList = tasks.find(t => t.id === taskId);
+  
+  // Check if task is denied (status "rejected") or in negotiation (status "negotiation")
+  const isDeniedTask = taskFromList?.status === "rejected";
+  const isNegotiationTask = taskFromList?.status === "negotiation";
+  
+  // For Denied or Negotiation tasks, open the respective modal
+  if (isDeniedTask || isNegotiationTask) {
+    // Fetch full task details to get rejection/negotiation data
     try {
-      const response = (await getTaskDetail(taskId)) as ApiResponse<
-        Record<string, unknown>
-      >;
-
-      if (response.data) {
-        const taskData = (response.data.data || response.data) as Record<
-          string,
-          unknown
-        >;
-
-        const currentTask = tasks.find((t) => t.id === taskId);
-
-        const backendStatus = (
-          (taskData.status as string) ||
-          currentTask?.status ||
-          "ASSIGNED"
-        ).toUpperCase();
-        const frontendStatus = convertBackendToFrontendStatus(backendStatus);
-
-        const assigneeIds: string[] = (() => {
-          if (Array.isArray(taskData.assigneeIds)) {
-            return taskData.assigneeIds.filter(Boolean) as string[];
-          } else if (Array.isArray(taskData.assigneeIds)) {
-            return taskData.assigneeIds.filter(Boolean) as string[];
-          } else if (
-            typeof taskData.assigneeIds === "string" &&
-            taskData.assigneeIds
-          ) {
-            return [taskData.assigneeIds];
-          } else if (
-            typeof taskData.assigneeIds === "string" &&
-            taskData.assigneeIds
-          ) {
-            return [taskData.assigneeIds];
-          }
-          return currentTask?.assigneeIds || [];
-        })();
-
-        const assigneeNames = assigneeIds
-          .map((id) => {
-            const member = projectMembers.find((m) => m.id === id);
-            return member?.name || `User-${id.substring(0, 4)}`;
-          })
-          .filter(Boolean) as string[];
-
-        const displayAssignee =
-          assigneeNames.length > 0
-            ? assigneeNames.length > 1
-              ? `${assigneeNames[0]} +${assigneeNames.length - 1} others`
-              : assigneeNames[0]
-            : "Unassigned";
-
-        const taskCSFId = (taskData.csfId || "") as string;
-        const taskCSF = csfs.find((csf) => csf.id === taskCSFId);
-
-        const expectedOutcomeArray: string[] = (() => {
-          if (Array.isArray(taskData.expectedOutcome)) {
-            return taskData.expectedOutcome as string[];
-          } else if (typeof taskData.expectedOutcome === "string") {
-            return [taskData.expectedOutcome];
-          }
-          return currentTask?.expectedOutcome || [];
-        })();
-
-        const attachments = formatAttachments(
-          taskData.attachments as ApiAttachment[],
-        );
-
-        const taskLevel = (taskData.level as number) || 0;
-        const isParentTask = taskLevel === 0;
-
-        let subtasksData: SubtaskItem[] = [];
-
-        if (isParentTask) {
-          try {
-            const subRes = await getSubtasks(taskId);
-            const subtaskArray =
-              subRes?.data?.data?.subtasks || subRes?.data?.data || [];
-            subtasksData = formatSubtasks(subtaskArray);
-          } catch (error) {
-            console.log("Error fetching subtasks:", error);
-          }
-        }
-
-        const taskDetails: TaskDetails = {
-          _id: (taskData._id || taskData.id || taskId) as string,
-          id: (taskData.id || taskData._id || taskId) as string,
-          title: (taskData.title || currentTask?.title || "") as string,
-          description: (taskData.description ||
-            currentTask?.description ||
-            "") as string,
-          expectedOutcome: Array.isArray(expectedOutcomeArray)
-            ? expectedOutcomeArray.join(", ")
-            : expectedOutcomeArray[0] || "",
-          priority: ((taskData.priority as string)?.toLowerCase() ||
-            currentTask?.priority ||
-            "medium") as TaskDetails["priority"],
-          status: frontendStatus,
-          assignee: displayAssignee || currentTask?.assignee || "Unassigned",
-          assigneeRole:
-            assigneeNames.length > 1
-              ? "Multiple Assignees"
-              : projectMembers.find((m) => m.id === assigneeIds[0])?.role ||
-                "Team Member",
-          assigneeIds: assigneeIds,
-          startDate: (taskData.startDate ||
-            currentTask?.startDate ||
-            new Date().toISOString()) as string,
-          deadline: (taskData.deadline ||
-            taskData.deadline ||
-            currentTask?.deadline ||
-            new Date().toISOString()) as string,
-          duration: (taskData.duration || currentTask?.duration || 0) as number,
-          csfId: taskCSFId,
-          csf: taskCSF
-            ? {
-                id: taskCSF.id,
-                name: taskCSF.name,
-                description: taskCSF.description || "",
-              }
-            : undefined,
-          createdAt: (taskData.createdAt ||
-            currentTask?.createdAt ||
-            new Date().toISOString()) as string,
-          updatedAt: (taskData.updatedAt ||
-            taskData.modifiedAt ||
-            new Date().toISOString()) as string,
-          tags: (taskData.tags ||
-            taskData.labels ||
-            currentTask?.tags ||
-            []) as string[],
-          attachments: attachments,
-          comments: (taskData.comments || taskData.commentCount || 0) as number,
-          projectId: (taskData.projectId || projectId || "") as string,
-          projectName: (taskData.projectName as string) || "Current Project",
-          taskType: "Development",
-          dependencies: [],
-          subtasks: subtasksData,
-          estimatedHours: 24,
-          actualHours: (taskData.actualHours as number) || 0,
-          progress: (taskData.progress as number) || 0,
-          blockers: (taskData.blockReason as string) || "",
-          resolutionNotes: "",
-          createdBy: (taskData.creatorId as string) || "Project Lead",
-          lastUpdatedBy: (taskData.lastUpdatedBy as string) || displayAssignee,
-          parentTaskId: taskData.parentTaskId as string,
-          level: taskLevel,
-          isAtRisk: (taskData.isAtRisk as boolean) || false,
-          keyOutcomes: expectedOutcomeArray,
-          expectedOutcomes: expectedOutcomeArray,
-          canConvertOutcomes: isParentTask && frontendStatus === "in-progress",
-          startedAt: taskData.startedAt as string,
-          submittedAt: taskData.submittedAt as string,
-          acceptedAt: taskData.acceptedAt as string,
-          completedAt: taskData.completedAt as string,
-          blockReason: taskData.blockReason as string,
-        };
-
-        setSelectedTaskDetails(taskDetails);
-        setShowTaskDetailsModal(true);
+      setLoading((prev) => ({ ...prev, taskDetails: true }));
+      const response = await getTaskDetail(taskId);
+      const taskData = (response.data?.data || response.data) as Record<string, unknown>;
+      
+      const fullTask: Task = {
+        ...taskFromList!,
+        description: (taskData.description as string) || taskFromList?.description || "",
+        expectedOutcome: Array.isArray(taskData.expectedOutcome) 
+          ? taskData.expectedOutcome as string[]
+          : taskData.expectedOutcome 
+            ? [taskData.expectedOutcome as string]
+            : taskFromList?.expectedOutcome || [],
+        assigneeIds: (taskData.assigneeIds as string[]) || taskFromList?.assigneeIds || [],
+      };
+      
+      setSelectedModalTask(fullTask);
+      
+      if (isDeniedTask) {
+        setShowDeniedModal(true);
+      } else if (isNegotiationTask) {
+        setShowNegotiationModal(true);
       }
-    } catch (error: unknown) {
-      console.error("Failed to fetch task details:", error);
-
-      const errorMessage =
-        error instanceof Error ? error.message : "Failed to fetch task details";
-      setErrors((prev) => ({ ...prev, taskDetails: errorMessage }));
-      toast.error(`Failed to load task details: ${errorMessage}`);
-
-      const task = tasks.find((t) => t.id === taskId);
-      if (task) {
-        const fallbackDetails = createFallbackDetails(task);
-        setSelectedTaskDetails(fallbackDetails);
-        setShowTaskDetailsModal(true);
+    } catch (error) {
+      console.error("Failed to fetch task details for modal:", error);
+      setSelectedModalTask(taskFromList || null);
+      if (isDeniedTask) {
+        setShowDeniedModal(true);
+      } else if (isNegotiationTask) {
+        setShowNegotiationModal(true);
       }
     } finally {
       setLoading((prev) => ({ ...prev, taskDetails: false }));
+    }
+    return;
+  }
+  
+  // For all other tasks (assigned, in-progress, under-review, completed, blocked, etc.)
+  // Open the regular task details modal
+  setLoading((prev) => ({ ...prev, taskDetails: true }));
+  setErrors((prev) => ({ ...prev, taskDetails: "" }));
+
+  try {
+    const response = (await getTaskDetail(taskId)) as ApiResponse<
+      Record<string, unknown>
+    >;
+
+    if (response.data) {
+      const taskData = (response.data.data || response.data) as Record<
+        string,
+        unknown
+      >;
+
+      const currentTask = tasks.find((t) => t.id === taskId);
+
+      const backendStatus = (
+        (taskData.status as string) ||
+        currentTask?.status ||
+        "ASSIGNED"
+      ).toUpperCase();
+      const frontendStatus = convertBackendToFrontendStatus(backendStatus);
+
+      const assigneeIds: string[] = (() => {
+        if (Array.isArray(taskData.assigneeIds)) {
+          return taskData.assigneeIds.filter(Boolean) as string[];
+        } else if (
+          typeof taskData.assigneeIds === "string" &&
+          taskData.assigneeIds
+        ) {
+          return [taskData.assigneeIds];
+        }
+        return currentTask?.assigneeIds || [];
+      })();
+
+      const assigneeNames = assigneeIds
+        .map((id) => {
+          const member = projectMembers.find((m) => m.id === id);
+          return member?.name || `User-${id.substring(0, 4)}`;
+        })
+        .filter(Boolean) as string[];
+
+      const displayAssignee =
+        assigneeNames.length > 0
+          ? assigneeNames.length > 1
+            ? `${assigneeNames[0]} +${assigneeNames.length - 1} others`
+            : assigneeNames[0]
+          : "Unassigned";
+
+      const taskCSFId = (taskData.csfId || "") as string;
+      const taskCSF = csfs.find((csf) => csf.id === taskCSFId);
+
+      const expectedOutcomeArray: string[] = (() => {
+        if (Array.isArray(taskData.expectedOutcome)) {
+          return taskData.expectedOutcome as string[];
+        } else if (typeof taskData.expectedOutcome === "string") {
+          return [taskData.expectedOutcome];
+        }
+        return currentTask?.expectedOutcome || [];
+      })();
+
+      const attachments = formatAttachments(
+        taskData.attachments as ApiAttachment[],
+      );
+
+      const taskLevel = (taskData.level as number) || 0;
+      const isParentTask = taskLevel === 0;
+
+      let subtasksData: SubtaskItem[] = [];
+
+      if (isParentTask) {
+        try {
+          const subRes = await getSubtasks(taskId);
+          const subtaskArray =
+            subRes?.data?.data?.subtasks || subRes?.data?.data || [];
+          subtasksData = formatSubtasks(subtaskArray);
+        } catch (error) {
+          console.log("Error fetching subtasks:", error);
+        }
+      }
+
+      const taskDetails: TaskDetails = {
+        _id: (taskData._id || taskData.id || taskId) as string,
+        id: (taskData.id || taskData._id || taskId) as string,
+        title: (taskData.title || currentTask?.title || "") as string,
+        description: (taskData.description ||
+          currentTask?.description ||
+          "") as string,
+        expectedOutcome: Array.isArray(expectedOutcomeArray)
+          ? expectedOutcomeArray.join(", ")
+          : expectedOutcomeArray[0] || "",
+        priority: ((taskData.priority as string)?.toLowerCase() ||
+          currentTask?.priority ||
+          "medium") as TaskDetails["priority"],
+        status: frontendStatus,
+        assignee: displayAssignee || currentTask?.assignee || "Unassigned",
+        assigneeRole:
+          assigneeNames.length > 1
+            ? "Multiple Assignees"
+            : projectMembers.find((m) => m.id === assigneeIds[0])?.role ||
+              "Team Member",
+        assigneeIds: assigneeIds,
+        startDate: (taskData.startDate ||
+          currentTask?.startDate ||
+          new Date().toISOString()) as string,
+        deadline: (taskData.deadline ||
+          currentTask?.deadline ||
+          new Date().toISOString()) as string,
+        duration: (taskData.duration || currentTask?.duration || 0) as number,
+        csfId: taskCSFId,
+        csf: taskCSF
+          ? {
+              id: taskCSF.id,
+              name: taskCSF.name,
+              description: taskCSF.description || "",
+            }
+          : undefined,
+        createdAt: (taskData.createdAt ||
+          currentTask?.createdAt ||
+          new Date().toISOString()) as string,
+        updatedAt: (taskData.updatedAt ||
+          taskData.modifiedAt ||
+          new Date().toISOString()) as string,
+        tags: (taskData.tags ||
+          taskData.labels ||
+          currentTask?.tags ||
+          []) as string[],
+        attachments: attachments,
+        comments: (taskData.comments || taskData.commentCount || 0) as number,
+        projectId: (taskData.projectId || projectId || "") as string,
+        projectName: (taskData.projectName as string) || "Current Project",
+        taskType: "Development",
+        dependencies: [],
+        subtasks: subtasksData,
+        estimatedHours: 24,
+        actualHours: (taskData.actualHours as number) || 0,
+        progress: (taskData.progress as number) || 0,
+        blockers: (taskData.blockReason as string) || "",
+        resolutionNotes: "",
+        createdBy: (taskData.creatorId as string) || "Project Lead",
+        lastUpdatedBy: (taskData.lastUpdatedBy as string) || displayAssignee,
+        parentTaskId: taskData.parentTaskId as string,
+        level: taskLevel,
+        isAtRisk: (taskData.isAtRisk as boolean) || false,
+        keyOutcomes: expectedOutcomeArray,
+        expectedOutcomes: expectedOutcomeArray,
+        canConvertOutcomes: isParentTask && frontendStatus === "in-progress",
+        startedAt: taskData.startedAt as string,
+        submittedAt: taskData.submittedAt as string,
+        acceptedAt: taskData.acceptedAt as string,
+        completedAt: taskData.completedAt as string,
+        blockReason: taskData.blockReason as string,
+      };
+
+      setSelectedTaskDetails(taskDetails);
+      setShowTaskDetailsModal(true);
+    }
+  } catch (error: unknown) {
+    console.error("Failed to fetch task details:", error);
+
+    const errorMessage =
+      error instanceof Error ? error.message : "Failed to fetch task details";
+    setErrors((prev) => ({ ...prev, taskDetails: errorMessage }));
+    toast.error(`Failed to load task details: ${errorMessage}`);
+
+    const task = tasks.find((t) => t.id === taskId);
+    if (task) {
+      const fallbackDetails = createFallbackDetails(task);
+      setSelectedTaskDetails(fallbackDetails);
+      setShowTaskDetailsModal(true);
+    }
+  } finally {
+    setLoading((prev) => ({ ...prev, taskDetails: false }));
+  }
+};
+
+  // Handle edit from denial/negotiation modals
+  const handleEditFromModal = (taskToEdit: Task) => {
+    setEditingTask(taskToEdit);
+    setShowEditModal(true);
+  };
+
+  // Handle task update after edit
+  const handleTaskUpdate = async (updatedTask: Task) => {
+    setIsUpdatingTask(true);
+    try {
+      const updates = {
+        title: updatedTask.title,
+        description: updatedTask.description,
+        expectedOutcome: updatedTask.expectedOutcome,
+        priority: updatedTask.priority.toUpperCase(),
+        assigneeIds: updatedTask.assigneeIds,
+        startDate: updatedTask.startDate,
+        deadline: updatedTask.deadline,
+        csfId: updatedTask.csfId,
+      };
+      
+      await editTask(updatedTask.id, updates);
+      toast.success("Task updated successfully!");
+      await fetchTasks();
+      setShowEditModal(false);
+      setEditingTask(null);
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : "Failed to update task";
+      toast.error(errorMessage);
+      throw error;
+    } finally {
+      setIsUpdatingTask(false);
     }
   };
 
@@ -1072,63 +1151,63 @@ const taskStatus =
     }
   };
 
-const getStatusColor = (status: Task["status"]): string => {
-  switch (status) {
-    case "assigned":
-      return colors.statusAssigned;
-    case "accepted":
-      return colors.primary;
-    case "in-progress":
-      return colors.statusInProgress;
-    case "submitted":
-      return colors.info;
-    case "under-review":
-      return colors.statusUnderReview;
-    case "completed":
-      return colors.statusCompleted;
-    case "blocked":
-      return colors.danger;
-    case "blocker-pending":
-      return colors.warning;
-    case "negotiation":
-      return colors.info;
-    case "missed":
-      return colors.warning;
-    case "failed":
-      return colors.danger;
-    default:
-      return colors.textTertiary;
-  }
-};
+  const getStatusColor = (status: Task["status"]): string => {
+    switch (status) {
+      case "assigned":
+        return colors.statusAssigned;
+      case "accepted":
+        return colors.primary;
+      case "in-progress":
+        return colors.statusInProgress;
+      case "submitted":
+        return colors.info;
+      case "under-review":
+        return colors.statusUnderReview;
+      case "completed":
+        return colors.statusCompleted;
+      case "blocked":
+        return colors.danger;
+      case "blocker-pending":
+        return colors.warning;
+      case "negotiation":
+        return colors.info;
+      case "missed":
+        return colors.warning;
+      case "failed":
+        return colors.danger;
+      default:
+        return colors.textTertiary;
+    }
+  };
 
- const getStatusIcon = (status: Task["status"]): React.ReactNode => {
-  switch (status) {
-    case "assigned":
-      return <User size={14} style={{ color: colors.statusAssigned }} />;
-    case "accepted":
-      return <CheckSquare size={14} style={{ color: colors.primary }} />;
-    case "in-progress":
-      return <TrendingUp size={14} style={{ color: colors.statusInProgress }} />;
-    case "submitted":
-      return <CheckSquare size={14} style={{ color: colors.info }} />;
-    case "under-review":
-      return <AlertCircle size={14} style={{ color: colors.statusUnderReview }} />;
-    case "completed":
-      return <CheckSquare size={14} style={{ color: colors.statusCompleted }} />;
-    case "blocked":
-      return <AlertCircle size={14} style={{ color: colors.danger }} />;
-    case "blocker-pending":
-      return <Clock size={14} style={{ color: colors.warning }} />;
-    case "negotiation":
-      return <RefreshCw size={14} style={{ color: colors.info }} />;
-    case "missed":
-      return <AlertCircle size={14} style={{ color: colors.warning }} />;
-    case "failed":
-      return <AlertCircle size={14} style={{ color: colors.danger }} />;
-    default:
-      return <User size={14} style={{ color: colors.textTertiary }} />;
-  }
-};
+  const getStatusIcon = (status: Task["status"]): React.ReactNode => {
+    switch (status) {
+      case "assigned":
+        return <User size={14} style={{ color: colors.statusAssigned }} />;
+      case "accepted":
+        return <CheckSquare size={14} style={{ color: colors.primary }} />;
+      case "in-progress":
+        return <TrendingUp size={14} style={{ color: colors.statusInProgress }} />;
+      case "submitted":
+        return <CheckSquare size={14} style={{ color: colors.info }} />;
+      case "under-review":
+        return <AlertCircle size={14} style={{ color: colors.statusUnderReview }} />;
+      case "completed":
+        return <CheckSquare size={14} style={{ color: colors.statusCompleted }} />;
+      case "blocked":
+        return <AlertCircle size={14} style={{ color: colors.danger }} />;
+      case "blocker-pending":
+        return <Clock size={14} style={{ color: colors.warning }} />;
+      case "negotiation":
+        return <RefreshCw size={14} style={{ color: colors.info }} />;
+      case "missed":
+        return <AlertCircle size={14} style={{ color: colors.warning }} />;
+      case "failed":
+        return <AlertCircle size={14} style={{ color: colors.danger }} />;
+      default:
+        return <User size={14} style={{ color: colors.textTertiary }} />;
+    }
+  };
 
   const getTaskDetailsPriorityColor = (
     priority: "low" | "medium" | "high" | "critical",
@@ -1315,7 +1394,7 @@ const getStatusColor = (status: Task["status"]): string => {
         </div>
       )}
 
-      {/* Modals */}
+      {/* Create Task Modal */}
       <AnimatePresence>
         {showTaskModal && (
           <TaskCreateModal
@@ -1334,6 +1413,7 @@ const getStatusColor = (status: Task["status"]): string => {
         )}
       </AnimatePresence>
 
+      {/* Task Details Modal */}
       <AnimatePresence>
         {showTaskDetailsModal && selectedTaskDetails && (
           <TaskDetailsModal
@@ -1344,6 +1424,61 @@ const getStatusColor = (status: Task["status"]): string => {
             getPriorityColor={getTaskDetailsPriorityColor}
             getStatusColor={getTaskDetailsStatusColor}
             onTaskAction={handleTaskAction}
+            colors={colors}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Denied Details Modal */}
+      <AnimatePresence>
+        {showDeniedModal && selectedModalTask && (
+          <DeniedDetailsModal
+            task={selectedModalTask}
+            onClose={() => {
+              setShowDeniedModal(false);
+              setSelectedModalTask(null);
+            }}
+            onEdit={() => {
+              setShowDeniedModal(false);
+              handleEditFromModal(selectedModalTask);
+            }}
+            colors={colors}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Negotiation Details Modal */}
+      <AnimatePresence>
+        {showNegotiationModal && selectedModalTask && (
+          <NegotiationDetailsModal
+            task={selectedModalTask}
+            onClose={() => {
+              setShowNegotiationModal(false);
+              setSelectedModalTask(null);
+            }}
+            onEdit={() => {
+              setShowNegotiationModal(false);
+              handleEditFromModal(selectedModalTask);
+            }}
+            colors={colors}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Edit Task Modal */}
+      <AnimatePresence>
+        {showEditModal && editingTask && (
+          <TaskEditModal
+            projectId={projectId}
+            task={editingTask}
+            projectMembers={projectMembers}
+            csfs={csfs}
+            onClose={() => {
+              setShowEditModal(false);
+              setEditingTask(null);
+            }}
+            onUpdate={handleTaskUpdate}
+            isUpdating={isUpdatingTask}
             colors={colors}
           />
         )}

@@ -16,7 +16,8 @@ export interface Task {
     | "blocker-pending"
     | "negotiation"
     | "missed"
-    | "failed";
+    | "failed"
+    | "rejected";
   priority: "low" | "medium" | "high";
   assignee: string;
   assigneeIds: string[];

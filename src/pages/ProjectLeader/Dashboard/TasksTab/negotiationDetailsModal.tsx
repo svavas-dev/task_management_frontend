@@ -6,7 +6,7 @@ import { getTaskNegotiations } from "@/services/tms.service"; // Adjust the impo
 
 interface NegotiationDetailsModalProps {
   task: Task;
-  negotiation: {
+  negotiation?: {
     id: string;
     actionType: string;
     performedBy: string;
