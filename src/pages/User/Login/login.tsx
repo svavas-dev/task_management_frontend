@@ -399,28 +399,28 @@ const Login: React.FC = () => {
     clientId: import.meta.env.VITE_LINKEDIN_CLIENT_ID || '',
     redirectUri: `${window.location.origin}/linkedin-callback`,
     scope: 'r_emailaddress r_liteprofile',
-    onSuccess: async (code) => {
-      try {
-        setIsLoading(true);
-        // Exchange code for user info (you'll need to implement this on your backend)
-        const response = await fetch('/api/auth/linkedin/callback', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code })
-        });
-        const userData = await response.json();
-        
-        // Call your LinkedIn login API
-        const result = await linkedinLogin(userData);
-        
-        authContext.login(result.token, result.user);
-        navigate(routes.dashboard, { replace: true });
-      } catch (error) {
-        setLoginError("LinkedIn login failed. Please try again.");
-      } finally {
-        setIsLoading(false);
-      }
-    },
+ onSuccess: async (code: string) => {
+  try {
+    setIsLoading(true);
+    // Exchange code for user info (you'll need to implement this on your backend)
+    const response = await fetch('/api/auth/linkedin/callback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code })
+    });
+    const userData = await response.json();
+    
+    // Call your LinkedIn login API
+    const result = await linkedinLogin(userData);
+    
+    authContext.login(result.token, result.user);
+    navigate(routes.dashboard, { replace: true });
+  } catch (error) {
+    setLoginError("LinkedIn login failed. Please try again.");
+  } finally {
+    setIsLoading(false);
+  }
+},
     onError: () => {
       setLoginError("LinkedIn login failed. Please try again.");
     },

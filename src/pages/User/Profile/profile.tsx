@@ -24,7 +24,48 @@ import {
   GenderType,
 } from "@/pages/User/Profile/types";
 import { getMyProfile, updateMyProfile } from "@/services/auth.service";
-import Animal from "react-animals";
+
+// Animal emoji mapping (replacing react-animals)
+const animalEmojis: Record<string, string> = {
+  lion: "🦁",
+  wolf: "🐺",
+  meerkat: "🦫",
+  turtle: "🐢",
+  cat: "🐱",
+  dog: "🐶",
+  elephant: "🐘",
+  giraffe: "🦒",
+  monkey: "🐒",
+  tiger: "🐯",
+  zebra: "🦓",
+  bear: "🐻",
+  rabbit: "🐰",
+  fox: "🦊",
+  deer: "🦌",
+};
+
+// Avatar component using emoji instead of react-animals
+const AvatarEmoji: React.FC<{
+  animal: string;
+  size?: string;
+  color?: string;
+  circle?: boolean;
+}> = ({ animal, size = "120px", color = "#8B4513", circle = true }) => {
+  const emoji = animalEmojis[animal?.toLowerCase()] || "🦁";
+  
+  return (
+    <div
+      className={`${circle ? "rounded-full" : "rounded-lg"} flex items-center justify-center overflow-hidden bg-gradient-to-br from-[#FAEBD7] to-[#F4A460]/30`}
+      style={{
+        width: size,
+        height: size,
+        backgroundColor: `${color}20`,
+      }}
+    >
+      <span style={{ fontSize: `calc(${size} * 0.6)` }}>{emoji}</span>
+    </div>
+  );
+};
 
 const ProfilePage: React.FC = () => {
   useAuth();
@@ -57,7 +98,7 @@ const ProfilePage: React.FC = () => {
     },
     profilePhoto: "",
     avatarType: "upload",
-    avatarAnimal: "lion", // Default to lion
+    avatarAnimal: "lion",
   });
 
   const [profileImage, setProfileImage] = useState<File | null>(null);
@@ -72,20 +113,18 @@ const ProfilePage: React.FC = () => {
     return colors[hash % colors.length];
   };
 
-  // Valid animal names from react-animals library
-  const validAnimals = ["turtle", "meerkat", "wolf", "lion", "cat"]; // Added cat as ultimate fallback
+  // Valid animals list
+  const validAnimals = ["lion", "wolf", "meerkat", "turtle"];
 
   // Check if an animal is valid, otherwise return fallback
   const getValidAnimal = (animal: string): string => {
     if (validAnimals.includes(animal)) {
       return animal;
     }
-    // Fallback to lion if not valid
-    console.warn(`Animal '${animal}' not found, using 'lion' as fallback`);
     return "lion";
   };
 
-  // Animal options - only the 4 you want
+  // Animal options
   const animalOptions = [
     { name: "lion", display: "Lion", emoji: "🦁" },
     { name: "wolf", display: "Wolf", emoji: "🐺" },
@@ -114,7 +153,7 @@ const ProfilePage: React.FC = () => {
       const avatarType = data.avatarType || (data.profilePhoto && !data.profilePhoto.startsWith("animal:") ? "upload" : "animal");
       
       // Extract animal name if it's an animal avatar
-      let avatarAnimal = "lion"; // Default fallback
+      let avatarAnimal = "lion";
       if (data.avatarAnimal) {
         avatarAnimal = getValidAnimal(data.avatarAnimal);
       } else if (data.profilePhoto?.startsWith("animal:")) {
@@ -182,7 +221,6 @@ const ProfilePage: React.FC = () => {
       setProfileImage(file);
       const previewUrl = URL.createObjectURL(file);
       setImagePreview(previewUrl);
-      // Switch to upload type when user uploads an image
       setProfileData(prev => ({ ...prev, avatarType: "upload" }));
       setShowAnimalPicker(false);
     }
@@ -209,7 +247,7 @@ const ProfilePage: React.FC = () => {
       ...prev,
       avatarType: "animal",
       avatarAnimal: animal,
-      profilePhoto: "", // Clear any uploaded photo
+      profilePhoto: "",
     }));
     setProfileImage(null);
     setImagePreview("");
@@ -222,7 +260,7 @@ const ProfilePage: React.FC = () => {
     setProfileData(prev => ({
       ...prev,
       profilePhoto: "",
-      avatarType: "animal", // Default back to animal avatar
+      avatarType: "animal",
       avatarAnimal: prev.avatarAnimal || "lion",
     }));
   };
@@ -297,7 +335,6 @@ const ProfilePage: React.FC = () => {
       }
     }
 
-    // Validate URLs
     const urlFields: (keyof typeof profileData.links)[] = ["portfolio", "linkedin", "github", "twitter"];
     for (const field of urlFields) {
       const url = profileData.links[field];
@@ -343,7 +380,6 @@ const ProfilePage: React.FC = () => {
       let profilePhotoUrl = profileData.profilePhoto;
       let resumeUrl = profileData.links.resume;
 
-      // Handle profile image upload
       if (profileImage) {
         try {
           profilePhotoUrl = await convertToBase64(profileImage);
@@ -354,7 +390,6 @@ const ProfilePage: React.FC = () => {
         }
       }
 
-      // Handle resume upload
       if (resumeFile) {
         try {
           resumeUrl = await convertToBase64(resumeFile);
@@ -365,12 +400,10 @@ const ProfilePage: React.FC = () => {
         }
       }
 
-      // For animal avatars, store a marker instead of base64
       if (profileData.avatarType === "animal") {
         profilePhotoUrl = `animal:${profileData.avatarAnimal}`;
       }
 
-      // Convert form data to API format
       const apiData: Partial<ProfileData> = {
         Firstname: profileData.Firstname,
         middlename: profileData.middlename || null,
@@ -399,19 +432,13 @@ const ProfilePage: React.FC = () => {
         avatarAnimal: profileData.avatarAnimal,
       };
 
-      // Call the API to update profile
       const response = await updateMyProfile(apiData);
       
-      // Check if response is successful
       if (response && !response.error) {
         setSuccess("Profile saved successfully!");
         setIsEditing(false);
-
-        // Reset file states
         setProfileImage(null);
         setResumeFile(null);
-
-        // Refresh profile data
         await fetchProfile();
       } else {
         setError(response?.message || response?.error || "Failed to save profile");
@@ -513,17 +540,10 @@ const ProfilePage: React.FC = () => {
                           alt="Profile"
                           className="w-full h-full object-cover"
                         />
-                      ) : profileData.avatarType === "animal" ? (
-                        <Animal
-                          name={profileData.avatarAnimal}
-                          size="120px"
-                          color={getUserColor(profileData.username || profileData.Firstname)}
-                          circle
-                        />
                       ) : (
-                        <Animal
-                          name="lion"
-                          size="120px"
+                        <AvatarEmoji
+                          animal={profileData.avatarAnimal}
+                          size="160px"
                           color={getUserColor(profileData.username || profileData.Firstname)}
                           circle
                         />
@@ -582,7 +602,7 @@ const ProfilePage: React.FC = () => {
                     </>
                   )}
 
-                  {/* Animal Picker Grid - Only 4 animals */}
+                  {/* Animal Picker Grid */}
                   {showAnimalPicker && isEditing && (
                     <motion.div
                       initial={{ opacity: 0, y: -10 }}
@@ -603,8 +623,8 @@ const ProfilePage: React.FC = () => {
                                 : "border-2 border-transparent hover:border-[#8B4513]/30"
                             }`}
                           >
-                            <Animal
-                              name={animal.name}
+                            <AvatarEmoji
+                              animal={animal.name}
                               size="60px"
                               color={getUserColor(profileData.username || profileData.Firstname)}
                               circle
@@ -696,7 +716,7 @@ const ProfilePage: React.FC = () => {
               </div>
             </div>
 
-            {/* Middle Column - Personal Info */}
+            {/* Middle Column - Rest of the form remains the same */}
             <div className="lg:col-span-2 space-y-6">
               {/* Personal Information */}
               <div className="bg-white rounded-2xl p-6 shadow-lg border border-[#EADBC8]/50">

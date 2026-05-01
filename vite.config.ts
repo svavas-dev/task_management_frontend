@@ -31,10 +31,8 @@ export default defineConfig({
         ]
       },
       workbox: {
-        // Increase maximum file size to 5MB (default is 2MB)
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-        // Don't precache large JS files
         globIgnores: ['**/index-*.js', '**/vendor-*.js', '**/pages-*.js'],
         runtimeCaching: [
           {
@@ -64,7 +62,7 @@ export default defineConfig({
         clientsClaim: true,
       },
       devOptions: {
-        enabled: false, // Disable PWA in development
+        enabled: false,
       },
     })
   ],
@@ -87,12 +85,11 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: true,
-    chunkSizeWarningLimit: 1000, // Increase warning limit to 1000KB
+    chunkSizeWarningLimit: 1000,
     rollupOptions: {
       output: {
-        // Use dynamic manualChunks to avoid hardcoded paths that don't exist
         manualChunks: (id) => {
-          // Vendor chunks based on node_modules
+          // Only create chunks for node_modules
           if (id.includes('node_modules')) {
             if (id.includes('react') || id.includes('react-dom')) {
               return 'vendor-react';
@@ -118,39 +115,13 @@ export default defineConfig({
             if (id.includes('react-hot-toast')) {
               return 'vendor-toast';
             }
-            if (id.includes('uuid')) {
-              return 'vendor-uuid';
+            if (id.includes('recharts')) {
+              return 'vendor-charts';
             }
             return 'vendor';
           }
-          
-          // Page-based chunks - using actual file paths (only if directories exist)
-          if (id.includes('/pages/ProjectLeader/')) {
-            return 'pages-leader';
-          }
-          if (id.includes('/pages/TeamMember/')) {
-            return 'pages-member';
-          }
-          if (id.includes('/pages/Admin/')) {
-            return 'pages-admin';
-          }
-          if (id.includes('/pages/Auth/') || id.includes('/pages/Login/') || id.includes('/pages/Register/')) {
-            return 'pages-auth';
-          }
-          
-          // Service and utility chunks
-          if (id.includes('/services/')) {
-            return 'services';
-          }
-          if (id.includes('/hooks/')) {
-            return 'hooks';
-          }
-          if (id.includes('/utils/')) {
-            return 'utils';
-          }
-          if (id.includes('/components/')) {
-            return 'components';
-          }
+          // Don't create manual chunks for pages - let Rollup handle it automatically
+          return null;
         },
         chunkFileNames: 'assets/[name]-[hash].js',
         entryFileNames: 'assets/[name]-[hash].js',

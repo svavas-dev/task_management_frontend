@@ -30,11 +30,9 @@ export default defineConfig({
                 ]
             },
             workbox: {
-                // Increase maximum file size to 5MB (default is 2MB)
                 maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
                 globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-                // Exclude large index chunks from precaching
-                globIgnores: ['**/index-*.js', '**/vendor-*.js'],
+                globIgnores: ['**/index-*.js', '**/vendor-*.js', '**/pages-*.js'],
                 runtimeCaching: [
                     {
                         urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -48,38 +46,22 @@ export default defineConfig({
                         }
                     },
                     {
-                        // Cache JS and CSS files with StaleWhileRevalidate strategy
                         urlPattern: /\.(js|css)$/,
                         handler: 'StaleWhileRevalidate',
                         options: {
                             cacheName: 'static-assets',
                             expiration: {
                                 maxEntries: 50,
-                                maxAgeSeconds: 30 * 24 * 60 * 60 // 30 days
-                            }
-                        }
-                    },
-                    {
-                        // Cache API responses with NetworkFirst strategy
-                        urlPattern: /^https:\/\/api\./,
-                        handler: 'NetworkFirst',
-                        options: {
-                            cacheName: 'api-cache',
-                            expiration: {
-                                maxEntries: 20,
-                                maxAgeSeconds: 60 * 60 // 1 hour
+                                maxAgeSeconds: 30 * 24 * 60 * 60
                             }
                         }
                     }
                 ],
-                // Skip waiting and claim clients for immediate updates
                 skipWaiting: true,
                 clientsClaim: true,
             },
-            // Disable PWA in development
             devOptions: {
                 enabled: false,
-                type: 'module',
             },
         })
     ],
@@ -102,31 +84,44 @@ export default defineConfig({
     build: {
         outDir: 'dist',
         sourcemap: true,
-        // Increase chunk size warning limit to 1000KB
         chunkSizeWarningLimit: 1000,
         rollupOptions: {
             output: {
-                manualChunks: {
-                    // Split vendor chunks more granularly
-                    'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-                    'vendor-mui': ['@mui/material', '@emotion/react', '@emotion/styled'],
-                    'vendor-icons': ['lucide-react'],
-                    'vendor-utils': ['date-fns', 'axios', 'uuid'],
-                    'vendor-animation': ['framer-motion'],
-                    'vendor-forms': ['react-select'],
-                    'vendor-toast': ['react-hot-toast'],
-                    // Split by feature/module
-                    'pages-leader': ['./src/pages/ProjectLeader'],
-                    'pages-member': ['./src/pages/TeamMember'],
-                    'pages-admin': ['./src/pages/Admin'],
-                    'pages-auth': ['./src/pages/Auth'],
-                    // Services and utilities
-                    services: ['./src/services'],
-                    hooks: ['./src/hooks'],
-                    utils: ['./src/utils'],
-                    components: ['./src/components'],
+                manualChunks: function (id) {
+                    // Only create chunks for node_modules
+                    if (id.includes('node_modules')) {
+                        if (id.includes('react') || id.includes('react-dom')) {
+                            return 'vendor-react';
+                        }
+                        if (id.includes('@mui') || id.includes('@emotion')) {
+                            return 'vendor-mui';
+                        }
+                        if (id.includes('lucide-react')) {
+                            return 'vendor-icons';
+                        }
+                        if (id.includes('framer-motion')) {
+                            return 'vendor-animation';
+                        }
+                        if (id.includes('react-select')) {
+                            return 'vendor-forms';
+                        }
+                        if (id.includes('date-fns')) {
+                            return 'vendor-date';
+                        }
+                        if (id.includes('axios')) {
+                            return 'vendor-axios';
+                        }
+                        if (id.includes('react-hot-toast')) {
+                            return 'vendor-toast';
+                        }
+                        if (id.includes('recharts')) {
+                            return 'vendor-charts';
+                        }
+                        return 'vendor';
+                    }
+                    // Don't create manual chunks for pages - let Rollup handle it automatically
+                    return null;
                 },
-                // Ensure consistent chunk naming
                 chunkFileNames: 'assets/[name]-[hash].js',
                 entryFileNames: 'assets/[name]-[hash].js',
                 assetFileNames: 'assets/[name]-[hash].[ext]',
@@ -135,6 +130,6 @@ export default defineConfig({
     },
     optimizeDeps: {
         include: ['react', 'react-dom', 'react-router-dom', 'axios', 'date-fns'],
-        exclude: ['lucide-react'], // lucide-react is large, exclude from optimization
+        exclude: ['lucide-react'],
     },
 });
