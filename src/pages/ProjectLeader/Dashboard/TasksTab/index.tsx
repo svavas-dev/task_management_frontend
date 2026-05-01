@@ -349,7 +349,7 @@ const colors = {
     } finally {
       setLoading((prev) => ({ ...prev, tasks: false }));
     }
-  }, [projectId, projectMembers, today]);
+  }, [projectId,  today]);
 
   useEffect(() => {
     if (!projectMembers.length) return;
@@ -457,14 +457,15 @@ const colors = {
     }
   }, [projectId]);
 
-  const fetchAllData = useCallback(async () => {
-    if (!projectId) {
-      toast.error("Project ID is missing");
-      return;
-    }
+const fetchAllData = async () => {
+  if (!projectId) return;
 
-    await Promise.all([fetchTasks(), fetchCSFs(), fetchProjectMembers()]);
-  }, [projectId, fetchTasks, fetchCSFs, fetchProjectMembers]);
+  await Promise.all([
+    fetchTasks(),
+    fetchCSFs(),
+    fetchProjectMembers(),
+  ]);
+};
 
   useEffect(() => {
     if (projectId) {
@@ -472,7 +473,7 @@ const colors = {
     } else {
       toast.error("Unable to load project data. Please check the URL.");
     }
-  }, [projectId, fetchAllData]);
+  }, [projectId]);
 
   useEffect(() => {
     if (newTask.startDate && newTask.deadline) {
