@@ -1,4 +1,4 @@
-// components/stakeHolderCard.tsx
+// @/pages/ProjectLeader/ProjectCharter/components/stakeHolderCard.tsx
 
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, UserCheck, Target } from 'lucide-react';

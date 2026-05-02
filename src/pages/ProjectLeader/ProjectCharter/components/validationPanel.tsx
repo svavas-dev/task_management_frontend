@@ -1,3 +1,4 @@
+// @/pages/ProjectLeader/ProjectCharter/components/validationPanel.tsx
 import React from 'react';
 import { CheckCircle, AlertCircle, XCircle } from 'lucide-react';
 import { colors } from '@/pages/ProjectLeader/ProjectCharter/types';

@@ -1,3 +1,4 @@
+// @/pages/ProjectLeader/ProjectCharter/components/statusBadge.tsx
 import React from 'react';
 import { CheckCircle, Edit, RotateCcw, X, Check, History, FileText } from 'lucide-react';
 import { colors, CharterStatus } from '@/pages/ProjectLeader/ProjectCharter/types';

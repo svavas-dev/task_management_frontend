@@ -1,5 +1,3 @@
-// types/index.ts
-
 // ==================== TYPE EXPORTS ====================
 export type CharterStatus = 'DRAFT' | 'SUBMITTED' | 'NEEDS_REVISION' | 'REJECTED' | 'ACCEPTED' | 'ARCHIVED';
 export type UserRole = 'LEADER' | 'CO_LEADER' | 'MEMBER';
@@ -24,10 +22,19 @@ export interface RoleResponsibility {
   expectations: string[];
 }
 
+// KRA (Key Result Area) interface
+export interface KRA {
+  id: string;
+  description: string;
+  targetDate: string | null;
+  status: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'DELAYED';
+}
+
+// Updated Critical Success Factor with multiple KRAs
 export interface CriticalSuccessFactor {
   id: string;
-  objective: string;
-  keyDeliverables: string;
+  csf: string;  // The Critical Success Factor name/description
+  kras: KRA[];  // Array of Key Result Areas
   weight: number;
   trl: number;
   startDate: string;
@@ -35,9 +42,11 @@ export interface CriticalSuccessFactor {
   budget: number;
 }
 
+// Legacy CSF for backward compatibility
 export interface CSF {
   id: string;
   objective: string;
+  kras?: KRA[];
   targetOutcome: string;
   weight: number;
   projectedTRL: number;
@@ -63,28 +72,22 @@ export interface CharterVersion {
   versionNumber: number;
   status: CharterStatus;
   
-  // Basic Project Info (Auto-fetched from project registration)
   projectName: string;
   projectType: ProjectType;
   industry: string;
   
-  // Charter Content
   aim: string;
   mission: string;
   vision: string;
   problemIdentified: string;
   
-  // Stakeholders & Roles
   stakeholders: Stakeholder[];
   rolesAndResponsibilities: RoleResponsibility[];
   
-  // Timeline
   timeline: ProjectTimeline;
   
-  // Success Factors
   successFactors: CriticalSuccessFactor[];
   
-  // Backend-specific fields (allow null for optional dates)
   csfs?: CSF[];
   risksAndAssumptions?: string | null;
   projectAim?: string;
@@ -92,7 +95,6 @@ export interface CharterVersion {
   projectend?: string | null;
   risksAndChallenges?: string;
   
-  // Metadata
   validationFeedback?: string[];
   createdBy: string;
   createdAt: string;
@@ -111,26 +113,40 @@ export interface ProjectCharterState {
 
 // ==================== COLOR CONSTANTS ====================
 export const colors = {
-  primary: "#2C3E4F",
-  primaryLight: "#3E5A6F",
-  primaryDark: "#1E2C38",
-  secondary: "#8B6B4D",
-  tertiary: "#C17B4B",
-  background: "#F9F7F4",
-  surface: "#FFFFFF",
-  textPrimary: "#2C1810",
-  textSecondary: "#5A5349",
-  textTertiary: "#92897B",
-  border: "rgba(44, 62, 79, 0.08)",
-  divider: "rgba(44, 62, 79, 0.05)",
-  highlight: "#F5F0E8",
-  success: "#2E5C4E",
-  warning: "#C17B4B",
-  danger: "#B4433C",
-  accentWarm: "#CD853F",
-  accentCool: "#87A96B",
-  gradientPrimary: "linear-gradient(135deg, #CD853F 0%, #8B6914 100%)",
-  gradientSecondary: "linear-gradient(135deg, #2C1810 0%, #8B6914 100%)",
+  primary: "rgb(139, 105, 73)",
+  primaryLight: "rgb(168, 135, 105)",
+  primaryDark: "rgb(109, 84, 60)",
+  secondary: "rgb(181, 153, 127)",
+  tertiary: "rgb(198, 175, 154)",
+  background: "rgb(245, 240, 233)",
+  surface: "rgb(255, 253, 250)",
+  cardBg: "rgb(251, 247, 242)",
+  textPrimary: "rgb(79, 60, 42)",
+  textSecondary: "rgb(124, 94, 66)",
+  textTertiary: "rgb(156, 133, 109)",
+  textLight: "rgb(198, 175, 154)",
+  statusAssigned: "rgb(125, 110, 89)",
+  statusInProgress: "rgb(156, 116, 66)",
+  statusUnderReview: "rgb(102, 85, 68)",
+  statusCompleted: "rgb(76, 125, 80)",
+  priorityHigh: "rgb(183, 84, 87)",
+  priorityMedium: "rgb(204, 160, 85)",
+  priorityLow: "rgb(135, 157, 115)",
+  accentWarm: "rgb(206, 158, 106)",
+  accentCool: "rgb(156, 141, 124)",
+  success: "rgb(135, 157, 115)",
+  warning: "rgb(204, 160, 85)",
+  danger: "rgb(200, 130, 120)",
+  info: "rgb(138, 158, 188)",
+  border: "rgba(139, 105, 73, 0.12)",
+  divider: "rgba(139, 105, 73, 0.06)",
+  shadow: "rgba(0, 0, 0, 0.05)",
+  shadowStrong: "rgba(0, 0, 0, 0.08)",
+  highlight: "rgba(245, 240, 233, 0.6)",
+  gradientPrimary: "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
+  gradientSecondary: "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
+  warmBrown: "rgb(181, 153, 127)",
+  deepGreen: "rgb(76, 125, 80)",
 };
 
 // ==================== HELPER FUNCTIONS ====================
@@ -177,8 +193,6 @@ export const getStatusLabel = (status: CharterStatus): string => {
   }
 };
 
-// ==================== DEFAULT VALUES ====================
-
 export const defaultCharterVersion: Partial<CharterVersion> = {
   status: 'DRAFT',
   projectType: 'PRODUCT',
@@ -196,8 +210,6 @@ export const defaultCharterVersion: Partial<CharterVersion> = {
   successFactors: [],
   validationFeedback: []
 };
-
-// ==================== FORM PROPS INTERFACES ====================
 
 export interface BasicInfoFormData {
   projectName: string;
@@ -217,8 +229,6 @@ export interface StakeholderFormData {
 export interface TimelineFormData {
   timeline: ProjectTimeline;
 }
-
-// ==================== PROPS FOR COMPONENTS ====================
 
 export interface CharterViewerProps {
   version: CharterVersion;
@@ -241,13 +251,13 @@ export interface CSFSectionProps {
   readOnly?: boolean;
 }
 
-// Re-export everything as default for compatibility
 const types = {
   CharterStatus: {} as CharterStatus,
   UserRole: {} as UserRole,
   ProjectType: {} as ProjectType,
   Stakeholder: {} as Stakeholder,
   RoleResponsibility: {} as RoleResponsibility,
+  KRA: {} as KRA,
   CriticalSuccessFactor: {} as CriticalSuccessFactor,
   CSF: {} as CSF,
   ProjectTimeline: {} as ProjectTimeline,

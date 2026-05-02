@@ -1,3 +1,4 @@
+// @/pages/ProjectLeader/ProjectCharter/components/versionList.tsx
 import React from 'react';
 import { Eye, Edit, CheckCircle, Trash2, Check, GitBranch, Users, Calendar } from 'lucide-react';
 import { colors, CharterVersion, UserRole } from '@/pages/ProjectLeader/ProjectCharter/types';

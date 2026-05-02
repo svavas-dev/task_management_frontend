@@ -1,3 +1,4 @@
+//@/pages/ProjectLeader/ProjectCharter/components/timelineSection.tsx
 import React from 'react';
 import { Calendar, Clock } from 'lucide-react';
 import { colors } from '@/pages/ProjectLeader/ProjectCharter/types';

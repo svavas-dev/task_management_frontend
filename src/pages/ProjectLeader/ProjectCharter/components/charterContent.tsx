@@ -1,3 +1,4 @@
+// @/pages/ProjectLeader/ProjectCharter/components/charterContent.tsx
 import React from 'react';
 import { AlertCircle, GitBranch, Target, Calendar, UserCheck, Clock, DollarSign,  } from 'lucide-react';
 import { colors, CharterVersion, RoleResponsibility } from '@/pages/ProjectLeader/ProjectCharter/types';

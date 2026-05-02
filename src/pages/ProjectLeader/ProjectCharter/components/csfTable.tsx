@@ -1,3 +1,4 @@
+// @/pages/ProjectLeader/ProjectCharter/components/csfTable.tsx
 import React, { useState } from 'react';
 import { Plus, Target, Trash2 } from 'lucide-react';
 import { colors, CriticalSuccessFactor } from '@/pages/ProjectLeader/ProjectCharter/types';

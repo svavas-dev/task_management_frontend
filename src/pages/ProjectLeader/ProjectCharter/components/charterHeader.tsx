@@ -1,4 +1,4 @@
-// components/CharterHeader.tsx
+// @/pages/ProjectLeader/ProjectCharter/components/charterHeader.tsx
 
 import React from 'react';
 import { FileText, Award, PenLine, Copy, Target, Briefcase } from 'lucide-react';

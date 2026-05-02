@@ -1,4 +1,4 @@
-// components/StatCard.tsx
+// @/pages/ProjectLeader/ProjectCharter/components/statCard.tsx
 
 import React from 'react';
 import { colors } from '@/pages/ProjectLeader/ProjectCharter/types';

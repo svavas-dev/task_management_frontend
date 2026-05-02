@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, Shield } from 'lucide-react';
-import { colors, UserRole, ProjectCharterState, CharterVersion, CharterStatus, Stakeholder, RoleResponsibility, ProjectType } from './types';
+import { colors, UserRole, ProjectCharterState, CharterVersion, CharterStatus, Stakeholder, RoleResponsibility, ProjectType, CriticalSuccessFactor, KRA } from './types';
 import { ProjectCharterView } from '@/pages/ProjectLeader/ProjectCharter/projectCharterView';
 import { CharterEditor } from '@/pages/ProjectLeader/ProjectCharter/charterEditor';
 import {
@@ -34,6 +34,22 @@ const ProjectCharter: React.FC = () => {
   const [editingVersionId, setEditingVersionId] = useState<string | null>(null);
   const [viewingVersionId, setViewingVersionId] = useState<string | null>(null);
   const [isCreatingNewVersion, setIsCreatingNewVersion] = useState(false);
+
+  // Helper function to convert legacy CSF to new format
+  const convertToNewCSFFormat = (legacyCSFs: any[]): CriticalSuccessFactor[] => {
+    if (!legacyCSFs || !Array.isArray(legacyCSFs)) return [];
+    
+    return legacyCSFs.map((csf: any) => ({
+      id: csf.id || `csf-${Date.now()}-${Math.random()}`,
+      csf: csf.objective || csf.csf || '',
+      kras: csf.kras || [], // Preserve KRAs if they exist
+      weight: Number(csf.weight) || 0,
+      trl: Number(csf.projectedTRL) || Number(csf.trl) || 1,
+      startDate: csf.startDate || '',
+      deadline: csf.endDate || csf.deadline || '',
+      budget: Number(csf.projectedBudget) || Number(csf.budget) || 0
+    }));
+  };
 
   const loadCharterData = async (projectId: string) => {
     try {
@@ -69,6 +85,7 @@ const ProjectCharter: React.FC = () => {
           startDate: string;
           endDate: string;
           projectedBudget: number;
+          kras?: KRA[];
         }>;
         risksAndChallenges: string;
         approvalDate: string;
@@ -105,19 +122,12 @@ const ProjectCharter: React.FC = () => {
           milestones: []
         },
         
-        // Success Factors
-        successFactors: (v.csfs || []).map((csf) => ({
-          id: csf.id,
-          objective: csf.objective || "",
-          keyDeliverables: csf.targetOutcome || "",
-          weight: Number(csf.weight) || 0,
-          trl: Number(csf.projectedTRL) || 1,
-          startDate: csf.startDate || "",
-          deadline: csf.endDate || "",
-          budget: Number(csf.projectedBudget) || 0,
-        })),
+        // Success Factors - Convert to new format
+        successFactors: convertToNewCSFFormat(v.csfs || []),
         
         // Legacy fields for backward compatibility
+        csfs: v.csfs || [],
+        risksAndAssumptions: v.risksAndChallenges || "",
         risksAndChallenges: v.risksAndChallenges || "",
         approvalDate: v.approvalDate || "",
         createdBy: v.createdBy || "",
@@ -261,6 +271,7 @@ const ProjectCharter: React.FC = () => {
           startDate: string;
           endDate: string;
           projectedBudget: number;
+          kras?: KRA[];
         }>;
         risksAndChallenges: string;
         approvalDate: string;
@@ -299,19 +310,12 @@ const ProjectCharter: React.FC = () => {
           milestones: []
         },
         
-        // Success Factors
-        successFactors: (backendVersion.csfs || []).map((csf) => ({
-          id: csf.id,
-          objective: csf.objective || "",
-          keyDeliverables: csf.targetOutcome || "",
-          weight: Number(csf.weight) || 0,
-          trl: Number(csf.projectedTRL) || 1,
-          startDate: csf.startDate || "",
-          deadline: csf.endDate || "",
-          budget: Number(csf.projectedBudget) || 0,
-        })),
+        // Success Factors - Convert to new format
+        successFactors: convertToNewCSFFormat(backendVersion.csfs || []),
         
         // Legacy fields
+        csfs: backendVersion.csfs || [],
+        risksAndAssumptions: backendVersion.risksAndChallenges || "",
         risksAndChallenges: backendVersion.risksAndChallenges || "",
         approvalDate: backendVersion.approvalDate || "",
         createdBy: backendVersion.createdBy || "",

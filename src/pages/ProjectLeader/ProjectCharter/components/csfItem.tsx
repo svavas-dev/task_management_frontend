@@ -1,3 +1,4 @@
+// @/pages/ProjectLeader/ProjectCharter/components/csfItem.tsx
 import React from 'react';
 import { Calendar, DollarSign, TrendingUp, Clock } from 'lucide-react';
 import { colors, CriticalSuccessFactor } from '@/pages/ProjectLeader/ProjectCharter/types';
