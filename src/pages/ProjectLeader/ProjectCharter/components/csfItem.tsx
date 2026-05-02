@@ -1,6 +1,5 @@
-// @/pages/ProjectLeader/ProjectCharter/components/csfItem.tsx
 import React from 'react';
-import { Calendar, DollarSign, TrendingUp, Clock } from 'lucide-react';
+import { Calendar, DollarSign, TrendingUp, Clock, Target } from 'lucide-react';
 import { colors, CriticalSuccessFactor } from '@/pages/ProjectLeader/ProjectCharter/types';
 
 interface Props {
@@ -10,6 +9,7 @@ interface Props {
 
 export const CSFItem: React.FC<Props> = ({ csf, index }) => {
   const formatBudget = (amount: number) => {
+    if (!amount || amount === 0) return 'Not set';
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency: 'INR',
@@ -48,15 +48,55 @@ export const CSFItem: React.FC<Props> = ({ csf, index }) => {
 
           {/* Main Content */}
           <div className="flex-1 min-w-0">
-            {/* Objective */}
+            {/* CSF Name/Objective */}
             <h4 className="text-base font-semibold mb-1.5" style={{ color: colors.textPrimary }}>
-              {csf.objective}
+              {csf.csf}
             </h4>
 
-            {/* Key Deliverables */}
-            <p className="text-sm mb-3 leading-relaxed" style={{ color: colors.textSecondary }}>
-              {csf.keyDeliverables}
-            </p>
+            {/* KRAs Section */}
+            {csf.kras && csf.kras.length > 0 && (
+              <div className="mb-3">
+                <div className="flex items-center gap-2 mb-2">
+                  <Target size={12} style={{ color: colors.accentWarm }} />
+                  <span className="text-xs font-medium" style={{ color: colors.textSecondary }}>
+                    Key Result Areas ({csf.kras.length})
+                  </span>
+                </div>
+                <ul className="space-y-1.5 pl-2">
+                  {csf.kras.map((kra) => (
+                    <li key={kra.id} className="flex items-start gap-2">
+                      <span className="text-xs mt-0.5" style={{ color: colors.accentWarm }}>•</span>
+                      <div className="flex-1">
+                        <p className="text-sm" style={{ color: colors.textSecondary }}>
+                          {kra.description}
+                        </p>
+                        {kra.targetDate && (
+                          <span className="text-xs" style={{ color: colors.textTertiary }}>
+                            <Calendar size={10} className="inline mr-1" />
+                            Target: {formatDate(kra.targetDate)}
+                          </span>
+                        )}
+                        {kra.status && kra.status !== 'NOT_STARTED' && (
+                          <span 
+                            className="ml-2 text-xs px-1.5 py-0.5 rounded"
+                            style={{
+                              backgroundColor: kra.status === 'COMPLETED' ? `${colors.success}15` : 
+                                             kra.status === 'IN_PROGRESS' ? `${colors.accentWarm}15` :
+                                             `${colors.danger}15`,
+                              color: kra.status === 'COMPLETED' ? colors.success : 
+                                     kra.status === 'IN_PROGRESS' ? colors.accentWarm :
+                                     colors.danger
+                            }}
+                          >
+                            {kra.status.replace('_', ' ')}
+                          </span>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* Metrics Row */}
             <div className="flex flex-wrap items-center gap-4 text-xs">
@@ -122,7 +162,7 @@ export const CSFItem: React.FC<Props> = ({ csf, index }) => {
           </div>
         </div>
 
-        {/* Progress Indicator Line (optional visual flair) */}
+        {/* Progress Indicator Line */}
         <div className="absolute bottom-0 left-0 right-0 h-0.5 rounded-b-xl overflow-hidden">
           <div 
             className="h-full transition-all duration-500" 

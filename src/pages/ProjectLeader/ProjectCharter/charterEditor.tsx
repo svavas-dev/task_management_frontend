@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { X, Plus, Trash2, Save, CheckCircle, AlertCircle, Shield, Target, Briefcase, UserCheck, Calendar, Edit2, Check, Layers } from 'lucide-react';
-import { colors, CharterVersion, UserRole, RoleResponsibility, ProjectType, KRA, CriticalSuccessFactor } from './types';
+import { X, Plus, Trash2, Save, CheckCircle, AlertCircle, Shield, Target, Briefcase, UserCheck } from 'lucide-react';
+import { colors, CharterVersion, UserRole, RoleResponsibility, ProjectType, CriticalSuccessFactor } from '@/pages/ProjectLeader/ProjectCharter/types';
+import { CSFTable } from '@/pages/ProjectLeader/ProjectCharter/components/csfTable';
 import { getProjectmeta } from "@/services/pis.service";
 
 interface Props {
@@ -24,14 +25,6 @@ export const CharterEditor: React.FC<Props> = ({
   const [fetchedIndustry, setFetchedIndustry] = useState('');
   const [isLoadingMeta, setIsLoadingMeta] = useState(false);
 
-  // Helper function to safely get kras array
-  const safeGetKras = (item: any): KRA[] => {
-    if (item.kras && Array.isArray(item.kras)) {
-      return item.kras;
-    }
-    return [];
-  };
-
   const [formData, setFormData] = useState({
     projectName: initialData?.projectName || '',
     projectType: initialData?.projectType || 'PRODUCT' as ProjectType,
@@ -49,13 +42,11 @@ export const CharterEditor: React.FC<Props> = ({
     risksAndAssumptions: initialData?.risksAndAssumptions || initialData?.risksAndChallenges || '',
     successFactors: (() => {
       try {
-        // Check if we have successFactors
         if (initialData?.successFactors && Array.isArray(initialData.successFactors) && initialData.successFactors.length > 0) {
-          // Ensure each success factor has kras array
           return initialData.successFactors.map((factor: any) => ({
             id: factor.id || `csf-${Date.now()}-${Math.random()}`,
             csf: factor.csf || factor.objective || '',
-            kras: safeGetKras(factor),
+            kras: factor.kras || [],
             weight: factor.weight || 0,
             trl: factor.trl || 1,
             startDate: factor.startDate || '',
@@ -64,12 +55,11 @@ export const CharterEditor: React.FC<Props> = ({
           }));
         }
         
-        // Check if we have csfs (legacy)
         if (initialData?.csfs && Array.isArray(initialData.csfs) && initialData.csfs.length > 0) {
           return initialData.csfs.map((csf: any, index: number) => ({
             id: csf.id || `csf-${index}`,
             csf: csf.objective || csf.csf || '',
-            kras: safeGetKras(csf),
+            kras: csf.kras || [],
             weight: csf.weight || 0,
             trl: csf.projectedTRL || csf.trl || 1,
             startDate: csf.startDate || '',
@@ -100,12 +90,6 @@ export const CharterEditor: React.FC<Props> = ({
     responsibilities: [''],
     expectations: ['']
   });
-
-  // CSF Editor States
-  const [editingCSFId, setEditingCSFId] = useState<string | null>(null);
-  const [editingKRAId, setEditingKRAId] = useState<{ csfId: string; kraId: string } | null>(null);
-  const [editCSFForm, setEditCSFForm] = useState<Partial<CriticalSuccessFactor>>({});
-  const [editKRAForm, setEditKRAForm] = useState<Partial<KRA>>({});
 
   const isLeader = userRole === 'LEADER' || userRole === 'CO_LEADER';
 
@@ -168,108 +152,6 @@ export const CharterEditor: React.FC<Props> = ({
       </div>
     );
   }
-
-  // CSF Handlers
-  const handleAddCSF = () => {
-    const newCSF: CriticalSuccessFactor = {
-      id: `csf-${Date.now()}-${Math.random()}`,
-      csf: '',
-      kras: [],
-      weight: 0,
-      trl: 1,
-      startDate: '',
-      deadline: '',
-      budget: 0,
-    };
-    setFormData(prev => ({
-      ...prev,
-      successFactors: [...prev.successFactors, newCSF]
-    }));
-    setEditingCSFId(newCSF.id);
-    setEditCSFForm(newCSF);
-  };
-
-  const handleUpdateCSF = () => {
-    if (!editingCSFId || !editCSFForm.csf) return;
-    
-    const updatedFactors = formData.successFactors.map(factor => 
-      factor.id === editingCSFId 
-        ? { 
-            ...factor, 
-            ...editCSFForm, 
-            weight: Number(editCSFForm.weight) || 0, 
-            trl: Number(editCSFForm.trl) || 1, 
-            budget: Number(editCSFForm.budget) || 0,
-            kras: factor.kras || []
-          }
-        : factor
-    );
-    setFormData(prev => ({ ...prev, successFactors: updatedFactors }));
-    setEditingCSFId(null);
-    setEditCSFForm({});
-  };
-
-  const handleDeleteCSF = (id: string) => {
-    setFormData(prev => ({
-      ...prev,
-      successFactors: prev.successFactors.filter(factor => factor.id !== id)
-    }));
-  };
-
-  const handleAddKRA = (csfId: string) => {
-    const newKRA: KRA = {
-      id: `kra-${Date.now()}-${Math.random()}`,
-      description: '',
-      targetDate: null,
-      status: 'NOT_STARTED'
-    };
-    
-    const updatedFactors = formData.successFactors.map(factor =>
-      factor.id === csfId
-        ? { ...factor, kras: [...(factor.kras || []), newKRA] }
-        : factor
-    );
-    setFormData(prev => ({ ...prev, successFactors: updatedFactors }));
-    setEditingKRAId({ csfId, kraId: newKRA.id });
-    setEditKRAForm(newKRA);
-  };
-
-  const handleUpdateKRA = () => {
-    if (!editingKRAId || !editKRAForm.description) return;
-    
-    const updatedFactors = formData.successFactors.map(factor =>
-      factor.id === editingKRAId.csfId
-        ? {
-            ...factor,
-            kras: (factor.kras || []).map((kra: KRA) =>
-              kra.id === editingKRAId.kraId
-                ? { ...kra, ...editKRAForm }
-                : kra
-            )
-          }
-        : factor
-    );
-    setFormData(prev => ({ ...prev, successFactors: updatedFactors }));
-    setEditingKRAId(null);
-    setEditKRAForm({});
-  };
-
-  const handleDeleteKRA = (csfId: string, kraId: string) => {
-    const updatedFactors = formData.successFactors.map(factor =>
-      factor.id === csfId
-        ? {
-            ...factor,
-            kras: (factor.kras || []).filter((kra: KRA) => kra.id !== kraId)
-          }
-        : factor
-    );
-    setFormData(prev => ({ ...prev, successFactors: updatedFactors }));
-  };
-
-  const handleStartEditKRA = (csfId: string, kra: KRA) => {
-    setEditingKRAId({ csfId, kraId: kra.id });
-    setEditKRAForm(kra);
-  };
 
   // Risk Handlers
   const handleAddRisk = () => {
@@ -358,6 +240,10 @@ export const CharterEditor: React.FC<Props> = ({
       ...prev,
       rolesAndResponsibilities: prev.rolesAndResponsibilities.filter((r: RoleResponsibility) => r.id !== id)
     }));
+  };
+
+  const handleUpdateCSFs = (csfs: CriticalSuccessFactor[]) => {
+    setFormData(prev => ({ ...prev, successFactors: csfs }));
   };
 
   const handleSubmit = () => {
@@ -795,291 +681,21 @@ export const CharterEditor: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* CSFs Editor with KRAs */}
+      {/* CSFs Editor - Using CSFTable component */}
       <div className="rounded-xl border overflow-hidden" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
         <div className="px-5 py-4 border-b" style={{ borderColor: colors.divider, backgroundColor: colors.highlight }}>
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium flex items-center gap-2" style={{ color: colors.textSecondary }}>
-              <Target size={16} style={{ color: colors.primary }} />
-              Critical Success Factors & Key Result Areas (KRAs)
-            </h3>
-            <button
-              onClick={handleAddCSF}
-              className="text-xs flex items-center gap-1 px-2 py-1 rounded-lg transition-all hover:shadow-md"
-              style={{ backgroundColor: colors.primary, color: 'white' }}
-            >
-              <Plus size={12} /> Add CSF
-            </button>
-          </div>
+          <h3 className="text-sm font-medium flex items-center gap-2" style={{ color: colors.textSecondary }}>
+            <Target size={16} style={{ color: colors.primary }} />
+            Critical Success Factors & Key Result Areas (KRAs)
+          </h3>
         </div>
         <div className="p-5">
-          <div className="space-y-6">
-            {formData.successFactors.length === 0 && (
-              <div className="text-center py-8 rounded-lg" style={{ backgroundColor: colors.highlight }}>
-                <Target size={32} className="mx-auto mb-3" style={{ color: colors.textTertiary }} />
-                <p className="text-sm" style={{ color: colors.textSecondary }}>No Critical Success Factors defined yet</p>
-                <p className="text-xs mt-1" style={{ color: colors.textTertiary }}>Click "Add CSF" to define success factors and their KRAs</p>
-              </div>
-            )}
-            
-            {formData.successFactors.map((csf: CriticalSuccessFactor) => (
-              <div key={csf.id} className="rounded-lg border p-4" style={{ backgroundColor: colors.highlight, borderColor: colors.border }}>
-                {editingCSFId === csf.id ? (
-                  // Edit Mode for CSF
-                  <div className="space-y-3">
-                    <input
-                      type="text"
-                      value={editCSFForm.csf || ''}
-                      onChange={(e) => setEditCSFForm({ ...editCSFForm, csf: e.target.value })}
-                      className="w-full text-base font-semibold p-2 rounded-lg border focus:outline-none focus:ring-2"
-                      style={{ borderColor: colors.border, backgroundColor: colors.surface, color: colors.textPrimary }}
-                      placeholder="Enter CSF name (e.g., Improve Customer Satisfaction)"
-                    />
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                      <div>
-                        <label className="block text-xs mb-1" style={{ color: colors.textTertiary }}>Weight (%)</label>
-                        <input
-                          type="number"
-                          value={editCSFForm.weight || 0}
-                          onChange={(e) => setEditCSFForm({ ...editCSFForm, weight: parseInt(e.target.value) || 0 })}
-                          className="w-full text-sm p-2 rounded-lg border"
-                          style={{ borderColor: colors.border, backgroundColor: colors.surface }}
-                          min="0"
-                          max="100"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs mb-1" style={{ color: colors.textTertiary }}>TRL Level</label>
-                        <input
-                          type="number"
-                          value={editCSFForm.trl || 1}
-                          onChange={(e) => setEditCSFForm({ ...editCSFForm, trl: parseInt(e.target.value) || 1 })}
-                          className="w-full text-sm p-2 rounded-lg border"
-                          style={{ borderColor: colors.border, backgroundColor: colors.surface }}
-                          min="1"
-                          max="9"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs mb-1" style={{ color: colors.textTertiary }}>Start Date</label>
-                        <input
-                          type="date"
-                          value={editCSFForm.startDate || ''}
-                          onChange={(e) => setEditCSFForm({ ...editCSFForm, startDate: e.target.value })}
-                          className="w-full text-sm p-2 rounded-lg border"
-                          style={{ borderColor: colors.border, backgroundColor: colors.surface }}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs mb-1" style={{ color: colors.textTertiary }}>Deadline</label>
-                        <input
-                          type="date"
-                          value={editCSFForm.deadline || ''}
-                          onChange={(e) => setEditCSFForm({ ...editCSFForm, deadline: e.target.value })}
-                          className="w-full text-sm p-2 rounded-lg border"
-                          style={{ borderColor: colors.border, backgroundColor: colors.surface }}
-                        />
-                      </div>
-                      <div className="col-span-2">
-                        <label className="block text-xs mb-1" style={{ color: colors.textTertiary }}>Budget ($)</label>
-                        <input
-                          type="number"
-                          value={editCSFForm.budget || 0}
-                          onChange={(e) => setEditCSFForm({ ...editCSFForm, budget: parseInt(e.target.value) || 0 })}
-                          className="w-full text-sm p-2 rounded-lg border"
-                          style={{ borderColor: colors.border, backgroundColor: colors.surface }}
-                          min="0"
-                        />
-                      </div>
-                    </div>
-                    <div className="flex gap-2 justify-end">
-                      <button
-                        onClick={handleUpdateCSF}
-                        className="px-3 py-1 rounded-lg text-sm flex items-center gap-1"
-                        style={{ backgroundColor: colors.success, color: 'white' }}
-                      >
-                        <Check size={14} /> Save
-                      </button>
-                      <button
-                        onClick={() => setEditingCSFId(null)}
-                        className="px-3 py-1 rounded-lg text-sm flex items-center gap-1"
-                        style={{ backgroundColor: colors.danger, color: 'white' }}
-                      >
-                        <X size={14} /> Cancel
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  // View Mode for CSF
-                  <div>
-                    <div className="flex items-start justify-between mb-3">
-                      <div className="flex-1">
-                        <h4 className="text-lg font-semibold" style={{ color: colors.textPrimary }}>{csf.csf || 'Unnamed CSF'}</h4>
-                        <div className="flex flex-wrap gap-4 mt-2 text-xs">
-                          <span style={{ color: colors.textTertiary }}>Weight: <strong style={{ color: colors.primary }}>{csf.weight}%</strong></span>
-                          <span style={{ color: colors.textTertiary }}>TRL: <strong style={{ color: colors.primary }}>{csf.trl}</strong></span>
-                          {csf.startDate && <span style={{ color: colors.textTertiary }}>Start: <strong>{csf.startDate}</strong></span>}
-                          {csf.deadline && <span style={{ color: colors.textTertiary }}>Deadline: <strong>{csf.deadline}</strong></span>}
-                          {csf.budget > 0 && <span style={{ color: colors.textTertiary }}>Budget: <strong>${csf.budget.toLocaleString()}</strong></span>}
-                        </div>
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => {
-                            setEditingCSFId(csf.id);
-                            setEditCSFForm(csf);
-                          }}
-                          className="p-1.5 rounded-lg transition-colors"
-                          style={{ color: colors.primary }}
-                          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.highlight}
-                          onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                        >
-                          <Edit2 size={16} />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteCSF(csf.id)}
-                          className="p-1.5 rounded-lg transition-colors"
-                          style={{ color: colors.danger }}
-                          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(200, 130, 120, 0.1)'}
-                          onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* KRAs Section */}
-                    <div className="mt-4 pl-4 border-l-2" style={{ borderColor: colors.border }}>
-                      <div className="flex items-center justify-between mb-3">
-                        <p className="text-sm font-medium flex items-center gap-2" style={{ color: colors.textSecondary }}>
-                          <Layers size={14} style={{ color: colors.accentWarm }} />
-                          Key Result Areas (KRAs)
-                        </p>
-                        <button
-                          onClick={() => handleAddKRA(csf.id)}
-                          className="text-xs flex items-center gap-1 px-2 py-1 rounded-lg transition-colors hover:opacity-80"
-                          style={{ color: colors.primary }}
-                        >
-                          <Plus size={12} /> Add KRA
-                        </button>
-                      </div>
-                      
-                      <div className="space-y-2">
-                        {(!csf.kras || csf.kras.length === 0) && (
-                          <p className="text-xs italic py-2" style={{ color: colors.textTertiary }}>No KRAs defined. Click "Add KRA" to add key result areas.</p>
-                        )}
-                        
-                        {csf.kras && csf.kras.map((kra: KRA) => (
-                          <div key={kra.id} className="flex items-start gap-2 p-2 rounded-lg" style={{ backgroundColor: colors.surface }}>
-                            {editingKRAId?.csfId === csf.id && editingKRAId?.kraId === kra.id ? (
-                              // Edit KRA Mode
-                              <div className="flex-1 space-y-2">
-                                <input
-                                  type="text"
-                                  value={editKRAForm.description || ''}
-                                  onChange={(e) => setEditKRAForm({ ...editKRAForm, description: e.target.value })}
-                                  className="w-full text-sm p-2 rounded-lg border focus:outline-none focus:ring-2"
-                                  style={{ borderColor: colors.border, backgroundColor: colors.surface }}
-                                  placeholder="Enter KRA description (e.g., Reduce response time by 50%)"
-                                  autoFocus
-                                />
-                                <div className="flex gap-2">
-                                  <input
-                                    type="date"
-                                    value={editKRAForm.targetDate || ''}
-                                    onChange={(e) => setEditKRAForm({ ...editKRAForm, targetDate: e.target.value })}
-                                    className="text-sm p-1 rounded-lg border"
-                                    style={{ borderColor: colors.border }}
-                                    placeholder="Target date"
-                                  />
-                                  <select
-                                    value={editKRAForm.status || 'NOT_STARTED'}
-                                    onChange={(e) => setEditKRAForm({ ...editKRAForm, status: e.target.value as any })}
-                                    className="text-sm p-1 rounded-lg border"
-                                    style={{ borderColor: colors.border }}
-                                  >
-                                    <option value="NOT_STARTED">Not Started</option>
-                                    <option value="IN_PROGRESS">In Progress</option>
-                                    <option value="COMPLETED">Completed</option>
-                                    <option value="DELAYED">Delayed</option>
-                                  </select>
-                                </div>
-                                <div className="flex gap-2">
-                                  <button
-                                    onClick={handleUpdateKRA}
-                                    className="px-2 py-1 rounded text-xs"
-                                    style={{ backgroundColor: colors.success, color: 'white' }}
-                                  >
-                                    Save
-                                  </button>
-                                  <button
-                                    onClick={() => setEditingKRAId(null)}
-                                    className="px-2 py-1 rounded text-xs"
-                                    style={{ backgroundColor: colors.danger, color: 'white' }}
-                                  >
-                                    Cancel
-                                  </button>
-                                </div>
-                              </div>
-                            ) : (
-                              // View KRA Mode
-                              <>
-                                <div className="flex-1">
-                                  <p className="text-sm" style={{ color: colors.textPrimary }}>{kra.description}</p>
-                                  <div className="flex gap-3 mt-1 text-xs">
-                                    {kra.targetDate && (
-                                      <span style={{ color: colors.textTertiary }}>
-                                        <Calendar size={10} className="inline mr-1" />
-                                        Target: {kra.targetDate}
-                                      </span>
-                                    )}
-                                    {kra.status && (
-                                      <span 
-                                        className="px-1.5 py-0.5 rounded text-xs"
-                                        style={{
-                                          backgroundColor: kra.status === 'COMPLETED' ? colors.success : 
-                                                         kra.status === 'IN_PROGRESS' ? colors.accentWarm :
-                                                         kra.status === 'DELAYED' ? colors.danger : colors.border,
-                                          color: kra.status === 'COMPLETED' ? 'white' : colors.textSecondary
-                                        }}
-                                      >
-                                        {kra.status.replace('_', ' ')}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                                <div className="flex gap-1">
-                                  <button
-                                    onClick={() => handleStartEditKRA(csf.id, kra)}
-                                    className="p-1 rounded transition-colors"
-                                    style={{ color: colors.primary }}
-                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.highlight}
-                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                                  >
-                                    <Edit2 size={12} />
-                                  </button>
-                                  <button
-                                    onClick={() => handleDeleteKRA(csf.id, kra.id)}
-                                    className="p-1 rounded transition-colors"
-                                    style={{ color: colors.danger }}
-                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(200, 130, 120, 0.1)'}
-                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                                  >
-                                    <Trash2 size={12} />
-                                  </button>
-                                </div>
-                              </>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-
+          <CSFTable 
+            successFactors={formData.successFactors} 
+            readOnly={false}
+            onUpdate={handleUpdateCSFs}
+          />
+          
           {/* Weight Validation */}
           {formData.successFactors.length > 0 && (
             <div className={`mt-4 p-3 rounded-lg flex items-center gap-2 ${!isWeightValid ? 'border' : ''}`} 
