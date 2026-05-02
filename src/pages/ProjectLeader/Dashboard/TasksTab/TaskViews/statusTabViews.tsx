@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   RefreshCw,
   XCircle,
@@ -20,7 +20,7 @@ import {
 import TaskEditModal from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskViews/taskEditModal";
 import NegotiationDetailsModal from "@/pages/ProjectLeader/Dashboard/TasksTab/negotiationDetailsModal";
 import DeniedDetailsModal from "@/pages/ProjectLeader/Dashboard/TasksTab/deniedDetailsModal";
-import { Task, CSF, ProjectMember } from "../types";  // Import Task type
+import { Task, CSF, ProjectMember } from "../types";
 
 interface Colors {
   deepGreen: string;
@@ -74,7 +74,6 @@ interface ActiveBlocker {
   status: "BLOCKED";
 }
 
-// ExtendedTask that properly extends Task
 interface ExtendedTask extends Task {
   blockReason?: string;
   blockDetails?: string;
@@ -116,15 +115,14 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
   const [selectedTask, setSelectedTask] = useState<ExtendedTask | null>(null);
   const [showRejectReasonModal, setShowRejectReasonModal] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
+  const [rejectTaskId, setRejectTaskId] = useState<string>("");
   const [isUpdating, setIsUpdating] = useState(false);
   const [containerHeight, setContainerHeight] = useState<number | null>(null);
   
-  // Modal states
   const [showNegotiationModal, setShowNegotiationModal] = useState(false);
   const [showDeniedModal, setShowDeniedModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   
-  // State for blocker data
   const [pendingRequests, setPendingRequests] = useState<PendingBlocker[]>([]);
   const [activeBlocks, setActiveBlocks] = useState<ActiveBlocker[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -206,8 +204,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     { status: "NEGOTIATION", title: "Negotiation", icon: <RefreshCw size={16} /> },
   ];
 
-  // Fetch blocker data from API
-  const fetchBlockerData = async () => {
+  const fetchBlockerData = useCallback(async () => {
     if (!projectId) return;
     setIsLoading(true);
     try {
@@ -253,13 +250,13 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [projectId]);
 
   useEffect(() => {
     if (activeTab === "BLOCKED_TASKS") {
       fetchBlockerData();
     }
-  }, [activeTab, projectId]);
+  }, [activeTab, fetchBlockerData]);
 
   const currentData = blockedSubTab === "requests" ? pendingRequests : activeBlocks;
   const activeColor = statusColors[activeTab as keyof typeof statusColors] || statusColors.BLOCKED_TASKS;
@@ -272,7 +269,6 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
 
   const handlePageChange = (page: number) => setCurrentPage(page);
   
-  // ========== BLOCKER HANDLERS ==========
   const handleApproveBlocker = async (taskId: string) => {
     setIsUpdating(true);
     try {
@@ -297,6 +293,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
       await performTaskAction(taskId, "REJECT_BLOCKER", { reason: rejectReason });
       setShowRejectReasonModal(false);
       setRejectReason("");
+      setRejectTaskId("");
       await fetchBlockerData();
       if (onRefreshTasks) await onRefreshTasks();
     } catch (error) { 
@@ -321,7 +318,6 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     }
   };
 
-  // ========== MODAL HANDLERS ==========
   const handleTaskClick = (task: ExtendedTask) => {
     if (activeTab === "NEGOTIATION") { 
       setSelectedTask(task); 
@@ -405,7 +401,6 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     return 0;
   };
 
-  // Helper to convert Task to ExtendedTask for modals
   const taskToExtendedTask = (task: Task): ExtendedTask => {
     return {
       ...task,
@@ -422,7 +417,6 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     };
   };
 
-  // ========== RENDER BLOCKED TASKS CONTENT ==========
   const renderBlockedTasksContent = () => {
     if (isLoading) {
       return (
@@ -438,9 +432,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
         <div className="flex gap-2 mb-4 border-b" style={{ borderBottomColor: colors.divider }}>
           <button
             onClick={() => { setBlockedSubTab("requests"); setCurrentPage(1); }}
-            className={`px-4 py-2 text-sm font-medium transition-all relative ${
-              blockedSubTab === "requests" ? "" : "opacity-60 hover:opacity-100"
-            }`}
+            className={`px-4 py-2 text-sm font-medium transition-all relative ${blockedSubTab === "requests" ? "" : "opacity-60 hover:opacity-100"}`}
             style={{ color: blockedSubTab === "requests" ? colors.primary : colors.textSecondary }}
           >
             Requests ({pendingRequests.length})
@@ -450,9 +442,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
           </button>
           <button
             onClick={() => { setBlockedSubTab("active"); setCurrentPage(1); }}
-            className={`px-4 py-2 text-sm font-medium transition-all relative ${
-              blockedSubTab === "active" ? "" : "opacity-60 hover:opacity-100"
-            }`}
+            className={`px-4 py-2 text-sm font-medium transition-all relative ${blockedSubTab === "active" ? "" : "opacity-60 hover:opacity-100"}`}
             style={{ color: blockedSubTab === "active" ? colors.primary : colors.textSecondary }}
           >
             Active Blocks ({activeBlocks.length})
@@ -478,9 +468,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
               <tbody>
                 {paginatedData.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center" style={{ color: colors.textSecondary }}>
-                      No pending approval requests
-                    </td>
+                    <td colSpan={6} className="py-8 text-center" style={{ color: colors.textSecondary }}>No pending approval requests</td>
                   </tr>
                 ) : (
                   (paginatedData as PendingBlocker[]).map((task) => (
@@ -514,7 +502,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
                           <button onClick={() => handleApproveBlocker(task.id)} disabled={isUpdating} className="flex items-center gap-1 px-2 py-1 rounded text-xs" style={{ backgroundColor: `${colors.success}15`, color: colors.success }}>
                             <CheckCircle size={12} /> Approve
                           </button>
-                          <button onClick={() => { setSelectedTask(null); setShowRejectReasonModal(true); }} disabled={isUpdating} className="flex items-center gap-1 px-2 py-1 rounded text-xs" style={{ backgroundColor: `${colors.danger}15`, color: colors.danger }}>
+                          <button onClick={() => { setRejectTaskId(task.id); setShowRejectReasonModal(true); }} disabled={isUpdating} className="flex items-center gap-1 px-2 py-1 rounded text-xs" style={{ backgroundColor: `${colors.danger}15`, color: colors.danger }}>
                             <X size={12} /> Reject
                           </button>
                         </div>
@@ -543,9 +531,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
               <tbody>
                 {paginatedData.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center" style={{ color: colors.textSecondary }}>
-                      No active blocks
-                    </td>
+                    <td colSpan={6} className="py-8 text-center" style={{ color: colors.textSecondary }}>No active blocks</td>
                   </tr>
                 ) : (
                   (paginatedData as ActiveBlocker[]).map((task) => (
@@ -621,7 +607,6 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     );
   };
 
-  // ========== RENDER OTHER TABS (DENIED, MISSED, NEGOTIATION) ==========
   const renderOtherTabContent = () => {
     const otherTasks = activeTab === "DENIED" 
       ? tasks.filter((t) => t.status === "failed" || t.status === "rejected")
@@ -777,7 +762,6 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
         </div>
       </div>
 
-      {/* ========== MODALS ========== */}
       {showNegotiationModal && selectedTask && (
         <NegotiationDetailsModal
           task={selectedTask}
@@ -810,7 +794,6 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
         />
       )}
 
-      {/* Reject Reason Modal */}
       {showRejectReasonModal && (
         <div className="fixed inset-0 flex items-center justify-center z-50 bg-black/50">
           <div className="rounded-lg p-6 w-full max-w-md" style={{ backgroundColor: colors.surface }}>
@@ -825,8 +808,8 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
               style={{ backgroundColor: colors.background, border: `1px solid ${colors.border}`, color: colors.textPrimary }}
             />
             <div className="flex justify-end gap-3">
-              <button onClick={() => { setShowRejectReasonModal(false); setRejectReason(""); }} className="px-4 py-2 rounded-lg text-sm" style={{ backgroundColor: colors.background, color: colors.textSecondary }}>Cancel</button>
-              <button onClick={() => rejectReason.trim() && handleRejectBlocker("")} disabled={!rejectReason.trim() || isUpdating} className="px-4 py-2 rounded-lg text-sm disabled:opacity-50" style={{ backgroundColor: colors.danger, color: "white" }}>{isUpdating ? "Rejecting..." : "Reject"}</button>
+              <button onClick={() => { setShowRejectReasonModal(false); setRejectReason(""); setRejectTaskId(""); }} className="px-4 py-2 rounded-lg text-sm" style={{ backgroundColor: colors.background, color: colors.textSecondary }}>Cancel</button>
+              <button onClick={() => rejectReason.trim() && handleRejectBlocker(rejectTaskId)} disabled={!rejectReason.trim() || isUpdating} className="px-4 py-2 rounded-lg text-sm disabled:opacity-50" style={{ backgroundColor: colors.danger, color: "white" }}>{isUpdating ? "Rejecting..." : "Reject"}</button>
             </div>
           </div>
         </div>
