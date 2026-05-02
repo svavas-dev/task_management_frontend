@@ -25,6 +25,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   // Use refs to track mounted state and prevent infinite loops
   const isMounted = useRef(true);
   const isRefreshingProjects = useRef(false);
+  const refreshTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // 🔹 Combined logout function (declared first to avoid reference error)
   const logout = useCallback(() => {
@@ -33,6 +34,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setTokenState(null);
     setUserState(null);
     setUserProjectsCount(null);
+    // Clear any pending refresh
+    if (refreshTimeoutRef.current) {
+      clearTimeout(refreshTimeoutRef.current);
+      refreshTimeoutRef.current = null;
+    }
   }, []);
 
   // 🔹 Set user with localStorage sync
@@ -55,13 +61,28 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setTokenState(newToken);
   }, []);
 
-  // 🔹 Function to fetch user's projects count
-  const refreshUserProjectsCount = useCallback(async () => {
+  // 🔹 Function to fetch user's projects count - FIXED RACE CONDITION
+  const refreshUserProjectsCount = useCallback(async (forceRefresh = false) => {
+    // Clear any pending timeout
+    if (refreshTimeoutRef.current) {
+      clearTimeout(refreshTimeoutRef.current);
+      refreshTimeoutRef.current = null;
+    }
+
+    // For forceRefresh, reset the refreshing flag
+    if (forceRefresh && isRefreshingProjects.current) {
+      isRefreshingProjects.current = false;
+    }
+    
     // Prevent concurrent refreshes
-    if (isRefreshingProjects.current) return;
+    if (isRefreshingProjects.current) {
+      return;
+    }
     
     if (!token) {
-      setUserProjectsCount(null);
+      if (isMounted.current) {
+        setUserProjectsCount(null);
+      }
       return;
     }
 
@@ -74,22 +95,26 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setUserProjectsCount(projects.length);
       }
     } catch (error: any) {
-  console.error("Failed to fetch user projects count:", error);
+      console.error("Failed to fetch user projects count:", error);
 
-  if (error?.response?.status === 401) {
-    // 🔥 Token expired → force logout
-    logout();
-    return;
-  }
+      if (error?.response?.status === 401) {
+        // 🔥 Token expired → force logout
+        logout();
+        return;
+      }
 
-  if (isMounted.current) {
-    setUserProjectsCount(null);
-  }
-}
-  }, [token]);
+      if (isMounted.current) {
+        setUserProjectsCount(null);
+      }
+    } finally {
+      if (isMounted.current) {
+        isRefreshingProjects.current = false;
+      }
+    }
+  }, [token, logout]);
 
-  // 🔹 Combined login function - handles any API response format
-  const login = useCallback((newToken: string, userData: UserDataFromAPI) => {
+  // 🔹 Combined login function - FIXED to immediately set projects count
+  const login = useCallback(async (newToken: string, userData: UserDataFromAPI) => {
     setToken(newToken);
     
     // Transform API response to match User interface
@@ -101,7 +126,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
     
     setUser(user);
-  }, [setToken, setUser]);
+    
+    // ✅ FIX: Immediately fetch projects count after login
+    // Use setTimeout to ensure token is set in state before API call
+    setTimeout(() => {
+      if (isMounted.current) {
+        refreshUserProjectsCount(true);
+      }
+    }, 0);
+  }, [setToken, setUser, refreshUserProjectsCount]);
 
   // 🔹 Auto-login on mount
   useEffect(() => {
@@ -137,24 +170,38 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     return () => {
       isMounted.current = false;
+      if (refreshTimeoutRef.current) {
+        clearTimeout(refreshTimeoutRef.current);
+      }
     };
   }, [logout, refreshUserProjectsCount]);
 
-  // 🔹 Fetch projects count when token/user changes - using a debounced effect
+  // 🔹 Fetch projects count when token/user changes - with debouncing
   useEffect(() => {
     // Don't run if still loading or if no token/user
     if (isLoading || !token || !user) {
-      setUserProjectsCount(null);
+      // Don't set to null during login flow
+      if (!isLoading && (!token || !user)) {
+        setUserProjectsCount(null);
+      }
       return;
     }
 
     // Use a timeout to debounce the refresh call
-    const timeoutId = setTimeout(() => {
-      refreshUserProjectsCount();
+    if (refreshTimeoutRef.current) {
+      clearTimeout(refreshTimeoutRef.current);
+    }
+    
+    refreshTimeoutRef.current = setTimeout(() => {
+      if (isMounted.current) {
+        refreshUserProjectsCount();
+      }
     }, 100);
 
     return () => {
-      clearTimeout(timeoutId);
+      if (refreshTimeoutRef.current) {
+        clearTimeout(refreshTimeoutRef.current);
+      }
     };
   }, [token, user, isLoading, refreshUserProjectsCount]);
 
