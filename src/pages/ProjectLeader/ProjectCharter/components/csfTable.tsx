@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Plus, Target, Trash2, Edit2, Check, X, Layers, CheckCircle, AlertCircle } from 'lucide-react';
 import { colors, CriticalSuccessFactor, KRA } from '@/pages/ProjectLeader/ProjectCharter/types';
-import { CSFItem } from './csfItem';
+import { CSFItem } from '@/pages/ProjectLeader/ProjectCharter/components/csfItem';
 
 interface Props {
   successFactors: CriticalSuccessFactor[];

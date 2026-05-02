@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, Shield } from 'lucide-react';
-import { colors, UserRole, ProjectCharterState, CharterVersion, CharterStatus, Stakeholder, RoleResponsibility, ProjectType, CriticalSuccessFactor, KRA } from './types';
+import { ArrowLeft, Shield } from 'lucide-react';
+import { colors, UserRole, ProjectCharterState, CharterVersion, CharterStatus, Stakeholder, RoleResponsibility, ProjectType, CriticalSuccessFactor, KRA } from '@/pages/ProjectLeader/ProjectCharter/types';
 import { ProjectCharterView } from '@/pages/ProjectLeader/ProjectCharter/projectCharterView';
 import { CharterEditor } from '@/pages/ProjectLeader/ProjectCharter/charterEditor';
 import {
@@ -530,49 +530,32 @@ const ProjectCharter: React.FC = () => {
     );
   }
 
-  if (showEditor) {
-    return (
-      <div className="min-h-screen p-8" style={{ backgroundColor: colors.background }}>
-        <div className="max-w-4xl mx-auto">
-          <button
-            onClick={handleCancelEdit}
-            className="flex items-center text-sm mb-6 transition-colors hover:opacity-80"
-            style={{ color: colors.textTertiary }}
-          >
-            <ArrowLeft size={16} className="mr-2" />
-            Back to Charter
-          </button>
-          <CharterEditor
-            initialData={editingVersionId ? state.versions.find(v => v.id === editingVersionId) : undefined}
-            userRole={userRole}
-            isCreatingNewVersion={isCreatingNewVersion}
-            projectId={projectId}
-            onSubmit={handleSubmitCharter}
-            onCancel={handleCancelEdit}
-          />
-        </div>
-      </div>
-    );
-  }
+if (showEditor) {
+  return (
+    <div className="min-h-screen">
+      <button
+        onClick={handleCancelEdit}
+        className="flex items-center text-sm mb-6 transition-colors hover:opacity-80 mx-6 mt-6"
+        style={{ color: colors.textTertiary }}
+      >
+        <ArrowLeft size={16} className="mr-2" />
+        Back to Charter
+      </button>
+      <CharterEditor
+        initialData={editingVersionId ? state.versions.find(v => v.id === editingVersionId) : undefined}
+        userRole={userRole}
+        isCreatingNewVersion={isCreatingNewVersion}
+        projectId={projectId}
+        onSubmit={handleSubmitCharter}
+        onCancel={handleCancelEdit}
+      />
+    </div>
+  );
+}
 
   return (
-    <div className="min-h-screen" style={{ backgroundColor: colors.background }}>
-      <div className="max-w-7xl mx-auto px-6 py-8">
-        {/* Breadcrumb */}
-        <div className="flex items-center gap-2 mb-6 text-sm">
-          <button
-            onClick={handleBackToDashboard}
-            className="transition-colors hover:opacity-80"
-            style={{ color: colors.textTertiary }}
-          >
-            Projects
-          </button>
-          <ChevronRight size={14} style={{ color: colors.textTertiary }} />
-          <span style={{ color: colors.textSecondary }}>{projectName}</span>
-          <ChevronRight size={14} style={{ color: colors.textTertiary }} />
-          <span style={{ color: colors.textPrimary }}>Charter</span>
-        </div>
-
+    <div className="min-h-screen">
+      <div className="max-w-9xl mx-auto px-1 py-8">
         <ProjectCharterView
           projectId={projectId!}
           projectName={projectName}
