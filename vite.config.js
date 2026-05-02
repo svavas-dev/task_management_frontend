@@ -32,7 +32,6 @@ export default defineConfig({
             workbox: {
                 maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
                 globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-                globIgnores: ['**/index-*.js', '**/vendor-*.js', '**/pages-*.js'],
                 runtimeCaching: [
                     {
                         urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -69,6 +68,7 @@ export default defineConfig({
         alias: {
             '@': path.resolve(__dirname, './src'),
         },
+        dedupe: ['react', 'react-dom'], // ✅ IMPORTANT FIX
     },
     server: {
         port: 5173,
@@ -87,41 +87,7 @@ export default defineConfig({
         chunkSizeWarningLimit: 1000,
         rollupOptions: {
             output: {
-                manualChunks: function (id) {
-                    // Only create chunks for node_modules
-                    if (id.includes('node_modules')) {
-                        if (id.includes('react') || id.includes('react-dom')) {
-                            return 'vendor-react';
-                        }
-                        if (id.includes('@mui') || id.includes('@emotion')) {
-                            return 'vendor-mui';
-                        }
-                        if (id.includes('lucide-react')) {
-                            return 'vendor-icons';
-                        }
-                        if (id.includes('framer-motion')) {
-                            return 'vendor-animation';
-                        }
-                        if (id.includes('react-select')) {
-                            return 'vendor-forms';
-                        }
-                        if (id.includes('date-fns')) {
-                            return 'vendor-date';
-                        }
-                        if (id.includes('axios')) {
-                            return 'vendor-axios';
-                        }
-                        if (id.includes('react-hot-toast')) {
-                            return 'vendor-toast';
-                        }
-                        if (id.includes('recharts')) {
-                            return 'vendor-charts';
-                        }
-                        return 'vendor';
-                    }
-                    // Don't create manual chunks for pages - let Rollup handle it automatically
-                    return null;
-                },
+                // ❌ REMOVED manualChunks (THIS WAS BREAKING REACT)
                 chunkFileNames: 'assets/[name]-[hash].js',
                 entryFileNames: 'assets/[name]-[hash].js',
                 assetFileNames: 'assets/[name]-[hash].[ext]',
@@ -129,7 +95,6 @@ export default defineConfig({
         },
     },
     optimizeDeps: {
-        include: ['react', 'react-dom', 'react-router-dom', 'axios', 'date-fns'],
-        exclude: ['lucide-react'],
+        include: ['react', 'react-dom', 'framer-motion'], // ✅ IMPORTANT FIX
     },
 });
