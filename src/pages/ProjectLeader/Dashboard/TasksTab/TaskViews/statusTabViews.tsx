@@ -180,7 +180,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
       bg: `rgba(125, 110, 89, 0.08)`,
       border: `rgba(125, 110, 89, 0.15)`,
       icon: "rgb(125, 110, 89)",
-      text: "rgb(125, 110, 89)",
+      text: "rgb(125, 110, Klase)",
       buttonHover: "rgba(125, 110, 89, 0.12)",
       lightBg: `rgba(125, 110, 89, 0.04)`,
     },
@@ -209,7 +209,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     { status: "NEGOTIATION", title: "Negotiation", icon: <RefreshCw size={16} /> },
   ], []);
 
-  // ========== Derived State (Memoized) ==========
+  // ========== Derived State (Memoized at top level) ==========
   const currentData = useMemo(() => {
     return blockedSubTab === "requests" ? pendingRequests : activeBlocks;
   }, [blockedSubTab, pendingRequests, activeBlocks]);
@@ -225,6 +225,33 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
   const activeColor = useMemo(() => {
     return statusColors[activeTab as keyof typeof statusColors] || statusColors.BLOCKED_TASKS;
   }, [activeTab, statusColors]);
+
+  // ✅ MOVED: otherTasks memoized at top level (not inside renderOtherTabContent)
+  const otherTasks = useMemo(() => {
+    if (activeTab === "DENIED") {
+      return tasks.filter((t) => t.status === "failed" || t.status === "rejected");
+    }
+    if (activeTab === "MISSED") {
+      return tasks.filter((t) => t.status === "missed");
+    }
+    if (activeTab === "NEGOTIATION") {
+      return tasks.filter((t) => t.status === "negotiation");
+    }
+    return [];
+  }, [tasks, activeTab]);
+
+  // ✅ MOVED: otherPaginatedTasks memoized at top level
+  const otherPaginatedTasks = useMemo(() => {
+    return otherTasks.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  }, [otherTasks, currentPage, itemsPerPage]);
+
+  const otherColor = useMemo(() => {
+    return statusColors[activeTab as keyof typeof statusColors];
+  }, [activeTab, statusColors]);
+
+  const otherTotalPages = useMemo(() => {
+    return Math.ceil(otherTasks.length / itemsPerPage);
+  }, [otherTasks.length, itemsPerPage]);
 
   // ========== Server State Management ==========
   const fetchBlockerData = useCallback(async () => {
@@ -367,7 +394,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     }
   };
 
-  const getResolutionDisplay = (task: ActiveBlocker) => {
+  const getResolutionDisplay = useCallback((task: ActiveBlocker) => {
     switch (task.blockerType) {
       case "DEPENDENCY_TASK":
         return (
@@ -406,15 +433,15 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
       default:
         return null;
     }
-  };
+  }, [colors, handleResolveBlocker, isUpdating]);
 
-  const getTabTaskCount = (tabStatus: string): number => {
+  const getTabTaskCount = useCallback((tabStatus: string): number => {
     if (tabStatus === "BLOCKED_TASKS") return pendingRequests.length + activeBlocks.length;
     if (tabStatus === "DENIED") return tasks.filter((t) => t.status === "failed" || t.status === "rejected").length;
     if (tabStatus === "MISSED") return tasks.filter((t) => t.status === "missed").length;
     if (tabStatus === "NEGOTIATION") return tasks.filter((t) => t.status === "negotiation").length;
     return 0;
-  };
+  }, [tasks, pendingRequests.length, activeBlocks.length]);
 
   const taskToExtendedTask = useCallback((task: Task): ExtendedTask => {
     return {
@@ -432,7 +459,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     };
   }, []);
 
-  // ========== Render Functions ==========
+  // ========== Render Functions (NO HOOKS INSIDE) ==========
   const renderBlockedTasksContent = () => {
     if (isLoading) {
       return (
@@ -623,19 +650,8 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     );
   };
 
+  // ✅ FIXED: renderOtherTabContent now uses memoized values (NO hooks inside)
   const renderOtherTabContent = () => {
-    const otherTasks = activeTab === "DENIED" 
-      ? tasks.filter((t) => t.status === "failed" || t.status === "rejected")
-      : activeTab === "MISSED" 
-        ? tasks.filter((t) => t.status === "missed")
-        : tasks.filter((t) => t.status === "negotiation");
-    
-    const otherColor = statusColors[activeTab as keyof typeof statusColors];
-    const otherTotalPages = Math.ceil(otherTasks.length / itemsPerPage);
-    const otherPaginatedTasks = useMemo(() => {
-      return otherTasks.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
-    }, [otherTasks, currentPage, itemsPerPage]);
-    
     if (otherTasks.length === 0) {
       return (
         <div className="h-48 flex flex-col items-center justify-center text-center p-4 rounded-lg" style={{ backgroundColor: otherColor?.lightBg, border: `1px dashed ${otherColor?.border}` }}>
