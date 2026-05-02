@@ -22,19 +22,17 @@ export interface RoleResponsibility {
   expectations: string[];
 }
 
-// KRA (Key Result Area) interface
+// KRA (Key Result Area)
 export interface KRA {
   id: string;
   description: string;
-  targetDate: string | null;
-  status: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'DELAYED';
 }
 
-// Updated Critical Success Factor with multiple KRAs
+// CSF with all backend fields - Frontend representation
 export interface CriticalSuccessFactor {
   id: string;
-  csf: string;  // The Critical Success Factor name/description
-  kras: KRA[];  // Array of Key Result Areas
+  csf: string;  // This becomes objective for backend
+  kras: KRA[];  // This becomes targetOutcome (comma-separated) for backend
   weight: number;
   trl: number;
   startDate: string;
@@ -42,11 +40,10 @@ export interface CriticalSuccessFactor {
   budget: number;
 }
 
-// Legacy CSF for backward compatibility
+// Backend format
 export interface CSF {
   id: string;
   objective: string;
-  kras?: KRA[];
   targetOutcome: string;
   weight: number;
   projectedTRL: number;
@@ -86,8 +83,10 @@ export interface CharterVersion {
   
   timeline: ProjectTimeline;
   
+  // Frontend uses successFactors
   successFactors: CriticalSuccessFactor[];
   
+  // Backend fields
   csfs?: CSF[];
   risksAndAssumptions?: string | null;
   projectAim?: string;
@@ -150,7 +149,6 @@ export const colors = {
 };
 
 // ==================== HELPER FUNCTIONS ====================
-
 export const getProjectTypeLabel = (type: ProjectType): string => {
   switch(type) {
     case 'PRODUCT': return 'Product Development';

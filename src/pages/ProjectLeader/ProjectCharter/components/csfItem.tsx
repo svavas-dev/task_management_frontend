@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, DollarSign, TrendingUp, Clock, Target } from 'lucide-react';
+import { Calendar, DollarSign, TrendingUp, Target } from 'lucide-react';
 import { colors, CriticalSuccessFactor } from '@/pages/ProjectLeader/ProjectCharter/types';
 
 interface Props {
@@ -48,16 +48,43 @@ export const CSFItem: React.FC<Props> = ({ csf, index }) => {
 
           {/* Main Content */}
           <div className="flex-1 min-w-0">
-            {/* CSF Name/Objective */}
-            <h4 className="text-base font-semibold mb-1.5" style={{ color: colors.textPrimary }}>
+            {/* CSF Name */}
+            <h4 className="text-base font-semibold mb-2" style={{ color: colors.textPrimary }}>
               {csf.csf}
             </h4>
 
+            {/* Metrics Row */}
+            <div className="flex flex-wrap items-center gap-4 mb-3 text-xs">
+              <div className="flex items-center gap-1.5">
+                <TrendingUp size={12} style={{ color: colors.primary }} />
+                <span style={{ color: colors.textTertiary }}>Weight: <strong>{csf.weight}%</strong></span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span style={{ color: colors.textTertiary }}>TRL: <strong>{csf.trl}</strong></span>
+                <span 
+                  className="px-1.5 py-0.5 rounded-full text-[10px] font-medium"
+                  style={{ backgroundColor: `${trlInfo.color}15`, color: trlInfo.color }}
+                >
+                  {trlInfo.label}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Calendar size={12} style={{ color: colors.accentWarm }} />
+                <span style={{ color: colors.textTertiary }}>
+                  {formatDate(csf.startDate)} — {formatDate(csf.deadline)}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <DollarSign size={12} style={{ color: colors.success }} />
+                <span style={{ color: colors.textTertiary }}>{formatBudget(csf.budget)}</span>
+              </div>
+            </div>
+
             {/* KRAs Section */}
             {csf.kras && csf.kras.length > 0 && (
-              <div className="mb-3">
+              <div>
                 <div className="flex items-center gap-2 mb-2">
-                  <Target size={12} style={{ color: colors.accentWarm }} />
+                  <Target size={14} style={{ color: colors.accentWarm }} />
                   <span className="text-xs font-medium" style={{ color: colors.textSecondary }}>
                     Key Result Areas ({csf.kras.length})
                   </span>
@@ -66,79 +93,17 @@ export const CSFItem: React.FC<Props> = ({ csf, index }) => {
                   {csf.kras.map((kra) => (
                     <li key={kra.id} className="flex items-start gap-2">
                       <span className="text-xs mt-0.5" style={{ color: colors.accentWarm }}>•</span>
-                      <div className="flex-1">
-                        <p className="text-sm" style={{ color: colors.textSecondary }}>
-                          {kra.description}
-                        </p>
-                        {kra.targetDate && (
-                          <span className="text-xs" style={{ color: colors.textTertiary }}>
-                            <Calendar size={10} className="inline mr-1" />
-                            Target: {formatDate(kra.targetDate)}
-                          </span>
-                        )}
-                        {kra.status && kra.status !== 'NOT_STARTED' && (
-                          <span 
-                            className="ml-2 text-xs px-1.5 py-0.5 rounded"
-                            style={{
-                              backgroundColor: kra.status === 'COMPLETED' ? `${colors.success}15` : 
-                                             kra.status === 'IN_PROGRESS' ? `${colors.accentWarm}15` :
-                                             `${colors.danger}15`,
-                              color: kra.status === 'COMPLETED' ? colors.success : 
-                                     kra.status === 'IN_PROGRESS' ? colors.accentWarm :
-                                     colors.danger
-                            }}
-                          >
-                            {kra.status.replace('_', ' ')}
-                          </span>
-                        )}
-                      </div>
+                      <p className="text-sm" style={{ color: colors.textSecondary }}>
+                        {kra.description}
+                      </p>
                     </li>
                   ))}
                 </ul>
               </div>
             )}
-
-            {/* Metrics Row */}
-            <div className="flex flex-wrap items-center gap-4 text-xs">
-              {/* Timeline */}
-              <div className="flex items-center gap-1.5">
-                <Calendar size={12} style={{ color: colors.accentWarm }} />
-                <span style={{ color: colors.textTertiary }}>
-                  {formatDate(csf.startDate)} — {formatDate(csf.deadline)}
-                </span>
-              </div>
-
-              {/* Budget */}
-              <div className="flex items-center gap-1.5">
-                <DollarSign size={12} style={{ color: colors.success }} />
-                <span style={{ color: colors.textTertiary }}>{formatBudget(csf.budget)}</span>
-              </div>
-
-              {/* TRL with Badge */}
-              <div className="flex items-center gap-1.5">
-                <TrendingUp size={12} style={{ color: colors.primary }} />
-                <span style={{ color: colors.textTertiary }}>TRL {csf.trl}</span>
-                <span 
-                  className="px-1.5 py-0.5 rounded-full text-[10px] font-medium"
-                  style={{ backgroundColor: `${trlInfo.color}15`, color: trlInfo.color }}
-                >
-                  {trlInfo.label}
-                </span>
-              </div>
-
-              {/* Duration (if both dates exist) */}
-              {csf.startDate && csf.deadline && (
-                <div className="flex items-center gap-1.5">
-                  <Clock size={12} style={{ color: colors.accentCool }} />
-                  <span style={{ color: colors.textTertiary }}>
-                    {Math.ceil((new Date(csf.deadline).getTime() - new Date(csf.startDate).getTime()) / (1000 * 60 * 60 * 24))} days
-                  </span>
-                </div>
-              )}
-            </div>
           </div>
 
-          {/* Weight Section */}
+          {/* Weight Progress Bar */}
           <div className="flex flex-col items-end min-w-[80px]">
             <div className="text-2xl font-semibold" 
               style={{ 
@@ -160,18 +125,6 @@ export const CSFItem: React.FC<Props> = ({ csf, index }) => {
               of total weight
             </div>
           </div>
-        </div>
-
-        {/* Progress Indicator Line */}
-        <div className="absolute bottom-0 left-0 right-0 h-0.5 rounded-b-xl overflow-hidden">
-          <div 
-            className="h-full transition-all duration-500" 
-            style={{ 
-              width: `${csf.weight}%`, 
-              backgroundColor: isWeightHighlight ? colors.success : colors.primary,
-              opacity: 0.3
-            }} 
-          />
         </div>
       </div>
     </div>

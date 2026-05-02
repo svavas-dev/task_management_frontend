@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Plus, Trash2, Save, CheckCircle, AlertCircle, Shield, Target, Briefcase, UserCheck } from 'lucide-react';
-import { colors, CharterVersion, UserRole, RoleResponsibility, ProjectType, CriticalSuccessFactor } from '@/pages/ProjectLeader/ProjectCharter/types';
+import { colors, CharterVersion, UserRole, RoleResponsibility, ProjectType, CriticalSuccessFactor, KRA } from '@/pages/ProjectLeader/ProjectCharter/types';
 import { CSFTable } from '@/pages/ProjectLeader/ProjectCharter/components/csfTable';
 import { getProjectmeta } from "@/services/pis.service";
 
@@ -42,29 +42,25 @@ export const CharterEditor: React.FC<Props> = ({
     risksAndAssumptions: initialData?.risksAndAssumptions || initialData?.risksAndChallenges || '',
     successFactors: (() => {
       try {
+        // Check if we have successFactors already in frontend format
         if (initialData?.successFactors && Array.isArray(initialData.successFactors) && initialData.successFactors.length > 0) {
-          return initialData.successFactors.map((factor: any) => ({
-            id: factor.id || `csf-${Date.now()}-${Math.random()}`,
-            csf: factor.csf || factor.objective || '',
-            kras: factor.kras || [],
-            weight: factor.weight || 0,
-            trl: factor.trl || 1,
-            startDate: factor.startDate || '',
-            deadline: factor.deadline || '',
-            budget: factor.budget || 0
-          }));
+          return initialData.successFactors;
         }
         
+        // Convert from backend csfs format
         if (initialData?.csfs && Array.isArray(initialData.csfs) && initialData.csfs.length > 0) {
-          return initialData.csfs.map((csf: any, index: number) => ({
-            id: csf.id || `csf-${index}`,
-            csf: csf.objective || csf.csf || '',
-            kras: csf.kras || [],
+          return initialData.csfs.map((csf: any) => ({
+            id: csf.id || `csf-${Date.now()}-${Math.random()}`,
+            csf: csf.objective || '',
+            kras: csf.targetOutcome ? csf.targetOutcome.split(',').map((kd: string, idx: number) => ({
+              id: `kra-${Date.now()}-${idx}`,
+              description: kd.trim()
+            })) : [],
             weight: csf.weight || 0,
-            trl: csf.projectedTRL || csf.trl || 1,
+            trl: csf.projectedTRL || 1,
             startDate: csf.startDate || '',
-            deadline: csf.endDate || csf.deadline || '',
-            budget: csf.projectedBudget || csf.budget || 0
+            deadline: csf.endDate || '',
+            budget: csf.projectedBudget || 0,
           }));
         }
         
@@ -250,6 +246,18 @@ export const CharterEditor: React.FC<Props> = ({
     const cleanedRisks = risks.filter((risk: string) => risk.trim() !== '');
     const risksText = cleanedRisks.join('\n');
     
+    // Convert frontend successFactors to backend expected format
+    const backendCSFs = formData.successFactors.map((csf: CriticalSuccessFactor) => ({
+      id: csf.id, // Include the id
+      objective: csf.csf,
+      targetOutcome: csf.kras.map((kra: KRA) => kra.description).join(', '),
+      weight: csf.weight,
+      projectedTRL: csf.trl,
+      startDate: csf.startDate || null,
+      endDate: csf.deadline || null,
+      projectedBudget: csf.budget,
+    }));
+    
     const transformedData: Partial<CharterVersion> = {
       projectName: fetchedProjectName || formData.projectName,
       projectType: formData.projectType,
@@ -262,7 +270,7 @@ export const CharterEditor: React.FC<Props> = ({
       projectend: formatDate(formData.timeline.endDate),
       rolesAndResponsibilities: formData.rolesAndResponsibilities,
       risksAndAssumptions: risksText || null,
-      successFactors: formData.successFactors,
+      csfs: backendCSFs,
       approvalDate: new Date().toISOString(),
       stakeholders: []
     };
@@ -270,9 +278,7 @@ export const CharterEditor: React.FC<Props> = ({
     onSubmit(transformedData);
   };
 
-  const totalWeight = formData.successFactors.reduce((sum: number, csf: CriticalSuccessFactor) => sum + (csf.weight || 0), 0);
-  const isWeightValid = totalWeight === 100;
-  const isFormValid = formData.aim.trim() !== '' && isWeightValid;
+  const isFormValid = formData.aim.trim() !== '';
 
   const displayProjectName = fetchedProjectName || formData.projectName || initialData?.projectName || '';
   const displayIndustry = fetchedIndustry || formData.industry || initialData?.industry || '';
@@ -695,41 +701,20 @@ export const CharterEditor: React.FC<Props> = ({
             readOnly={false}
             onUpdate={handleUpdateCSFs}
           />
-          
-          {/* Weight Validation */}
-          {formData.successFactors.length > 0 && (
-            <div className={`mt-4 p-3 rounded-lg flex items-center gap-2 ${!isWeightValid ? 'border' : ''}`} 
-                 style={{ 
-                   backgroundColor: isWeightValid ? colors.highlight : 'rgba(200, 130, 120, 0.1)',
-                   borderColor: colors.danger
-                 }}>
-              {isWeightValid ? (
-                <CheckCircle size={18} style={{ color: colors.success }} />
-              ) : (
-                <AlertCircle size={18} style={{ color: colors.danger }} />
-              )}
-              <span className="text-sm" style={{ color: isWeightValid ? colors.textSecondary : colors.danger }}>
-                {isWeightValid 
-                  ? `Total CSF weight: ${totalWeight}% - Perfect!`
-                  : `Total CSF weight must be 100% (currently ${totalWeight}%)`}
-              </span>
-            </div>
-          )}
         </div>
       </div>
 
       {/* Validation & Submit */}
       <div className="flex items-center justify-between p-4 rounded-xl" style={{ backgroundColor: colors.highlight }}>
         <div className="flex items-center gap-3">
-          {isWeightValid && formData.aim.trim() !== '' ? (
+          {formData.aim.trim() !== '' ? (
             <CheckCircle size={20} style={{ color: colors.success }} />
           ) : (
             <AlertCircle size={20} style={{ color: colors.danger }} />
           )}
           <span className="text-sm" style={{ color: colors.textSecondary }}>
             {!formData.aim.trim() && 'Project aim is required. '}
-            {!isWeightValid && `CSF weights must total 100% (currently ${totalWeight}%)`}
-            {formData.aim.trim() !== '' && isWeightValid && 'All good! Ready to save.'}
+            {formData.aim.trim() !== '' && 'All good! Ready to save.'}
           </span>
         </div>
         <button

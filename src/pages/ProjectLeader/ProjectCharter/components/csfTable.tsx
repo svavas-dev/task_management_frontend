@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, Target, Trash2, Edit2, Check, X, Layers, Calendar } from 'lucide-react';
+import { Plus, Target, Trash2, Edit2, Check, X, Layers, CheckCircle, AlertCircle } from 'lucide-react';
 import { colors, CriticalSuccessFactor, KRA } from '@/pages/ProjectLeader/ProjectCharter/types';
 import { CSFItem } from './csfItem';
 
@@ -16,6 +16,7 @@ export const CSFTable: React.FC<Props> = ({
 }) => {
   const [newCSF, setNewCSF] = useState<Partial<CriticalSuccessFactor>>({
     csf: '',
+    kras: [],
     weight: 0,
     trl: 1,
     startDate: '',
@@ -62,6 +63,7 @@ export const CSFTable: React.FC<Props> = ({
     onUpdate?.(updatedCSFs);
     setNewCSF({
       csf: '',
+      kras: [],
       weight: 0,
       trl: 1,
       startDate: '',
@@ -81,6 +83,8 @@ export const CSFTable: React.FC<Props> = ({
             weight: Number(editCSFForm.weight) || 0, 
             trl: Number(editCSFForm.trl) || 1, 
             budget: Number(editCSFForm.budget) || 0,
+            startDate: editCSFForm.startDate || '',
+            deadline: editCSFForm.deadline || '',
             kras: factor.kras || []
           }
         : factor
@@ -105,32 +109,30 @@ export const CSFTable: React.FC<Props> = ({
     const kraText = newKRAOutcome[csfId] || '';
     if (!kraText.trim()) return;
 
-    const newKRA: KRA = {
+    const newKRAItem: KRA = {
       id: `kra-${Date.now()}-${Math.random()}`,
       description: kraText.trim(),
-      targetDate: null,
-      status: 'NOT_STARTED'
     };
     
     const updatedFactors = safeCSFs.map(factor =>
       factor.id === csfId
-        ? { ...factor, kras: [...(factor.kras || []), newKRA] }
+        ? { ...factor, kras: [...(factor.kras || []), newKRAItem] }
         : factor
     );
     onUpdate?.(updatedFactors);
     setNewKRAOutcome(prev => ({ ...prev, [csfId]: '' }));
   };
 
-  const handleUpdateKRA = () => {
-    if (!editingKRAId || !editKRAForm.description) return;
+  const handleUpdateKRA = (csfId: string, kraId: string) => {
+    if (!editKRAForm.description) return;
     
     const updatedFactors = safeCSFs.map(factor =>
-      factor.id === editingKRAId.csfId
+      factor.id === csfId
         ? {
             ...factor,
             kras: (factor.kras || []).map((kra: KRA) =>
-              kra.id === editingKRAId.kraId
-                ? { ...kra, ...editKRAForm }
+              kra.id === kraId
+                ? { ...kra, description: editKRAForm.description || '' }
                 : kra
             )
           }
@@ -158,23 +160,44 @@ export const CSFTable: React.FC<Props> = ({
     setEditKRAForm(kra);
   };
 
+  const totalWeight = safeCSFs.reduce((sum, csf) => sum + (csf.weight || 0), 0);
+  const isWeightValid = totalWeight === 100;
+
   // Read-only mode using CSFItem component
   if (readOnly) {
     if (safeCSFs.length === 0) {
       return (
         <div className="text-center py-8 rounded-lg" style={{ backgroundColor: colors.highlight }}>
           <Target size={32} className="mx-auto mb-3" style={{ color: colors.textTertiary }} />
-          <p className="text-sm" style={{ color: colors.textSecondary }}>No critical success factors defined</p>
+          <p className="text-sm" style={{ color: colors.textSecondary }}>No Critical Success Factors defined</p>
           <p className="text-xs mt-1" style={{ color: colors.textTertiary }}>CSFs help track project success metrics</p>
         </div>
       );
     }
 
     return (
-      <div className="space-y-3">
+      <div className="space-y-4">
         {safeCSFs.map((csf, index) => (
           <CSFItem key={csf.id} csf={csf} index={index} />
         ))}
+        {safeCSFs.length > 0 && (
+          <div className={`p-3 rounded-lg flex items-center gap-2 ${!isWeightValid ? 'border' : ''}`} 
+               style={{ 
+                 backgroundColor: isWeightValid ? colors.highlight : 'rgba(200, 130, 120, 0.1)',
+                 borderColor: colors.danger
+               }}>
+            {isWeightValid ? (
+              <CheckCircle size={18} style={{ color: colors.success }} />
+            ) : (
+              <AlertCircle size={18} style={{ color: colors.danger }} />
+            )}
+            <span className="text-sm" style={{ color: isWeightValid ? colors.textSecondary : colors.danger }}>
+              {isWeightValid 
+                ? `Total CSF weight: ${totalWeight}% - Perfect!`
+                : `Total CSF weight must be 100% (currently ${totalWeight}%)`}
+            </span>
+          </div>
+        )}
       </div>
     );
   }
@@ -198,7 +221,7 @@ export const CSFTable: React.FC<Props> = ({
                 />
                 <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                   <div>
-                    <label className="block text-xs mb-1" style={{ color: colors.textTertiary }}>Weight (%)</label>
+                    <label className="block text-xs mb-1" style={{ color: colors.textTertiary }}>Weight (%) *</label>
                     <input
                       type="number"
                       value={editCSFForm.weight || 0}
@@ -233,7 +256,7 @@ export const CSFTable: React.FC<Props> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs mb-1" style={{ color: colors.textTertiary }}>Deadline</label>
+                    <label className="block text-xs mb-1" style={{ color: colors.textTertiary }}>End Date</label>
                     <input
                       type="date"
                       value={editCSFForm.deadline || ''}
@@ -356,81 +379,41 @@ export const CSFTable: React.FC<Props> = ({
                     <div key={kra.id} className="flex items-start gap-2 p-2 rounded-lg" style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
                       {editingKRAId?.csfId === csf.id && editingKRAId?.kraId === kra.id ? (
                         // Edit KRA Mode
-                        <div className="flex-1 space-y-2">
+                        <div className="flex-1 flex gap-2">
                           <input
                             type="text"
                             value={editKRAForm.description || ''}
                             onChange={(e) => setEditKRAForm({ ...editKRAForm, description: e.target.value })}
-                            className="w-full text-sm p-2 rounded-lg border focus:outline-none focus:ring-2"
+                            className="flex-1 text-sm p-1 rounded-lg border focus:outline-none focus:ring-2"
                             style={{ borderColor: colors.border, backgroundColor: colors.surface }}
                             placeholder="Enter KRA description"
                             autoFocus
+                            onKeyPress={(e) => {
+                              if (e.key === 'Enter') {
+                                handleUpdateKRA(csf.id, kra.id);
+                              }
+                            }}
                           />
-                          <div className="flex gap-2">
-                            <input
-                              type="date"
-                              value={editKRAForm.targetDate || ''}
-                              onChange={(e) => setEditKRAForm({ ...editKRAForm, targetDate: e.target.value })}
-                              className="text-sm p-1 rounded-lg border"
-                              style={{ borderColor: colors.border }}
-                            />
-                            <select
-                              value={editKRAForm.status || 'NOT_STARTED'}
-                              onChange={(e) => setEditKRAForm({ ...editKRAForm, status: e.target.value as any })}
-                              className="text-sm p-1 rounded-lg border"
-                              style={{ borderColor: colors.border }}
-                            >
-                              <option value="NOT_STARTED">Not Started</option>
-                              <option value="IN_PROGRESS">In Progress</option>
-                              <option value="COMPLETED">Completed</option>
-                              <option value="DELAYED">Delayed</option>
-                            </select>
-                          </div>
-                          <div className="flex gap-2">
-                            <button
-                              onClick={handleUpdateKRA}
-                              className="px-2 py-1 rounded text-xs"
-                              style={{ backgroundColor: colors.success, color: 'white' }}
-                            >
-                              Save
-                            </button>
-                            <button
-                              onClick={() => setEditingKRAId(null)}
-                              className="px-2 py-1 rounded text-xs"
-                              style={{ backgroundColor: colors.danger, color: 'white' }}
-                            >
-                              Cancel
-                            </button>
-                          </div>
+                          <button
+                            onClick={() => handleUpdateKRA(csf.id, kra.id)}
+                            className="px-2 py-1 rounded text-xs"
+                            style={{ backgroundColor: colors.success, color: 'white' }}
+                          >
+                            Save
+                          </button>
+                          <button
+                            onClick={() => setEditingKRAId(null)}
+                            className="px-2 py-1 rounded text-xs"
+                            style={{ backgroundColor: colors.danger, color: 'white' }}
+                          >
+                            Cancel
+                          </button>
                         </div>
                       ) : (
                         // View KRA Mode
                         <>
                           <div className="flex-1">
                             <p className="text-sm" style={{ color: colors.textPrimary }}>{kra.description}</p>
-                            <div className="flex gap-3 mt-1 text-xs">
-                              {kra.targetDate && (
-                                <span style={{ color: colors.textTertiary }}>
-                                  <Calendar size={10} className="inline mr-1" />
-                                  Target: {kra.targetDate}
-                                </span>
-                              )}
-                              {kra.status && kra.status !== 'NOT_STARTED' && (
-                                <span 
-                                  className="px-1.5 py-0.5 rounded text-xs"
-                                  style={{
-                                    backgroundColor: kra.status === 'COMPLETED' ? `${colors.success}15` : 
-                                                   kra.status === 'IN_PROGRESS' ? `${colors.accentWarm}15` :
-                                                   `${colors.danger}15`,
-                                    color: kra.status === 'COMPLETED' ? colors.success : 
-                                           kra.status === 'IN_PROGRESS' ? colors.accentWarm :
-                                           colors.danger
-                                  }}
-                                >
-                                  {kra.status.replace('_', ' ')}
-                                </span>
-                              )}
-                            </div>
                           </div>
                           <div className="flex gap-1">
                             <button
@@ -485,51 +468,64 @@ export const CSFTable: React.FC<Props> = ({
               />
               
               <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                <input
-                  type="number"
-                  value={newCSF.weight || ''}
-                  onChange={(e) => setNewCSF({ ...newCSF, weight: Number(e.target.value) })}
-                  className="text-sm p-2 rounded-lg border focus:outline-none focus:ring-2"
-                  style={{ borderColor: colors.border, backgroundColor: colors.surface }}
-                  placeholder="Weight %"
-                  min="0"
-                  max="100"
-                  step="5"
-                />
-                <input
-                  type="number"
-                  value={newCSF.budget || ''}
-                  onChange={(e) => setNewCSF({ ...newCSF, budget: Number(e.target.value) })}
-                  className="text-sm p-2 rounded-lg border focus:outline-none focus:ring-2"
-                  style={{ borderColor: colors.border, backgroundColor: colors.surface }}
-                  placeholder="Budget ₹"
-                  min="0"
-                  step="1000"
-                />
-                <input
-                  type="number"
-                  value={newCSF.trl || 1}
-                  onChange={(e) => setNewCSF({ ...newCSF, trl: Number(e.target.value) })}
-                  className="text-sm p-2 rounded-lg border focus:outline-none focus:ring-2"
-                  style={{ borderColor: colors.border, backgroundColor: colors.surface }}
-                  placeholder="TRL"
-                  min="1"
-                  max="9"
-                />
-                <input
-                  type="date"
-                  value={newCSF.startDate || ''}
-                  onChange={(e) => setNewCSF({ ...newCSF, startDate: e.target.value })}
-                  className="text-sm p-2 rounded-lg border focus:outline-none focus:ring-2"
-                  style={{ borderColor: colors.border, backgroundColor: colors.surface }}
-                />
-                <input
-                  type="date"
-                  value={newCSF.deadline || ''}
-                  onChange={(e) => setNewCSF({ ...newCSF, deadline: e.target.value })}
-                  className="text-sm p-2 rounded-lg border focus:outline-none focus:ring-2"
-                  style={{ borderColor: colors.border, backgroundColor: colors.surface }}
-                />
+                <div>
+                  <label className="block text-xs mb-1" style={{ color: colors.textTertiary }}>Weight (%)</label>
+                  <input
+                    type="number"
+                    value={newCSF.weight || ''}
+                    onChange={(e) => setNewCSF({ ...newCSF, weight: Number(e.target.value) })}
+                    className="text-sm p-2 rounded-lg border"
+                    style={{ borderColor: colors.border, backgroundColor: colors.surface }}
+                    placeholder="Weight"
+                    min="0"
+                    max="100"
+                    step="5"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs mb-1" style={{ color: colors.textTertiary }}>TRL Level</label>
+                  <input
+                    type="number"
+                    value={newCSF.trl || 1}
+                    onChange={(e) => setNewCSF({ ...newCSF, trl: Number(e.target.value) })}
+                    className="text-sm p-2 rounded-lg border"
+                    style={{ borderColor: colors.border, backgroundColor: colors.surface }}
+                    min="1"
+                    max="9"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs mb-1" style={{ color: colors.textTertiary }}>Start Date</label>
+                  <input
+                    type="date"
+                    value={newCSF.startDate || ''}
+                    onChange={(e) => setNewCSF({ ...newCSF, startDate: e.target.value })}
+                    className="text-sm p-2 rounded-lg border"
+                    style={{ borderColor: colors.border, backgroundColor: colors.surface }}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs mb-1" style={{ color: colors.textTertiary }}>End Date</label>
+                  <input
+                    type="date"
+                    value={newCSF.deadline || ''}
+                    onChange={(e) => setNewCSF({ ...newCSF, deadline: e.target.value })}
+                    className="text-sm p-2 rounded-lg border"
+                    style={{ borderColor: colors.border, backgroundColor: colors.surface }}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs mb-1" style={{ color: colors.textTertiary }}>Budget (₹)</label>
+                  <input
+                    type="number"
+                    value={newCSF.budget || 0}
+                    onChange={(e) => setNewCSF({ ...newCSF, budget: Number(e.target.value) })}
+                    className="text-sm p-2 rounded-lg border"
+                    style={{ borderColor: colors.border, backgroundColor: colors.surface }}
+                    min="0"
+                    step="1000"
+                  />
+                </div>
               </div>
             </div>
             
@@ -548,6 +544,27 @@ export const CSFTable: React.FC<Props> = ({
           </div>
         </div>
       </div>
+
+      {/* Weight Validation Summary */}
+      {safeCSFs.length > 0 && (
+        <div className={`mt-4 p-3 rounded-lg flex items-center gap-2 ${!isWeightValid ? 'border' : ''}`} 
+             style={{ 
+               backgroundColor: isWeightValid ? colors.highlight : 'rgba(200, 130, 120, 0.1)',
+               borderColor: colors.danger
+             }}>
+          {isWeightValid ? (
+            <CheckCircle size={18} style={{ color: colors.success }} />
+          ) : (
+            <AlertCircle size={18} style={{ color: colors.danger }} />
+          )}
+          <span className="text-sm" style={{ color: isWeightValid ? colors.textSecondary : colors.danger }}>
+            {isWeightValid 
+              ? `Total CSF weight: ${totalWeight}% - Perfect! Ready to submit.`
+              : `Total CSF weight must be 100% (currently ${totalWeight}%). Distribute weights accordingly.`}
+          </span>
+        </div>
+      )}
     </div>
   );
 };
+
