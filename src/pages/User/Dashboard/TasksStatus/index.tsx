@@ -133,7 +133,7 @@ interface ExtendedTask extends Task {
 const StatusTabViews: React.FC<{
   tasks: Task[];
   onTaskClick: (taskId: string) => Promise<void>;
-}> = ({ tasks = [], onTaskClick }) => {
+}> = ({ onTaskClick }) => {
   const [activeTab, setActiveTab] = useState<string>("BLOCKED_TASKS");
   const [blockedSubTab, setBlockedSubTab] = useState<"requests" | "active">("requests");
   const [currentPage, setCurrentPage] = useState(1);
@@ -142,9 +142,9 @@ const StatusTabViews: React.FC<{
   const itemsPerPage = 10;
 
   // State for blocker data (will come from API)
-  const [pendingRequests, setPendingRequests] = useState<any[]>([]);
-  const [activeBlocks, setActiveBlocks] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [pendingRequests] = useState<any[]>([]);
+  const [activeBlocks] = useState<any[]>([]);
+  const [isLoading] = useState(false);
 
   // Tasks with special statuses (will come from API)
   const deniedTasks: ExtendedTask[] = [];
