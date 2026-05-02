@@ -357,7 +357,7 @@ const TasksTab: React.FC<TasksTabProps> = ({
     } finally {
       setLoading((prev) => ({ ...prev, tasks: false }));
     }
-  }, [projectId, projectMembers, today]);
+  }, [projectId,  today]);
 
   useEffect(() => {
     if (!projectMembers.length) return;
@@ -465,14 +465,13 @@ const TasksTab: React.FC<TasksTabProps> = ({
     }
   }, [projectId]);
 
-  const fetchAllData = useCallback(async () => {
-    if (!projectId) {
-      toast.error("Project ID is missing");
-      return;
-    }
-
-    await Promise.all([fetchTasks(), fetchCSFs(), fetchProjectMembers()]);
-  }, [projectId, fetchTasks, fetchCSFs, fetchProjectMembers]);
+const fetchAllData = useCallback(async () => {
+  await fetchProjectMembers();
+  await Promise.all([
+    fetchTasks(),
+    fetchCSFs(),
+  ]);
+}, [projectId, fetchTasks, fetchCSFs, fetchProjectMembers]);
 
   useEffect(() => {
     if (projectId) {
