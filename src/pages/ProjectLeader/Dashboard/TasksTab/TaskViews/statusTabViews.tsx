@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   RefreshCw,
   XCircle,
@@ -110,28 +110,33 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
   csfs = [],
   onRefreshTasks,
 }) => {
+  console.count("RENDER");
+
+  // ========== UI State ==========
   const [activeTab, setActiveTab] = useState<string>("BLOCKED_TASKS");
   const [blockedSubTab, setBlockedSubTab] = useState<"requests" | "active">("requests");
+  const [currentPage, setCurrentPage] = useState(1);
+  
+  // ========== Modal States ==========
   const [selectedTask, setSelectedTask] = useState<ExtendedTask | null>(null);
   const [showRejectReasonModal, setShowRejectReasonModal] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [rejectTaskId, setRejectTaskId] = useState<string>("");
   const [isUpdating, setIsUpdating] = useState(false);
-  const [containerHeight, setContainerHeight] = useState<number | null>(null);
-  
   const [showNegotiationModal, setShowNegotiationModal] = useState(false);
   const [showDeniedModal, setShowDeniedModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   
+  // ========== Server State ==========
   const [pendingRequests, setPendingRequests] = useState<PendingBlocker[]>([]);
   const [activeBlocks, setActiveBlocks] = useState<ActiveBlocker[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  
   const tableRef = useRef<HTMLDivElement>(null);
-
-  const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
-  const baseColors = {
+  // ========== Memoized Constants (Moved to top level) ==========
+  const baseColors = useMemo(() => ({
     deepGreen: "rgb(45, 83, 48)",
     warmBrown: "rgb(125, 110, 89)",
     lightBeige: "rgb(181, 170, 149)",
@@ -144,9 +149,9 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     divider: "rgba(125, 110, 89, 0.08)",
     shadow: "rgba(0, 0, 0, 0.04)",
     highlight: "rgba(230, 214, 203, 0.4)",
-  };
+  }), []);
 
-  const colors: Colors = {
+  const colors = useMemo(() => ({
     ...baseColors,
     cardBg: baseColors.surface,
     primary: baseColors.warmBrown,
@@ -160,9 +165,9 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     warning: "rgb(204, 160, 85)",
     danger: "rgb(200, 130, 120)",
     info: "rgb(138, 158, 188)",
-  };
+  }), [baseColors]);
 
-  const statusColors = {
+  const statusColors = useMemo(() => ({
     BLOCKED_TASKS: {
       bg: `rgba(139, 69, 19, 0.08)`,
       border: `rgba(139, 69, 19, 0.15)`,
@@ -195,15 +200,33 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
       buttonHover: "rgba(184, 115, 51, 0.12)",
       lightBg: `rgba(184, 115, 51, 0.04)`,
     },
-  };
+  }), []);
 
-  const mainTabs = [
+  const mainTabs = useMemo(() => [
     { status: "BLOCKED_TASKS", title: "Blocked Tasks", icon: <AlertTriangle size={16} /> },
     { status: "DENIED", title: "Denied Tasks", icon: <XCircle size={16} /> },
     { status: "MISSED", title: "Missed Deadlines", icon: <Clock size={16} /> },
     { status: "NEGOTIATION", title: "Negotiation", icon: <RefreshCw size={16} /> },
-  ];
+  ], []);
 
+  // ========== Derived State (Memoized) ==========
+  const currentData = useMemo(() => {
+    return blockedSubTab === "requests" ? pendingRequests : activeBlocks;
+  }, [blockedSubTab, pendingRequests, activeBlocks]);
+
+  const totalPages = useMemo(() => {
+    return Math.ceil(currentData.length / itemsPerPage);
+  }, [currentData.length, itemsPerPage]);
+
+  const paginatedData = useMemo(() => {
+    return currentData.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  }, [currentData, currentPage, itemsPerPage]);
+
+  const activeColor = useMemo(() => {
+    return statusColors[activeTab as keyof typeof statusColors] || statusColors.BLOCKED_TASKS;
+  }, [activeTab, statusColors]);
+
+  // ========== Server State Management ==========
   const fetchBlockerData = useCallback(async () => {
     if (!projectId) return;
     setIsLoading(true);
@@ -258,27 +281,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     }
   }, [activeTab, fetchBlockerData]);
 
-  // ✅ FIX 2: Memoize currentData
-  const currentData = useMemo(() => {
-    return blockedSubTab === "requests" ? pendingRequests : activeBlocks;
-  }, [blockedSubTab, pendingRequests, activeBlocks]);
-
-  const activeColor = statusColors[activeTab as keyof typeof statusColors] || statusColors.BLOCKED_TASKS;
-  const totalPages = Math.ceil(currentData.length / itemsPerPage);
-  
-  // ✅ Memoize paginated data to prevent unnecessary recalculations
-  const paginatedData = useMemo(() => {
-    return currentData.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
-  }, [currentData, currentPage, itemsPerPage]);
-
-  // ✅ FIX 1: Fixed layout effect with proper height check and dependencies
-  useLayoutEffect(() => {
-    if (tableRef.current) {
-      const height = tableRef.current.offsetHeight;
-      setContainerHeight(prev => prev !== height ? height : prev);
-    }
-  }, [paginatedData.length, activeTab, blockedSubTab]);
-
+  // ========== Event Handlers ==========
   const handlePageChange = (page: number) => setCurrentPage(page);
   
   const handleApproveBlocker = async (taskId: string) => {
@@ -413,7 +416,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     return 0;
   };
 
-  const taskToExtendedTask = (task: Task): ExtendedTask => {
+  const taskToExtendedTask = useCallback((task: Task): ExtendedTask => {
     return {
       ...task,
       blockReason: (task as any).blockReason,
@@ -427,8 +430,9 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
       blockedAt: (task as any).blockedAt,
       negotiationCount: (task as any).negotiationCount,
     };
-  };
+  }, []);
 
+  // ========== Render Functions ==========
   const renderBlockedTasksContent = () => {
     if (isLoading) {
       return (
@@ -739,7 +743,6 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
             backgroundColor: colors.surface,
             border: `1px solid ${colors.border}`,
             boxShadow: `0 4px 12px ${colors.shadowStrong}`,
-            height: containerHeight ? `${containerHeight + 120}px` : "auto",
           }}
         >
           <div className="flex flex-wrap gap-2 mb-6">
