@@ -261,10 +261,14 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
   const currentData = blockedSubTab === "requests" ? pendingRequests : activeBlocks;
   const activeColor = statusColors[activeTab as keyof typeof statusColors] || statusColors.BLOCKED_TASKS;
   const totalPages = Math.ceil(currentData.length / itemsPerPage);
-  const paginatedData = currentData.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  const paginatedData = React.useMemo(() => {
+    return currentData.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  }, [currentData, currentPage, itemsPerPage]);
 
-  useEffect(() => {
-    if (tableRef.current) setContainerHeight(tableRef.current.offsetHeight);
+  React.useLayoutEffect(() => {
+    if (tableRef.current) {
+      setContainerHeight(tableRef.current.offsetHeight);
+    }
   }, [paginatedData, activeTab, blockedSubTab]);
 
   const handlePageChange = (page: number) => setCurrentPage(page);
@@ -616,7 +620,9 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     
     const otherColor = statusColors[activeTab as keyof typeof statusColors];
     const otherTotalPages = Math.ceil(otherTasks.length / itemsPerPage);
-    const otherPaginatedTasks = otherTasks.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+    const otherPaginatedTasks = React.useMemo(() => {
+      return otherTasks.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+    }, [otherTasks, currentPage, itemsPerPage]);
     
     if (otherTasks.length === 0) {
       return (
