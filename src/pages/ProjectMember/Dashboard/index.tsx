@@ -14,6 +14,7 @@ import {
   Flag,
   Handshake,
   ShieldAlert,
+  XCircle,
 } from "lucide-react";
 import {
   getMyTasks,
@@ -77,6 +78,7 @@ const colors = {
   gradientSubtle:
     "linear-gradient(135deg, rgba(139, 105, 73, 0.05), rgba(181, 153, 127, 0.05))",
 };
+
 interface TaskDropdownItem {
   id: string;
   title: string;
@@ -84,37 +86,35 @@ interface TaskDropdownItem {
   assigneeName?: string;
   progress?: number;
 }
-// ========== STATUS MAPPER - EXACT BACKEND MATCH ==========
+
 // ========== STATUS MAPPER - EXACT BACKEND MATCH ==========
 const mapBackendStatusToUI = (status: string): Task["status"] => {
- const validStatuses: Task["status"][] = [
-  "ASSIGNED",
-  "ACCEPTED",
-  "IN_PROGRESS",
-  "SUBMITTED",
-  "READY_FOR_REVIEW",
-  "UNDER_REVIEW",
-  "MARK_AS_DONE",
-  "BLOCKER_PENDING_APPROVAL",
-  "BLOCKED",
-  "NEGOTIATION",
-  "REJECTED", // ✅ ADD THIS
-  "COMPLETED",
-  "MISSED",
-  "FAILED",
-];
+  const validStatuses: Task["status"][] = [
+    "ASSIGNED",
+    "ACCEPTED",
+    "IN_PROGRESS",
+    "SUBMITTED",
+    "READY_FOR_REVIEW",
+    "UNDER_REVIEW",
+    "MARK_AS_DONE",
+    "BLOCKER_PENDING_APPROVAL",
+    "BLOCKED",
+    "NEGOTIATION",
+    "REJECTED",
+    "COMPLETED",
+    "MISSED",
+    "FAILED",
+  ];
 
   if (validStatuses.includes(status as Task["status"])) {
     return status as Task["status"];
   }
 
-  console.warn(
-    `Unknown status from backend: ${status}, defaulting to ASSIGNED`,
-  );
+  console.warn(`Unknown status from backend: ${status}, defaulting to ASSIGNED`);
   return "ASSIGNED";
 };
 
-// ✅ Map subtask status - EXACT BACKEND ENUM MATCH
+// Map subtask status - EXACT BACKEND ENUM MATCH
 const mapSubtaskStatus = (status: string): SubTask["status"] => {
   const validStatuses: SubTask["status"][] = [
     "PENDING",
@@ -141,6 +141,7 @@ const TeamMemberDashboard: React.FC = () => {
     role: string;
     department: string;
   } | null>(null);
+  
   // ========== State Management ==========
   const [activeTab, setActiveTab] = useState<
     "dashboard" | "tasks" | "collaboration" | "documents"
@@ -163,9 +164,7 @@ const TeamMemberDashboard: React.FC = () => {
   const [taskComments, setTaskComments] = useState<
     Record<string, TaskComment[]>
   >({});
-  const [taskHistory, setTaskHistory] = useState<Record<string, TaskVersion[]>>(
-    {},
-  );
+  const [taskHistory, setTaskHistory] = useState<Record<string, TaskVersion[]>>({});
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
@@ -180,33 +179,20 @@ const TeamMemberDashboard: React.FC = () => {
     notes: "",
   });
 
-  const [blockNegotiateData, setBlockNegotiateData] =
-    useState<TaskBlockNegotiateData>({
-      action: "RAISE_BLOCKER",
-      reason: "",
-      details: "",
-      suggestedDeadline: "",
-      attachments: [],
-      blockerType: "",
-    });
+  const [blockNegotiateData, setBlockNegotiateData] = useState<TaskBlockNegotiateData>({
+    action: "RAISE_BLOCKER",
+    reason: "",
+    details: "",
+    suggestedDeadline: "",
+    attachments: [],
+    blockerType: "",
+  });
 
   const [performanceMetrics] = useState<PerformanceMetric[]>([
     { label: "Task Completion", value: 85, target: 90, unit: "%", trend: "up" },
-    {
-      label: "On-time Delivery",
-      value: 92,
-      target: 95,
-      unit: "%",
-      trend: "stable",
-    },
+    { label: "On-time Delivery", value: 92, target: 95, unit: "%", trend: "stable" },
     { label: "Code Quality", value: 4.7, target: 4.5, unit: "/5", trend: "up" },
-    {
-      label: "Peer Feedback",
-      value: 4.8,
-      target: 4.5,
-      unit: "/5",
-      trend: "up",
-    },
+    { label: "Peer Feedback", value: 4.8, target: 4.5, unit: "/5", trend: "up" },
   ]);
 
   const [teamMessages, setTeamMessages] = useState<TeamMessage[]>([
@@ -284,9 +270,7 @@ const TeamMemberDashboard: React.FC = () => {
     },
   ]);
 
-  const [collaborationMessages, setCollaborationMessages] = useState<
-    CollaborationMessage[]
-  >([
+  const [collaborationMessages, setCollaborationMessages] = useState<CollaborationMessage[]>([
     {
       id: "1",
       sender: "You",
@@ -315,122 +299,114 @@ const TeamMemberDashboard: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   // ========== Effects ==========
-
-// Add this useEffect for polling
-// Add this useEffect for polling - REPLACE your existing fetch logic
-useEffect(() => {
-  if (!projectId) return;
-  
-  const fetchMyTasks = async () => {
-    try {
-      setIsLoading(true);
-      const res = await getMyTasks(projectId);
-      const rawResponse = res.data;
-      const tasksData = rawResponse?.data || [];
-
-      let roleFromApi: string | undefined;
-
-      if (typeof rawResponse === "string") {
-        roleFromApi = rawResponse;
-      } else if (typeof rawResponse?.role === "string") {
-        roleFromApi = rawResponse.role;
-      } else if (typeof rawResponse?.projectRole === "string") {
-        roleFromApi = rawResponse.projectRole;
-      } else if (typeof rawResponse?.data?.role === "string") {
-        roleFromApi = rawResponse.data.role;
-      } else if (typeof rawResponse?.data === "string") {
-        roleFromApi = rawResponse.data;
-      }
-
-      const formatRole = (role: string) =>
-        role
-          .toLowerCase()
-          .replace("_", " ")
-          .replace(/\b\w/g, (c) => c.toUpperCase());
-
-      const departmentFromApi =
-        rawResponse?.department ||
-        rawResponse?.data?.department ||
-        "Engineering";
-
-      setUserInfo((prev) => ({
-        name: rawResponse?.user?.name || prev?.name || "You",
-        role: prev?.role || formatRole(roleFromApi || "MEMBER"),
-        department: prev?.department || departmentFromApi,
-      }));
-
-      const tasksWithSubtasks = await Promise.all(
-        tasksData.map(async (task: Task) => {
-          try {
-            const subRes = await getSubtasks(task.id);
-            const subtasks = subRes.data.data || [];
-
-            const subtasksWithMappedStatus = subtasks.map((st: SubTask) => ({
-              ...st,
-              status: mapSubtaskStatus(st.status),
-              isSubmitted: st.status === "SUBMITTED",
-              submittedAt: st.updatedAt,
-            }));
-
-            return {
-              ...task,
-              status: mapBackendStatusToUI(task.status),
-              level: task.level || 0,
-              subtasks: subtasksWithMappedStatus,
-              blockReason: task.blockReason,
-              blockDetails: task.blockDetails,
-              blockedAt: task.blockedAt,
-              suggestedDeadline: task.suggestedDeadline,
-              negotiationCount: task.negotiationCount,
-              blockType: task.blockType,
-              blockedByTaskTitle: task.blockedByTaskTitle,
-              missingRequirementsList: task.missingRequirementsList,
-              externalDependencyName: task.externalDependencyName,
-              externalDependencyEta: task.externalDependencyEta,
-            };
-          } catch {
-            return {
-              ...task,
-              status: mapBackendStatusToUI(task.status),
-              level: task.level || 0,
-              subtasks: [],
-            };
-          }
-        }),
-      );
-
-      setTasks(tasksWithSubtasks);
-    } catch (err) {
-      console.error("Failed to fetch my tasks", err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-  
-  // Initial fetch
-  fetchMyTasks();
-  
-  // Set up polling every 30 seconds
-  const intervalId = setInterval(() => {
-    fetchMyTasks();
-  }, 30000); // 30 seconds
-  
-  return () => clearInterval(intervalId);
-}, [projectId]);
-
   useEffect(() => {
-  if (projectId && activeModal === 'blockNegotiate') {
-    const fetchTasksForDropdown = async () => {
+    if (!projectId) return;
+    
+    const fetchMyTasks = async () => {
       try {
-        const res = await getTaskdropdown(projectId);
-        setTaskDropdownList(res.data.data || []);
-      } catch (error) {
-        console.error('Failed to fetch tasks for dropdown:', error);
+        setIsLoading(true);
+        const res = await getMyTasks(projectId);
+        const rawResponse = res.data;
+        const tasksData = rawResponse?.data || [];
+
+        let roleFromApi: string | undefined;
+
+        if (typeof rawResponse === "string") {
+          roleFromApi = rawResponse;
+        } else if (typeof rawResponse?.role === "string") {
+          roleFromApi = rawResponse.role;
+        } else if (typeof rawResponse?.projectRole === "string") {
+          roleFromApi = rawResponse.projectRole;
+        } else if (typeof rawResponse?.data?.role === "string") {
+          roleFromApi = rawResponse.data.role;
+        } else if (typeof rawResponse?.data === "string") {
+          roleFromApi = rawResponse.data;
+        }
+
+        const formatRole = (role: string) =>
+          role
+            .toLowerCase()
+            .replace("_", " ")
+            .replace(/\b\w/g, (c) => c.toUpperCase());
+
+        const departmentFromApi = rawResponse?.department || rawResponse?.data?.department || "Engineering";
+
+        setUserInfo((prev) => ({
+          name: rawResponse?.user?.name || prev?.name || "You",
+          role: prev?.role || formatRole(roleFromApi || "MEMBER"),
+          department: prev?.department || departmentFromApi,
+        }));
+
+        const tasksWithSubtasks = await Promise.all(
+          tasksData.map(async (task: Task) => {
+            try {
+              const subRes = await getSubtasks(task.id);
+              const subtasks = subRes.data.data || [];
+
+              const subtasksWithMappedStatus = subtasks.map((st: SubTask) => ({
+                ...st,
+                status: mapSubtaskStatus(st.status),
+                isSubmitted: st.status === "SUBMITTED",
+                submittedAt: st.updatedAt,
+              }));
+
+              return {
+                ...task,
+                status: mapBackendStatusToUI(task.status),
+                level: task.level || 0,
+                subtasks: subtasksWithMappedStatus,
+                blockReason: task.blockReason,
+                blockDetails: task.blockDetails,
+                blockedAt: task.blockedAt,
+                suggestedDeadline: task.suggestedDeadline,
+                negotiationCount: task.negotiationCount,
+                blockType: task.blockType,
+                blockedByTaskTitle: task.blockedByTaskTitle,
+                missingRequirementsList: task.missingRequirementsList,
+                externalDependencyName: task.externalDependencyName,
+                externalDependencyEta: task.externalDependencyEta,
+              };
+            } catch {
+              return {
+                ...task,
+                status: mapBackendStatusToUI(task.status),
+                level: task.level || 0,
+                subtasks: [],
+              };
+            }
+          }),
+        );
+
+        setTasks(tasksWithSubtasks);
+      } catch (err) {
+        console.error("Failed to fetch my tasks", err);
+      } finally {
+        setIsLoading(false);
       }
     };
-    fetchTasksForDropdown();
-  }
-}, [projectId, activeModal]);
+    
+    fetchMyTasks();
+    
+    const intervalId = setInterval(() => {
+      fetchMyTasks();
+    }, 30000);
+    
+    return () => clearInterval(intervalId);
+  }, [projectId]);
+
+  useEffect(() => {
+    if (projectId && activeModal === 'blockNegotiate') {
+      const fetchTasksForDropdown = async () => {
+        try {
+          const res = await getTaskdropdown(projectId);
+          setTaskDropdownList(res.data.data || []);
+        } catch (error) {
+          console.error('Failed to fetch tasks for dropdown:', error);
+        }
+      };
+      fetchTasksForDropdown();
+    }
+  }, [projectId, activeModal]);
 
   useEffect(() => {
     const fetchUserRole = async () => {
@@ -464,8 +440,6 @@ useEffect(() => {
     fetchUserRole();
   }, [projectId]);
 
-
-
   useEffect(() => {
     localStorage.setItem("teamMemberDashboardActiveTab", activeTab);
   }, [activeTab]);
@@ -474,78 +448,66 @@ useEffect(() => {
   const today = new Date().toISOString().split("T")[0];
   const todaysTasks = tasks.filter((task) => task.deadline?.startsWith(today));
   const unreadMessages = teamMessages.filter((msg) => !msg.read).length;
-  const completedTasks = tasks.filter(
-    (task) => task.status === "COMPLETED",
-  ).length;
-  const pendingTasks = tasks.filter(
-    (task) => !["COMPLETED", "MISSED", "FAILED"].includes(task.status),
-  ).length;
+  const completedTasks = tasks.filter((task) => task.status === "COMPLETED").length;
+  const pendingTasks = tasks.filter((task) => !["COMPLETED", "MISSED", "FAILED"].includes(task.status)).length;
   const atRiskTasks = tasks.filter((task) => task.isAtRisk).length;
-  const blockedTasks = tasks.filter(
-  (task) => task.status === "BLOCKED" || task.status === "BLOCKER_PENDING_APPROVAL"
-).length;
+  const blockedTasks = tasks.filter((task) => task.status === "BLOCKED" || task.status === "BLOCKER_PENDING_APPROVAL").length;
 
-const filteredTasks = tasks.filter((task) => {
-  const status = String(task.status).toUpperCase();
-  const filter = String(currentTaskFilter).toUpperCase();
+  const filteredTasks = tasks.filter((task) => {
+    const status = String(task.status).toUpperCase();
+    const filter = String(currentTaskFilter).toUpperCase();
 
-  if (filter !== "ALL") {
-    if (filter === "BLOCKED") {
-      if (
-        status !== "BLOCKED" &&
-        status !== "BLOCKER_PENDING_APPROVAL"
-      ) return false;
-    } else {
-      if (status !== filter) return false;
+    if (filter !== "ALL") {
+      if (filter === "BLOCKED") {
+        if (status !== "BLOCKED" && status !== "BLOCKER_PENDING_APPROVAL") return false;
+      } else {
+        if (status !== filter) return false;
+      }
     }
-  }
 
-  if (
-    searchQuery &&
-    !task.title?.toLowerCase().includes(searchQuery.toLowerCase()) &&
-    !task.description?.toLowerCase().includes(searchQuery.toLowerCase())
-  ) {
-    return false;
-  }
+    if (
+      searchQuery &&
+      !task.title?.toLowerCase().includes(searchQuery.toLowerCase()) &&
+      !task.description?.toLowerCase().includes(searchQuery.toLowerCase())
+    ) {
+      return false;
+    }
 
-  return true;
-});
+    return true;
+  });
 
   // ========== Helper Functions ==========
   const areAllSubtasksCompleted = (task: Task): boolean => {
     if (!task.subtasks || task.subtasks.length === 0) return false;
-    const allSubtasksSubmitted = task.subtasks.every(
-      (st) => st.status === "SUBMITTED",
-    );
+    const allSubtasksSubmitted = task.subtasks.every((st) => st.status === "SUBMITTED");
     return allSubtasksSubmitted;
   };
 
-const getAvailableActions = (status: Task["status"]): TaskAction[] => {
-  const workflow: Record<Task["status"], TaskAction[]> = {
-    ASSIGNED: ["ACCEPT_TASK", "REJECT_TASK", "NEGOTIATE"],
-    ACCEPTED: ["START_WORK", "RAISE_BLOCKER", "NEGOTIATE"],
-    IN_PROGRESS: ["SUBMIT_WORK", "RAISE_BLOCKER", "NEGOTIATE", "MARK_AS_DONE"],
-    SUBMITTED: [],
-    READY_FOR_REVIEW: [],
-    UNDER_REVIEW: [],
-    MARK_AS_DONE: [],
-    BLOCKER_PENDING_APPROVAL: [], // ✅ ADD THIS - Waiting for TL approval, no actions
-    BLOCKED: [], // Team Member can't do anything to blocked tasks except view
-    NEGOTIATION: ["CANCEL_NEGOTIATION"],
-    COMPLETED: [],
-    MISSED: [],
-    FAILED: [],
-    REJECTED: []
+  const getAvailableActions = (status: Task["status"]): TaskAction[] => {
+    const workflow: Record<Task["status"], TaskAction[]> = {
+      ASSIGNED: ["ACCEPT_TASK", "REJECT_TASK", "NEGOTIATE"],
+      ACCEPTED: ["START_WORK", "RAISE_BLOCKER", "NEGOTIATE"],
+      IN_PROGRESS: ["SUBMIT_WORK", "RAISE_BLOCKER", "NEGOTIATE", "MARK_AS_DONE"],
+      SUBMITTED: [],
+      READY_FOR_REVIEW: [],
+      UNDER_REVIEW: [],
+      MARK_AS_DONE: [],
+      BLOCKER_PENDING_APPROVAL: [],
+      BLOCKED: [],
+      NEGOTIATION: ["CANCEL_NEGOTIATION"],
+      REJECTED: [],
+      COMPLETED: [],
+      MISSED: [],
+      FAILED: [],
+    };
+    return workflow[status] || [];
   };
-  return workflow[status] || [];
-};
 
   const getTaskStatus = (taskId: string): Task["status"] => {
     const task = tasks.find((t) => t.id === taskId);
     return task?.status || "ASSIGNED";
   };
 
-  // NEW: Helper functions for block and negotiation
   const isTaskBlocked = (task: Task): boolean => {
     return task.status === "BLOCKED";
   };
@@ -625,96 +587,85 @@ const getAvailableActions = (status: Task["status"]): TaskAction[] => {
   // ========== Accordion Handlers ==========
   const handleToggleTaskExpansion = (taskId: string): void => {
     setExpandedTasks((prev) =>
-      prev.includes(taskId)
-        ? prev.filter((id) => id !== taskId)
-        : [...prev, taskId],
+      prev.includes(taskId) ? prev.filter((id) => id !== taskId) : [...prev, taskId],
     );
   };
 
   const handleToggleSubTaskExpansion = (subTaskId: string): void => {
     setExpandedSubTasks((prev) =>
-      prev.includes(subTaskId)
-        ? prev.filter((id) => id !== subTaskId)
-        : [...prev, subTaskId],
+      prev.includes(subTaskId) ? prev.filter((id) => id !== subTaskId) : [...prev, subTaskId],
     );
   };
 
   // ========== UI Helper Functions ==========
-const getStatusColor = (status: Task["status"]): string => {
-  switch (status) {
-    case "ASSIGNED":
-      return "bg-blue-50 text-blue-700 border border-blue-100";
-    case "ACCEPTED":
-      return "bg-purple-50 text-purple-700 border border-purple-100";
-    case "IN_PROGRESS":
-      return "bg-amber-50 text-amber-700 border border-amber-100";
-    case "SUBMITTED":
-      return "bg-emerald-50 text-emerald-700 border border-emerald-100";
-    case "READY_FOR_REVIEW":
-      return "bg-yellow-50 text-yellow-700 border border-yellow-100";
-    case "UNDER_REVIEW":
-      return "bg-yellow-50 text-yellow-700 border border-yellow-100";
-    case "MARK_AS_DONE":
-      return "bg-blue-50 text-blue-700 border border-blue-100";
-    case "BLOCKER_PENDING_APPROVAL":  // ✅ ADD THIS
-      return "bg-amber-50 text-amber-700 border border-amber-200";
-    case "BLOCKED":
-      return "bg-red-50 text-red-700 border border-red-100";
-    case "NEGOTIATION":
-      return "bg-orange-50 text-orange-700 border border-orange-100";
-    case "COMPLETED":
-      return "bg-emerald-50 text-emerald-700 border border-emerald-100";
-    case "MISSED":
-      return "bg-gray-50 text-gray-700 border border-gray-100";
-    case "FAILED":
-      return "bg-red-50 text-red-700 border border-red-100";
-    default:
-      return "bg-gray-50 text-gray-700 border border-gray-100";
-  }
-};
+  const getStatusColor = (status: Task["status"]): string => {
+    switch (status) {
+      case "ASSIGNED":
+        return "bg-blue-50 text-blue-700 border border-blue-100";
+      case "ACCEPTED":
+        return "bg-purple-50 text-purple-700 border border-purple-100";
+      case "IN_PROGRESS":
+        return "bg-amber-50 text-amber-700 border border-amber-100";
+      case "SUBMITTED":
+        return "bg-emerald-50 text-emerald-700 border border-emerald-100";
+      case "READY_FOR_REVIEW":
+        return "bg-yellow-50 text-yellow-700 border border-yellow-100";
+      case "UNDER_REVIEW":
+        return "bg-yellow-50 text-yellow-700 border border-yellow-100";
+      case "MARK_AS_DONE":
+        return "bg-blue-50 text-blue-700 border border-blue-100";
+      case "BLOCKER_PENDING_APPROVAL":
+        return "bg-amber-50 text-amber-700 border border-amber-200";
+      case "BLOCKED":
+        return "bg-red-50 text-red-700 border border-red-100";
+      case "NEGOTIATION":
+        return "bg-orange-50 text-orange-700 border border-orange-100";
+      case "REJECTED":
+        return "bg-red-50 text-red-700 border border-red-100";
+      case "COMPLETED":
+        return "bg-emerald-50 text-emerald-700 border border-emerald-100";
+      case "MISSED":
+        return "bg-gray-50 text-gray-700 border border-gray-100";
+      case "FAILED":
+        return "bg-red-50 text-red-700 border border-red-100";
+      default:
+        return "bg-gray-50 text-gray-700 border border-gray-100";
+    }
+  };
 
-const getStatusIcon = (status: Task["status"]): React.ReactNode => {
-  switch (status) {
-    case "ASSIGNED":
-      return <FileText className="w-4 h-4" />;
-    case "ACCEPTED":
-      return <CheckSquare className="w-4 h-4" />;
-    case "IN_PROGRESS":
-      return <Loader2 className="w-4 h-4" />;
-    case "SUBMITTED":
-      return <ArrowUpCircle className="w-4 h-4" />;
-    case "READY_FOR_REVIEW":
-      return <Clock className="w-4 h-4" />;
-    case "UNDER_REVIEW":
-      return <Clock className="w-4 h-4" />;
-    case "MARK_AS_DONE":
-      return <Flag className="w-4 h-4" />;
-    case "BLOCKER_PENDING_APPROVAL":  // ✅ ADD THIS
-      return <Clock className="w-4 h-4" />;
-    case "BLOCKED":
-      return <ShieldAlert className="w-4 h-4" />;
-    case "NEGOTIATION":
-      return <Handshake className="w-4 h-4" />;
-    case "COMPLETED":
-      return <CheckSquare className="w-4 h-4" />;
-    case "MISSED":
-      return <Bell className="w-4 h-4" />;
-    case "FAILED":
-      return <Bell className="w-4 h-4" />;
-    default:
-      return <FileText className="w-4 h-4" />;
-  }
-};
-
-  const openSubtaskSubmissionModal = (task: Task, subtask: SubTask): void => {
-    setSelectedTask(task);
-    setSelectedSubTask(subtask);
-    setActiveModal("subtaskSubmission");
-    setSubmissionData({
-      workDescription: "",
-      attachments: [],
-      notes: "",
-    });
+  const getStatusIcon = (status: Task["status"]): React.ReactNode => {
+    switch (status) {
+      case "ASSIGNED":
+        return <FileText className="w-4 h-4" />;
+      case "ACCEPTED":
+        return <CheckSquare className="w-4 h-4" />;
+      case "IN_PROGRESS":
+        return <Loader2 className="w-4 h-4" />;
+      case "SUBMITTED":
+        return <ArrowUpCircle className="w-4 h-4" />;
+      case "READY_FOR_REVIEW":
+        return <Clock className="w-4 h-4" />;
+      case "UNDER_REVIEW":
+        return <Clock className="w-4 h-4" />;
+      case "MARK_AS_DONE":
+        return <Flag className="w-4 h-4" />;
+      case "BLOCKER_PENDING_APPROVAL":
+        return <Clock className="w-4 h-4" />;
+      case "BLOCKED":
+        return <ShieldAlert className="w-4 h-4" />;
+      case "NEGOTIATION":
+        return <Handshake className="w-4 h-4" />;
+      case "REJECTED":
+        return <XCircle className="w-4 h-4" />;
+      case "COMPLETED":
+        return <CheckSquare className="w-4 h-4" />;
+      case "MISSED":
+        return <Bell className="w-4 h-4" />;
+      case "FAILED":
+        return <Bell className="w-4 h-4" />;
+      default:
+        return <FileText className="w-4 h-4" />;
+    }
   };
 
   const getStatusLabel = (status: Task["status"]): string => {
@@ -745,6 +696,17 @@ const getStatusIcon = (status: Task["status"]): React.ReactNode => {
       default:
         return null;
     }
+  };
+
+  const openSubtaskSubmissionModal = (task: Task, subtask: SubTask): void => {
+    setSelectedTask(task);
+    setSelectedSubTask(subtask);
+    setActiveModal("subtaskSubmission");
+    setSubmissionData({
+      workDescription: "",
+      attachments: [],
+      notes: "",
+    });
   };
 
   // ========== API Functions ==========
@@ -860,10 +822,6 @@ const getStatusIcon = (status: Task["status"]): React.ReactNode => {
     }
   };
 
-
-
-
-  // NEW: Handle cancel negotiation
   const handleCancelNegotiation = async (taskId: string): Promise<void> => {
     setIsLoading(true);
     try {
@@ -883,7 +841,6 @@ const getStatusIcon = (status: Task["status"]): React.ReactNode => {
     }
   };
 
-  // NEW: Handle open block modal
   const handleOpenBlockModal = (task: Task): void => {
     setSelectedTask(task);
     setBlockNegotiateData({
@@ -937,24 +894,47 @@ const getStatusIcon = (status: Task["status"]): React.ReactNode => {
     console.warn("Direct task submission disabled. Use subtask submission.");
   };
 
-const openBlockNegotiateModal = (
-  task: Task,
-  action: "RAISE_BLOCKER" | "NEGOTIATE" | "REJECT_TASK",
-): void => {
-  setSelectedTask(task);
-  setActiveModal("blockNegotiate");
-  
-  if (action === 'NEGOTIATE') {
-    setBlockNegotiateData({
-      action: action,
-      reason: "",
-      details: "",
-      suggestedDeadline: task.deadline || "",
+  const openBlockNegotiateModal = (
+    task: Task,
+    action: "RAISE_BLOCKER" | "NEGOTIATE" | "REJECT_TASK",
+  ): void => {
+    setSelectedTask(task);
+    setActiveModal("blockNegotiate");
+    
+    if (action === 'NEGOTIATE') {
+      setBlockNegotiateData({
+        action: action,
+        reason: "",
+        details: "",
+        suggestedDeadline: task.deadline || new Date().toISOString().split('T')[0],
+        attachments: [],
+      });
+    } else {
+      setBlockNegotiateData({
+        action: action,
+        blockerType: "",
+        blockedByTaskId: undefined,
+        missingRequirements: undefined,
+        externalDependencyName: undefined,
+        externalDependencyEta: undefined,
+        reason: "",
+        details: "",
+        attachments: [],
+      });
+    }
+  };
+
+  const closeModal = (): void => {
+    setActiveModal(null);
+    setSelectedTask(null);
+    setSelectedSubTask(null);
+    setSubmissionData({
+      workDescription: "",
       attachments: [],
+      notes: "",
     });
-  } else {
     setBlockNegotiateData({
-      action: action,
+      action: "RAISE_BLOCKER",
       blockerType: "",
       blockedByTaskId: undefined,
       missingRequirements: undefined,
@@ -964,31 +944,8 @@ const openBlockNegotiateModal = (
       details: "",
       attachments: [],
     });
-  }
-};
-
-const closeModal = (): void => {
-  setActiveModal(null);
-  setSelectedTask(null);
-  setSelectedSubTask(null);
-  setSubmissionData({
-    workDescription: "",
-    attachments: [],
-    notes: "",
-  });
-  setBlockNegotiateData({
-    action: "RAISE_BLOCKER",
-    blockerType: "",
-    blockedByTaskId: undefined,
-    missingRequirements: undefined,
-    externalDependencyName: undefined,
-    externalDependencyEta: undefined,
-    reason: "",
-    details: "",
-    attachments: [],
-  });
-  setIsSubmitting(false);
-};
+    setIsSubmitting(false);
+  };
 
   const handleFileUpload = (
     event: React.ChangeEvent<HTMLInputElement>,
@@ -1027,11 +984,7 @@ const closeModal = (): void => {
   };
 
   const handleSubmitWork = async (): Promise<void> => {
-    if (
-      !selectedTask ||
-      !selectedSubTask ||
-      !submissionData.workDescription.trim()
-    ) {
+    if (!selectedTask || !selectedSubTask || !submissionData.workDescription.trim()) {
       alert("Please provide a work description");
       return;
     }
@@ -1058,117 +1011,129 @@ const closeModal = (): void => {
       setIsSubmitting(false);
     }
   };
-const handleBlockNegotiateSubmit = async (
-  action: "RAISE_BLOCKER" | "NEGOTIATE" | "REJECT_TASK",
-): Promise<void> => {
-  if (!selectedTask) return;
-  
-  // Validation
-  if (action === 'RAISE_BLOCKER') {
-    if (!blockNegotiateData.blockerType) {
-      alert("Please select a blocker type");
-      return;
-    }
+
+  const handleBlockNegotiateSubmit = async (
+    action: "RAISE_BLOCKER" | "NEGOTIATE" | "REJECT_TASK",
+  ): Promise<void> => {
+    if (!selectedTask) return;
     
-    switch (blockNegotiateData.blockerType) {
-      case 'DEPENDENCY_TASK':
-        if (!blockNegotiateData.blockedByTaskId) {
-          alert("Please select a blocking task");
-          return;
-        }
-        break;
-      case 'REQUIREMENTS_MISSING':
-        if (!blockNegotiateData.missingRequirements?.length || 
-            blockNegotiateData.missingRequirements.every(r => !r?.trim())) {
-          alert("Please add at least one missing requirement");
-          return;
-        }
-        break;
-      case 'EXTERNAL_DEPENDENCY':
-        if (!blockNegotiateData.externalDependencyName?.trim()) {
-          alert("Please enter the external dependency name");
-          return;
-        }
-        break;
-      case 'OTHER':
-        if (!blockNegotiateData.reason?.trim() || blockNegotiateData.reason.length < 5) {
-          alert("Please provide a reason (min 5 characters)");
-          return;
-        }
-        if (!blockNegotiateData.details?.trim() || blockNegotiateData.details.length < 10) {
-          alert("Please provide detailed explanation (min 10 characters)");
-          return;
-        }
-        break;
-      default:
-        alert("Invalid blocker type");
+    // Validation
+    if (action === 'RAISE_BLOCKER') {
+      if (!blockNegotiateData.blockerType) {
+        alert("Please select a blocker type");
         return;
+      }
+      
+      switch (blockNegotiateData.blockerType) {
+        case 'DEPENDENCY_TASK':
+          if (!blockNegotiateData.blockedByTaskId) {
+            alert("Please select a blocking task");
+            return;
+          }
+          break;
+        case 'REQUIREMENTS_MISSING':
+          if (!blockNegotiateData.missingRequirements?.length || 
+              blockNegotiateData.missingRequirements.every(r => !r?.trim())) {
+            alert("Please add at least one missing requirement");
+            return;
+          }
+          break;
+        case 'EXTERNAL_DEPENDENCY':
+          if (!blockNegotiateData.externalDependencyName?.trim()) {
+            alert("Please enter the external dependency name");
+            return;
+          }
+          break;
+        case 'OTHER':
+          if (!blockNegotiateData.reason?.trim() || blockNegotiateData.reason.length < 5) {
+            alert("Please provide a reason (min 5 characters)");
+            return;
+          }
+          if (!blockNegotiateData.details?.trim() || blockNegotiateData.details.length < 10) {
+            alert("Please provide detailed explanation (min 10 characters)");
+            return;
+          }
+          break;
+        default:
+          alert("Invalid blocker type");
+          return;
+      }
+    } else if (action === 'NEGOTIATE') {
+      if (!blockNegotiateData.reason?.trim() || blockNegotiateData.reason.length < 5) {
+        alert("Please provide a negotiation reason (min 5 characters)");
+        return;
+      }
+      if (!blockNegotiateData.details?.trim() || blockNegotiateData.details.length < 10) {
+        alert("Please provide detailed explanation (min 10 characters)");
+        return;
+      }
+      // ✅ Validate that suggestedDeadline is provided for negotiation
+      if (!blockNegotiateData.suggestedDeadline) {
+        alert("Please provide a suggested deadline for negotiation");
+        return;
+      }
+    } else if (action === 'REJECT_TASK') {
+      if (!blockNegotiateData.reason?.trim() || blockNegotiateData.reason.length < 5) {
+        alert("Please provide a rejection reason (min 5 characters)");
+        return;
+      }
+      if (!blockNegotiateData.details?.trim() || blockNegotiateData.details.length < 10) {
+        alert("Please provide detailed explanation (min 10 characters)");
+        return;
+      }
     }
-  } else if (action === 'NEGOTIATE') {
-    if (!blockNegotiateData.reason?.trim() || blockNegotiateData.reason.length < 5) {
-      alert("Please provide a negotiation reason (min 5 characters)");
-      return;
-    }
-    if (!blockNegotiateData.details?.trim() || blockNegotiateData.details.length < 10) {
-      alert("Please provide detailed explanation (min 10 characters)");
-      return;
-    }
-  } else if (action === 'REJECT_TASK') {
-    if (!blockNegotiateData.reason?.trim() || blockNegotiateData.reason.length < 5) {
-      alert("Please provide a rejection reason (min 5 characters)");
-      return;
-    }
-    if (!blockNegotiateData.details?.trim() || blockNegotiateData.details.length < 10) {
-      alert("Please provide detailed explanation (min 10 characters)");
-      return;
-    }
-  }
-  
-  // Build payload based on action and blocker type
-  let payload: Record<string, unknown> = {
-    action: action,
-  };
-  
-  if (action === 'RAISE_BLOCKER') {
-    payload.blockerType = blockNegotiateData.blockerType;
     
-    switch (blockNegotiateData.blockerType) {
-      case 'DEPENDENCY_TASK':
-        payload.blockedByTaskId = blockNegotiateData.blockedByTaskId;
-        if (blockNegotiateData.details) payload.details = blockNegotiateData.details;
-        break;
-      case 'REQUIREMENTS_MISSING':
-        payload.missingRequirements = blockNegotiateData.missingRequirements?.filter(r => r?.trim());
-        if (blockNegotiateData.details) payload.details = blockNegotiateData.details;
-        break;
-      case 'EXTERNAL_DEPENDENCY':
-        payload.externalDependencyName = blockNegotiateData.externalDependencyName;
-        if (blockNegotiateData.externalDependencyEta) payload.externalDependencyEta = blockNegotiateData.externalDependencyEta;
-        if (blockNegotiateData.details) payload.details = blockNegotiateData.details;
-        break;
-      case 'OTHER':
-        payload.reason = blockNegotiateData.reason;
-        payload.details = blockNegotiateData.details;
-        break;
+    // Build payload based on action and blocker type
+    let payload: Record<string, unknown> = {
+      action: action,
+    };
+    
+    if (action === 'RAISE_BLOCKER') {
+      payload.blockerType = blockNegotiateData.blockerType;
+      
+      switch (blockNegotiateData.blockerType) {
+        case 'DEPENDENCY_TASK':
+          payload.blockedByTaskId = blockNegotiateData.blockedByTaskId;
+          if (blockNegotiateData.details) payload.details = blockNegotiateData.details;
+          break;
+        case 'REQUIREMENTS_MISSING':
+          payload.missingRequirements = blockNegotiateData.missingRequirements?.filter(r => r?.trim());
+          if (blockNegotiateData.details) payload.details = blockNegotiateData.details;
+          break;
+        case 'EXTERNAL_DEPENDENCY':
+          payload.externalDependencyName = blockNegotiateData.externalDependencyName;
+          if (blockNegotiateData.externalDependencyEta) payload.externalDependencyEta = blockNegotiateData.externalDependencyEta;
+          if (blockNegotiateData.details) payload.details = blockNegotiateData.details;
+          break;
+        case 'OTHER':
+          payload.reason = blockNegotiateData.reason;
+          payload.details = blockNegotiateData.details;
+          break;
+      }
+    } else if (action === 'NEGOTIATE') {
+      payload.reason = blockNegotiateData.reason;
+      payload.details = blockNegotiateData.details;
+      // ✅ FIX: Use 'proposedDeadline' (backend expects this name)
+      payload.proposedDeadline = blockNegotiateData.suggestedDeadline || selectedTask.deadline;
+    } else if (action === 'REJECT_TASK') {
+      payload.reason = blockNegotiateData.reason;
+      payload.details = blockNegotiateData.details;
     }
-  } else if (action === 'NEGOTIATE') {
-    payload.reason = blockNegotiateData.reason;
-    payload.details = blockNegotiateData.details;
-    if (blockNegotiateData.suggestedDeadline) payload.suggestedDeadline = blockNegotiateData.suggestedDeadline;
-  } else if (action === 'REJECT_TASK') {
-    payload.reason = blockNegotiateData.reason;
-    payload.details = blockNegotiateData.details;
-  }
-  
-  if (blockNegotiateData.attachments?.length) {
-    payload.attachments = blockNegotiateData.attachments;
-  }
-  
-  setIsSubmitting(true);
-  await handleTaskAction(selectedTask.id, action, payload);
-  setIsSubmitting(false);
-  closeModal();
-};
+    
+    if (blockNegotiateData.attachments?.length) {
+      payload.attachments = blockNegotiateData.attachments;
+    }
+    
+    setIsSubmitting(true);
+    try {
+      await handleTaskAction(selectedTask.id, action, payload);
+      closeModal();
+    } catch (error) {
+      console.error("Failed to submit:", error);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const isParentTask = (task: Task): boolean => {
     return task.level === 0;
@@ -1178,11 +1143,7 @@ const handleBlockNegotiateSubmit = async (
   const tabsConfig = [
     { id: "dashboard", label: "Dashboard", icon: <Target size={16} /> },
     { id: "tasks", label: "My Tasks", icon: <CheckSquare size={16} /> },
-    {
-      id: "collaboration",
-      label: "Collaboration",
-      icon: <MessageSquare size={16} />,
-    },
+    { id: "collaboration", label: "Collaboration", icon: <MessageSquare size={16} /> },
     { id: "documents", label: "Documents", icon: <FileText size={16} /> },
   ];
 
@@ -1236,7 +1197,6 @@ const handleBlockNegotiateSubmit = async (
         return (
           <TasksTab
             tasks={filteredTasks}
-            
             completedTasks={completedTasks}
             pendingTasks={pendingTasks}
             atRiskTasks={atRiskTasks}
@@ -1284,7 +1244,7 @@ const handleBlockNegotiateSubmit = async (
             areAllSubtasksCompleted={areAllSubtasksCompleted}
             isTaskBlocked={isTaskBlocked}
             getBlockReason={getBlockReason}
-            taskDropdownList={taskDropdownList}  
+            taskDropdownList={taskDropdownList}
           />
         );
       case "collaboration":
@@ -1308,10 +1268,7 @@ const handleBlockNegotiateSubmit = async (
   };
 
   return (
-    <div
-      className="min-h-screen"
-      style={{ backgroundColor: colors.background }}
-    >
+    <div className="min-h-screen" style={{ backgroundColor: colors.background }}>
       {/* Elegant Top Bar */}
       <motion.div
         initial={{ y: -20, opacity: 0 }}
@@ -1337,10 +1294,7 @@ const handleBlockNegotiateSubmit = async (
                 </div>
               </div>
               <div>
-                <h1
-                  className="text-2xl font-semibold tracking-tight"
-                  style={{ color: colors.textPrimary }}
-                >
+                <h1 className="text-2xl font-semibold tracking-tight" style={{ color: colors.textPrimary }}>
                   Team Member Dashboard
                 </h1>
                 <div className="flex items-center gap-3 mt-1.5">
@@ -1357,18 +1311,11 @@ const handleBlockNegotiateSubmit = async (
                     />
                     Active • {userInfo?.role || "Unknown Role"}
                   </span>
-
-                  <span
-                    className="text-xs"
-                    style={{ color: colors.textTertiary }}
-                  >
+                  <span className="text-xs" style={{ color: colors.textTertiary }}>
                     Team: {userInfo?.department || "Unassigned"}
                   </span>
                 </div>
-                <p
-                  className="text-sm mt-2"
-                  style={{ color: colors.textSecondary }}
-                >
+                <p className="text-sm mt-2" style={{ color: colors.textSecondary }}>
                   Focus on execution, collaboration, and productivity
                 </p>
               </div>
@@ -1437,11 +1384,7 @@ const handleBlockNegotiateSubmit = async (
               key={tab.id}
               onClick={() =>
                 setActiveTab(
-                  tab.id as
-                    | "dashboard"
-                    | "tasks"
-                    | "collaboration"
-                    | "documents",
+                  tab.id as "dashboard" | "tasks" | "collaboration" | "documents",
                 )
               }
               whileHover={{ scale: 1.02 }}
@@ -1452,14 +1395,9 @@ const handleBlockNegotiateSubmit = async (
                 ${activeTab === tab.id ? "" : "hover:bg-white/50"}
               `}
               style={{
-                backgroundColor:
-                  activeTab === tab.id ? colors.surface : "transparent",
-                color:
-                  activeTab === tab.id
-                    ? colors.textPrimary
-                    : colors.textSecondary,
-                boxShadow:
-                  activeTab === tab.id ? `0 2px 8px ${colors.shadow}` : "none",
+                backgroundColor: activeTab === tab.id ? colors.surface : "transparent",
+                color: activeTab === tab.id ? colors.textPrimary : colors.textSecondary,
+                boxShadow: activeTab === tab.id ? `0 2px 8px ${colors.shadow}` : "none",
               }}
             >
               {tab.icon}
