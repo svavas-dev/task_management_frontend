@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from "react";
 import {
   RefreshCw,
   XCircle,
@@ -258,18 +258,26 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     }
   }, [activeTab, fetchBlockerData]);
 
-  const currentData = blockedSubTab === "requests" ? pendingRequests : activeBlocks;
+  // ✅ FIX 2: Memoize currentData
+  const currentData = useMemo(() => {
+    return blockedSubTab === "requests" ? pendingRequests : activeBlocks;
+  }, [blockedSubTab, pendingRequests, activeBlocks]);
+
   const activeColor = statusColors[activeTab as keyof typeof statusColors] || statusColors.BLOCKED_TASKS;
   const totalPages = Math.ceil(currentData.length / itemsPerPage);
-  const paginatedData = React.useMemo(() => {
+  
+  // ✅ Memoize paginated data to prevent unnecessary recalculations
+  const paginatedData = useMemo(() => {
     return currentData.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
   }, [currentData, currentPage, itemsPerPage]);
 
-  React.useLayoutEffect(() => {
+  // ✅ FIX 1: Fixed layout effect with proper height check and dependencies
+  useLayoutEffect(() => {
     if (tableRef.current) {
-      setContainerHeight(tableRef.current.offsetHeight);
+      const height = tableRef.current.offsetHeight;
+      setContainerHeight(prev => prev !== height ? height : prev);
     }
-  }, [paginatedData, activeTab, blockedSubTab]);
+  }, [paginatedData.length, activeTab, blockedSubTab]);
 
   const handlePageChange = (page: number) => setCurrentPage(page);
   
@@ -620,7 +628,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     
     const otherColor = statusColors[activeTab as keyof typeof statusColors];
     const otherTotalPages = Math.ceil(otherTasks.length / itemsPerPage);
-    const otherPaginatedTasks = React.useMemo(() => {
+    const otherPaginatedTasks = useMemo(() => {
       return otherTasks.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
     }, [otherTasks, currentPage, itemsPerPage]);
     
