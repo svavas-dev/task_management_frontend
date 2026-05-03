@@ -31,7 +31,7 @@ const animatedComponents = makeAnimated();
 // Constants matching backend EXACTLY
 const TERMINAL_STATUSES = ["COMPLETED", "FAILED", "MISSED"];
 
-// IMPORTANT: This matches your backend FIELD_RULES exactly
+// IMPORTANT: This matches your backend FIELD_RULES EXACTLY
 const FIELD_RULES = {
   title: ["ASSIGNED", "ACCEPTED", "IN_PROGRESS", "NEGOTIATION"],
   description: ["ASSIGNED", "ACCEPTED", "IN_PROGRESS", "NEGOTIATION"],
@@ -40,23 +40,27 @@ const FIELD_RULES = {
   assigneeIds: ["ASSIGNED", "ACCEPTED", "REJECTED"],
   csfId: ["ASSIGNED", "ACCEPTED"],
   expectedOutcome: ["ASSIGNED", "ACCEPTED", "IN_PROGRESS", "NEGOTIATION"],
-  priority: ["ASSIGNED", "ACCEPTED"], // Frontend-only field
-  acceptanceSLA: ["ASSIGNED"] // Frontend-only field
 };
 
 // Map frontend status to backend status format
 const mapStatusToBackend = (status: string): string => {
   const statusMap: Record<string, string> = {
-    "assigned": "ASSIGNED",
-    "accepted": "ACCEPTED",
+    assigned: "ASSIGNED",
+    accepted: "ACCEPTED",
     "in-progress": "IN_PROGRESS",
+    in_progress: "IN_PROGRESS",
     "under-review": "UNDER_REVIEW",
-    "completed": "COMPLETED",
-    "blocked": "BLOCKED",
-    "negotiation": "NEGOTIATION",
-    "rejected": "REJECTED"
+    under_review: "UNDER_REVIEW",
+    completed: "COMPLETED",
+    blocked: "BLOCKED",
+    negotiation: "NEGOTIATION",
+    rejected: "REJECTED",
+    missed: "MISSED",
+    failed: "FAILED",
   };
-  return statusMap[status?.toLowerCase()] || status?.toUpperCase() || "ASSIGNED";
+  return (
+    statusMap[status?.toLowerCase()] || status?.toUpperCase() || "ASSIGNED"
+  );
 };
 
 // Define proper types for Select components
@@ -122,7 +126,7 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [, setFieldErrors] = useState<Record<string, string>>({});
   const [selectMenuIsOpen, setSelectMenuIsOpen] = useState(false);
-  
+
   // State for fetched data
   const projectMembers = initialProjectMembers;
   const csfs = initialCsfs;
@@ -132,14 +136,14 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
 
   // Check if task is in terminal state
   const isTerminal = TERMINAL_STATUSES.includes(backendStatus);
-  
+
   // FIELD LOCKING LOGIC - Controls whether individual inputs are editable
   const isFieldEditable = (fieldName: string): boolean => {
     if (isTerminal) return false;
-    
+
     const rules = FIELD_RULES[fieldName as keyof typeof FIELD_RULES];
     if (!rules) return false;
-    
+
     return rules.includes(backendStatus);
   };
 
@@ -166,13 +170,13 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
   const selectedMembers = projectMembers.filter(
     (member) =>
       editedTask.assigneeIds?.includes(member.id) ||
-      (member.name === editedTask.assignee && !editedTask.assigneeIds),
+      (member.name === editedTask.assignee && !editedTask.assigneeIds)
   );
 
   // Handle adding new expected outcome
   const handleAddOutcome = (): void => {
-    if (!isFieldEditable('expectedOutcome')) return;
-    
+    if (!isFieldEditable("expectedOutcome")) return;
+
     if (newOutcome.trim()) {
       const updatedOutcomes = [
         ...(editedTask.expectedOutcome || []),
@@ -185,8 +189,8 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
 
   // Handle removing expected outcome
   const handleRemoveOutcome = (index: number): void => {
-    if (!isFieldEditable('expectedOutcome')) return;
-    
+    if (!isFieldEditable("expectedOutcome")) return;
+
     const updatedOutcomes =
       editedTask.expectedOutcome?.filter((_, i) => i !== index) || [];
     setEditedTask({ ...editedTask, expectedOutcome: updatedOutcomes });
@@ -194,7 +198,9 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
 
   // Handle member selection
   const handleMemberChange = (selected: any) => {
-    const selectedIds = selected ? selected.map((option: any) => option.value) : [];
+    const selectedIds = selected
+      ? selected.map((option: any) => option.value)
+      : [];
     setEditedTask({ ...editedTask, assigneeIds: selectedIds });
     setSelectMenuIsOpen(false);
   };
@@ -204,69 +210,73 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
     try {
       setUpdateError(null);
       setFieldErrors({});
-      
+
       // Prepare the updates object
       const updates: Record<string, any> = {};
-      
-      // Check each field for changes and editability
+
+      // Check each field for changes and editability based on backend FIELD_RULES
       if (editedTask.title !== task.title) {
-        if (!isFieldEditable('title')) {
+        if (!isFieldEditable("title")) {
           setUpdateError(`Title cannot be edited in ${task.status} state`);
           return;
         }
         updates.title = editedTask.title;
       }
-      
-      if (JSON.stringify(editedTask.assigneeIds) !== JSON.stringify(task.assigneeIds)) {
-        if (!isFieldEditable('assigneeIds')) {
+
+      if (
+        JSON.stringify(editedTask.assigneeIds) !==
+        JSON.stringify(task.assigneeIds)
+      ) {
+        if (!isFieldEditable("assigneeIds")) {
           setUpdateError(`Assignees cannot be edited in ${task.status} state`);
           return;
         }
         updates.assigneeIds = editedTask.assigneeIds;
       }
-      
+
       if (editedTask.description !== task.description) {
-        if (!isFieldEditable('description')) {
-          setUpdateError(`Description cannot be edited in ${task.status} state`);
+        if (!isFieldEditable("description")) {
+          setUpdateError(
+            `Description cannot be edited in ${task.status} state`
+          );
           return;
         }
         updates.description = editedTask.description;
       }
-      
-      if (JSON.stringify(editedTask.expectedOutcome) !== JSON.stringify(task.expectedOutcome)) {
-        if (!isFieldEditable('expectedOutcome')) {
-          setUpdateError(`Expected outcomes cannot be edited in ${task.status} state`);
+
+      if (
+        JSON.stringify(editedTask.expectedOutcome) !==
+        JSON.stringify(task.expectedOutcome)
+      ) {
+        if (!isFieldEditable("expectedOutcome")) {
+          setUpdateError(
+            `Expected outcomes cannot be edited in ${task.status} state`
+          );
           return;
         }
         updates.expectedOutcome = editedTask.expectedOutcome;
       }
-      
+
       if (editedTask.csfId !== task.csfId) {
-        if (!isFieldEditable('csfId')) {
+        if (!isFieldEditable("csfId")) {
           setUpdateError(`CSF cannot be edited in ${task.status} state`);
           return;
         }
         updates.csfId = editedTask.csfId;
       }
-      
-      if (editedTask.priority !== task.priority) {
-        if (!isFieldEditable('priority')) {
-          setUpdateError(`Priority cannot be edited in ${task.status} state`);
-          return;
-        }
-        updates.priority = editedTask.priority;
-      }
-      
+
       if (editedTask.startDate !== task.startDate) {
-        if (!isFieldEditable('startDate')) {
-          setUpdateError(`Start date cannot be edited in ${task.status} state`);
+        if (!isFieldEditable("startDate")) {
+          setUpdateError(
+            `Start date cannot be edited in ${task.status} state`
+          );
           return;
         }
         updates.startDate = editedTask.startDate;
       }
-      
+
       if (editedTask.deadline !== task.deadline) {
-        if (!isFieldEditable('deadline')) {
+        if (!isFieldEditable("deadline")) {
           setUpdateError(`End date cannot be edited in ${task.status} state`);
           return;
         }
@@ -280,20 +290,22 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
 
       // Call the editTask API
       await editTask(task.id, updates);
-      
+
       // Show success message
       setUpdateSuccess(true);
-      
+
       // Call the parent onUpdate callback
       await onUpdate(editedTask);
-      
+
       // Close modal after successful update
       setTimeout(() => {
         onClose();
       }, 1500);
     } catch (error: any) {
       console.error("Failed to update task:", error);
-      setUpdateError(error.message || "Failed to update task. Please try again.");
+      setUpdateError(
+        error.message || "Failed to update task. Please try again."
+      );
     }
   };
 
@@ -333,8 +345,8 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
   const MultiValueContainer = ({
     data,
   }: MultiValueContainerProps): JSX.Element => {
-    const canEdit = isFieldEditable('assigneeIds');
-    
+    const canEdit = isFieldEditable("assigneeIds");
+
     return (
       <div
         className="inline-flex items-center rounded-full px-3 py-1.5 mr-2 mb-2"
@@ -365,7 +377,9 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
               type="button"
               onClick={() => {
                 const newAssigneeIds =
-                  editedTask.assigneeIds?.filter((id: string) => id !== data.value) || [];
+                  editedTask.assigneeIds?.filter(
+                    (id: string) => id !== data.value
+                  ) || [];
                 setEditedTask({ ...editedTask, assigneeIds: newAssigneeIds });
               }}
               className="ml-1 flex-shrink-0"
@@ -381,34 +395,39 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
 
   // Determine which fields are editable in the current state
   const editableFields = {
-    title: isFieldEditable('title'),
-    description: isFieldEditable('description'),
-    assigneeIds: isFieldEditable('assigneeIds'),
-    expectedOutcome: isFieldEditable('expectedOutcome'),
-    csfId: isFieldEditable('csfId'),
-    priority: isFieldEditable('priority'),
-    startDate: isFieldEditable('startDate'),
-    deadline: isFieldEditable('deadline')
+    title: isFieldEditable("title"),
+    description: isFieldEditable("description"),
+    assigneeIds: isFieldEditable("assigneeIds"),
+    expectedOutcome: isFieldEditable("expectedOutcome"),
+    csfId: isFieldEditable("csfId"),
+    startDate: isFieldEditable("startDate"),
+    deadline: isFieldEditable("deadline"),
   };
 
   // ===== SUBMIT VALIDATION LOGIC =====
   // Check if any editable fields have actually changed
-  const hasChanges = 
+  const hasChanges =
     (editableFields.title && editedTask.title !== task.title) ||
-    (editableFields.description && editedTask.description !== task.description) ||
-    (editableFields.expectedOutcome && JSON.stringify(editedTask.expectedOutcome) !== JSON.stringify(task.expectedOutcome)) ||
-    (editableFields.assigneeIds && JSON.stringify(editedTask.assigneeIds) !== JSON.stringify(task.assigneeIds)) ||
+    (editableFields.description &&
+      editedTask.description !== task.description) ||
+    (editableFields.expectedOutcome &&
+      JSON.stringify(editedTask.expectedOutcome) !==
+        JSON.stringify(task.expectedOutcome)) ||
+    (editableFields.assigneeIds &&
+      JSON.stringify(editedTask.assigneeIds) !==
+        JSON.stringify(task.assigneeIds)) ||
     (editableFields.csfId && editedTask.csfId !== task.csfId) ||
-    (editableFields.priority && editedTask.priority !== task.priority) ||
     (editableFields.startDate && editedTask.startDate !== task.startDate) ||
     (editableFields.deadline && editedTask.deadline !== task.deadline);
 
   // Check if required editable fields are valid
   // Only check fields that are actually editable in current state
-  const isValid = 
+  const isValid =
     (!editableFields.title || editedTask.title.trim()) &&
-    (!editableFields.expectedOutcome || (editedTask.expectedOutcome && editedTask.expectedOutcome.length > 0)) &&
-    (!editableFields.assigneeIds || (editedTask.assigneeIds && editedTask.assigneeIds.length > 0)) &&
+    (!editableFields.expectedOutcome ||
+      (editedTask.expectedOutcome && editedTask.expectedOutcome.length > 0)) &&
+    (!editableFields.assigneeIds ||
+      (editedTask.assigneeIds && editedTask.assigneeIds.length > 0)) &&
     (!editableFields.startDate || editedTask.startDate) &&
     (!editableFields.deadline || editedTask.deadline);
 
@@ -420,13 +439,13 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         className="fixed inset-0 backdrop-blur-sm"
-        style={{ 
-          backgroundColor: 'rgba(0, 0, 0, 0.25)',
-          zIndex: 9998
+        style={{
+          backgroundColor: "rgba(0, 0, 0, 0.25)",
+          zIndex: 9998,
         }}
         onClick={() => !isUpdating && !updateSuccess && onClose()}
       />
-      
+
       {/* Modal Container */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -460,11 +479,19 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                 >
                   <Lock size={32} style={{ color: colors.warning }} />
                 </div>
-                <h3 className="text-lg font-semibold mb-2" style={{ color: colors.textPrimary }}>
+                <h3
+                  className="text-lg font-semibold mb-2"
+                  style={{ color: colors.textPrimary }}
+                >
                   Task Cannot Be Edited
                 </h3>
-                <p className="text-sm mb-6" style={{ color: colors.textSecondary }}>
-                  This task is in <span className="font-semibold">{task.status}</span> state and cannot be modified.
+                <p
+                  className="text-sm mb-6"
+                  style={{ color: colors.textSecondary }}
+                >
+                  This task is in{" "}
+                  <span className="font-semibold">{task.status}</span> state and
+                  cannot be modified.
                 </p>
                 <button
                   onClick={onClose}
@@ -530,7 +557,10 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                     disabled={isUpdating || updateSuccess}
                     className="p-2 rounded-lg transition-colors hover:bg-opacity-30"
                     style={{
-                      backgroundColor: isUpdating || updateSuccess ? colors.highlight : 'transparent',
+                      backgroundColor:
+                        isUpdating || updateSuccess
+                          ? colors.highlight
+                          : "transparent",
                       color: colors.textSecondary,
                     }}
                   >
@@ -603,7 +633,11 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                     >
                       Task Title *
                       {!editableFields.title && (
-                        <Lock size={12} className="inline ml-2" style={{ color: colors.warning }} />
+                        <Lock
+                          size={12}
+                          className="inline ml-2"
+                          style={{ color: colors.warning }}
+                        />
                       )}
                     </label>
                     <input
@@ -620,10 +654,15 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                         color: colors.textPrimary,
                         opacity: editableFields.title ? 1 : 0.7,
                       }}
-                      disabled={!editableFields.title || isUpdating || updateSuccess}
+                      disabled={
+                        !editableFields.title || isUpdating || updateSuccess
+                      }
                     />
                     {!editableFields.title && (
-                      <p className="text-xs mt-1" style={{ color: colors.warning }}>
+                      <p
+                        className="text-xs mt-1"
+                        style={{ color: colors.warning }}
+                      >
                         Title cannot be edited in {task.status} state
                       </p>
                     )}
@@ -638,7 +677,11 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                       >
                         Assign To *
                         {!editableFields.assigneeIds && (
-                          <Lock size={12} className="inline ml-2" style={{ color: colors.warning }} />
+                          <Lock
+                            size={12}
+                            className="inline ml-2"
+                            style={{ color: colors.warning }}
+                          />
                         )}
                       </label>
                       <span
@@ -672,30 +715,49 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                       }}
                       options={memberOptions}
                       value={memberOptions.filter((option) =>
-                        editedTask.assigneeIds?.includes(option.value),
+                        editedTask.assigneeIds?.includes(option.value)
                       )}
                       onChange={handleMemberChange}
                       formatOptionLabel={formatOptionLabel}
                       placeholder="Select team members..."
                       className="react-select-container"
                       classNamePrefix="react-select"
-                      isDisabled={!editableFields.assigneeIds || isUpdating || updateSuccess || projectMembers.length === 0}
+                      isDisabled={
+                        !editableFields.assigneeIds ||
+                        isUpdating ||
+                        updateSuccess ||
+                        projectMembers.length === 0
+                      }
                       closeMenuOnSelect={true}
                       hideSelectedOptions={false}
-                      noOptionsMessage={() => projectMembers.length === 0 ? "No team members available" : "No members match"}
+                      noOptionsMessage={() =>
+                        projectMembers.length === 0
+                          ? "No team members available"
+                          : "No members match"
+                      }
                     />
 
                     {(!editedTask.assigneeIds ||
-                      editedTask.assigneeIds.length === 0) && editableFields.assigneeIds && (
-                      <div className="flex items-center gap-1.5 mt-2">
-                        <AlertCircle size={12} style={{ color: colors.warning }} />
-                        <span className="text-xs" style={{ color: colors.warning }}>
-                          Please select at least one team member
-                        </span>
-                      </div>
-                    )}
+                      editedTask.assigneeIds.length === 0) &&
+                      editableFields.assigneeIds && (
+                        <div className="flex items-center gap-1.5 mt-2">
+                          <AlertCircle
+                            size={12}
+                            style={{ color: colors.warning }}
+                          />
+                          <span
+                            className="text-xs"
+                            style={{ color: colors.warning }}
+                          >
+                            Please select at least one team member
+                          </span>
+                        </div>
+                      )}
                     {!editableFields.assigneeIds && (
-                      <p className="text-xs mt-1" style={{ color: colors.warning }}>
+                      <p
+                        className="text-xs mt-1"
+                        style={{ color: colors.warning }}
+                      >
                         Assignees cannot be edited in {task.status} state
                       </p>
                     )}
@@ -709,7 +771,11 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                     >
                       Description
                       {!editableFields.description && (
-                        <Lock size={12} className="inline ml-2" style={{ color: colors.warning }} />
+                        <Lock
+                          size={12}
+                          className="inline ml-2"
+                          style={{ color: colors.warning }}
+                        />
                       )}
                     </label>
                     <textarea
@@ -729,10 +795,15 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                         color: colors.textPrimary,
                         opacity: editableFields.description ? 1 : 0.7,
                       }}
-                      disabled={!editableFields.description || isUpdating || updateSuccess}
+                      disabled={
+                        !editableFields.description || isUpdating || updateSuccess
+                      }
                     />
                     {!editableFields.description && (
-                      <p className="text-xs mt-1" style={{ color: colors.warning }}>
+                      <p
+                        className="text-xs mt-1"
+                        style={{ color: colors.warning }}
+                      >
                         Description cannot be edited in {task.status} state
                       </p>
                     )}
@@ -747,7 +818,11 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                       >
                         Expected Outcomes *
                         {!editableFields.expectedOutcome && (
-                          <Lock size={12} className="inline ml-2" style={{ color: colors.warning }} />
+                          <Lock
+                            size={12}
+                            className="inline ml-2"
+                            style={{ color: colors.warning }}
+                          />
                         )}
                       </label>
                       <span
@@ -783,7 +858,9 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                         <button
                           type="button"
                           onClick={handleAddOutcome}
-                          disabled={!newOutcome.trim() || isUpdating || updateSuccess}
+                          disabled={
+                            !newOutcome.trim() || isUpdating || updateSuccess
+                          }
                           className="px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 flex items-center gap-1.5 disabled:opacity-50"
                           style={{
                             backgroundColor: !newOutcome.trim()
@@ -839,7 +916,11 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                                 }}
                                 className="w-full bg-transparent border-none focus:outline-none text-sm"
                                 style={{ color: colors.textPrimary }}
-                                disabled={!editableFields.expectedOutcome || isUpdating || updateSuccess}
+                                disabled={
+                                  !editableFields.expectedOutcome ||
+                                  isUpdating ||
+                                  updateSuccess
+                                }
                               />
                             </div>
                             {editableFields.expectedOutcome && (
@@ -886,15 +967,19 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                         </p>
                       </div>
                     )}
-                    
+
                     {!editableFields.expectedOutcome && (
-                      <p className="text-xs mt-1" style={{ color: colors.warning }}>
-                        Expected outcomes cannot be edited in {task.status} state
+                      <p
+                        className="text-xs mt-1"
+                        style={{ color: colors.warning }}
+                      >
+                        Expected outcomes cannot be edited in {task.status}{" "}
+                        state
                       </p>
                     )}
                   </div>
 
-                  {/* CSF, Dates, Priority in Grid */}
+                  {/* CSF, Dates in Grid */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {/* CSF */}
                     <div>
@@ -904,7 +989,11 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                       >
                         Critical Success Factor
                         {!editableFields.csfId && (
-                          <Lock size={12} className="inline ml-2" style={{ color: colors.warning }} />
+                          <Lock
+                            size={12}
+                            className="inline ml-2"
+                            style={{ color: colors.warning }}
+                          />
                         )}
                       </label>
                       <select
@@ -919,7 +1008,9 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                           color: colors.textPrimary,
                           opacity: editableFields.csfId ? 1 : 0.7,
                         }}
-                        disabled={!editableFields.csfId || isUpdating || updateSuccess}
+                        disabled={
+                          !editableFields.csfId || isUpdating || updateSuccess
+                        }
                       >
                         <option value="">Select CSF (Optional)</option>
                         {csfs.length === 0 ? (
@@ -935,47 +1026,11 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                         )}
                       </select>
                       {!editableFields.csfId && (
-                        <p className="text-xs mt-1" style={{ color: colors.warning }}>
+                        <p
+                          className="text-xs mt-1"
+                          style={{ color: colors.warning }}
+                        >
                           CSF cannot be edited in {task.status} state
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Priority */}
-                    <div>
-                      <label
-                        className="block text-xs font-semibold uppercase tracking-wider mb-2"
-                        style={{ color: colors.textSecondary }}
-                      >
-                        Priority
-                        {!editableFields.priority && (
-                          <Lock size={12} className="inline ml-2" style={{ color: colors.warning }} />
-                        )}
-                      </label>
-                      <select
-                        value={editedTask.priority}
-                        onChange={(e) =>
-                          setEditedTask({
-                            ...editedTask,
-                            priority: e.target.value as "low" | "medium" | "high",
-                          })
-                        }
-                        className="w-full px-3.5 py-2.5 rounded-lg text-sm transition-all duration-200 focus:outline-none focus:ring-2"
-                        style={{
-                          backgroundColor: colors.cardBg,
-                          border: `1px solid ${colors.border}`,
-                          color: colors.textPrimary,
-                          opacity: editableFields.priority ? 1 : 0.7,
-                        }}
-                        disabled={!editableFields.priority || isUpdating || updateSuccess}
-                      >
-                        <option value="low">Low Priority</option>
-                        <option value="medium">Medium Priority</option>
-                        <option value="high">High Priority</option>
-                      </select>
-                      {!editableFields.priority && (
-                        <p className="text-xs mt-1" style={{ color: colors.warning }}>
-                          Priority cannot be edited in {task.status} state
                         </p>
                       )}
                     </div>
@@ -988,7 +1043,11 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                       >
                         Start Date *
                         {!editableFields.startDate && (
-                          <Lock size={12} className="inline ml-2" style={{ color: colors.warning }} />
+                          <Lock
+                            size={12}
+                            className="inline ml-2"
+                            style={{ color: colors.warning }}
+                          />
                         )}
                       </label>
                       <div className="relative">
@@ -1013,11 +1072,16 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                             color: colors.textPrimary,
                             opacity: editableFields.startDate ? 1 : 0.7,
                           }}
-                          disabled={!editableFields.startDate || isUpdating || updateSuccess}
+                          disabled={
+                            !editableFields.startDate || isUpdating || updateSuccess
+                          }
                         />
                       </div>
                       {!editableFields.startDate && (
-                        <p className="text-xs mt-1" style={{ color: colors.warning }}>
+                        <p
+                          className="text-xs mt-1"
+                          style={{ color: colors.warning }}
+                        >
                           Start date cannot be edited in {task.status} state
                         </p>
                       )}
@@ -1031,7 +1095,11 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                       >
                         End Date *
                         {!editableFields.deadline && (
-                          <Lock size={12} className="inline ml-2" style={{ color: colors.warning }} />
+                          <Lock
+                            size={12}
+                            className="inline ml-2"
+                            style={{ color: colors.warning }}
+                          />
                         )}
                       </label>
                       <div className="relative">
@@ -1056,11 +1124,16 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                             color: colors.textPrimary,
                             opacity: editableFields.deadline ? 1 : 0.7,
                           }}
-                          disabled={!editableFields.deadline || isUpdating || updateSuccess}
+                          disabled={
+                            !editableFields.deadline || isUpdating || updateSuccess
+                          }
                         />
                       </div>
                       {!editableFields.deadline && (
-                        <p className="text-xs mt-1" style={{ color: colors.warning }}>
+                        <p
+                          className="text-xs mt-1"
+                          style={{ color: colors.warning }}
+                        >
                           End date cannot be edited in {task.status} state
                         </p>
                       )}
@@ -1076,7 +1149,10 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                     }}
                   >
                     <div className="flex items-center gap-2">
-                      <Clock size={14} style={{ color: colors.textSecondary }} />
+                      <Clock
+                        size={14}
+                        style={{ color: colors.textSecondary }}
+                      />
                       <span
                         className="text-sm"
                         style={{ color: colors.textSecondary }}
@@ -1089,7 +1165,9 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                       style={{ color: colors.primary }}
                     >
                       {getDuration() > 0
-                        ? `${getDuration()} day${getDuration() !== 1 ? "s" : ""}`
+                        ? `${getDuration()} day${
+                            getDuration() !== 1 ? "s" : ""
+                          }`
                         : "Select dates"}
                     </span>
                   </div>
@@ -1125,16 +1203,16 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                     whileTap={{ scale: 0.98 }}
                     onClick={handleSubmit}
                     disabled={
-                      !hasChanges ||
-                      !isValid ||
-                      isUpdating ||
-                      updateSuccess
+                      !hasChanges || !isValid || isUpdating || updateSuccess
                     }
                     className="flex-1 px-4 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 flex items-center justify-center gap-2"
                     style={{
                       background: colors.gradientPrimary || colors.primary,
                       color: colors.surface,
-                      opacity: !hasChanges || !isValid || isUpdating || updateSuccess ? 0.5 : 1,
+                      opacity:
+                        !hasChanges || !isValid || isUpdating || updateSuccess
+                          ? 0.5
+                          : 1,
                     }}
                   >
                     {isUpdating ? (
@@ -1254,10 +1332,7 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
   );
 
   // Use portal to render modal at the root level
-  return ReactDOM.createPortal(
-    modalContent,
-    document.body
-  );
+  return ReactDOM.createPortal(modalContent, document.body);
 };
 
 export default TaskEditModal;
