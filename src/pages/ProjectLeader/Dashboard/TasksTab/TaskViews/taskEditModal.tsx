@@ -1,6 +1,6 @@
 import React, { JSX, useState } from "react";
 import { motion } from "framer-motion";
-import ReactDOM from "react-dom"; // Add this import
+import ReactDOM from "react-dom";
 import {
   X,
   AlertCircle,
@@ -35,13 +35,13 @@ const TERMINAL_STATUSES = ["COMPLETED", "FAILED", "MISSED"];
 const FIELD_RULES = {
   title: ["ASSIGNED", "ACCEPTED", "IN_PROGRESS", "NEGOTIATION"],
   description: ["ASSIGNED", "ACCEPTED", "IN_PROGRESS", "NEGOTIATION"],
-  deadline: ["ASSIGNED", "ACCEPTED", "IN_PROGRESS", "NEGOTIATION"],
-  startDate: ["ASSIGNED"], // NOT editable in NEGOTIATION
-  priority: ["ASSIGNED", "ACCEPTED"], // NOT editable in NEGOTIATION
-  assigneeIds: ["ASSIGNED", "ACCEPTED", "BLOCKED"], // NOT editable in NEGOTIATION
-  csfId: ["ASSIGNED"], // NOT editable in NEGOTIATION
+  deadline: ["ASSIGNED", "ACCEPTED", "IN_PROGRESS", "NEGOTIATION", "REJECTED"],
+  startDate: ["ASSIGNED", "NEGOTIATION", "REJECTED"],
+  assigneeIds: ["ASSIGNED", "ACCEPTED", "REJECTED"],
+  csfId: ["ASSIGNED", "ACCEPTED"],
   expectedOutcome: ["ASSIGNED", "ACCEPTED", "IN_PROGRESS", "NEGOTIATION"],
-  acceptanceSLA: ["ASSIGNED"]
+  priority: ["ASSIGNED", "ACCEPTED"], // Frontend-only field
+  acceptanceSLA: ["ASSIGNED"] // Frontend-only field
 };
 
 // Map frontend status to backend status format
@@ -53,7 +53,8 @@ const mapStatusToBackend = (status: string): string => {
     "under-review": "UNDER_REVIEW",
     "completed": "COMPLETED",
     "blocked": "BLOCKED",
-    "negotiation": "NEGOTIATION"
+    "negotiation": "NEGOTIATION",
+    "rejected": "REJECTED"
   };
   return statusMap[status?.toLowerCase()] || status?.toUpperCase() || "ASSIGNED";
 };
