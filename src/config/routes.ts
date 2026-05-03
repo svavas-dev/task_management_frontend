@@ -1,5 +1,10 @@
 // @/config/routes.ts
 
+/* ──────────────────────────────────────────────
+ *  Route Configuration
+ *  Central registry for all application URLs
+ * ────────────────────────────────────────────── */
+
 export const routes = {
   // --- Auth Pages ---
   login: "/login",
@@ -46,9 +51,17 @@ export const routes = {
   // --- Form Builder Routes (Standalone Tool) ---
   formBuilder: "/forms",
   formCreate: "/forms/create",
-  formEdit: "/forms/edit/:formId",
-  formShare: "/forms/share/:formId",
-  formResponses: "/forms/:formId/responses",
+  formEdit: "/forms/edit/:id",
+  formShare: "/forms/share/:id",
+  formResponses: "/forms/:id/responses",
+
+  // --- Form Builder Routes (Additional) ---
+  builderNew: "/builder",
+  builderEdit: "/builder/:id",
+  formAnalytics: "/forms/:id/analytics",
+  formSettings: "/forms/:id/settings",
+  publicForm: "/f/:id",
+  publicSuccess: "/f/:id/success",
 
   // --- Project-specific Forms (in Resources Tab) ---
   projectForms: "/projects/:projectId/forms",
@@ -57,22 +70,61 @@ export const routes = {
   memberPerformance: "/projects/:projectId/:memberId/performance",
 };
 
-// Helper function to generate member performance URL
+/* ──────────────────────────────────────────────
+ *  Helper Functions
+ * ────────────────────────────────────────────── */
+
+/**
+ * Helper to build dynamic routes
+ */
+export function buildRoute(route: string, params: Record<string, string>): string {
+  let result = route;
+  Object.entries(params).forEach(([key, value]) => {
+    result = result.replace(`:${key}`, value);
+  });
+  return result;
+}
+
+/**
+ * Helper function to generate member performance URL
+ */
 export const getMemberPerformanceUrl = (projectId: string, memberId: string) =>
   `/projects/${projectId}/${memberId}/performance`;
 
-// ... rest of existing helper functions remain the same
 export const getTaskDetailUrl = (taskId: string) => `/tasks/${taskId}`;
+
 export const getProjectDetailUrl = (projectId: string) =>
   `/projects/${projectId}`;
+
 export const getSprintManagerUrl = (projectId: string) =>
   `/projects/${projectId}/sprints`;
+
 export const getNotificationsUrl = () => `/notifications`;
+
 export const getFormBuilderUrl = () => `/forms`;
+
 export const getFormCreateUrl = () => `/forms/create`;
+
 export const getFormEditUrl = (formId: string) => `/forms/edit/${formId}`;
+
 export const getFormShareUrl = (formId: string) => `/forms/share/${formId}`;
+
 export const getFormResponsesUrl = (formId: string) =>
   `/forms/${formId}/responses`;
+
 export const getProjectFormsUrl = (projectId: string) =>
   `/projects/${projectId}/forms`;
+
+/* ── Form Routes Convenience Builders ── */
+export const formRoutes = {
+  edit: (id: string) => buildRoute(routes.builderEdit, { id }),
+  analytics: (id: string) => buildRoute(routes.formAnalytics, { id }),
+  responses: (id: string) => buildRoute(routes.formResponses, { id }),
+  settings: (id: string) => buildRoute(routes.formSettings, { id }),
+  publicLink: (id: string) => buildRoute(routes.publicForm, { id }),
+  builderNew: () => routes.builderNew,
+  formBuilder: () => routes.formBuilder,
+  formCreate: () => routes.formCreate,
+  formEditLegacy: (formId: string) => buildRoute(routes.formEdit, { formId }),
+  formShareLegacy: (formId: string) => buildRoute(routes.formShare, { formId }),
+};

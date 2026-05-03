@@ -5,6 +5,7 @@ import {
   Navigate,
   useParams,
 } from "react-router-dom";
+import { Toaster } from "react-hot-toast";
 import { AuthProvider } from "@/context/authProvider";
 import Layout from "@/components/layout";
 import { routes } from "@/config/routes";
@@ -39,19 +40,19 @@ import Help from "@/pages/User/Help/help";
 import NotFound from "@/pages/User/NotFound/notFound";
 import CalendarPage from "@/components/Calendar/index";
 import ProjectLogs from "@/pages/Logs/projectLogs";
-// Import Sprint Manager
 import SprintManager from "@/pages/SprintManager/sprintManager";
-// Import Notifications Page
 import NotificationsPage from "@/pages/User/NotificationsPage/notificationsPage";
 
-// Form Builder Imports
-import FormBuilderHome from "@/pages/FormBuilder/formBuilder";
-import FormEditor from "@/pages/FormBuilder/formEditor";
-import ShareFormPage from "@/pages/FormBuilder/shareFormPage";
-// Import Project-specific Forms Tab
-import FormsTab from "@/pages/ProjectLeader/Dashboard/ResourcesTab/FormsTab/formsTab";
+// Form Builder Pages
+import FormBuilderDashboard from "@/pages/FormBuilder/pages/dashboard/dashboardPage";
+import FormBuilderPage from "@/pages/FormBuilder/pages/builder/formBuilderPage";
+import FormAnalyticsPage from "@/pages/FormBuilder/pages/analytics/formAnalyticsPage";
+import ResponsesPage from "@/pages/FormBuilder/pages/responses/responsesPage";
+import FormSettingsPage from "@/pages/FormBuilder/pages/settings/formSettingsPage";
+import PublicFormPage from "@/pages/FormBuilder/pages/public-form/publicFormPage";
 
-// Import Member Performance Dashboard
+// Import FormsTab component
+import FormsTab from "@/pages/ProjectLeader/Dashboard/ResourcesTab/FormsTab/formsTab";
 import MemberPerformanceDashboard from "@/pages/ProjectLeader/Dashboard/TeamTab/memberPerformanceDashboard";
 
 // Create a wrapper component to extract projectId from URL params
@@ -64,6 +65,13 @@ function App() {
   return (
     <Router>
       <AuthProvider>
+        <Toaster 
+          position="top-right" 
+          toastOptions={{ 
+            className: 'text-sm font-medium',
+            style: { borderRadius: '12px', padding: '12px 16px' }
+          }} 
+        />
         <Routes>
           {/* Public Routes - Only accessible when NOT logged in */}
           <Route
@@ -93,6 +101,11 @@ function App() {
             }
           />
 
+          {/* Public Respondent View (No Auth Required) */}
+          <Route path={routes.publicForm} element={<PublicFormPage />} />
+          <Route path={routes.publicSuccess} element={<PublicFormPage />} />
+
+          {/* Mentor Routes */}
           <Route
             path={routes.mentorDashboard}
             element={
@@ -184,7 +197,7 @@ function App() {
             }
           />
 
-          {/* Protected Routes - Only accessible when logged in */}
+          {/* Protected Routes with Main Layout */}
           <Route
             path={routes.dashboard}
             element={
@@ -229,9 +242,8 @@ function App() {
             }
           />
 
-          {/* Sprint Manager Route */}
           <Route
-            path="/projects/:projectId/sprints"
+            path={routes.sprintManager}
             element={
               <ProtectedRoute>
                 <Layout>
@@ -242,7 +254,7 @@ function App() {
           />
 
           <Route
-            path="/projects/:projectId/logs"
+            path={routes.projectLogs}
             element={
               <ProtectedRoute>
                 <Layout>
@@ -252,9 +264,8 @@ function App() {
             }
           />
 
-          {/* Member Performance Dashboard Route */}
           <Route
-            path="/projects/:projectId/:memberId/performance"
+            path={routes.memberPerformance}
             element={
               <ProtectedRoute>
                 <Layout>
@@ -341,7 +352,6 @@ function App() {
             }
           />
 
-          {/* Notifications Page Route */}
           <Route
             path={routes.notifications}
             element={
@@ -353,13 +363,25 @@ function App() {
             }
           />
 
-          {/* --- Form Builder Routes (Standalone Tool - No Layout) --- */}
+          {/* Project-specific Forms Route */}
+          <Route
+            path={routes.projectForms}
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <FormsTabWrapper />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Form Builder Routes - Protected with Main Layout */}
           <Route
             path={routes.formBuilder}
             element={
               <ProtectedRoute>
                 <Layout>
-                  <FormBuilderHome />
+                  <FormBuilderDashboard />
                 </Layout>
               </ProtectedRoute>
             }
@@ -370,7 +392,7 @@ function App() {
             element={
               <ProtectedRoute>
                 <Layout>
-                  <FormEditor />
+                  <FormBuilderPage />
                 </Layout>
               </ProtectedRoute>
             }
@@ -381,18 +403,40 @@ function App() {
             element={
               <ProtectedRoute>
                 <Layout>
-                  <FormEditor />
+                  <FormBuilderPage />
                 </Layout>
               </ProtectedRoute>
             }
           />
 
           <Route
-            path={routes.formShare}
+            path={routes.builderNew}
             element={
               <ProtectedRoute>
                 <Layout>
-                  <ShareFormPage />
+                  <FormBuilderPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path={routes.builderEdit}
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <FormBuilderPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path={routes.formAnalytics}
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <FormAnalyticsPage />
                 </Layout>
               </ProtectedRoute>
             }
@@ -403,19 +447,18 @@ function App() {
             element={
               <ProtectedRoute>
                 <Layout>
-                  <div>Form Responses Page - Coming Soon</div>
+                  <ResponsesPage />
                 </Layout>
               </ProtectedRoute>
             }
           />
 
-          {/* --- Project-specific Forms Route (with Layout and projectId prop) --- */}
           <Route
-            path={routes.projectForms}
+            path={routes.formSettings}
             element={
               <ProtectedRoute>
                 <Layout>
-                  <FormsTabWrapper />
+                  <FormSettingsPage />
                 </Layout>
               </ProtectedRoute>
             }
