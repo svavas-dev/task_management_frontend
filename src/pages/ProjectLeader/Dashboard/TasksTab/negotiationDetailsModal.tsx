@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import ReactDOM from "react-dom";
 import { motion } from "framer-motion";
 import { X, Calendar, AlertCircle, Edit2, Loader2 } from "lucide-react";
 import { Task } from "@/pages/ProjectLeader/Dashboard/TasksTab/types";
-import { getTaskNegotiations } from "@/services/tms.service"; // Adjust the import path as needed
+import { getTaskNegotiations } from "@/services/tms.service";
 
 interface NegotiationDetailsModalProps {
   task: Task;
@@ -54,26 +55,54 @@ const NegotiationDetailsModal: React.FC<NegotiationDetailsModalProps> = ({
   const [negotiation, setNegotiation] = useState<NegotiationDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  
+  // Ref for modal content to prevent closing when clicking inside
+  const modalContentRef = useRef<HTMLDivElement>(null);
+
+  // Handle click outside modal
+  const handleClickOutside = useCallback((event: MouseEvent) => {
+    if (modalContentRef.current && !modalContentRef.current.contains(event.target as Node)) {
+      onClose();
+    }
+  }, [onClose]);
+
+  // Handle escape key press
+  const handleEscapeKey = useCallback((event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      onClose();
+    }
+  }, [onClose]);
+
+  // Add event listeners when modal is open
+  useEffect(() => {
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscapeKey);
+    
+    // Prevent body scroll when modal is open
+    document.body.style.overflow = 'hidden';
+    
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscapeKey);
+      document.body.style.overflow = 'unset';
+    };
+  }, [handleClickOutside, handleEscapeKey]);
 
   useEffect(() => {
     const fetchNegotiationDetails = async () => {
       try {
         setLoading(true);
         setError(null);
-  const response = await getTaskNegotiations(task.id);
+        const response = await getTaskNegotiations(task.id);
 
-console.log("🔥 FULL AXIOS RESPONSE:", response);
-console.log("🔥 RESPONSE.DATA:", response.data);
-console.log("🔥 RESPONSE.DATA.DATA:", response.data?.data);
+        console.log("🔥 FULL AXIOS RESPONSE:", response);
+        console.log("🔥 RESPONSE.DATA:", response.data);
+        console.log("🔥 RESPONSE.DATA.DATA:", response.data?.data);
 
-        
-        // Assuming the API returns an array of negotiations
-        // Get the most recent pending negotiation if exists
         const negotiations = response.data?.data || [];
 
-
         if (Array.isArray(negotiations) && negotiations.length > 0) {
-          setNegotiation(negotiations[0]); // latest already sorted DESC
+          setNegotiation(negotiations[0]);
         } else {
           setError("No negotiation details found for this task");
         }
@@ -135,24 +164,30 @@ console.log("🔥 RESPONSE.DATA.DATA:", response.data?.data);
     return actionType.charAt(0).toUpperCase() + actionType.slice(1).toLowerCase();
   };
 
-  return (
+  const modalContent = (
     <>
+      {/* Backdrop - clicks on backdrop close modal */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 backdrop-blur-sm z-50"
-        style={{ backgroundColor: 'rgba(0, 0, 0, 0.25)' }}
-        onClick={onClose}
+        className="fixed inset-0 z-[9998]"
+        style={{ 
+          backgroundColor: 'rgba(0, 0, 0, 0.4)',
+          backdropFilter: 'blur(4px)'
+        }}
       />
+      
+      {/* Modal Container */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: 20 }}
         transition={{ type: "spring", damping: 25, stiffness: 300 }}
-        className="fixed inset-0 flex items-center justify-center z-50 p-4 pointer-events-none"
+        className="fixed inset-0 flex items-center justify-center z-[9999] p-4 pointer-events-none"
       >
         <div 
+          ref={modalContentRef}
           className="rounded-xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col pointer-events-auto"
           style={{ 
             backgroundColor: colors.surface,
@@ -328,6 +363,9 @@ console.log("🔥 RESPONSE.DATA.DATA:", response.data?.data);
       </motion.div>
     </>
   );
+
+  // Use portal to render modal at the root level
+  return ReactDOM.createPortal(modalContent, document.body);
 };
 
 export default NegotiationDetailsModal;

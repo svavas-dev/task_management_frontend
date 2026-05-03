@@ -1,7 +1,6 @@
-// @/pages/ProjectLeader/Dashboard/TasksTab/taskCreateModal.tsx
-import React, { useState } from "react";
+import React, { useState, useRef, useCallback, useEffect } from "react";
 import { motion } from "framer-motion";
-import ReactDOM from "react-dom"; // Add this import
+import ReactDOM from "react-dom";
 import { X, AlertCircle, RefreshCw, Users, UserPlus, UserMinus, Plus, Trash2, Calendar, Clock, Target, FileText } from "lucide-react";
 import Select from "react-select";
 import makeAnimated from "react-select/animated";
@@ -35,7 +34,6 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
   setShowTaskModal,
   handleCreateTask,
   colors = {
-    // Default colors if not provided
     primary: "rgb(139, 105, 73)",
     primaryLight: "rgb(168, 135, 105)",
     primaryDark: "rgb(109, 84, 60)",
@@ -59,6 +57,42 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
 }) => {
   const [newOutcome, setNewOutcome] = useState("");
   const [selectMenuIsOpen, setSelectMenuIsOpen] = useState(false);
+  
+  // Ref for modal content to prevent closing when clicking inside
+  const modalContentRef = useRef<HTMLDivElement>(null);
+
+  // Handle click outside modal
+  const handleClickOutside = useCallback((event: MouseEvent) => {
+    if (modalContentRef.current && !modalContentRef.current.contains(event.target as Node)) {
+      if (!loading.creatingTask) {
+        setShowTaskModal(false);
+      }
+    }
+  }, [loading.creatingTask, setShowTaskModal]);
+
+  // Handle escape key press
+  const handleEscapeKey = useCallback((event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      if (!loading.creatingTask) {
+        setShowTaskModal(false);
+      }
+    }
+  }, [loading.creatingTask, setShowTaskModal]);
+
+  // Add event listeners when modal is open
+  useEffect(() => {
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscapeKey);
+    
+    // Prevent body scroll when modal is open
+    document.body.style.overflow = 'hidden';
+    
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscapeKey);
+      document.body.style.overflow = 'unset';
+    };
+  }, [handleClickOutside, handleEscapeKey]);
 
   // Convert project members to Select options
   const memberOptions = projectMembers.map((member) => ({
@@ -91,8 +125,65 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
   const handleMemberChange = (selected: any) => {
     const selectedIds = selected ? selected.map((option: any) => option.value) : [];
     setNewTask({ ...newTask, assigneeIds: selectedIds });
-    // Close the dropdown after selection
     setSelectMenuIsOpen(false);
+  };
+
+  // Handle start date change with validation
+  const handleStartDateChange = (date: string) => {
+    setNewTask({ ...newTask, startDate: date });
+    // If end date is before new start date, update end date
+    if (newTask.deadline && date && new Date(date) > new Date(newTask.deadline)) {
+      setNewTask({ ...newTask, startDate: date, deadline: "" });
+    }
+  };
+
+  // Handle end date change with validation
+  const handleEndDateChange = (date: string) => {
+    setNewTask({ ...newTask, deadline: date });
+    // If start date is after new end date, update start date
+    if (newTask.startDate && date && new Date(newTask.startDate) > new Date(date)) {
+      setNewTask({ ...newTask, startDate: "", deadline: date });
+    }
+  };
+
+  // Get min date for start date (can't be after end date)
+  const getStartDateMax = (): string => {
+    if (newTask.deadline) {
+      return newTask.deadline;
+    }
+    return "";
+  };
+
+  // Get min date for end date (can't be before start date)
+  const getEndDateMin = (): string => {
+    if (newTask.startDate) {
+      return newTask.startDate;
+    }
+    return "";
+  };
+
+  // Check if dates are valid
+  const areDatesValid = (): boolean => {
+    if (newTask.startDate && newTask.deadline) {
+      return new Date(newTask.startDate) <= new Date(newTask.deadline);
+    }
+    return true;
+  };
+
+  // Check if create button should be disabled
+  const isCreateDisabled = (): boolean => {
+    return (
+      !newTask.title.trim() ||
+      !newTask.assigneeIds ||
+      newTask.assigneeIds.length === 0 ||
+      !newTask.expectedOutcome ||
+      newTask.expectedOutcome.length === 0 ||
+      !newTask.startDate ||
+      !newTask.deadline ||
+      loading.creatingTask ||
+      projectMembers.length === 0 ||
+      !areDatesValid()
+    );
   };
 
   // Custom option component for better display
@@ -159,27 +250,29 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
 
   const modalContent = (
     <>
+      {/* Backdrop - clicks on backdrop close modal */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 backdrop-blur-sm"
+        className="fixed inset-0 z-[9998]"
         style={{ 
-          backgroundColor: 'rgba(0, 0, 0, 0.25)',
-          zIndex: 9998
+          backgroundColor: 'rgba(0, 0, 0, 0.4)',
+          backdropFilter: 'blur(4px)'
         }}
-        onClick={() => !loading.creatingTask && setShowTaskModal(false)}
       />
+      
+      {/* Modal Container */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: 20 }}
         transition={{ type: "spring", damping: 25, stiffness: 300 }}
-        className="fixed inset-0 flex items-center justify-center p-4"
-        style={{ zIndex: 9999 }}
+        className="fixed inset-0 flex items-center justify-center z-[9999] p-4 pointer-events-none"
       >
         <div 
-          className="rounded-xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col"
+          ref={modalContentRef}
+          className="rounded-xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col pointer-events-auto"
           style={{ 
             backgroundColor: colors.surface,
             border: `1px solid ${colors.border}`,
@@ -217,7 +310,7 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
               <button
                 onClick={() => !loading.creatingTask && setShowTaskModal(false)}
                 disabled={loading.creatingTask}
-                className="p-2 rounded-lg transition-colors hover:bg-opacity-30"
+                className="p-2 rounded-lg transition-colors hover:bg-black/5"
                 style={{ 
                   backgroundColor: loading.creatingTask ? colors.highlight : 'transparent',
                   color: colors.textSecondary
@@ -582,7 +675,8 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
                     <input
                       type="date"
                       value={newTask.startDate}
-                      onChange={(e) => setNewTask({ ...newTask, startDate: e.target.value })}
+                      onChange={(e) => handleStartDateChange(e.target.value)}
+                      max={getStartDateMax() || undefined}
                       className="w-full pl-10 pr-3.5 py-2.5 rounded-lg text-sm transition-all duration-200 focus:outline-none focus:ring-2"
                       style={{ 
                         backgroundColor: colors.cardBg,
@@ -592,6 +686,11 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
                       disabled={loading.creatingTask}
                     />
                   </div>
+                  {newTask.startDate && newTask.deadline && new Date(newTask.startDate) > new Date(newTask.deadline) && (
+                    <p className="text-xs mt-1" style={{ color: colors.danger }}>
+                      Start date cannot be after end date
+                    </p>
+                  )}
                 </div>
 
                 {/* End Date */}
@@ -608,7 +707,8 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
                     <input
                       type="date"
                       value={newTask.deadline}
-                      onChange={(e) => setNewTask({ ...newTask, deadline: e.target.value })}
+                      onChange={(e) => handleEndDateChange(e.target.value)}
+                      min={getEndDateMin() || undefined}
                       className="w-full pl-10 pr-3.5 py-2.5 rounded-lg text-sm transition-all duration-200 focus:outline-none focus:ring-2"
                       style={{ 
                         backgroundColor: colors.cardBg,
@@ -618,6 +718,11 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
                       disabled={loading.creatingTask}
                     />
                   </div>
+                  {newTask.startDate && newTask.deadline && new Date(newTask.startDate) > new Date(newTask.deadline) && (
+                    <p className="text-xs mt-1" style={{ color: colors.danger }}>
+                      End date cannot be before start date
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -666,30 +771,12 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={handleCreateTask}
-                disabled={
-                  !newTask.title.trim() ||
-                  !newTask.assigneeIds ||
-                  newTask.assigneeIds.length === 0 ||
-                  !newTask.expectedOutcome ||
-                  newTask.expectedOutcome.length === 0 ||
-                  !newTask.startDate ||
-                  !newTask.deadline ||
-                  loading.creatingTask ||
-                  projectMembers.length === 0
-                }
+                disabled={isCreateDisabled()}
                 className="flex-1 px-4 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 flex items-center justify-center gap-2"
                 style={{ 
                   background: colors.gradientPrimary,
                   color: colors.surface,
-                  opacity: (!newTask.title.trim() || 
-                    !newTask.assigneeIds || 
-                    newTask.assigneeIds.length === 0 || 
-                    !newTask.expectedOutcome || 
-                    newTask.expectedOutcome.length === 0 || 
-                    !newTask.startDate || 
-                    !newTask.deadline || 
-                    loading.creatingTask || 
-                    projectMembers.length === 0) ? 0.5 : 1
+                  opacity: isCreateDisabled() ? 0.5 : 1
                 }}
               >
                 {loading.creatingTask ? (
@@ -812,10 +899,7 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
   );
 
   // Use portal to render modal at the root level
-  return ReactDOM.createPortal(
-    modalContent,
-    document.body
-  );
+  return ReactDOM.createPortal(modalContent, document.body);
 };
 
 export default TaskCreateModal;

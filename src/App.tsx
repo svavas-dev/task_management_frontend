@@ -6,6 +6,7 @@ import {
   useParams,
 } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "@/context/authProvider";
 import Layout from "@/components/layout";
 import { routes } from "@/config/routes";
@@ -55,6 +56,23 @@ import PublicFormPage from "@/pages/FormBuilder/pages/public-form/publicFormPage
 import FormsTab from "@/pages/ProjectLeader/Dashboard/ResourcesTab/FormsTab/formsTab";
 import MemberPerformanceDashboard from "@/pages/ProjectLeader/Dashboard/TeamTab/memberPerformanceDashboard";
 
+// Create a properly configured QueryClient to prevent auto-refreshes
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+      refetchOnMount: false,
+      retry: 1,
+      staleTime: 5 * 60 * 1000, // 5 minutes
+      gcTime: 10 * 60 * 1000, // 10 minutes
+    },
+    mutations: {
+      retry: 1,
+    },
+  },
+});
+
 // Create a wrapper component to extract projectId from URL params
 const FormsTabWrapper = () => {
   const { projectId } = useParams<{ projectId: string }>();
@@ -63,431 +81,452 @@ const FormsTabWrapper = () => {
 
 function App() {
   return (
-    <Router>
-      <AuthProvider>
-        <Toaster 
-          position="top-right" 
-          toastOptions={{ 
-            className: 'text-sm font-medium',
-            style: { borderRadius: '12px', padding: '12px 16px' }
-          }} 
-        />
-        <Routes>
-          {/* Public Routes - Only accessible when NOT logged in */}
-          <Route
-            path={routes.login}
-            element={
-              <PublicOnlyRoute>
-                <Login />
-              </PublicOnlyRoute>
-            }
+    <QueryClientProvider client={queryClient}>
+      <Router>
+        <AuthProvider>
+          <Toaster 
+            position="top-right" 
+            toastOptions={{ 
+              className: 'text-sm font-medium',
+              style: { 
+                borderRadius: '12px', 
+                padding: '12px 16px',
+                fontSize: '14px'
+              },
+              duration: 4000,
+              success: {
+                duration: 3000,
+                iconTheme: {
+                  primary: '#10b981',
+                  secondary: '#ffffff',
+                },
+              },
+              error: {
+                duration: 5000,
+                iconTheme: {
+                  primary: '#ef4444',
+                  secondary: '#ffffff',
+                },
+              },
+            }} 
           />
+          <Routes>
+            {/* Public Routes - Only accessible when NOT logged in */}
+            <Route
+              path={routes.login}
+              element={
+                <PublicOnlyRoute>
+                  <Login />
+                </PublicOnlyRoute>
+              }
+            />
 
-          <Route
-            path={routes.register}
-            element={
-              <PublicOnlyRoute>
-                <Signup />
-              </PublicOnlyRoute>
-            }
-          />
+            <Route
+              path={routes.register}
+              element={
+                <PublicOnlyRoute>
+                  <Signup />
+                </PublicOnlyRoute>
+              }
+            />
 
-          <Route
-            path={routes.mentorLogin}
-            element={
-              <PublicOnlyRoute>
-                <MentorLogin />
-              </PublicOnlyRoute>
-            }
-          />
+            <Route
+              path={routes.mentorLogin}
+              element={
+                <PublicOnlyRoute>
+                  <MentorLogin />
+                </PublicOnlyRoute>
+              }
+            />
 
-          {/* Public Respondent View (No Auth Required) */}
-          <Route path={routes.publicForm} element={<PublicFormPage />} />
-          <Route path={routes.publicSuccess} element={<PublicFormPage />} />
+            {/* Public Respondent View (No Auth Required) */}
+            <Route path={routes.publicForm} element={<PublicFormPage />} />
+            <Route path={routes.publicSuccess} element={<PublicFormPage />} />
 
-          {/* Mentor Routes */}
-          <Route
-            path={routes.mentorDashboard}
-            element={
-              <ProtectedRoute>
-                <MentorLayout>
-                  <MentorDashboardContent />
-                </MentorLayout>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path={routes.mentorProfile}
-            element={
-              <ProtectedRoute>
-                <MentorLayout>
-                  <MentorProfilePage />
-                </MentorLayout>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path={routes.mentorGovernance}
-            element={
-              <ProtectedRoute>
-                <MentorLayout>
-                  <MentorGovernance />
-                </MentorLayout>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path={routes.mentorSettings}
-            element={
-              <ProtectedRoute>
-                <MentorLayout>
-                  <MentorSettings />
-                </MentorLayout>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path={routes.mentorNotifications}
-            element={
-              <ProtectedRoute>
-                <MentorLayout>
-                  <MentorNotifications />
-                </MentorLayout>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path={routes.mentorAdvisory}
-            element={
-              <ProtectedRoute>
-                <MentorLayout>
-                  <MentorAdvisory />
-                </MentorLayout>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path={routes.mentorDesignReview}
-            element={
-              <ProtectedRoute>
-                <MentorLayout>
-                  <DesignReview />
-                </MentorLayout>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path={routes.mentorDirectives}
-            element={
-              <ProtectedRoute>
-                <MentorLayout>
-                  <MentorDirectives />
-                </MentorLayout>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path={routes.mentorDashboard + "/analytics"}
-            element={
-              <ProtectedRoute>
-                <MentorLayout>
-                  <MentorAnalytics />
-                </MentorLayout>
-              </ProtectedRoute>
-            }
-          />
+            {/* Mentor Routes */}
+            <Route
+              path={routes.mentorDashboard}
+              element={
+                <ProtectedRoute>
+                  <MentorLayout>
+                    <MentorDashboardContent />
+                  </MentorLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path={routes.mentorProfile}
+              element={
+                <ProtectedRoute>
+                  <MentorLayout>
+                    <MentorProfilePage />
+                  </MentorLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path={routes.mentorGovernance}
+              element={
+                <ProtectedRoute>
+                  <MentorLayout>
+                    <MentorGovernance />
+                  </MentorLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path={routes.mentorSettings}
+              element={
+                <ProtectedRoute>
+                  <MentorLayout>
+                    <MentorSettings />
+                  </MentorLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path={routes.mentorNotifications}
+              element={
+                <ProtectedRoute>
+                  <MentorLayout>
+                    <MentorNotifications />
+                  </MentorLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path={routes.mentorAdvisory}
+              element={
+                <ProtectedRoute>
+                  <MentorLayout>
+                    <MentorAdvisory />
+                  </MentorLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path={routes.mentorDesignReview}
+              element={
+                <ProtectedRoute>
+                  <MentorLayout>
+                    <DesignReview />
+                  </MentorLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path={routes.mentorDirectives}
+              element={
+                <ProtectedRoute>
+                  <MentorLayout>
+                    <MentorDirectives />
+                  </MentorLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path={routes.mentorDashboard + "/analytics"}
+              element={
+                <ProtectedRoute>
+                  <MentorLayout>
+                    <MentorAnalytics />
+                  </MentorLayout>
+                </ProtectedRoute>
+              }
+            />
 
-          {/* Protected Routes with Main Layout */}
-          <Route
-            path={routes.dashboard}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <Dashboard />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            {/* Protected Routes with Main Layout */}
+            <Route
+              path={routes.dashboard}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <Dashboard />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path={routes.calendar}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <CalendarPage />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path={routes.calendar}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <CalendarPage />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path="/projects/:projectId"
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <ProjectDashboard />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/projects/:projectId"
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <ProjectDashboard />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path="/projects/:projectId/charter"
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <ProjectCharterPage />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/projects/:projectId/charter"
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <ProjectCharterPage />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path={routes.sprintManager}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <SprintManager />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path={routes.sprintManager}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <SprintManager />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path={routes.projectLogs}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <ProjectLogs />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path={routes.projectLogs}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <ProjectLogs />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path={routes.memberPerformance}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <MemberPerformanceDashboard />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path={routes.memberPerformance}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <MemberPerformanceDashboard />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path={routes.tasks}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <Tasks />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path={routes.tasks}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <Tasks />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path={routes.taskDetail}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <TaskDetail />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path={routes.taskDetail}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <TaskDetail />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path={routes.taskCreate}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <TaskDetail />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path={routes.taskCreate}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <TaskDetail />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path={routes.projects}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <Projects />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path={routes.projects}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <Projects />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path={routes.profile}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <Profile />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path={routes.profile}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <Profile />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path={routes.settings}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <Settings />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path={routes.settings}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <Settings />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path={routes.help}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <Help />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path={routes.help}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <Help />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path={routes.notifications}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <NotificationsPage />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path={routes.notifications}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <NotificationsPage />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          {/* Project-specific Forms Route */}
-          <Route
-            path={routes.projectForms}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <FormsTabWrapper />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            {/* Project-specific Forms Route */}
+            <Route
+              path={routes.projectForms}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <FormsTabWrapper />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          {/* Form Builder Routes - Protected with Main Layout */}
-          <Route
-            path={routes.formBuilder}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <FormBuilderDashboard />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            {/* Form Builder Routes - Protected with Main Layout */}
+            <Route
+              path={routes.formBuilder}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <FormBuilderDashboard />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path={routes.formCreate}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <FormBuilderPage />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path={routes.formCreate}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <FormBuilderPage />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path={routes.formEdit}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <FormBuilderPage />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path={routes.formEdit}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <FormBuilderPage />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path={routes.builderNew}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <FormBuilderPage />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path={routes.builderNew}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <FormBuilderPage />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path={routes.builderEdit}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <FormBuilderPage />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path={routes.builderEdit}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <FormBuilderPage />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path={routes.formAnalytics}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <FormAnalyticsPage />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path={routes.formAnalytics}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <FormAnalyticsPage />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path={routes.formResponses}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <ResponsesPage />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path={routes.formResponses}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <ResponsesPage />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path={routes.formSettings}
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <FormSettingsPage />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path={routes.formSettings}
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <FormSettingsPage />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
 
-          {/* Default redirects */}
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute>
-                <Navigate to={routes.dashboard} replace />
-              </ProtectedRoute>
-            }
-          />
+            {/* Default redirects */}
+            <Route
+              path="/"
+              element={
+                <ProtectedRoute>
+                  <Navigate to={routes.dashboard} replace />
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path="/home"
-            element={
-              <ProtectedRoute>
-                <Navigate to={routes.dashboard} replace />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/home"
+              element={
+                <ProtectedRoute>
+                  <Navigate to={routes.dashboard} replace />
+                </ProtectedRoute>
+              }
+            />
 
-          {/* 404 - Public route */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </AuthProvider>
-    </Router>
+            {/* 404 - Public route */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </AuthProvider>
+      </Router>
+    </QueryClientProvider>
   );
 }
 
