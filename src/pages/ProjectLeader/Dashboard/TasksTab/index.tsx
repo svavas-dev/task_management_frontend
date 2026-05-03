@@ -518,9 +518,9 @@ const fetchAllData = useCallback(async () => {
     setErrors((prev) => ({ ...prev, createTask: "" }));
 
     try {
-      const expectedOutcomeArray = newTask.expectedOutcome
-        ? [newTask.expectedOutcome]
-        : [];
+      const expectedOutcomeArray = Array.isArray(newTask.expectedOutcome)
+  ? newTask.expectedOutcome
+  : [newTask.expectedOutcome];
 
       const payload = {
         title: newTask.title,
