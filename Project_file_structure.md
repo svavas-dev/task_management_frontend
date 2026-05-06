@@ -1,6 +1,6 @@
 # File Tree: task_management_frontend
 
-**Generated:** 5/3/2026, 12:54:11 PM
+**Generated:** 5/6/2026, 12:26:37 PM
 **Root Path:** `d:\VS_Code\Sthitih_Final_React\task_management_frontend`
 
 ├── 📁 public
@@ -299,9 +299,6 @@
 │ │ ├── 📄 pisclient.ts
 │ │ ├── 📄 tms.service.ts
 │ │ └── 📄 tmsclient.ts
-│ ├── 📁 styles
-│ │ ├── 📄 sthitih-theme.ts
-│ │ └── 🎨 theme.css
 │ ├── 📁 types
 │ │ ├── 📄 auth.ts
 │ │ ├── 📄 index.ts
@@ -329,6 +326,4 @@
 ├── ⚙️ tsconfig.app.json
 ├── ⚙️ tsconfig.json
 ├── ⚙️ tsconfig.node.json
-├── 📄 vite.config.d.ts
-├── 📄 vite.config.js
 └── 📄 vite.config.ts

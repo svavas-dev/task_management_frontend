@@ -11,7 +11,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   const sidebarWidth = 80;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#FFF9F0] to-[#FEF8EB]">
+    <div className="min-h-screen bg-white">
       <div className="flex min-h-screen">
         {/* Sidebar - Lower z-index */}
         <div 
@@ -33,9 +33,9 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         
         {/* Main Content - Higher than sidebar but lower than dropdowns */}
         <div 
-          className="flex-1 min-h-screen w-full pt-16 z-20"
+          className="flex-1 min-h-screen w-full pt-12 z-20"
           style={{
-            marginLeft: sidebarWidth,
+            marginLeft: 50,
           }}
         >
           <main className="p-4 lg:p-6">
