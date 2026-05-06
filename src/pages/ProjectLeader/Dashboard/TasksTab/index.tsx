@@ -26,7 +26,6 @@ import {
 import TaskViews from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskViews/taskViews";
 import TaskCreateModal from "@/pages/ProjectLeader/Dashboard/TasksTab/taskCreateModal";
 import TaskDetailsModal from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskDetailsModal/index";
-import TaskCompletionTrend from "@/pages/ProjectLeader/Dashboard/TasksTab/taskCompletionTrend";
 import TaskEditModal from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskViews/taskEditModal";
 
 // Interfaces
@@ -1402,26 +1401,6 @@ const fetchAllData = useCallback(async () => {
           />
         )}
       </AnimatePresence>
-
-      {/* Task Completion Trend */}
-      {tasks.length > 0 && (
-        <div
-          className="rounded-xl p-5"
-          style={{
-            backgroundColor: colors.surface,
-            border: `1px solid ${colors.border}`,
-            boxShadow: `0 4px 12px ${colors.shadow}`,
-          }}
-        >
-          <h3
-            className="text-sm font-semibold mb-4 uppercase tracking-wider"
-            style={{ color: colors.textTertiary }}
-          >
-            Task Completion Trend
-          </h3>
-          <TaskCompletionTrend projectId={projectId} />
-        </div>
-      )}
     </div>
   );
 };

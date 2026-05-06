@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { AnimatePresence } from "framer-motion";
-import { UserPlus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { getMemberPerformanceUrl } from "@/config/routes";
 import {
@@ -10,7 +9,6 @@ import {
   getProjectTeamMembers,
 } from "@/services/pis.service";
 import { colors } from "@/pages/ProjectLeader/Dashboard/TeamTab/tsFiles/constants";
-import { STORAGE_KEYS } from "@/pages/ProjectLeader/Dashboard/TeamTab/tsFiles/constants";
 import {
   TeamMember,
   Department,
@@ -20,9 +18,6 @@ import {
   ApiInvitation,
   MemberRole,
   WorkloadStatus,
-  ViewLevel,
-  DisplayMode,
-  ListSubMode,
   TeamTabProps,
   JoinRequestStatus,
   InvitationStatus,
@@ -32,50 +27,12 @@ import {
   formatRoleDisplay,
   handleApiError,
 } from "@/pages/ProjectLeader/Dashboard/TeamTab/tsFiles/utils";
-import { ViewToggle } from "@/pages/ProjectLeader/Dashboard/TeamTab/viewToggles";
-import { BreadcrumbNav } from "@/pages/ProjectLeader/Dashboard/TeamTab/breadCrumbNavigaton";
 import { InviteModal } from "@/pages/ProjectLeader/Dashboard/TeamTab/inviteModal";
 import { JoinRequestModal } from "@/pages/ProjectLeader/Dashboard/TeamTab/joinRequestModal";
 import { JoinRequestsSection } from "@/pages/ProjectLeader/Dashboard/TeamTab/joinRequestsSection";
-import { ListView } from "@/pages/ProjectLeader/Dashboard/TeamTab/listView";
-import { TreeDepartmentsView } from "@/pages/ProjectLeader/Dashboard/TeamTab/treeDepartmentsView";
-import { TreeDepartmentMembersView } from "@/pages/ProjectLeader/Dashboard/TeamTab/treeDepartmentMembersView";
-import { TreeMemberDashboardView } from "@/pages/ProjectLeader/Dashboard/TeamTab/treeMemberDashboardView";
-// Remove the modal import since we're using route-based navigation
-// import MemberPerformanceDashboard from "@/pages/ProjectLeader/Dashboard/TeamTab/memberPerformanceDashboard";
 
 // ==================== MAIN TEAM TAB COMPONENT ====================
 const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
-  const loadSavedDisplayMode = (): DisplayMode => {
-    const saved = localStorage.getItem(STORAGE_KEYS.DISPLAY_MODE);
-    return saved === "list" || saved === "tree" ? saved : "list";
-  };
-
-  const loadSavedListSubMode = (): ListSubMode => {
-    const saved = localStorage.getItem(STORAGE_KEYS.LIST_SUB_MODE);
-    return saved === "grid" || saved === "table" ? saved : "grid";
-  };
-
-  const loadSavedTreeView = (): ViewLevel => {
-    const saved = localStorage.getItem(STORAGE_KEYS.TREE_VIEW);
-    return saved === "departments" ||
-      saved === "department-members" ||
-      saved === "member-dashboard"
-      ? saved
-      : "departments";
-  };
-
-  const [displayMode, setDisplayMode] =
-    useState<DisplayMode>(loadSavedDisplayMode);
-  const [listSubMode, setListSubMode] =
-    useState<ListSubMode>(loadSavedListSubMode);
-  const [currentView, setCurrentView] = useState<ViewLevel>(loadSavedTreeView);
-  const [selectedDepartment, setSelectedDepartment] =
-    useState<Department | null>(null);
-  const [selectedMember, setSelectedMember] = useState<TeamMember | null>(null);
-  const [breadcrumbs, setBreadcrumbs] = useState<
-    Array<{ label: string; onClick: () => void }>
-  >([]);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loadingMembers, setLoadingMembers] = useState<boolean>(true);
@@ -94,26 +51,8 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
   const [isRespondingToRequest, setIsRespondingToRequest] =
     useState<boolean>(false);
   const [showInviteModal, setShowInviteModal] = useState<boolean>(false);
-  const [searchQuery, setSearchQuery] = useState<string>("");
 
-  // REMOVED: modal-based performance dashboard states (not needed for route-based navigation)
-  // const [showPerformanceDashboard, setShowPerformanceDashboard] = useState<boolean>(false);
-  // const [selectedMemberForDashboard, setSelectedMemberForDashboard] = useState<TeamMember | null>(null);
-  // const [selectedDepartmentForDashboard, setSelectedDepartmentForDashboard] = useState<Department | null>(null);
-  
   const navigate = useNavigate();
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.DISPLAY_MODE, displayMode);
-  }, [displayMode]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.LIST_SUB_MODE, listSubMode);
-  }, [listSubMode]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.TREE_VIEW, currentView);
-  }, [currentView]);
 
   useEffect(() => {
     const fetchTeamMembers = async () => {
@@ -295,26 +234,6 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
 
     fetchTeamMembers();
   }, [projectId]);
-
-  const navigateToDepartments = useCallback(() => {
-    setCurrentView("departments");
-    setSelectedDepartment(null);
-    setSelectedMember(null);
-    setBreadcrumbs([]);
-  }, []);
-
-  const navigateToDepartment = useCallback(
-    (department: Department) => {
-      setSelectedDepartment(department);
-      setCurrentView("department-members");
-      setSelectedMember(null);
-      setBreadcrumbs([
-        { label: "All Departments", onClick: navigateToDepartments },
-        { label: department.name, onClick: () => {} },
-      ]);
-    },
-    [navigateToDepartments],
-  );
 
   // Route-based navigation - opens performance dashboard in a new page
   const handleOpenPerformanceDashboard = useCallback(
@@ -525,126 +444,186 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
     await fetchSentInvites();
   };
 
-  const filteredMembers = useMemo(() => {
-    return teamMembers.filter((member) => {
-      const matchesSearch =
-        searchQuery === "" ||
-        member.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        member.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (member.roleDisplay?.toLowerCase() || "").includes(
-          searchQuery.toLowerCase(),
-        );
-      return matchesSearch;
-    });
-  }, [teamMembers, searchQuery]);
+  // Render team members with the old card design
+  const renderTeamMembersList = () => {
+    if (loadingMembers) {
+      return (
+        <div className="text-center py-12">
+          <div className="inline-block w-8 h-8 border-2 rounded-full animate-spin" style={{ borderTopColor: colors.primary, borderRightColor: colors.border }}></div>
+          <p className="text-sm mt-3" style={{ color: colors.textSecondary }}>Loading team members...</p>
+        </div>
+      );
+    }
 
-  const filteredDepartmentMembers = useMemo(() => {
-    if (!selectedDepartment) return [];
-    return selectedDepartment.members.filter((member) => {
-      const matchesSearch =
-        searchQuery === "" ||
-        member.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        member.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (member.roleDisplay?.toLowerCase() || "").includes(
-          searchQuery.toLowerCase(),
-        );
-      return matchesSearch;
-    });
-  }, [selectedDepartment, searchQuery]);
+    if (membersError) {
+      return (
+        <div className="text-center py-12">
+          <p className="text-sm" style={{ color: colors.danger }}>{membersError}</p>
+        </div>
+      );
+    }
+
+    if (teamMembers.length === 0) {
+      return (
+        <div className="text-center py-12">
+          <p className="text-sm" style={{ color: colors.textSecondary }}>No team members found</p>
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-4">
+        {teamMembers.map((member) => {
+          const department = departments.find(d => d.members.some(m => m.id === member.id));
+          const workloadColor = 
+            member.workload.status === "overloaded" ? colors.danger :
+            member.workload.status === "at-limit" ? colors.warning :
+            colors.success;
+
+          return (
+            <div
+              key={member.id}
+              onClick={() => handleOpenPerformanceDashboard(member, department || departments[0])}
+              className="rounded-xl overflow-hidden cursor-pointer transition-all duration-200 hover:shadow-lg"
+              style={{
+                backgroundColor: colors.surface,
+                border: `1px solid ${colors.border}`,
+                borderLeft: `4px solid ${workloadColor}`,
+              }}
+            >
+              {/* Card Header - Avatar and Basic Info */}
+              <div className="p-4">
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-3">
+                    {/* Avatar */}
+                    <div
+                      className="w-12 h-12 rounded-full flex items-center justify-center text-white font-semibold text-lg flex-shrink-0"
+                      style={{ backgroundColor: member.avatarColor }}
+                    >
+                      {member.name.charAt(0).toUpperCase()}
+                    </div>
+                    
+                    {/* Member Info */}
+                    <div>
+                      <h3 className="font-semibold text-base" style={{ color: colors.textPrimary }}>
+                        {member.name}
+                      </h3>
+                      <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                        <span
+                          className="px-2 py-0.5 rounded-full text-xs font-medium"
+                          style={{
+                            backgroundColor: `${colors.primary}10`,
+                            color: colors.primary,
+                          }}
+                        >
+                          {member.roleDisplay}
+                        </span>
+                        <span className="text-xs" style={{ color: colors.textTertiary }}>
+                          {member.email}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  {/* Workload Percentage */}
+                  <div className="text-right">
+                    <p className="text-xs" style={{ color: colors.textTertiary }}>Workload</p>
+                    <p className="text-lg font-bold" style={{ color: workloadColor }}>
+                      {member.workload.percentage}%
+                    </p>
+                  </div>
+                </div>
+
+                {/* Workload Bar */}
+                <div className="mt-3">
+                  <div className="flex justify-between text-xs mb-1">
+                    <span style={{ color: colors.textSecondary }}>Current: {member.workload.current}/15 tasks</span>
+                    <span style={{ color: colors.textSecondary }}>Capacity: 15 tasks</span>
+                  </div>
+                  <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: colors.divider }}>
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{
+                        width: `${member.workload.percentage}%`,
+                        backgroundColor: workloadColor,
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Skills Tags */}
+                {member.skills && member.skills.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-3">
+                    {member.skills.slice(0, 4).map((skill, idx) => (
+                      <span
+                        key={idx}
+                        className="px-2 py-0.5 rounded text-xs"
+                        style={{
+                          backgroundColor: `${colors.primary}8`,
+                          color: colors.textSecondary,
+                        }}
+                      >
+                        {skill}
+                      </span>
+                    ))}
+                    {member.skills.length > 4 && (
+                      <span className="px-2 py-0.5 rounded text-xs" style={{ color: colors.textTertiary }}>
+                        +{member.skills.length - 4}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {/* Department and Stats */}
+                <div className="mt-3 pt-3 flex items-center justify-between text-xs" style={{ borderTop: `1px solid ${colors.divider}` }}>
+                  <div className="flex items-center gap-4">
+                    {member.department && (
+                      <span style={{ color: colors.textSecondary }}>
+                        📁 {member.department}
+                      </span>
+                    )}
+                    <span style={{ color: colors.textSecondary }}>
+                      ✅ {member.completedTasks} completed
+                    </span>
+                  </div>
+                  <span style={{ color: colors.textTertiary }}>
+                    Joined: {member.joinDate ? new Date(member.joinDate).toLocaleDateString() : 'N/A'}
+                  </span>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1
-            className="text-2xl font-semibold"
-            style={{ color: colors.textPrimary }}
-          >
-            Team
-          </h1>
-          <p className="text-sm mt-1" style={{ color: colors.textTertiary }}>
-            {displayMode === "list"
-              ? "View and manage all team members"
-              : "Explore your organization hierarchy"}
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <ViewToggle
-            displayMode={displayMode}
-            setDisplayMode={setDisplayMode}
-          />
-          <button
-            onClick={() => setShowInviteModal(true)}
-            className="px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2"
-            style={{ background: colors.gradientPrimary, color: "white" }}
-          >
-            <UserPlus size={18} />
-            <span className="hidden sm:inline">Invite Member</span>
-          </button>
-        </div>
-      </div>
+      {/* Header removed - Invite button moved to JoinRequestsSection */}
 
-      {displayMode === "tree" && <BreadcrumbNav breadcrumbs={breadcrumbs} />}
-
+      {/* Main Content - Team Members and Join Requests side by side */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
-          {displayMode === "list" ? (
-            <ListView
-              loadingMembers={loadingMembers}
-              membersError={membersError}
-              filteredMembers={filteredMembers}
-              searchQuery={searchQuery}
-              setSearchQuery={setSearchQuery}
-              listSubMode={listSubMode}
-              setListSubMode={setListSubMode}
-              departments={departments}
-              setDisplayMode={setDisplayMode}
-              setSelectedDepartment={setSelectedDepartment}
-              setSelectedMember={setSelectedMember}
-              setCurrentView={setCurrentView}
-              setBreadcrumbs={setBreadcrumbs}
-              navigateToDepartments={navigateToDepartments}
-              navigateToDepartment={navigateToDepartment}
-              onOpenPerformanceDashboard={handleOpenPerformanceDashboard}
-            />
-          ) : (
-            <>
-              {currentView === "departments" && (
-                <TreeDepartmentsView
-                  loadingMembers={loadingMembers}
-                  membersError={membersError}
-                  departments={departments}
-                  searchQuery={searchQuery}
-                  setSearchQuery={setSearchQuery}
-                  setShowInviteModal={setShowInviteModal}
-                  navigateToDepartment={navigateToDepartment}
-                />
-              )}
-              {currentView === "department-members" && selectedDepartment && (
-                <TreeDepartmentMembersView
-                  loadingMembers={loadingMembers}
-                  selectedDepartment={selectedDepartment}
-                  searchQuery={searchQuery}
-                  setSearchQuery={setSearchQuery}
-                  filteredDepartmentMembers={filteredDepartmentMembers}
-                  navigateToDepartments={navigateToDepartments}
-                  navigateToMemberDashboard={() => {}}
-                  onOpenPerformanceDashboard={handleOpenPerformanceDashboard}
-                />
-              )}
-              {currentView === "member-dashboard" &&
-                selectedMember &&
-                selectedDepartment && (
-                  <TreeMemberDashboardView
-                    selectedMember={selectedMember}
-                    selectedDepartment={selectedDepartment}
-                    navigateToDepartment={navigateToDepartment}
-                  />
-                )}
-            </>
-          )}
+        {/* Team Members List - Takes 2/3 of the space */}
+        <div className="lg:col-span-2">
+          <div
+            className="rounded-xl p-6"
+            style={{
+              backgroundColor: colors.surface,
+              border: `1px solid ${colors.border}`,
+            }}
+          >
+            <h2
+              className="text-lg font-semibold mb-4"
+              style={{ color: colors.textPrimary }}
+            >
+              Team Members ({teamMembers.length})
+            </h2>
+            {renderTeamMembersList()}
+          </div>
         </div>
 
+        {/* Join Requests Section - Takes 1/3 of the space */}
         <div className="space-y-6">
           <JoinRequestsSection
             loadingRequests={loadingRequests}
@@ -660,6 +639,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
         </div>
       </div>
 
+      {/* Modals */}
       <AnimatePresence>
         {showRequestModal && selectedRequest && (
           <JoinRequestModal
@@ -677,8 +657,6 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
         onClose={() => setShowInviteModal(false)}
         projectId={projectId}
       />
-
-      {/* REMOVED: Modal-based performance dashboard - using route-based navigation instead */}
     </div>
   );
 };
