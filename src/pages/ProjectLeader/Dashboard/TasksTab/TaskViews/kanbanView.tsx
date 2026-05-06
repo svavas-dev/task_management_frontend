@@ -55,7 +55,6 @@ interface KanbanViewProps {
 }
 
 const KanbanView: React.FC<KanbanViewProps> = ({
-  
   tasks = [],
   handleTaskClick,
   colors,
@@ -68,26 +67,23 @@ const KanbanView: React.FC<KanbanViewProps> = ({
     "completed": true
   });
 
-  // Refs for each column to check height
   const columnRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const [hasScrollableColumns, setHasScrollableColumns] = useState<Record<string, boolean>>({});
 
-  // Soothing background gradient based on your color theme - MODIFIED: better contrast
   const soothingBackground = `linear-gradient(135deg, ${colors.background || '#F5F0E9'} 0%, ${colors.tertiary || '#C6AF99'}40 50%, ${colors.background || '#F5F0E9'} 100%)`;
 
-  // Define status colors based on the colors prop - MODIFIED: better contrast
+  // Subtle state-appropriate colors that don't overpower the earthy theme
   const statusColors = {
-    assigned: colors.statusAssigned || colors.primary || "#8B6949",
-    accepted: colors.statusAccepted || colors.primaryLight || "#A88769",
-    "in-progress": colors.statusInProgress || colors.accentWarm || "#CE9E6A",
-    "under-review": colors.statusUnderReview || colors.secondary || "#B5997F",
-    completed: colors.statusCompleted || colors.success || "#879D73"
+    assigned: "#D4A373",        // Muted taupe - waiting/neutral
+    accepted: "#D4A373",        // Warm brown - acknowledged
+    "in-progress": "#D4A373",   // Soft amber - active/energetic but earthy
+    "under-review": "#B5835A",  // Terracotta - careful/attention
+    completed: "#D4A373"        // Sage green - finished/success
   };
 
-  // Enhanced status colors with urgency indicators - MODIFIED: better contrast
   const statusConfig = {
     "assigned": { 
-      title: "To Do", 
+      title: "Assigned", 
       subtitle: "Ready to start",
       color: statusColors.assigned,
       bgColor: `${statusColors.assigned}12`,
@@ -96,7 +92,7 @@ const KanbanView: React.FC<KanbanViewProps> = ({
       urgency: "normal" as const
     },
     "accepted": { 
-      title: "Ready", 
+      title: "Accepted", 
       subtitle: "Acknowledged",
       color: statusColors.accepted,
       bgColor: `${statusColors.accepted}12`,
@@ -133,7 +129,6 @@ const KanbanView: React.FC<KanbanViewProps> = ({
     },
   };
 
-  // Check column heights after tasks change or expansion toggles
   useEffect(() => {
     const checkColumnHeights = () => {
       const newHasScrollableColumns: Record<string, boolean> = {};
@@ -149,20 +144,16 @@ const KanbanView: React.FC<KanbanViewProps> = ({
       setHasScrollableColumns(newHasScrollableColumns);
     };
 
-    // Run after tasks update or expansion toggle
     checkColumnHeights();
-    
-    // Also run after a short delay to ensure DOM is updated
     const timeout = setTimeout(checkColumnHeights, 100);
     return () => clearTimeout(timeout);
   }, [tasks, expandedColumns]);
 
-  // Get priority icon and style - MODIFIED: better contrast
   const getPriorityConfig = (priority: Task["priority"]) => {
     const priorityColors = {
-      high: colors.priorityHigh || colors.danger || "#C88278",
-      medium: colors.priorityMedium || colors.warning || "#CCA055",
-      low: colors.priorityLow || colors.success || "#879D73"
+      high: colors.priorityHigh || "#C88278",
+      medium: colors.priorityMedium || "#CCA055",
+      low: colors.priorityLow || "#879D73"
     };
 
     switch (priority) {
@@ -197,7 +188,6 @@ const KanbanView: React.FC<KanbanViewProps> = ({
     }
   };
 
-  // Check if task is overdue
   const isOverdue = (task: Task) => {
     if (!task.deadline || task.status === "completed") return false;
     const deadline = new Date(task.deadline);
@@ -205,7 +195,6 @@ const KanbanView: React.FC<KanbanViewProps> = ({
     return deadline < today;
   };
 
-  // Calculate duration in days
   const getDurationInDays = (task: Task) => {
     if (task.startDate && task.deadline) {
       const start = new Date(task.startDate);
@@ -246,9 +235,7 @@ const KanbanView: React.FC<KanbanViewProps> = ({
         }}
       >
         <div className="p-3">
-          {/* Compact Header with Priority and Status */}
           <div className="flex justify-between items-start mb-2">
-            {/* Priority Badge */}
             <div className="flex items-center gap-1.5">
               <div 
                 className="flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold"
@@ -262,7 +249,6 @@ const KanbanView: React.FC<KanbanViewProps> = ({
                 <span className="uppercase">{task.priority}</span>
               </div>
               
-              {/* Overdue Badge */}
               {overdue && (
                 <div 
                   className="flex items-center gap-1 px-1.5 py-0.5 rounded-md text-xs font-semibold"
@@ -278,7 +264,6 @@ const KanbanView: React.FC<KanbanViewProps> = ({
               )}
             </div>
             
-            {/* Status Icon */}
             <div 
               className="p-1 rounded"
               style={{ 
@@ -290,7 +275,6 @@ const KanbanView: React.FC<KanbanViewProps> = ({
             </div>
           </div>
 
-          {/* Compact Task Title */}
           <h3 
             className="font-semibold text-sm mb-1.5 line-clamp-2 leading-tight"
             style={{ color: colors.textPrimary }}
@@ -298,7 +282,6 @@ const KanbanView: React.FC<KanbanViewProps> = ({
             {task.title}
           </h3>
 
-          {/* Compact Description - only show if exists */}
           {task.description && (
             <p 
               className="text-xs mb-2 line-clamp-1 leading-relaxed"
@@ -308,10 +291,8 @@ const KanbanView: React.FC<KanbanViewProps> = ({
             </p>
           )}
 
-          {/* Compact Meta Information */}
           <div className="pt-2" style={{ borderTop: `1px solid ${colors.divider}` }}>
             <div className="flex items-center justify-between">
-              {/* Assignee with smaller avatar */}
               <div className="flex items-center gap-1.5">
                 <div 
                   className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0"
@@ -337,7 +318,6 @@ const KanbanView: React.FC<KanbanViewProps> = ({
                 </span>
               </div>
 
-              {/* Due Date - compact display */}
               <div className="flex items-center gap-1">
                 <Clock size={11} style={{ color: colors.textTertiary }} />
                 <span 
@@ -356,7 +336,6 @@ const KanbanView: React.FC<KanbanViewProps> = ({
               </div>
             </div>
 
-            {/* Tags and CSF - even more compact */}
             <div className="flex items-center justify-between mt-2">
               {task.csfId && (
                 <div 
@@ -371,7 +350,6 @@ const KanbanView: React.FC<KanbanViewProps> = ({
                 </div>
               )}
               
-              {/* Duration indicator */}
               <div className="flex items-center gap-1">
                 <Calendar size={11} style={{ color: colors.textTertiary }} />
                 <span 
@@ -437,14 +415,12 @@ const KanbanView: React.FC<KanbanViewProps> = ({
     const isExpanded = expandedColumns[status];
     const isScrollable = hasScrollableColumns[status];
     
-    // Fix: Create a separate function for the ref callback
     const setColumnRef = (el: HTMLDivElement | null) => {
       columnRefs.current[status] = el;
     };
     
     return (
       <div className="flex flex-col h-full" ref={setColumnRef}>
-        {/* Compact Column Header */}
         <motion.div
           whileHover={{ scale: 1.01, y: -1 }}
           onClick={() => setExpandedColumns(prev => ({ ...prev, [status]: !prev[status] }))}
@@ -471,7 +447,7 @@ const KanbanView: React.FC<KanbanViewProps> = ({
                 <div className="flex items-center gap-2">
                   <h3 
                     className="font-bold text-sm"
-                    style={{ color: colors.textPrimary }}
+                    style={{ color: config?.color || colors.textPrimary }}
                   >
                     {config?.title || status}
                   </h3>
@@ -497,7 +473,7 @@ const KanbanView: React.FC<KanbanViewProps> = ({
               className="p-1 rounded-full transition-colors"
               style={{ 
                 color: colors.textTertiary,
-                backgroundColor: isExpanded ? `${colors.primary}10` : 'transparent'
+                backgroundColor: isExpanded ? `${config?.color}10` : 'transparent'
               }}
             >
               {isExpanded ? (
@@ -509,7 +485,6 @@ const KanbanView: React.FC<KanbanViewProps> = ({
           </div>
         </motion.div>
 
-        {/* Task List Container - Dynamic height with scroll after 4 cards */}
         <AnimatePresence>
           {isExpanded && (
             <motion.div
@@ -522,7 +497,7 @@ const KanbanView: React.FC<KanbanViewProps> = ({
               <div 
                 className={`space-y-2.5 ${isScrollable ? 'overflow-y-auto pr-1' : ''}`}
                 style={{ 
-                  maxHeight: isScrollable ? 'calc(4 * 210px)' : 'none', // Approx height of 4 cards
+                  maxHeight: isScrollable ? 'calc(4 * 210px)' : 'none',
                   scrollbarWidth: 'thin',
                   scrollbarColor: `${colors.warmBrown}80 ${colors.cream}`
                 }}
@@ -536,7 +511,6 @@ const KanbanView: React.FC<KanbanViewProps> = ({
                 )}
               </div>
               
-              {/* Scroll indicator for columns with many tasks */}
               {isScrollable && columnTasks.length > 4 && (
                 <div className="relative mt-2 text-center">
                   <div 
@@ -548,7 +522,7 @@ const KanbanView: React.FC<KanbanViewProps> = ({
                   />
                   <p 
                     className="text-[10px] font-medium"
-                    style={{ color: colors.textTertiary }}
+                    style={{ color: config?.color || colors.textTertiary }}
                   >
                     ↓ Scroll for more ({columnTasks.length - 4} more)
                   </p>
@@ -562,15 +536,13 @@ const KanbanView: React.FC<KanbanViewProps> = ({
   };
 
   return (
-    // MODIFIED: Changed from min-h-screen p-4 md:p-6 to proper layout without horizontal scroll
     <div 
-      className="w-full p-4 flex flex-col"
+      className="w-full flex flex-col"
       style={{ 
         background: soothingBackground,
         position: 'relative',
       }}
     >
-      {/* Subtle pattern overlay for texture */}
       <div 
         className="absolute inset-0 pointer-events-none"
         style={{
@@ -580,9 +552,7 @@ const KanbanView: React.FC<KanbanViewProps> = ({
         }}
       />
       
-      {/* MODIFIED: Changed from max-w-[2000px] to w-full, removed mx-auto */}
       <div className="w-full relative z-10 flex flex-col flex-1">
-        {/* MODIFIED: Changed grid to use grid-cols-5 directly for all screen sizes to prevent horizontal scroll */}
         <div className="grid grid-cols-5 gap-4 flex-1">
           {Object.keys(statusConfig).map((status) => (
             <KanbanColumn key={status} status={status} />
@@ -590,7 +560,6 @@ const KanbanView: React.FC<KanbanViewProps> = ({
         </div>
       </div>
 
-      {/* Professional scrollbar */}
       <style>{`
         ::-webkit-scrollbar {
           width: 4px;
@@ -611,7 +580,6 @@ const KanbanView: React.FC<KanbanViewProps> = ({
           background: ${colors.warmBrown || '#7D6E89'};
         }
         
-        /* Custom scrollbar for column containers */
         .overflow-y-auto::-webkit-scrollbar {
           width: 3px;
         }

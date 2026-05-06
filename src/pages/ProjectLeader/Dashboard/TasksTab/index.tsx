@@ -671,7 +671,6 @@ const fetchAllData = useCallback(async () => {
     }));
   };
 
-  // Simplified handleTaskClick - only for regular tasks
   // DENIED and NEGOTIATION tasks are handled by StatusTabViews component
   const handleTaskClick = async (taskId: string): Promise<void> => {
     setLoading((prev) => ({ ...prev, taskDetails: true }));
@@ -849,8 +848,6 @@ const fetchAllData = useCallback(async () => {
       setLoading((prev) => ({ ...prev, taskDetails: false }));
     }
   };
-
-  // Handle edit from modals
 
   // Handle task update after edit
   const handleTaskUpdate = async (updatedTask: Task) => {

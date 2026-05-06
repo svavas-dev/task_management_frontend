@@ -136,7 +136,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
   const tableRef = useRef<HTMLDivElement>(null);
   const itemsPerPage = 10;
 
-  // ========== Memoized Constants (Moved to top level) ==========
+  // ========== Memoized Constants ==========
   const baseColors = useMemo(() => ({
     deepGreen: "rgb(45, 83, 48)",
     warmBrown: "rgb(125, 110, 89)",
@@ -168,49 +168,50 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     info: "rgb(138, 158, 188)",
   }), [baseColors]);
 
+  // Brighter, more distinct colors for each tab
   const statusColors = useMemo(() => ({
     BLOCKED_TASKS: {
-      bg: `rgba(139, 69, 19, 0.08)`,
-      border: `rgba(139, 69, 19, 0.15)`,
-      icon: "rgb(139, 69, 19)",
-      text: "rgb(139, 69, 19)",
-      buttonHover: "rgba(139, 69, 19, 0.12)",
-      lightBg: `rgba(139, 69, 19, 0.04)`,
+      bg: `rgba(217, 119, 6, 0.08)`,      // Amber/Orange bg
+      border: `rgba(217, 119, 6, 0.2)`,
+      icon: "#D97706",                     // Amber - blocked/stuck
+      text: "#D97706",
+      buttonHover: "rgba(217, 119, 6, 0.12)",
+      lightBg: `rgba(217, 119, 6, 0.04)`,
     },
     DENIED: {
-      bg: `rgba(125, 110, 89, 0.08)`,
-      border: `rgba(125, 110, 89, 0.15)`,
-      icon: "rgb(125, 110, 89)",
-      text: "rgb(125, 110, 89)",
-      buttonHover: "rgba(125, 110, 89, 0.12)",
-      lightBg: `rgba(125, 110, 89, 0.04)`,
+      bg: `rgba(220, 38, 38, 0.08)`,      // Red bg
+      border: `rgba(220, 38, 38, 0.2)`,
+      icon: "#DC2626",                    // Bright red - denied/rejected
+      text: "#DC2626",
+      buttonHover: "rgba(220, 38, 38, 0.12)",
+      lightBg: `rgba(220, 38, 38, 0.04)`,
     },
     MISSED: {
-      bg: `rgba(100, 100, 100, 0.08)`,
-      border: `rgba(100, 100, 100, 0.15)`,
-      icon: "rgb(100, 100, 100)",
-      text: "rgb(100, 100, 100)",
-      buttonHover: "rgba(100, 100, 100, 0.12)",
-      lightBg: `rgba(100, 100, 100, 0.04)`,
+      bg: `rgba(234, 88, 12, 0.08)`,      // Orange bg
+      border: `rgba(234, 88, 12, 0.2)`,
+      icon: "#EA580C",                    // Orange - missed/warning
+      text: "#EA580C",
+      buttonHover: "rgba(234, 88, 12, 0.12)",
+      lightBg: `rgba(234, 88, 12, 0.04)`,
     },
     NEGOTIATION: {
-      bg: `rgba(184, 115, 51, 0.08)`,
-      border: `rgba(184, 115, 51, 0.15)`,
-      icon: "rgb(184, 115, 51)",
-      text: "rgb(184, 115, 51)",
-      buttonHover: "rgba(184, 115, 51, 0.12)",
-      lightBg: `rgba(184, 115, 51, 0.04)`,
+      bg: `rgba(59, 130, 246, 0.08)`,   
+      border: `rgba(59, 130, 246, 0.2)`,
+      icon: "#6B8F6E",                    
+      text: "#6B8F6E",
+      buttonHover: "rgba(59, 130, 246, 0.12)",
+      lightBg: `rgba(59, 130, 246, 0.04)`,
     },
   }), []);
 
   const mainTabs = useMemo(() => [
-    { status: "BLOCKED_TASKS", title: "Blocked Tasks", icon: <AlertTriangle size={16} /> },
-    { status: "DENIED", title: "Denied Tasks", icon: <XCircle size={16} /> },
-    { status: "MISSED", title: "Missed Deadlines", icon: <Clock size={16} /> },
-    { status: "NEGOTIATION", title: "Negotiation", icon: <RefreshCw size={16} /> },
+    { status: "BLOCKED_TASKS", title: "Blocked Tasks", icon: <AlertTriangle size={16} />, color: "#D97706" },
+    { status: "DENIED", title: "Denied Tasks", icon: <XCircle size={16} />, color: "#DC2626" },
+    { status: "MISSED", title: "Missed Deadlines", icon: <Clock size={16} />, color: "#EA580C" },
+    { status: "NEGOTIATION", title: "Negotiation", icon: <RefreshCw size={16} />, color: "#3B82F6" },
   ], []);
 
-  // ========== Derived State (Memoized at top level) ==========
+  // ========== Derived State ==========
   const currentData = useMemo(() => {
     return blockedSubTab === "requests" ? pendingRequests : activeBlocks;
   }, [blockedSubTab, pendingRequests, activeBlocks]);
@@ -494,7 +495,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     if (isLoading) {
       return (
         <div className="h-48 flex flex-col items-center justify-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2" style={{ borderColor: colors.primary }} />
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2" style={{ borderColor: activeColor.icon }} />
           <p className="mt-3 text-sm" style={{ color: colors.textSecondary }}>Loading...</p>
         </div>
       );
@@ -506,21 +507,21 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
           <button
             onClick={() => { setBlockedSubTab("requests"); setCurrentPage(1); }}
             className={`px-4 py-2 text-sm font-medium transition-all relative ${blockedSubTab === "requests" ? "" : "opacity-60 hover:opacity-100"}`}
-            style={{ color: blockedSubTab === "requests" ? colors.primary : colors.textSecondary }}
+            style={{ color: blockedSubTab === "requests" ? activeColor.icon : colors.textSecondary }}
           >
             Requests ({pendingRequests.length})
             {blockedSubTab === "requests" && (
-              <div className="absolute bottom-0 left-0 right-0 h-0.5" style={{ backgroundColor: colors.primary }} />
+              <div className="absolute bottom-0 left-0 right-0 h-0.5" style={{ backgroundColor: activeColor.icon }} />
             )}
           </button>
           <button
             onClick={() => { setBlockedSubTab("active"); setCurrentPage(1); }}
             className={`px-4 py-2 text-sm font-medium transition-all relative ${blockedSubTab === "active" ? "" : "opacity-60 hover:opacity-100"}`}
-            style={{ color: blockedSubTab === "active" ? colors.primary : colors.textSecondary }}
+            style={{ color: blockedSubTab === "active" ? activeColor.icon : colors.textSecondary }}
           >
             Active Blocks ({activeBlocks.length})
             {blockedSubTab === "active" && (
-              <div className="absolute bottom-0 left-0 right-0 h-0.5" style={{ backgroundColor: colors.primary }} />
+              <div className="absolute bottom-0 left-0 right-0 h-0.5" style={{ backgroundColor: activeColor.icon }} />
             )}
           </button>
         </div>
@@ -545,7 +546,14 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
                   </tr>
                 ) : (
                   (paginatedData as PendingBlocker[]).map((task) => (
-                    <tr key={task.id} style={{ borderBottom: `1px solid ${colors.divider}` }} className="hover:bg-black/5 transition-colors">
+                    <tr 
+                      key={task.id} 
+                      style={{ 
+                        borderBottom: `1px solid ${colors.divider}`,
+                        borderLeft: `3px solid ${activeColor.icon}`,
+                      }} 
+                      className="hover:bg-black/5 transition-colors"
+                    >
                       <td className="py-3 px-4" style={{ color: colors.textPrimary }}>
                         <div className="font-medium">{task.title}</div>
                         <div className="text-xs mt-1" style={{ color: colors.textTertiary }}>ID: {task.id.slice(0, 8)}</div>
@@ -561,7 +569,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
                       <td className="py-3 px-4" style={{ color: colors.textSecondary }}>{task.requestedOn}</td>
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-1">
-                          <Shield size={12} style={{ color: colors.danger }} />
+                          <Shield size={12} style={{ color: activeColor.icon }} />
                           <span style={{ color: colors.textPrimary }}>{task.blockerType}</span>
                         </div>
                       </td>
@@ -572,10 +580,20 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex gap-2">
-                          <button onClick={() => handleApproveBlocker(task.id)} disabled={isUpdating} className="flex items-center gap-1 px-2 py-1 rounded text-xs" style={{ backgroundColor: `${colors.success}15`, color: colors.success }}>
+                          <button 
+                            onClick={() => handleApproveBlocker(task.id)} 
+                            disabled={isUpdating} 
+                            className="flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors hover:opacity-80"
+                            style={{ backgroundColor: `${colors.success}15`, color: colors.success }}
+                          >
                             <CheckCircle size={12} /> Approve
                           </button>
-                          <button onClick={() => { setRejectTaskId(task.id); setShowRejectReasonModal(true); }} disabled={isUpdating} className="flex items-center gap-1 px-2 py-1 rounded text-xs" style={{ backgroundColor: `${colors.danger}15`, color: colors.danger }}>
+                          <button 
+                            onClick={() => { setRejectTaskId(task.id); setShowRejectReasonModal(true); }} 
+                            disabled={isUpdating} 
+                            className="flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors hover:opacity-80"
+                            style={{ backgroundColor: `${colors.danger}15`, color: colors.danger }}
+                          >
                             <X size={12} /> Reject
                           </button>
                         </div>
@@ -608,7 +626,14 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
                   </tr>
                 ) : (
                   (paginatedData as ActiveBlocker[]).map((task) => (
-                    <tr key={task.id} style={{ borderBottom: `1px solid ${colors.divider}` }} className="hover:bg-black/5 transition-colors">
+                    <tr 
+                      key={task.id} 
+                      style={{ 
+                        borderBottom: `1px solid ${colors.divider}`,
+                        borderLeft: `3px solid ${activeColor.icon}`,
+                      }} 
+                      className="hover:bg-black/5 transition-colors"
+                    >
                       <td className="py-3 px-4" style={{ color: colors.textPrimary }}>
                         <div className="font-medium">{task.title}</div>
                         <div className="text-xs mt-1" style={{ color: colors.textTertiary }}>ID: {task.id.slice(0, 8)}</div>
@@ -624,7 +649,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
                       <td className="py-3 px-4" style={{ color: colors.textSecondary }}>{task.since}</td>
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-1">
-                          <Shield size={12} style={{ color: colors.danger }} />
+                          <Shield size={12} style={{ color: activeColor.icon }} />
                           <span style={{ color: colors.textPrimary }}>
                             {task.blockerType === "DEPENDENCY_TASK" ? "Dependency Task" 
                               : task.blockerType === "REQUIREMENTS_MISSING" ? "Requirements Missing"
@@ -733,7 +758,10 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
               {otherPaginatedTasks.map((task) => (
                 <tr 
                   key={task.id} 
-                  style={{ borderBottom: `1px solid ${colors.divider}` }} 
+                  style={{ 
+                    borderBottom: `1px solid ${colors.divider}`,
+                    borderLeft: `3px solid ${otherColor?.icon}`,
+                  }} 
                   className="hover:bg-black/5 transition-colors cursor-pointer"
                   onClick={() => handleTaskClick(taskToExtendedTask(task))}
                 >
@@ -751,10 +779,10 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
                   </td>
                   <td className="py-3 px-4" style={{ color: colors.textSecondary }}>{task.deadline ? new Date(task.deadline).toLocaleDateString() : "N/A"}</td>
                   <td className="py-3 px-4">
-                    <span className="px-2 py-1 text-xs rounded" style={{ backgroundColor: getPriorityColor(task.priority) }}>
+                    <span className="px-2 py-1 text-xs rounded" style={{ backgroundColor: getPriorityColor(task.priority), color: "white" }}>
                       {task.priority?.toUpperCase() || "MEDIUM"}
                     </span>
-                   </td>
+                  </td>
                   <td className="py-3 px-4">
                     {activeTab === "NEGOTIATION" && (
                       <button 
@@ -783,8 +811,8 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
                         View Details
                       </button>
                     )}
-                   </td>
-                 </tr>
+                  </td>
+                </tr>
               ))}
             </tbody>
           </table>
@@ -833,7 +861,13 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
                     <div style={{ color: tabColor.icon }}>{tab.icon}</div>
                     <span>{tab.title}</span>
                   </div>
-                  <span className="px-2 py-0.5 text-xs rounded-full font-medium" style={{ backgroundColor: tabCount > 0 ? `${tabColor.icon}20` : `${colors.lightBeige}40`, color: tabCount > 0 ? tabColor.text : colors.textTertiary }}>
+                  <span 
+                    className="px-2 py-0.5 text-xs rounded-full font-medium" 
+                    style={{ 
+                      backgroundColor: tabCount > 0 ? `${tabColor.icon}20` : `${colors.lightBeige}40`, 
+                      color: tabCount > 0 ? tabColor.text : colors.textTertiary 
+                    }}
+                  >
                     {tabCount}
                   </span>
                 </button>

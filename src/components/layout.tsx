@@ -39,7 +39,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
           }}
         >
           <main className="p-4 lg:p-6">
-            <div className="max-w-[2000px] mx-auto">
+            <div className="max-w-[2500px] mx-auto">
               {children}
             </div>
           </main>
