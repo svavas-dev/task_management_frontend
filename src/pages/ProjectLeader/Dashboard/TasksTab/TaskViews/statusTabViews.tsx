@@ -67,10 +67,11 @@ interface ActiveBlocker {
   since: string;
   blockerType: "DEPENDENCY_TASK" | "REQUIREMENTS_MISSING" | "EXTERNAL_DEPENDENCY" | "OTHER";
   reason: string;
+  blockedByTaskId?: string;
   blockedByTaskTitle?: string;
   externalDependencyName?: string;
   externalDependencyEta?: string;
-  missingRequirementsList?: string[];
+  missingRequirements?: string[];
   status: "BLOCKED";
 }
 
@@ -80,7 +81,7 @@ interface ExtendedTask extends Task {
   blockerType?: 'DEPENDENCY_TASK' | 'REQUIREMENTS_MISSING' | 'EXTERNAL_DEPENDENCY' | 'OTHER';
   blockedByTaskId?: string;
   blockedByTaskTitle?: string;
-  missingRequirementsList?: string[];
+  missingRequirements?: string[];
   externalDependencyName?: string;
   externalDependencyEta?: string;
   blockedAt?: string;
@@ -180,7 +181,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
       bg: `rgba(125, 110, 89, 0.08)`,
       border: `rgba(125, 110, 89, 0.15)`,
       icon: "rgb(125, 110, 89)",
-      text: "rgb(125, 110, Klase)",
+      text: "rgb(125, 110, 89)",
       buttonHover: "rgba(125, 110, 89, 0.12)",
       lightBg: `rgba(125, 110, 89, 0.04)`,
     },
@@ -226,7 +227,6 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     return statusColors[activeTab as keyof typeof statusColors] || statusColors.BLOCKED_TASKS;
   }, [activeTab, statusColors]);
 
-  // ✅ MOVED: otherTasks memoized at top level (not inside renderOtherTabContent)
   const otherTasks = useMemo(() => {
     if (activeTab === "DENIED") {
       return tasks.filter((t) => t.status === "failed" || t.status === "rejected");
@@ -240,7 +240,6 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     return [];
   }, [tasks, activeTab]);
 
-  // ✅ MOVED: otherPaginatedTasks memoized at top level
   const otherPaginatedTasks = useMemo(() => {
     return otherTasks.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
   }, [otherTasks, currentPage, itemsPerPage]);
@@ -283,13 +282,14 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
         id: task.id,
         title: task.title,
         assignee: task.assignee || (task.assigneeIds?.length ? "Team Member" : "Unassigned"),
-        since: task.blockedAt ? new Date(task.blockedAt).toLocaleDateString() : "N/A",
+        since: task.blockedSince ? new Date(task.blockedSince).toLocaleDateString() : "N/A",
         blockerType: task.blockerType,
         reason: task.blockReason || "No reason provided",
+        blockedByTaskId: task.blockedByTaskId,
         blockedByTaskTitle: task.blockedByTaskTitle,
         externalDependencyName: task.externalDependencyName,
         externalDependencyEta: task.externalDependencyEta,
-        missingRequirementsList: task.missingRequirementsList,
+        missingRequirements: task.missingRequirements || [],
         status: "BLOCKED",
       }));
       
@@ -398,33 +398,63 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     switch (task.blockerType) {
       case "DEPENDENCY_TASK":
         return (
-          <span className="text-xs px-2 py-1 rounded-full" style={{ backgroundColor: `${colors.info}15`, color: colors.info }}>
-            Waiting for Task {task.blockedByTaskTitle ? `"${task.blockedByTaskTitle}"` : "completion"}
-          </span>
+          <div className="flex flex-col gap-1">
+            <span className="text-xs px-2 py-1 rounded-full inline-block w-fit" style={{ backgroundColor: `${colors.info}15`, color: colors.info }}>
+              Waiting for Task Completion
+            </span>
+            {task.blockedByTaskId && (
+              <span className="text-xs" style={{ color: colors.textSecondary }}>
+                Blocked by: Task #{task.blockedByTaskId.slice(0, 8)}
+              </span>
+            )}
+          </div>
         );
       case "REQUIREMENTS_MISSING":
         return (
-          <button 
-            onClick={(e) => { e.stopPropagation(); handleResolveBlocker(task.id); }} 
-            disabled={isUpdating}
-            className="flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors hover:opacity-80"
-            style={{ backgroundColor: `${colors.primary}15`, color: colors.primary }}
-          >
-            <CheckCircle size={12} /> Resolve Blocker
-          </button>
+          <div className="flex flex-col gap-1">
+            <button 
+              onClick={(e) => { e.stopPropagation(); handleResolveBlocker(task.id); }} 
+              disabled={isUpdating}
+              className="flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors hover:opacity-80 w-fit"
+              style={{ backgroundColor: `${colors.primary}15`, color: colors.primary }}
+            >
+              <CheckCircle size={12} /> Resolve Blocker
+            </button>
+            {task.missingRequirements && task.missingRequirements.length > 0 && (
+              <div className="mt-1">
+                <span className="text-xs font-medium" style={{ color: colors.textSecondary }}>Missing Requirements:</span>
+                <ul className="text-xs mt-1 space-y-0.5 list-disc list-inside" style={{ color: colors.textTertiary }}>
+                  {task.missingRequirements.slice(0, 3).map((req, idx) => (
+                    <li key={idx}>{req}</li>
+                  ))}
+                  {task.missingRequirements.length > 3 && (
+                    <li>+{task.missingRequirements.length - 3} more</li>
+                  )}
+                </ul>
+              </div>
+            )}
+          </div>
         );
       case "EXTERNAL_DEPENDENCY":
         return (
-          <span className="text-xs px-2 py-1 rounded-full" style={{ backgroundColor: `${colors.warning}15`, color: colors.warning }}>
-            Waiting for {task.externalDependencyName || "external"} {task.externalDependencyEta ? `(ETA: ${new Date(task.externalDependencyEta).toLocaleDateString()})` : ""}
-          </span>
+          <div className="flex flex-col gap-1">
+            <span className="text-xs px-2 py-1 rounded-full inline-block w-fit" style={{ backgroundColor: `${colors.warning}15`, color: colors.warning }}>
+              Waiting for External Dependency
+            </span>
+            {task.externalDependencyName && (
+              <span className="text-xs" style={{ color: colors.textSecondary }}>
+                Dependency: {task.externalDependencyName}
+                {task.externalDependencyEta && ` (ETA: ${new Date(task.externalDependencyEta).toLocaleDateString()})`}
+              </span>
+            )}
+          </div>
         );
       case "OTHER":
         return (
           <button 
             onClick={(e) => { e.stopPropagation(); handleResolveBlocker(task.id); }} 
             disabled={isUpdating}
-            className="flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors hover:opacity-80"
+            className="flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors hover:opacity-80 w-fit"
             style={{ backgroundColor: `${colors.primary}15`, color: colors.primary }}
           >
             <CheckCircle size={12} /> Resolve Blocker
@@ -451,7 +481,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
       blockerType: (task as any).blockerType,
       blockedByTaskId: (task as any).blockedByTaskId,
       blockedByTaskTitle: (task as any).blockedByTaskTitle,
-      missingRequirementsList: (task as any).missingRequirementsList,
+      missingRequirements: (task as any).missingRequirements,
       externalDependencyName: (task as any).externalDependencyName,
       externalDependencyEta: (task as any).externalDependencyEta,
       blockedAt: (task as any).blockedAt,
@@ -459,7 +489,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     };
   }, []);
 
-  // ========== Render Functions (NO HOOKS INSIDE) ==========
+  // ========== Render Functions ==========
   const renderBlockedTasksContent = () => {
     if (isLoading) {
       return (
@@ -504,7 +534,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
                   <th className="py-3 px-4 text-left font-medium" style={{ color: colors.textSecondary }}>Assignee</th>
                   <th className="py-3 px-4 text-left font-medium" style={{ color: colors.textSecondary }}>Requested On</th>
                   <th className="py-3 px-4 text-left font-medium" style={{ color: colors.textSecondary }}>Blocker Type</th>
-                  <th className="py-3 px-4 text-left font-medium" style={{ color: colors.textSecondary }}>Reason</th>
+                  <th className="py-3 px-4 text-left font-medium" style={{ color: colors.textSecondary }}>Reason / Details</th>
                   <th className="py-3 px-4 text-left font-medium" style={{ color: colors.textSecondary }}>Actions</th>
                 </tr>
               </thead>
@@ -536,8 +566,8 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
                         </div>
                       </td>
                       <td className="py-3 px-4">
-                        <div className="max-w-[200px]">
-                          <p className="text-sm truncate" style={{ color: colors.textSecondary }}>{task.reason}</p>
+                        <div className="max-w-[250px]">
+                          <p className="text-sm" style={{ color: colors.textSecondary }}>{task.reason}</p>
                         </div>
                       </td>
                       <td className="py-3 px-4">
@@ -567,7 +597,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
                   <th className="py-3 px-4 text-left font-medium" style={{ color: colors.textSecondary }}>Assignee</th>
                   <th className="py-3 px-4 text-left font-medium" style={{ color: colors.textSecondary }}>Since</th>
                   <th className="py-3 px-4 text-left font-medium" style={{ color: colors.textSecondary }}>Blocker Type</th>
-                  <th className="py-3 px-4 text-left font-medium" style={{ color: colors.textSecondary }}>Reason</th>
+                  <th className="py-3 px-4 text-left font-medium" style={{ color: colors.textSecondary }}>Reason / Details</th>
                   <th className="py-3 px-4 text-left font-medium" style={{ color: colors.textSecondary }}>Resolution</th>
                 </tr>
               </thead>
@@ -604,8 +634,31 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
                         </div>
                       </td>
                       <td className="py-3 px-4">
-                        <div className="max-w-[200px]">
-                          <p className="text-sm truncate" style={{ color: colors.textSecondary }}>{task.reason}</p>
+                        <div className="max-w-[250px]">
+                          <p className="text-sm" style={{ color: colors.textSecondary }}>{task.reason}</p>
+                          {task.blockerType === "DEPENDENCY_TASK" && task.blockedByTaskId && (
+                            <p className="text-xs mt-1" style={{ color: colors.textTertiary }}>
+                              Blocked by Task: {task.blockedByTaskId.slice(0, 8)}...
+                            </p>
+                          )}
+                          {task.blockerType === "REQUIREMENTS_MISSING" && task.missingRequirements && task.missingRequirements.length > 0 && (
+                            <div className="mt-2">
+                              <p className="text-xs font-medium" style={{ color: colors.textTertiary }}>Missing Requirements:</p>
+                              <ul className="text-xs mt-1 space-y-0.5 list-disc list-inside" style={{ color: colors.textTertiary }}>
+                                {task.missingRequirements.map((req, idx) => (
+                                  <li key={idx}>{req}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                          {task.blockerType === "EXTERNAL_DEPENDENCY" && task.externalDependencyName && (
+                            <div className="mt-1">
+                              <p className="text-xs" style={{ color: colors.textTertiary }}>
+                                External: {task.externalDependencyName}
+                                {task.externalDependencyEta && ` | ETA: ${new Date(task.externalDependencyEta).toLocaleDateString()}`}
+                              </p>
+                            </div>
+                          )}
                         </div>
                       </td>
                       <td className="py-3 px-4">{getResolutionDisplay(task)}</td>
@@ -650,7 +703,6 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     );
   };
 
-  // ✅ FIXED: renderOtherTabContent now uses memoized values (NO hooks inside)
   const renderOtherTabContent = () => {
     if (otherTasks.length === 0) {
       return (
@@ -702,7 +754,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
                     <span className="px-2 py-1 text-xs rounded" style={{ backgroundColor: getPriorityColor(task.priority) }}>
                       {task.priority?.toUpperCase() || "MEDIUM"}
                     </span>
-                  </td>
+                   </td>
                   <td className="py-3 px-4">
                     {activeTab === "NEGOTIATION" && (
                       <button 
@@ -731,8 +783,8 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
                         View Details
                       </button>
                     )}
-                  </td>
-                </tr>
+                   </td>
+                 </tr>
               ))}
             </tbody>
           </table>
