@@ -1,4 +1,3 @@
-// @/context/authProvider.tsx
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { AuthContext } from "@/context/authContext";
 import { User, UserDataFromAPI } from "@/context/types";
@@ -63,7 +62,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   // 🔹 Function to fetch user's projects count - FIXED RACE CONDITION
   const refreshUserProjectsCount = useCallback(async (forceRefresh = false) => {
-    // Clear any pending timeout
+    // Clear any pending timeout first
     if (refreshTimeoutRef.current) {
       clearTimeout(refreshTimeoutRef.current);
       refreshTimeoutRef.current = null;
@@ -127,16 +126,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     
     setUser(user);
     
-    // ✅ FIX: Immediately fetch projects count after login
-    // Use setTimeout to ensure token is set in state before API call
-    setTimeout(() => {
+    // ✅ FIX: Use requestAnimationFrame instead of setTimeout for better timing
+    requestAnimationFrame(() => {
       if (isMounted.current) {
         refreshUserProjectsCount(true);
       }
-    }, 0);
+    });
   }, [setToken, setUser, refreshUserProjectsCount]);
 
-  // 🔹 Auto-login on mount
+  // 🔹 Auto-login on mount - with cleanup
   useEffect(() => {
     isMounted.current = true;
 
@@ -172,11 +170,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       isMounted.current = false;
       if (refreshTimeoutRef.current) {
         clearTimeout(refreshTimeoutRef.current);
+        refreshTimeoutRef.current = null;
       }
     };
   }, [logout, refreshUserProjectsCount]);
 
-  // 🔹 Fetch projects count when token/user changes - with debouncing
+  // 🔹 Fetch projects count when token/user changes - with proper debouncing and cleanup
   useEffect(() => {
     // Don't run if still loading or if no token/user
     if (isLoading || !token || !user) {
@@ -187,20 +186,26 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       return;
     }
 
-    // Use a timeout to debounce the refresh call
+    // Clear existing timeout before setting new one
     if (refreshTimeoutRef.current) {
       clearTimeout(refreshTimeoutRef.current);
+      refreshTimeoutRef.current = null;
     }
     
+    // Use a longer timeout to reduce unnecessary refreshes
     refreshTimeoutRef.current = setTimeout(() => {
       if (isMounted.current) {
         refreshUserProjectsCount();
       }
-    }, 100);
+      if (refreshTimeoutRef.current) {
+        refreshTimeoutRef.current = null;
+      }
+    }, 500); // Increased from 100ms to 500ms
 
     return () => {
       if (refreshTimeoutRef.current) {
         clearTimeout(refreshTimeoutRef.current);
+        refreshTimeoutRef.current = null;
       }
     };
   }, [token, user, isLoading, refreshUserProjectsCount]);
