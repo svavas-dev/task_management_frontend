@@ -188,14 +188,19 @@ export const getProjectTaskTrend = async (projectId: string) => {
  * Upcoming Milestones (Tasks due in next 5 days)
  * GET /api/tasks/upcoming-milestones
  */
-export const getUpcomingMilestones = async () => {
+export const getUpcomingMilestones = async (projectId: string) => {
   try {
-    const response = await tmsClient.get(`/tasks/upcoming`);
+    const response = await tmsClient.get(
+      `/tasks/upcoming/${projectId}`
+    );
+
     return response;
   } catch (error) {
-    console.error("Failed to fetch upcoming milestones:", error);
+    console.error(
+      "Failed to fetch upcoming milestones:",
+      error
+    );
 
-    // Prevent frontend crash
     return {
       data: {
         success: false,

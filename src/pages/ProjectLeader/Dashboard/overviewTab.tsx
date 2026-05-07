@@ -298,24 +298,31 @@ const OverviewTab: React.FC<OverviewTabProps> = () => {
     fetchRecentActivity();
   }, [projectId]);
 
-  useEffect(() => {
-    const fetchMilestones = async () => {
-      try {
-        setLoadingMilestones(true);
-        const res = await getUpcomingMilestones();
+useEffect(() => {
+  if (!projectId) return;
 
-        if (res.data.success) {
-          setUpcomingMilestones(res.data.data);
-        }
-      } catch (error) {
-        console.error("Failed to load milestones:", error);
-      } finally {
-        setLoadingMilestones(false);
+  const fetchMilestones = async () => {
+    try {
+      setLoadingMilestones(true);
+
+      const res =
+        await getUpcomingMilestones(projectId);
+
+      if (res.data.success) {
+        setUpcomingMilestones(res.data.data);
       }
-    };
+    } catch (error) {
+      console.error(
+        "Failed to load milestones:",
+        error
+      );
+    } finally {
+      setLoadingMilestones(false);
+    }
+  };
 
-    fetchMilestones();
-  }, []);
+  fetchMilestones();
+}, [projectId]);
 
   // Format stat items for the top row
   const getStatItems = () => {
