@@ -1,554 +1,832 @@
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import { 
-  TrendingUp, 
-  TrendingDown, 
-  BarChart3, 
-  PieChart,
+import React, { useState, useEffect, useCallback } from 'react';
+import { useParams } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  TrendingUp,
   AlertTriangle,
-  Target,
+  RefreshCw,
   Download,
-  Filter} from 'lucide-react';
+  Clock,
+  Shield,
+  Users,
+  GitBranch,
+  Calendar,
+  Activity,
+  Zap,
+  Loader2
+} from 'lucide-react';
+import {
+  getTaskStateDistribution,
+  getWorkflowFunnel,
+  getExecutionEfficiency,
+  getBlockerTypeDistribution,
+  getAverageBlockResolutionTime,
+  getCriticalBlockingTasks,
+  getMissingRequirementAnalytics,
+  getAverageAcceptanceTime,
+  getAverageStartDelay,
+  getReworkRate,
+  getNegotiationFrequency,
+  getProjectRiskHeatmap,
+  getDependencyDepths,
+  getCascadeRisk,
+  getProjectTimelineVariance,
+  getTotalBlockedTime,
+  getOutcomeGranularity,
+  getWorkloadDistribution,
+  getInactiveMembers,
+  getLastMinuteSubmissions
+} from "@/services/tms.service";
 
-interface Metric {
-  name: string;
-  current: number;
-  target: number;
-  change: number;
-  data: number[];
+// ============================================
+// TYPES
+// ============================================
+
+interface AnalyticsData {
+  taskStateDistribution: any[];
+  workflowFunnel: any;
+  executionEfficiency: any;
+  blockerDistribution: any[];
+  avgBlockResolution: any;
+  criticalBlockingTasks: any[];
+  missingRequirements: any;
+  avgAcceptanceTime: any;
+  avgStartDelay: any;
+  reworkRate: any;
+  negotiationFrequency: any[];
+  riskHeatmap: any;
+  dependencyDepths: any[];
+  cascadeRisk: any[];
+  timelineVariance: any[];
+  totalBlockedTime: any;
+  outcomeGranularity: any[];
+  workloadDistribution: any;
+  inactiveMembers: any[];
+  lastMinuteSubmissions: any[];
 }
 
-interface Risk {
-  id: string;
-  name: string;
-  category: string;
-  probability: number;
-  impact: number;
-  status: 'identified' | 'mitigated' | 'monitoring' | 'resolved';
-  mitigation: string;
-  owner: string;
-}
+// ============================================
+// COLOR THEME
+// ============================================
 
-interface KPI {
-  name: string;
-  current: number;
-  target: number;
-  unit: string;
-  trend: 'up' | 'down' | 'stable';
-}
+const colors = {
+  primary: "rgb(139, 105, 73)",
+  primaryLight: "rgb(168, 135, 105)",
+  primaryDark: "rgb(109, 84, 60)",
+  secondary: "rgb(181, 153, 127)",
+  tertiary: "rgb(198, 175, 154)",
+  background: "rgb(245, 240, 233)",
+  surface: "rgb(255, 253, 250)",
+  cardBg: "rgb(251, 247, 242)",
+  textPrimary: "rgb(79, 60, 42)",
+  textSecondary: "rgb(124, 94, 66)",
+  textTertiary: "rgb(156, 133, 109)",
+  success: "rgb(76, 125, 80)",
+  warning: "rgb(204, 160, 85)",
+  danger: "rgb(183, 84, 87)",
+  info: "rgb(138, 158, 188)",
+  border: "rgba(139, 105, 73, 0.12)",
+  divider: "rgba(139, 105, 73, 0.06)",
+  shadow: "rgba(0, 0, 0, 0.05)",
+  shadowStrong: "rgba(0, 0, 0, 0.08)",
+  highlight: "rgba(245, 240, 233, 0.6)",
+  gradientPrimary: "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
+};
+
+// MAIN COMPONENT
 
 const AnalyticsTab: React.FC = () => {
+  const { projectId } = useParams<{ projectId: string }>();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [timeRange, setTimeRange] = useState<'week' | 'month' | 'quarter'>('month');
-//   const [selectedMetric, setSelectedMetric] = useState<string>('all');
+  const [activeSection, setActiveSection] = useState('overview');
+  const [data, setData] = useState<AnalyticsData>({
+    taskStateDistribution: [],
+    workflowFunnel: {},
+    executionEfficiency: {},
+    blockerDistribution: [],
+    avgBlockResolution: {},
+    criticalBlockingTasks: [],
+    missingRequirements: {},
+    avgAcceptanceTime: {},
+    avgStartDelay: {},
+    reworkRate: {},
+    negotiationFrequency: [],
+    riskHeatmap: {},
+    dependencyDepths: [],
+    cascadeRisk: [],
+    timelineVariance: [],
+    totalBlockedTime: {},
+    outcomeGranularity: [],
+    workloadDistribution: {},
+    inactiveMembers: [],
+    lastMinuteSubmissions: []
+  });
 
-  const metrics: Metric[] = [
-    { name: 'Task Completion', current: 85, target: 90, change: 5.2, data: [78, 82, 85, 80, 83, 85, 87] },
-    { name: 'Budget Utilization', current: 65, target: 75, change: -2.1, data: [45, 52, 58, 62, 64, 65, 67] },
-    { name: 'Team Productivity', current: 88, target: 85, change: 3.8, data: [82, 84, 86, 85, 87, 88, 89] },
-    { name: 'Quality Score', current: 92, target: 95, change: 1.5, data: [88, 90, 91, 91, 92, 92, 93] },
-  ];
+  // ============================================
+  // HELPER FUNCTION TO SAFELY EXTRACT DATA
+  // ============================================
 
-  const risks: Risk[] = [
-    { id: '1', name: 'Scope Creep', category: 'Scope', probability: 4, impact: 5, status: 'monitoring', mitigation: 'Regular scope review meetings', owner: 'David Chen' },
-    { id: '2', name: 'Resource Shortage', category: 'Resources', probability: 3, impact: 4, status: 'identified', mitigation: 'Cross-training team members', owner: 'Alex Johnson' },
-    { id: '3', name: 'Technical Debt', category: 'Technical', probability: 5, impact: 3, status: 'mitigated', mitigation: 'Dedicated refactoring sprints', owner: 'Maria Garcia' },
-    { id: '4', name: 'Schedule Delay', category: 'Schedule', probability: 2, impact: 5, status: 'resolved', mitigation: 'Accelerated testing process', owner: 'Sarah Wilson' },
-    { id: '5', name: 'Budget Overrun', category: 'Cost', probability: 3, impact: 4, status: 'monitoring', mitigation: 'Weekly budget reviews', owner: 'John Smith' },
-  ];
-
-  const kpis: KPI[] = [
-    { name: 'On-time Delivery', current: 85, target: 90, unit: '%', trend: 'up' },
-    { name: 'Budget Adherence', current: 92, target: 95, unit: '%', trend: 'stable' },
-    { name: 'Customer Satisfaction', current: 4.5, target: 4.7, unit: '/5', trend: 'up' },
-    { name: 'Team Velocity', current: 42, target: 45, unit: 'points', trend: 'down' },
-    { name: 'Defect Density', current: 0.8, target: 0.5, unit: '/KLOC', trend: 'stable' },
-    { name: 'Resource Utilization', current: 78, target: 85, unit: '%', trend: 'up' },
-  ];
-
-  const getRiskScore = (probability: number, impact: number): number => probability * impact;
-  
-  const getRiskColor = (score: number): string => {
-    if (score >= 20) return 'bg-[#B22222] text-white';
-    if (score >= 12) return 'bg-[#DAA520] text-[#2C1810]';
-    if (score >= 6) return 'bg-[#F4A460] text-white';
-    return 'bg-[#228B22] text-white';
-  };
-
-  const getStatusColor = (status: Risk['status']): string => {
-    switch (status) {
-      case 'identified': return 'bg-[#B22222]/20 text-[#B22222]';
-      case 'monitoring': return 'bg-[#DAA520]/20 text-[#8B4513]';
-      case 'mitigated': return 'bg-[#D2691E]/20 text-[#D2691E]';
-      case 'resolved': return 'bg-[#228B22]/20 text-[#228B22]';
-      default: return 'bg-gray-100 text-gray-800';
+  const safeExtract = (response: any, defaultValue: any = []) => {
+    try {
+      if (!response) return defaultValue;
+      if (response.data?.data !== undefined) return response.data.data;
+      if (response.data !== undefined) return response.data;
+      return response;
+    } catch (err) {
+      console.error('Error extracting data:', err);
+      return defaultValue;
     }
   };
 
-  const getTrendIcon = (trend: KPI['trend']): React.ReactNode => {
-    switch (trend) {
-      case 'up': return <TrendingUp className="text-[#228B22]" size={16} />;
-      case 'down': return <TrendingDown className="text-[#B22222]" size={16} />;
-      case 'stable': return <div className="w-4 h-1 bg-[#DAA520] rounded"></div>;
-      default: return null;
+  // ============================================
+  // DATA FETCHING
+  // ============================================
+
+  const fetchAllAnalytics = useCallback(async () => {
+    if (!projectId) {
+      console.error('No projectId found in URL params');
+      setError('Project ID not found in URL');
+      setLoading(false);
+      return;
     }
+
+    console.log('Fetching analytics for project:', projectId);
+    setLoading(true);
+    setError(null);
+
+    try {
+      // Fetch all data in parallel with error handling for each
+      const results = await Promise.allSettled([
+        getTaskStateDistribution(projectId),
+        getWorkflowFunnel(projectId),
+        getExecutionEfficiency(projectId),
+        getBlockerTypeDistribution(projectId),
+        getAverageBlockResolutionTime(projectId),
+        getCriticalBlockingTasks(projectId),
+        getMissingRequirementAnalytics(projectId),
+        getAverageAcceptanceTime(projectId),
+        getAverageStartDelay(projectId),
+        getReworkRate(projectId),
+        getNegotiationFrequency(projectId),
+        getProjectRiskHeatmap(projectId),
+        getDependencyDepths(projectId),
+        getCascadeRisk(projectId),
+        getProjectTimelineVariance(projectId),
+        getTotalBlockedTime(projectId),
+        getOutcomeGranularity(projectId),
+        getWorkloadDistribution(projectId),
+        getInactiveMembers(projectId),
+        getLastMinuteSubmissions(projectId)
+      ]);
+
+      // Extract data from settled promises
+      const [
+        stateDist,
+        workflowFunnel,
+        execEfficiency,
+        blockerDist,
+        avgBlockTime,
+        criticalBlocks,
+        missingReqs,
+        avgAcceptTime,
+        avgStartDelay,
+        rework,
+        negotiations,
+        riskHeat,
+        depDepths,
+        cascade,
+        timelineVar,
+        blockedTime,
+        outcomeGran,
+        workload,
+        inactive,
+        lastMinute
+      ] = results.map(result => {
+        if (result.status === 'fulfilled') {
+          return safeExtract(result.value, {});
+        }
+        console.error('Failed API call:', result.reason);
+        return {};
+      });
+
+      setData({
+        taskStateDistribution: Array.isArray(stateDist) ? stateDist : [],
+        workflowFunnel: workflowFunnel || {},
+        executionEfficiency: execEfficiency || {},
+        blockerDistribution: Array.isArray(blockerDist) ? blockerDist : [],
+        avgBlockResolution: avgBlockTime || {},
+        criticalBlockingTasks: Array.isArray(criticalBlocks) ? criticalBlocks : [],
+        missingRequirements: missingReqs || {},
+        avgAcceptanceTime: avgAcceptTime || {},
+        avgStartDelay: avgStartDelay || {},
+        reworkRate: rework || {},
+        negotiationFrequency: Array.isArray(negotiations) ? negotiations : [],
+        riskHeatmap: riskHeat || {},
+        dependencyDepths: Array.isArray(depDepths) ? depDepths : [],
+        cascadeRisk: Array.isArray(cascade) ? cascade : [],
+        timelineVariance: Array.isArray(timelineVar) ? timelineVar : [],
+        totalBlockedTime: blockedTime || {},
+        outcomeGranularity: Array.isArray(outcomeGran) ? outcomeGran : [],
+        workloadDistribution: workload || {},
+        inactiveMembers: Array.isArray(inactive) ? inactive : [],
+        lastMinuteSubmissions: Array.isArray(lastMinute) ? lastMinute : []
+      });
+
+      console.log('Analytics data loaded successfully');
+    } catch (error) {
+      console.error('Failed to fetch analytics:', error);
+      setError('Failed to load analytics data. Please refresh the page.');
+    } finally {
+      setLoading(false);
+    }
+  }, [projectId]);
+
+  useEffect(() => {
+    if (projectId) {
+      fetchAllAnalytics();
+    } else {
+      setLoading(false);
+      setError('Project ID not found in URL. Please navigate from a valid project.');
+    }
+  }, [projectId, fetchAllAnalytics]);
+
+  // ============================================
+  // HELPER FUNCTIONS
+  // ============================================
+
+  const getRiskLevel = (score: number) => {
+    if (score >= 70) return { label: 'Critical', color: colors.danger };
+    if (score >= 40) return { label: 'High', color: colors.warning };
+    if (score >= 20) return { label: 'Medium', color: colors.info };
+    return { label: 'Low', color: colors.success };
   };
 
-  const renderLineChart = (metric: Metric) => (
-    <div className="h-32">
-      <div className="relative h-full">
-        <div className="absolute inset-0 flex items-end gap-1">
-          {metric.data.map((value, idx) => {
-            const maxValue = Math.max(...metric.data);
-            const height = (value / maxValue) * 100;
-            
-            return (
-              <motion.div
-                key={idx}
-                initial={{ height: 0 }}
-                animate={{ height: `${height}%` }}
-                transition={{ delay: idx * 0.05 }}
-                className="flex-1"
+  const formatHours = (hours: number) => {
+    if (!hours && hours !== 0) return '0 hours';
+    if (hours < 24) return `${Math.round(hours)} hours`;
+    return `${(hours / 24).toFixed(1)} days`;
+  };
+
+  // ============================================
+  // RENDER COMPONENTS
+  // ============================================
+
+  const renderLoadingState = () => (
+    <div className="flex items-center justify-center h-96">
+      <div className="text-center">
+        <Loader2 className="w-12 h-12 animate-spin mx-auto mb-4" style={{ color: colors.primary }} />
+        <p style={{ color: colors.textSecondary }}>Loading analytics data...</p>
+      </div>
+    </div>
+  );
+
+  const renderErrorState = () => (
+    <div className="flex items-center justify-center h-96">
+      <div className="text-center">
+        <AlertTriangle className="w-12 h-12 mx-auto mb-4" style={{ color: colors.danger }} />
+        <p className="text-lg font-medium mb-2" style={{ color: colors.textPrimary }}>Failed to Load Data</p>
+        <p style={{ color: colors.textSecondary }}>{error}</p>
+        <button
+          onClick={() => fetchAllAnalytics()}
+          className="mt-4 px-4 py-2 rounded-lg flex items-center gap-2 mx-auto"
+          style={{ backgroundColor: colors.primary, color: 'white' }}
+        >
+          <RefreshCw size={16} /> Retry
+        </button>
+      </div>
+    </div>
+  );
+
+  const renderHeader = () => (
+    <motion.div
+      initial={{ opacity: 0, y: -20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="rounded-2xl shadow-lg p-6 mb-6"
+      style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
+    >
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+        <div>
+          <h2 className="text-2xl font-bold" style={{ color: colors.textPrimary }}>Project Analytics</h2>
+          <p style={{ color: colors.textSecondary }}>Comprehensive insights and performance metrics</p>
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="flex gap-2">
+            {(['week', 'month', 'quarter'] as const).map((range) => (
+              <motion.button
+                key={range}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={() => setTimeRange(range)}
+                className="px-4 py-2 rounded-xl font-medium capitalize transition-all"
+                style={{
+                  backgroundColor: timeRange === range ? colors.primary : 'transparent',
+                  color: timeRange === range ? 'white' : colors.textSecondary,
+                  border: `1px solid ${timeRange === range ? colors.primary : colors.border}`
+                }}
               >
-                <div className="h-full bg-gradient-to-t from-[#8B4513] to-[#D2691E] rounded-t-lg opacity-80 hover:opacity-100 transition-opacity"></div>
-              </motion.div>
-            );
-          })}
+                {range}
+              </motion.button>
+            ))}
+          </div>
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            className="px-4 py-2 rounded-xl flex items-center gap-2 transition-all"
+            style={{ backgroundColor: colors.highlight, color: colors.textPrimary, border: `1px solid ${colors.border}` }}
+          >
+            <Download size={18} />
+            Export
+          </motion.button>
         </div>
       </div>
-    </div>
+
+      {/* Section Tabs */}
+      <div className="flex flex-wrap gap-2 border-b" style={{ borderBottomColor: colors.divider }}>
+        {[
+          { id: 'overview', label: 'Overview', icon: <Activity size={16} /> },
+          { id: 'workflow', label: 'Workflow Health', icon: <GitBranch size={16} /> },
+          { id: 'blockers', label: 'Blockers', icon: <Shield size={16} /> },
+          { id: 'performance', label: 'Team Performance', icon: <Users size={16} /> },
+          { id: 'risks', label: 'Risks', icon: <AlertTriangle size={16} /> },
+          { id: 'timeline', label: 'Timeline', icon: <Calendar size={16} /> }
+        ].map((section) => (
+          <button
+            key={section.id}
+            onClick={() => setActiveSection(section.id)}
+            className="flex items-center gap-2 px-4 py-2 rounded-t-lg font-medium transition-all"
+            style={{
+              backgroundColor: activeSection === section.id ? colors.highlight : 'transparent',
+              color: activeSection === section.id ? colors.primary : colors.textSecondary,
+              borderBottom: activeSection === section.id ? `2px solid ${colors.primary}` : 'none'
+            }}
+          >
+            {section.icon}
+            {section.label}
+          </button>
+        ))}
+      </div>
+    </motion.div>
   );
 
-  const renderRiskMatrix = () => (
-    <div className="relative w-full h-64">
-      <div className="absolute inset-0 grid grid-cols-5 grid-rows-5 gap-px bg-gray-100 rounded-lg overflow-hidden">
-        {Array.from({ length: 25 }).map((_, i) => {
-          const row = Math.floor(i / 5);
-          const col = i % 5;
-          const score = (row + 1) * (col + 1);
-          
-          return (
-            <div
-              key={i}
-              className={`
-                ${score >= 20 ? 'bg-[#B22222]' :
-                  score >= 12 ? 'bg-[#DAA520]' :
-                  score >= 6 ? 'bg-[#F4A460]' :
-                  'bg-[#228B22]'
-                } opacity-20
-              `}
-            />
-          );
-        })}
-      </div>
-      
-      {risks.map((risk, idx) => {
-        const x = (risk.probability - 1) * 20;
-        const y = (5 - risk.impact) * 20;
-        
-        return (
+  const renderOverview = () => {
+    const efficiency = data.executionEfficiency;
+    const blockedTime = data.totalBlockedTime;
+    const rework = data.reworkRate;
+
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        {[
+          {
+            label: 'Execution Efficiency',
+            value: `${efficiency?.efficiency || 0}%`,
+            target: 'Target: 85%',
+            icon: <Zap size={24} />,
+            color: colors.success
+          },
+          {
+            label: 'Time Lost to Blockers',
+            value: formatHours(blockedTime?.lostHours || 0),
+            target: `${blockedTime?.lostDays || 0} days total`,
+            icon: <Clock size={24} />,
+            color: colors.warning
+          },
+          {
+            label: 'Rework Rate',
+            value: `${((rework?.reworkRate || 0) * 100).toFixed(1)}%`,
+            target: `${rework?.totalRejected || 0} rejections`,
+            icon: <RefreshCw size={24} />,
+            color: colors.danger
+          },
+          {
+            label: 'Avg Acceptance Speed',
+            value: formatHours(data.avgAcceptanceTime?.averageAcceptanceHours || 0),
+            target: `${data.avgAcceptanceTime?.samples || 0} samples`,
+            icon: <TrendingUp size={24} />,
+            color: colors.info
+          }
+        ].map((metric, idx) => (
           <motion.div
-            key={risk.id}
-            initial={{ opacity: 0, scale: 0 }}
-            animate={{ opacity: 1, scale: 1 }}
+            key={idx}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
             transition={{ delay: idx * 0.1 }}
-            className={`absolute w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${
-              getRiskColor(getRiskScore(risk.probability, risk.impact))
-            } shadow-lg`}
-            style={{
-              left: `${x}%`,
-              bottom: `${y}%`,
-              transform: 'translate(-50%, 50%)'
-            }}
-            title={`${risk.name}: P${risk.probability} I${risk.impact}`}
+            className="rounded-2xl p-6"
+            style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
           >
-            {risk.name.charAt(0)}
+            <div className="flex items-center justify-between mb-4">
+              <div className="p-2 rounded-xl" style={{ backgroundColor: `${metric.color}15` }}>
+                <div style={{ color: metric.color }}>{metric.icon}</div>
+              </div>
+            </div>
+            <p className="text-2xl font-bold mb-1" style={{ color: colors.textPrimary }}>{metric.value}</p>
+            <p className="text-sm mb-2" style={{ color: colors.textSecondary }}>{metric.label}</p>
+            <p className="text-xs" style={{ color: colors.textTertiary }}>{metric.target}</p>
           </motion.div>
-        );
-      })}
-      
-      <div className="absolute -bottom-6 left-0 right-0 flex justify-between text-xs text-[#8B4513]">
-        <span>Low Probability</span>
-        <span>High Probability</span>
+        ))}
       </div>
-      <div className="absolute -left-8 top-0 bottom-0 flex flex-col justify-between text-xs text-[#8B4513]">
-        <span>High Impact</span>
-        <span>Low Impact</span>
+    );
+  };
+
+  const renderWorkflowHealth = () => {
+    const stateDist = data.taskStateDistribution;
+    const funnel = data.workflowFunnel;
+    const statusOrder = ['ASSIGNED', 'ACCEPTED', 'IN_PROGRESS', 'SUBMITTED', 'UNDER_REVIEW', 'COMPLETED'];
+    const maxCount = Math.max(...Object.values(funnel).filter(v => typeof v === 'number') as number[], 1);
+
+    return (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* State Distribution */}
+        <div className="rounded-2xl p-6" style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
+          <h3 className="text-lg font-bold mb-4" style={{ color: colors.textPrimary }}>Task State Distribution</h3>
+          <div className="space-y-3">
+            {stateDist.length > 0 ? stateDist.map((item: any, idx: number) => {
+              const total = stateDist.reduce((sum: number, s: any) => sum + (s.count || 0), 0);
+              const percentage = total > 0 ? ((item.count || 0) / total) * 100 : 0;
+              return (
+                <div key={idx}>
+                  <div className="flex justify-between text-sm mb-1">
+                    <span style={{ color: colors.textSecondary }}>{item.status}</span>
+                    <span style={{ color: colors.textPrimary }}>{item.count || 0} ({percentage.toFixed(1)}%)</span>
+                  </div>
+                  <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: colors.divider }}>
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${percentage}%` }}
+                      transition={{ duration: 0.8 }}
+                      className="h-full rounded-full"
+                      style={{ backgroundColor: colors.primary }}
+                    />
+                  </div>
+                </div>
+              );
+            }) : (
+              <p style={{ color: colors.textTertiary }}>No task data available</p>
+            )}
+          </div>
+        </div>
+
+        {/* Workflow Funnel */}
+        <div className="rounded-2xl p-6" style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
+          <h3 className="text-lg font-bold mb-4" style={{ color: colors.textPrimary }}>Workflow Funnel</h3>
+          <div className="space-y-4">
+            {statusOrder.map((status, idx) => {
+              const count = funnel[status] || 0;
+              const percentage = (count / maxCount) * 100;
+              return (
+                <div key={status}>
+                  <div className="flex justify-between text-sm mb-1">
+                    <span style={{ color: colors.textSecondary }}>{status.replace('_', ' ')}</span>
+                    <span style={{ color: colors.textPrimary }}>{count}</span>
+                  </div>
+                  <div className="h-3 rounded-full overflow-hidden" style={{ backgroundColor: colors.divider }}>
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${percentage}%` }}
+                      transition={{ duration: 0.6, delay: idx * 0.1 }}
+                      className="h-full rounded-full"
+                      style={{
+                        backgroundColor: idx === statusOrder.length - 1 ? colors.success : colors.primary,
+                        width: `${percentage}%`
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Team Performance Metrics */}
+        <div className="rounded-2xl p-6" style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
+          <h3 className="text-lg font-bold mb-4" style={{ color: colors.textPrimary }}>Team Performance</h3>
+          <div className="space-y-4">
+            <div>
+              <div className="flex justify-between text-sm mb-1">
+                <span style={{ color: colors.textSecondary }}>Avg Acceptance Time</span>
+                <span style={{ color: colors.textPrimary }}>{formatHours(data.avgAcceptanceTime?.averageAcceptanceHours || 0)}</span>
+              </div>
+              <div className="flex justify-between text-sm mb-1">
+                <span style={{ color: colors.textSecondary }}>Avg Start Delay</span>
+                <span style={{ color: colors.textPrimary }}>{formatHours(data.avgStartDelay?.averageStartDelayHours || 0)}</span>
+              </div>
+              <div className="flex justify-between text-sm mb-1">
+                <span style={{ color: colors.textSecondary }}>Rework Rate</span>
+                <span style={{ color: colors.textPrimary }}>{((data.reworkRate?.reworkRate || 0) * 100).toFixed(1)}%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Negotiation Frequency */}
+        <div className="rounded-2xl p-6" style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
+          <h3 className="text-lg font-bold mb-4" style={{ color: colors.textPrimary }}>Top Negotiators</h3>
+          <div className="space-y-3">
+            {data.negotiationFrequency.length > 0 ? data.negotiationFrequency.slice(0, 5).map((item: any, idx: number) => (
+              <div key={idx} className="flex justify-between items-center">
+                <span className="text-sm" style={{ color: colors.textSecondary }}>User {item.userId?.slice(0, 8) || 'Unknown'}</span>
+                <span className="text-sm font-medium" style={{ color: colors.warning }}>{item.negotiations || 0} negotiations</span>
+              </div>
+            )) : (
+              <p className="text-sm" style={{ color: colors.textTertiary }}>No negotiation data available</p>
+            )}
+          </div>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
+
+  const renderBlockers = () => {
+    const blockerDist = data.blockerDistribution;
+    const criticalTasks = data.criticalBlockingTasks;
+    const missingReqs = data.missingRequirements;
+
+    return (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Blocker Distribution */}
+        <div className="rounded-2xl p-6" style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
+          <h3 className="text-lg font-bold mb-4" style={{ color: colors.textPrimary }}>Blocker Type Distribution</h3>
+          <div className="space-y-3">
+            {blockerDist.length > 0 ? blockerDist.map((item: any, idx: number) => {
+              const total = blockerDist.reduce((sum: number, b: any) => sum + (b.count || 0), 0);
+              const percentage = total > 0 ? ((item.count || 0) / total) * 100 : 0;
+              const labels: Record<string, string> = {
+                'DEPENDENCY_TASK': 'Dependency',
+                'REQUIREMENTS_MISSING': 'Requirements',
+                'EXTERNAL_DEPENDENCY': 'External',
+                'OTHER': 'Other'
+              };
+              return (
+                <div key={idx}>
+                  <div className="flex justify-between text-sm mb-1">
+                    <span style={{ color: colors.textSecondary }}>{labels[item.blockerType] || item.blockerType}</span>
+                    <span style={{ color: colors.textPrimary }}>{percentage.toFixed(1)}%</span>
+                  </div>
+                  <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: colors.divider }}>
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${percentage}%` }}
+                      className="h-full rounded-full"
+                      style={{ backgroundColor: colors.danger }}
+                    />
+                  </div>
+                </div>
+              );
+            }) : (
+              <p style={{ color: colors.textTertiary }}>No blocker data available</p>
+            )}
+          </div>
+          <div className="mt-4 pt-4 border-t" style={{ borderTopColor: colors.divider }}>
+            <div className="flex justify-between text-sm">
+              <span style={{ color: colors.textSecondary }}>Avg Resolution Time</span>
+              <span style={{ color: colors.textPrimary }}>{formatHours(data.avgBlockResolution?.averageHours || 0)}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Critical Blocking Tasks */}
+        <div className="rounded-2xl p-6" style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
+          <h3 className="text-lg font-bold mb-4" style={{ color: colors.textPrimary }}>Critical Blocking Tasks</h3>
+          <div className="space-y-3">
+            {criticalTasks.length > 0 ? criticalTasks.slice(0, 5).map((task: any, idx: number) => (
+              <div key={idx} className="flex justify-between items-center">
+                <span className="text-sm" style={{ color: colors.textSecondary }}>Task {task.blockedByTaskId?.slice(0, 8) || 'Unknown'}</span>
+                <span className="text-sm font-medium" style={{ color: colors.danger }}>Blocks {task.blockedCount || 0} tasks</span>
+              </div>
+            )) : (
+              <p className="text-sm" style={{ color: colors.textTertiary }}>No critical blocking tasks</p>
+            )}
+          </div>
+        </div>
+
+        {/* Missing Requirements */}
+        <div className="lg:col-span-2 rounded-2xl p-6" style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
+          <h3 className="text-lg font-bold mb-4" style={{ color: colors.textPrimary }}>Most Common Missing Requirements</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {Object.entries(missingReqs).length > 0 ? Object.entries(missingReqs).slice(0, 6).map(([req, count]: [string, any], idx: number) => (
+              <div key={idx} className="flex justify-between items-center p-3 rounded-lg" style={{ backgroundColor: colors.highlight }}>
+                <span className="text-sm" style={{ color: colors.textSecondary }}>{req}</span>
+                <span className="text-sm font-medium px-2 py-1 rounded" style={{ backgroundColor: `${colors.warning}20`, color: colors.warning }}>
+                  {count} tasks
+                </span>
+              </div>
+            )) : (
+              <p className="text-sm col-span-2" style={{ color: colors.textTertiary }}>No missing requirements data available</p>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderRisks = () => {
+    const heatmap = data.riskHeatmap;
+    const cascadeRisks = data.cascadeRisk;
+
+    return (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Risk Heatmap */}
+        <div className="rounded-2xl p-6" style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
+          <h3 className="text-lg font-bold mb-4" style={{ color: colors.textPrimary }}>CSF Risk Heatmap</h3>
+          <div className="space-y-3">
+            {Object.entries(heatmap).length > 0 ? Object.entries(heatmap).slice(0, 6).map(([csfId, csf]: [string, any], idx: number) => {
+              const riskLevel = getRiskLevel(csf?.averageRisk || 0);
+              return (
+                <div key={idx}>
+                  <div className="flex justify-between text-sm mb-1">
+                    <span style={{ color: colors.textSecondary }}>CSF {csfId?.slice(0, 8)}</span>
+                    <span style={{ color: riskLevel.color }}>{riskLevel.label} ({csf?.averageRisk || 0})</span>
+                  </div>
+                  <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: colors.divider }}>
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${Math.min(csf?.averageRisk || 0, 100)}%` }}
+                      className="h-full rounded-full"
+                      style={{ backgroundColor: riskLevel.color }}
+                    />
+                  </div>
+                </div>
+              );
+            }) : (
+              <p style={{ color: colors.textTertiary }}>No risk data available</p>
+            )}
+          </div>
+        </div>
+
+        {/* Cascade Risk */}
+        <div className="rounded-2xl p-6" style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
+          <h3 className="text-lg font-bold mb-4" style={{ color: colors.textPrimary }}>Cascade Failure Risk</h3>
+          <div className="space-y-3">
+            {cascadeRisks.length > 0 ? cascadeRisks.slice(0, 5).map((risk: any, idx: number) => {
+              const riskLevel = getRiskLevel(risk.cascadeRisk || 0);
+              return (
+                <div key={idx}>
+                  <div className="flex justify-between text-sm mb-1">
+                    <span style={{ color: colors.textSecondary }}>Task {risk.taskId?.slice(0, 8)}</span>
+                    <span style={{ color: riskLevel.color }}>{risk.affectedTasks || 0} tasks affected</span>
+                  </div>
+                  <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: colors.divider }}>
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${risk.cascadeRisk || 0}%` }}
+                      className="h-full rounded-full"
+                      style={{ backgroundColor: riskLevel.color }}
+                    />
+                  </div>
+                </div>
+              );
+            }) : (
+              <p style={{ color: colors.textTertiary }}>No cascade risk data available</p>
+            )}
+          </div>
+        </div>
+
+        {/* Dependency Depths */}
+        <div className="lg:col-span-2 rounded-2xl p-6" style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
+          <h3 className="text-lg font-bold mb-4" style={{ color: colors.textPrimary }}>Dependency Chain Depths</h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr style={{ borderBottom: `1px solid ${colors.divider}` }}>
+                  <th className="text-left py-2 px-3" style={{ color: colors.textSecondary }}>Task</th>
+                  <th className="text-left py-2 px-3" style={{ color: colors.textSecondary }}>Dependency Depth</th>
+                  <th className="text-left py-2 px-3" style={{ color: colors.textSecondary }}>Risk Level</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.dependencyDepths.length > 0 ? data.dependencyDepths.slice(0, 10).map((dep: any, idx: number) => {
+                  const depth = dep.dependencyDepth || 0;
+                  const riskColor = depth > 3 ? colors.danger : depth > 1 ? colors.warning : colors.success;
+                  return (
+                    <tr key={idx} style={{ borderBottom: `1px solid ${colors.divider}` }}>
+                      <td className="py-2 px-3" style={{ color: colors.textPrimary }}>{dep.title?.slice(0, 30) || 'Unknown'}</td>
+                      <td className="py-2 px-3">
+                        <span className="px-2 py-1 rounded text-xs" style={{ backgroundColor: `${riskColor}20`, color: riskColor }}>
+                          Level {depth}
+                        </span>
+                      </td>
+                      <td className="py-2 px-3" style={{ color: depth > 3 ? colors.danger : colors.textSecondary }}>
+                        {depth > 3 ? 'High Risk' : depth > 1 ? 'Moderate' : 'Low Risk'}
+                      </td>
+                    </tr>
+                  );
+                }) : (
+                  <tr>
+                    <td colSpan={3} className="py-4 text-center" style={{ color: colors.textTertiary }}>No dependency data available</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderTimeline = () => {
+    const variance = data.timelineVariance;
+    const blockedTime = data.totalBlockedTime;
+    const granularity = data.outcomeGranularity;
+
+    return (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Schedule Variance */}
+        <div className="rounded-2xl p-6" style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
+          <h3 className="text-lg font-bold mb-4" style={{ color: colors.textPrimary }}>Schedule Variance</h3>
+          <div className="space-y-3 max-h-96 overflow-y-auto">
+            {variance.length > 0 ? variance.slice(0, 10).map((item: any, idx: number) => {
+              const varianceDays = item.variance?.varianceDays || 0;
+              const isDelayed = varianceDays > 0;
+              return (
+                <div key={idx} className="p-3 rounded-lg" style={{ backgroundColor: colors.highlight }}>
+                  <div className="flex justify-between items-center mb-2">
+                    <span className="font-medium" style={{ color: colors.textPrimary }}>{item.title?.slice(0, 30) || 'Unknown'}</span>
+                    <span className={`text-sm ${isDelayed ? 'text-red-500' : 'text-green-500'}`}>
+                      {isDelayed ? `+${varianceDays.toFixed(1)}d` : `${varianceDays.toFixed(1)}d`}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-xs" style={{ color: colors.textTertiary }}>
+                    <span>Planned: {item.variance?.plannedDays || 0}d</span>
+                    <span>Actual: {item.variance?.actualDays || 0}d</span>
+                  </div>
+                </div>
+              );
+            }) : (
+              <p style={{ color: colors.textTertiary }}>No variance data available</p>
+            )}
+          </div>
+        </div>
+
+        {/* Time Lost to Blockers */}
+        <div className="rounded-2xl p-6" style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
+          <h3 className="text-lg font-bold mb-4" style={{ color: colors.textPrimary }}>Time Lost to Blockers</h3>
+          <div className="text-center p-6">
+            <div className="text-4xl font-bold mb-2" style={{ color: colors.warning }}>
+              {formatHours(blockedTime?.lostHours || 0)}
+            </div>
+            <p className="text-sm mb-4" style={{ color: colors.textSecondary }}>total time lost</p>
+            <div className="text-sm" style={{ color: colors.textTertiary }}>
+              Equivalent to {Math.ceil((blockedTime?.lostDays || 0) / 5)} working weeks
+            </div>
+          </div>
+        </div>
+
+        {/* Outcome Granularity */}
+        <div className="lg:col-span-2 rounded-2xl p-6" style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
+          <h3 className="text-lg font-bold mb-4" style={{ color: colors.textPrimary }}>Outcome Granularity Analysis</h3>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {granularity.length > 0 ? granularity.slice(0, 6).map((item: any, idx: number) => {
+              const categoryColors: Record<string, string> = {
+                'TOO_VAGUE': colors.danger,
+                'NORMAL': colors.success,
+                'OVER_FRAGMENTED': colors.warning
+              };
+              return (
+                <div key={idx} className="p-4 rounded-xl" style={{ backgroundColor: colors.highlight }}>
+                  <p className="font-medium mb-2" style={{ color: colors.textPrimary }}>{item.title?.slice(0, 40) || 'Unknown'}</p>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm" style={{ color: colors.textSecondary }}>{item.outcomeCount || 0} outcomes</span>
+                    <span className="text-xs px-2 py-1 rounded" style={{ backgroundColor: `${categoryColors[item.category] || colors.info}20`, color: categoryColors[item.category] || colors.info }}>
+                      {item.category?.replace('_', ' ') || 'Unknown'}
+                    </span>
+                  </div>
+                </div>
+              );
+            }) : (
+              <p className="col-span-3 text-center" style={{ color: colors.textTertiary }}>No granularity data available</p>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  if (loading) return renderLoadingState();
+  if (error) return renderErrorState();
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <motion.div
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl p-6"
-      >
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
-          <div>
-            <h2 className="text-2xl font-bold text-[#2C1810]">Project Analytics</h2>
-            <p className="text-[#8B4513]">Comprehensive insights and performance metrics</p>
-          </div>
-          <div className="flex items-center gap-4">
-            <div className="flex gap-2">
-              {(['week', 'month', 'quarter'] as const).map((range) => (
-                <motion.button
-                  key={range}
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={() => setTimeRange(range)}
-                  className={`px-4 py-2 rounded-xl font-medium capitalize ${
-                    timeRange === range
-                      ? 'bg-gradient-to-r from-[#8B4513] to-[#D2691E] text-white'
-                      : 'bg-white/60 text-[#2C1810] hover:bg-white/80'
-                  }`}
-                >
-                  {range}
-                </motion.button>
-              ))}
-            </div>
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              className="px-4 py-2 bg-white/60 text-[#2C1810] rounded-xl hover:bg-white/80 flex items-center gap-2"
-            >
-              <Download size={18} />
-              Export
-            </motion.button>
-          </div>
-        </div>
+    <div className="min-h-screen p-6" style={{ backgroundColor: colors.background }}>
+      <div className="max-w-[1600px] mx-auto">
+        {renderHeader()}
 
-        {/* Health Score */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-          <div className="md:col-span-2">
-            <div className="bg-gradient-to-r from-[#8B4513]/10 to-[#D2691E]/10 p-6 rounded-xl">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-bold text-[#2C1810]">Project Health Score</h3>
-                <Target className="text-[#8B4513]" size={24} />
-              </div>
-              <div className="flex items-center gap-6">
-                <div className="relative w-48 h-48">
-                  <svg className="w-full h-full" viewBox="0 0 100 100">
-                    <circle cx="50" cy="50" r="45" fill="none" stroke="#FAEBD7" strokeWidth="8" />
-                    <motion.circle
-                      cx="50"
-                      cy="50"
-                      r="45"
-                      fill="none"
-                      stroke="url(#gradient)"
-                      strokeWidth="8"
-                      strokeLinecap="round"
-                      initial={{ strokeDasharray: '0 283' }}
-                      animate={{ strokeDasharray: '235 283' }}
-                      transition={{ duration: 1.5 }}
-                      transform="rotate(-90 50 50)"
-                    />
-                    <defs>
-                      <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                        <stop offset="0%" stopColor="#8B4513" />
-                        <stop offset="100%" stopColor="#D2691E" />
-                      </linearGradient>
-                    </defs>
-                  </svg>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-4xl font-bold text-[#2C1810]">87%</span>
-                    <span className="text-sm text-[#8B4513]">Excellent</span>
-                  </div>
-                </div>
-                <div className="space-y-4">
-                  <div>
-                    <div className="flex justify-between text-sm mb-1">
-                      <span className="text-[#8B4513]">Target</span>
-                      <span className="font-medium text-[#2C1810]">90%</span>
-                    </div>
-                    <div className="w-48 h-2 bg-gray-100 rounded-full overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-[#228B22] to-[#32CD32] rounded-full" style={{ width: '90%' }}></div>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-sm mb-1">
-                      <span className="text-[#8B4513]">Current</span>
-                      <span className="font-medium text-[#2C1810]">87%</span>
-                    </div>
-                    <div className="w-48 h-2 bg-gray-100 rounded-full overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-[#8B4513] to-[#D2691E] rounded-full" style={{ width: '87%' }}></div>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-sm mb-1">
-                      <span className="text-[#8B4513]">Industry Avg.</span>
-                      <span className="font-medium text-[#2C1810]">78%</span>
-                    </div>
-                    <div className="w-48 h-2 bg-gray-100 rounded-full overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-[#DAA520] to-[#FFD700] rounded-full" style={{ width: '78%' }}></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          {/* Quick Stats */}
-          <div className="space-y-4">
-            {[
-              { label: 'On Track', value: '8/10', icon: <TrendingUp size={20} />, color: 'bg-[#228B22]/20 text-[#228B22]' },
-              { label: 'At Risk', value: '2/10', icon: <AlertTriangle size={20} />, color: 'bg-[#DAA520]/20 text-[#8B4513]' },
-              { label: 'Behind', value: '0/10', icon: <TrendingDown size={20} />, color: 'bg-[#B22222]/20 text-[#B22222]' },
-            ].map((stat, idx) => (
-              <motion.div
-                key={idx}
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: idx * 0.1 }}
-                className="bg-white/50 p-4 rounded-xl backdrop-blur-sm"
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-[#8B4513]">{stat.label}</p>
-                    <p className="text-2xl font-bold text-[#2C1810]">{stat.value}</p>
-                  </div>
-                  <div className={`p-2 rounded-lg ${stat.color.split(' ')[0]}`}>
-                    <div className={stat.color.split(' ')[1]}>{stat.icon}</div>
-                  </div>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </motion.div>
-
-      {/* Metrics Overview */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Performance Metrics */}
-        <motion.div
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-6"
-        >
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-xl font-bold text-[#2C1810]">Performance Metrics</h3>
-            <BarChart3 className="text-[#8B4513]" size={24} />
-          </div>
-          <div className="space-y-6">
-            {metrics.map((metric, idx) => (
-              <div key={idx} className="space-y-3">
-                <div className="flex justify-between items-center">
-                  <div>
-                    <p className="font-medium text-[#2C1810]">{metric.name}</p>
-                    <div className="flex items-center gap-2">
-                      <span className="text-2xl font-bold text-[#2C1810]">{metric.current}%</span>
-                      <span className={`text-sm ${metric.change >= 0 ? 'text-[#228B22]' : 'text-[#B22222]'}`}>
-                        {metric.change >= 0 ? '+' : ''}{metric.change}%
-                      </span>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm text-[#8B4513]">Target</p>
-                    <p className="font-medium text-[#2C1810]">{metric.target}%</p>
-                  </div>
-                </div>
-                {renderLineChart(metric)}
-              </div>
-            ))}
-          </div>
-        </motion.div>
-
-        {/* KPI Dashboard */}
-        <motion.div
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-6"
-        >
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-xl font-bold text-[#2C1810]">Key Performance Indicators</h3>
-            <Target className="text-[#8B4513]" size={24} />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            {kpis.map((kpi, idx) => (
-              <motion.div
-                key={idx}
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: idx * 0.1 }}
-                className="bg-white/50 p-4 rounded-xl"
-              >
-                <div className="flex items-center justify-between mb-3">
-                  <span className="font-medium text-[#2C1810]">{kpi.name}</span>
-                  {getTrendIcon(kpi.trend)}
-                </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between items-end">
-                    <span className="text-2xl font-bold text-[#2C1810]">
-                      {kpi.current}
-                      <span className="text-sm text-[#8B4513] ml-1">{kpi.unit}</span>
-                    </span>
-                    <span className="text-sm text-[#8B4513]">
-                      Target: {kpi.target}{kpi.unit}
-                    </span>
-                  </div>
-                  <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
-                    <div 
-                      className={`h-full rounded-full ${
-                        kpi.current >= kpi.target ? 'bg-gradient-to-r from-[#228B22] to-[#32CD32]' :
-                        'bg-gradient-to-r from-[#8B4513] to-[#D2691E]'
-                      }`}
-                      style={{ width: `${(kpi.current / kpi.target) * 100}%` }}
-                    />
-                  </div>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </motion.div>
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeSection}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.3 }}
+          >
+            {activeSection === 'overview' && renderOverview()}
+            {activeSection === 'workflow' && renderWorkflowHealth()}
+            {activeSection === 'blockers' && renderBlockers()}
+            {activeSection === 'performance' && renderWorkflowHealth()}
+            {activeSection === 'risks' && renderRisks()}
+            {activeSection === 'timeline' && renderTimeline()}
+          </motion.div>
+        </AnimatePresence>
       </div>
-
-      {/* Risk Management */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Risk Matrix */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="lg:col-span-2 bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-6"
-        >
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-xl font-bold text-[#2C1810]">Risk Assessment Matrix</h3>
-            <AlertTriangle className="text-[#8B4513]" size={24} />
-          </div>
-          <div className="h-64">
-            {renderRiskMatrix()}
-          </div>
-          <div className="grid grid-cols-4 gap-4 mt-6">
-            {[
-              { level: 'Critical', count: risks.filter(r => getRiskScore(r.probability, r.impact) >= 20).length, color: '#B22222' },
-              { level: 'High', count: risks.filter(r => getRiskScore(r.probability, r.impact) >= 12 && getRiskScore(r.probability, r.impact) < 20).length, color: '#DAA520' },
-              { level: 'Medium', count: risks.filter(r => getRiskScore(r.probability, r.impact) >= 6 && getRiskScore(r.probability, r.impact) < 12).length, color: '#F4A460' },
-              { level: 'Low', count: risks.filter(r => getRiskScore(r.probability, r.impact) < 6).length, color: '#228B22' },
-            ].map((level, idx) => (
-              <div key={idx} className="text-center">
-                <div className="text-2xl font-bold text-[#2C1810]">{level.count}</div>
-                <div className="text-sm text-[#8B4513]">{level.level}</div>
-                <div className="w-full h-1 mt-1 rounded-full" style={{ backgroundColor: level.color }}></div>
-              </div>
-            ))}
-          </div>
-        </motion.div>
-
-        {/* Risk Status */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-6"
-        >
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-xl font-bold text-[#2C1810]">Risk Status</h3>
-            <PieChart className="text-[#8B4513]" size={24} />
-          </div>
-          <div className="space-y-4">
-            {[
-              { status: 'Identified', count: risks.filter(r => r.status === 'identified').length, color: '#B22222' },
-              { status: 'Monitoring', count: risks.filter(r => r.status === 'monitoring').length, color: '#DAA520' },
-              { status: 'Mitigated', count: risks.filter(r => r.status === 'mitigated').length, color: '#D2691E' },
-              { status: 'Resolved', count: risks.filter(r => r.status === 'resolved').length, color: '#228B22' },
-            ].map((item, idx) => (
-              <div key={idx} className="space-y-2">
-                <div className="flex justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }}></div>
-                    <span className="text-sm text-[#2C1810]">{item.status}</span>
-                  </div>
-                  <span className="text-sm font-medium text-[#2C1810]">{item.count}</span>
-                </div>
-                <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
-                  <div 
-                    className="h-full rounded-full"
-                    style={{ 
-                      width: `${(item.count / risks.length) * 100}%`,
-                      backgroundColor: item.color
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-          
-          <div className="mt-6 p-4 bg-gradient-to-r from-[#8B4513]/10 to-[#D2691E]/10 rounded-xl">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-[#8B4513]">Total Risks</p>
-                <p className="text-2xl font-bold text-[#2C1810]">{risks.length}</p>
-              </div>
-              <div className="text-right">
-                <p className="text-sm text-[#8B4513]">Coverage</p>
-                <p className="text-2xl font-bold text-[#2C1810]">
-                  {Math.round((risks.filter(r => r.status === 'mitigated' || r.status === 'resolved').length / risks.length) * 100)}%
-                </p>
-              </div>
-            </div>
-          </div>
-        </motion.div>
-      </div>
-
-      {/* Active Risks */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-6"
-      >
-        <div className="flex items-center justify-between mb-6">
-          <h3 className="text-xl font-bold text-[#2C1810]">Active Risks</h3>
-          <Filter className="text-[#8B4513]" size={24} />
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-[#8B4513]/10">
-                <th className="text-left py-3 px-4 text-[#8B4513] font-medium">Risk</th>
-                <th className="text-left py-3 px-4 text-[#8B4513] font-medium">Category</th>
-                <th className="text-left py-3 px-4 text-[#8B4513] font-medium">Score</th>
-                <th className="text-left py-3 px-4 text-[#8B4513] font-medium">Status</th>
-                <th className="text-left py-3 px-4 text-[#8B4513] font-medium">Owner</th>
-                <th className="text-left py-3 px-4 text-[#8B4513] font-medium">Mitigation</th>
-              </tr>
-            </thead>
-            <tbody>
-              {risks.map((risk) => (
-                <motion.tr
-                  key={risk.id}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  className="border-b border-[#8B4513]/5 hover:bg-white/50"
-                >
-                  <td className="py-4 px-4">
-                    <p className="font-medium text-[#2C1810]">{risk.name}</p>
-                  </td>
-                  <td className="py-4 px-4">
-                    <span className="px-3 py-1 bg-[#FAEBD7] text-[#8B4513] rounded-lg text-sm">
-                      {risk.category}
-                    </span>
-                  </td>
-                  <td className="py-4 px-4">
-                    <span className={`px-3 py-1 rounded-lg text-sm font-medium ${getRiskColor(getRiskScore(risk.probability, risk.impact))}`}>
-                      P{risk.probability}×I{risk.impact} = {getRiskScore(risk.probability, risk.impact)}
-                    </span>
-                  </td>
-                  <td className="py-4 px-4">
-                    <span className={`px-3 py-1 rounded-lg text-sm font-medium ${getStatusColor(risk.status)}`}>
-                      {risk.status}
-                    </span>
-                  </td>
-                  <td className="py-4 px-4">
-                    <span className="text-[#2C1810]">{risk.owner}</span>
-                  </td>
-                  <td className="py-4 px-4">
-                    <span className="text-sm text-[#8B4513]">{risk.mitigation}</span>
-                  </td>
-                </motion.tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </motion.div>
     </div>
   );
 };

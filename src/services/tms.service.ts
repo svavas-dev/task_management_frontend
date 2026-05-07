@@ -296,3 +296,225 @@ export const getProjectProgress = async (projectId: string) => {
     };
   }
 };
+
+
+
+
+
+
+// ==============================
+// ANALYTICS APIs
+// Mounted at /analytics
+// ==============================
+
+/* =====================================================
+   1️⃣ WORKFLOW HEALTH
+===================================================== */
+
+export const getTaskStateDistribution = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/${projectId}/workflow/state-distribution`
+  );
+};
+
+export const getWorkflowFunnel = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/${projectId}/workflow/funnel`
+  );
+};
+
+export const getExecutionEfficiency = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/${projectId}/workflow/execution-efficiency`
+  );
+};
+
+/* =====================================================
+   2️⃣ BLOCKER ANALYTICS
+===================================================== */
+
+export const getBlockerTypeDistribution = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/${projectId}/blockers/distribution`
+  );
+};
+
+export const getAverageBlockResolutionTime = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/${projectId}/blockers/resolution-time`
+  );
+};
+
+export const getCriticalBlockingTasks = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/${projectId}/blockers/critical`
+  );
+};
+
+export const getMissingRequirementAnalytics = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/${projectId}/blockers/missing-requirements`
+  );
+};
+
+/* =====================================================
+   3️⃣ TEAM PERFORMANCE
+===================================================== */
+
+export const getAverageAcceptanceTime = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/${projectId}/team/acceptance-speed`
+  );
+};
+
+export const getAverageStartDelay = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/${projectId}/team/start-delay`
+  );
+};
+
+export const getReworkRate = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/${projectId}/team/rework-rate`
+  );
+};
+
+export const getNegotiationFrequency = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/${projectId}/team/negotiations`
+  );
+};
+
+/* =====================================================
+   4️⃣ RISK ANALYTICS
+===================================================== */
+
+export const getProjectRiskHeatmap = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/${projectId}/risk/heatmap`
+  );
+};
+
+/* =====================================================
+   5️⃣ DEPENDENCY ANALYTICS
+===================================================== */
+
+export const getDependencyDepths = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/${projectId}/dependencies/depth`
+  );
+};
+
+export const getCascadeRisk = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/${projectId}/dependencies/cascade-risk`
+  );
+};
+
+/* =====================================================
+   6️⃣ TIMELINE ANALYTICS
+===================================================== */
+
+export const getProjectTimelineVariance = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/${projectId}/timeline/variance`
+  );
+};
+
+export const getTotalBlockedTime = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/${projectId}/timeline/blocked-time`
+  );
+};
+
+/* =====================================================
+   7️⃣ SUBTASK ANALYTICS
+===================================================== */
+
+export const getOutcomeCompletionAccuracy = (
+  parentTaskId: string
+) => {
+  return tmsClient.get(
+    `/analytics/subtasks/${parentTaskId}/completion-accuracy`
+  );
+};
+
+export const getOutcomeGranularity = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/${projectId}/subtasks/granularity`
+  );
+};
+
+/* =====================================================
+   8️⃣ STUDENT PROJECT ANALYTICS
+===================================================== */
+
+export const getWorkloadDistribution = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/${projectId}/student/workload`
+  );
+};
+
+export const getInactiveMembers = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/${projectId}/student/ghost-contributors`
+  );
+};
+
+export const getLastMinuteSubmissions = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/${projectId}/student/last-minute-submissions`
+  );
+};
+
+/* =====================================================
+   9️⃣ MASTER DASHBOARD
+===================================================== */
+
+export const getFullProjectAnalytics = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/${projectId}/dashboard`
+  );
+};
