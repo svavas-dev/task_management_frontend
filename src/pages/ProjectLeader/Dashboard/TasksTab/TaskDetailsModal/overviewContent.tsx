@@ -1,4 +1,3 @@
-// @/pages/ProjectLeader/Dashboard/TasksTab/TaskDetailsModal/overviewContent.tsx
 import React from "react";
 import {
   FileText,
@@ -7,7 +6,6 @@ import {
   Target,
   User,
   RefreshCw,
-  Check,
   ThumbsUp,
 } from "lucide-react";
 import { TaskDetails } from "@/pages/ProjectLeader/Dashboard/TasksTab/types";
@@ -32,7 +30,6 @@ const OverviewContent: React.FC<OverviewContentProps> = ({
   subtasks,
   expectedOutcomes,
   isLoadingSubtasks,
-  onMarkComplete,
   onAcceptWork,
   duration,
 }) => {
@@ -85,7 +82,7 @@ const OverviewContent: React.FC<OverviewContentProps> = ({
             </p>
           </div>
 
-          {/* Expected Outcomes - Now properly formatted without commas */}
+          {/* Expected Outcomes */}
           <div
             className="rounded-xl p-4"
             style={{ backgroundColor: colors.cardBg, border: `1px solid ${colors.border}` }}
@@ -116,36 +113,26 @@ const OverviewContent: React.FC<OverviewContentProps> = ({
                 ))}
               </div>
             ) : subtasks.length > 0 ? (
-              <>
-                <p className="text-sm mb-2" style={{ color: colors.textSecondary }}>
-                  {subtasks.length} outcome{subtasks.length !== 1 ? 's' : ''} defined as subtasks:
-                </p>
-                <div className="space-y-2">
-                  {subtasks.slice(0, 5).map((subtask) => (
-                    <div key={subtask.id} className="flex items-start gap-2">
-                      <div
-                        className={`w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0 ${
-                          subtask.status === 'completed' ? 'bg-green-500' : 
-                          subtask.status === 'in-progress' ? 'bg-yellow-500' : 'bg-gray-400'
-                        }`}
-                      />
-                      <div className="flex-1">
-                        <p className="text-sm font-medium" style={{ color: colors.textPrimary }}>
-                          {subtask.title}
-                        </p>
-                        <p className="text-xs" style={{ color: colors.textTertiary }}>
-                          Status: {subtask.status.replace('-', ' ')} • Assignee: {subtask.assignee}
-                        </p>
-                      </div>
+              <div className="space-y-2">
+                {subtasks.map((subtask) => (
+                  <div key={subtask.id} className="flex items-start gap-2">
+                    <div
+                      className={`w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0 ${
+                        subtask.status === 'completed' ? 'bg-green-500' : 
+                        subtask.status === 'in-progress' ? 'bg-yellow-500' : 'bg-gray-400'
+                      }`}
+                    />
+                    <div className="flex-1">
+                      <p className="text-sm font-medium" style={{ color: colors.textPrimary }}>
+                        {subtask.title}
+                      </p>
+                      <p className="text-xs" style={{ color: colors.textTertiary }}>
+                        Status: {subtask.status.replace('-', ' ')} • Assignee: {subtask.assignee}
+                      </p>
                     </div>
-                  ))}
-                  {subtasks.length > 5 && (
-                    <p className="text-xs mt-1" style={{ color: colors.primary }}>
-                      +{subtasks.length - 5} more outcomes in Subtasks tab
-                    </p>
-                  )}
-                </div>
-              </>
+                  </div>
+                ))}
+              </div>
             ) : (
               <p className="text-sm leading-relaxed" style={{ color: colors.textTertiary }}>
                 {task.expectedOutcome || 'No expected outcomes specified'}
@@ -215,7 +202,7 @@ const OverviewContent: React.FC<OverviewContentProps> = ({
             </div>
           )}
 
-          {/* Assignee - with clear heading */}
+          {/* Assignee */}
           <div
             className="rounded-xl p-4"
             style={{ backgroundColor: colors.cardBg, border: `1px solid ${colors.border}` }}
@@ -246,23 +233,7 @@ const OverviewContent: React.FC<OverviewContentProps> = ({
         </div>
       </div>
 
-      {/* Status-Specific Actions */}
-      {taskState === "IN_PROGRESS" && !isLoadingSubtasks && subtasks.length > 0 && (
-        <div className="mt-6">
-          <button
-            onClick={onMarkComplete}
-            className="w-full py-2.5 rounded-lg font-medium flex items-center justify-center gap-2"
-            style={{ backgroundColor: colors.success, color: "white" }}
-          >
-            <Check size={16} />
-            Mark Task as Complete
-          </button>
-          <p className="text-xs text-center mt-2" style={{ color: colors.textTertiary }}>
-            This will move the task to "Under Review" for leader approval
-          </p>
-        </div>
-      )}
-
+      {/* Status-Specific Actions - Only COMPLETED status shows accept button */}
       {taskState === "COMPLETED" && (
         <div className="mt-6">
           <button

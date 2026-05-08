@@ -1,4 +1,3 @@
-// @/pages/ProjectLeader/Dashboard/TasksTab/TaskDetailsModal/historyContent.tsx
 import React from "react";
 import { History, RefreshCw } from "lucide-react";
 import { HistoryItem } from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskDetailsModal/types.ts";
@@ -8,6 +7,40 @@ interface HistoryContentProps {
   colors: Record<string, string>;
   isLoading: boolean;
 }
+
+// Helper function to normalize status text for display
+const normalizeStatusText = (text: string): string => {
+  // Convert from backend format (UNDER_REVIEW, IN_PROGRESS, etc.) to user-friendly format
+  const statusMap: Record<string, string> = {
+    'ASSIGNED': 'Assigned',
+    'TO_DO': 'To Do',
+    'TODO': 'To Do',
+    'IN_PROGRESS': 'In Progress',
+    'INPROGRESS': 'In Progress',
+    'UNDER_REVIEW': 'Under Review',
+    'UNDERREVIEW': 'Under Review',
+    'COMPLETED': 'Completed',
+    'PENDING': 'Pending',
+    'APPROVED': 'Approved',
+    'REJECTED': 'Rejected',
+    'NOT_STARTED': 'Not Started',
+    'NOTSTARTED': 'Not Started',
+    'BLOCKED': 'Blocked',
+  };
+
+  // Check if the text contains a status pattern and replace it
+  let normalized = text;
+  
+  Object.entries(statusMap).forEach(([backend, friendly]) => {
+    const regex = new RegExp(backend, 'gi');
+    normalized = normalized.replace(regex, friendly);
+  });
+  
+  // Also format progress percentage if present
+  normalized = normalized.replace(/Progress: (\d+)%/gi, (_, percent) => `Progress: ${percent}%`);
+  
+  return normalized;
+};
 
 const HistoryContent: React.FC<HistoryContentProps> = ({
   history,
@@ -30,7 +63,7 @@ const HistoryContent: React.FC<HistoryContentProps> = ({
             >
               <div className="flex items-center justify-between mb-1">
                 <span className="text-xs font-medium" style={{ color: colors.textPrimary }}>
-                  {item.action}
+                  {normalizeStatusText(item.action)}
                 </span>
                 <span className="text-xs" style={{ color: colors.textTertiary }}>
                   {new Date(item.timestamp).toLocaleDateString('en-US', {
@@ -47,7 +80,7 @@ const HistoryContent: React.FC<HistoryContentProps> = ({
               </p>
               {item.details && (
                 <p className="text-xs mt-1" style={{ color: colors.textSecondary }}>
-                  {item.details}
+                  {normalizeStatusText(item.details)}
                 </p>
               )}
             </div>

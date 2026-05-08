@@ -1,8 +1,7 @@
-// @/pages/ProjectLeader/Dashboard/TasksTab/TaskDetailsModal/types.ts
 import { TaskDetails, LoadingState, ErrorState } from "@/pages/ProjectLeader/Dashboard/TasksTab/types";
 
 export type TaskState = "ASSIGNED" | "TO_DO" | "IN_PROGRESS" | "UNDER_REVIEW" | "COMPLETED";
-export type TabType = "overview" | "subtasks" | "submissions" | "history" | "attachments";
+export type TabType = "overview" | "submissions";
 
 // ============ SUBTASK TYPES ============
 export interface Subtask {
@@ -131,7 +130,6 @@ export interface Submission {
   }[];
 }
 
-
 // ============ ATTACHMENT TYPES ============
 export interface Attachment {
   id: string;
@@ -203,7 +201,6 @@ export interface TaskDetailResponse {
     name?: string;
     id?: string;
   } | string;
-  // Nested related data
   subtasks?: SubtaskApiItem[];
   attachments?: AttachmentApiItem[];
   versions?: TaskVersion[];
@@ -237,7 +234,7 @@ export interface SubtasksApiResponse {
 // ============ SUBMISSIONS API RESPONSE ============
 export interface SubmissionsApiResponse {
   data?: {
-    data?: TaskVersion[]; // Versions array
+    data?: TaskVersion[];
   };
   message?: string;
   success?: boolean;
@@ -293,36 +290,7 @@ export interface OverviewContentProps {
   isLoadingSubtasks: boolean;
   onMarkComplete: () => void;
   onAcceptWork: () => void;
-  duration: string;
-}
-
-// ============ SUBTASKS CONTENT PROPS ============
-export interface SubtasksContentProps {
-  subtasks: Subtask[];
-  taskState: TaskState;
-  colors: Record<string, string>;
-  expandedSubtasks: Record<string, boolean>;
-  setExpandedSubtasks: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
-  onMarkComplete: () => void;
-  isLoading: boolean;
-}
-
-// ============ ATTACHMENTS CONTENT PROPS ============
-export interface AttachmentsContentProps {
-  attachments: Attachment[];
-  selectedFile: File | null;
-  setSelectedFile: (file: File | null) => void;
-  uploadingAttachment: boolean;
-  onFileUpload: () => void;
-  colors: Record<string, string>;
-  isLoading: boolean;
-}
-
-// ============ HISTORY CONTENT PROPS ============
-export interface HistoryContentProps {
-  history: HistoryItem[];
-  colors: Record<string, string>;
-  isLoading: boolean;
+  duration: number;
 }
 
 // ============ MODAL HEADER PROPS ============
@@ -332,11 +300,12 @@ export interface ModalHeaderProps {
   getStatusColor: (status: string) => string;
   colors: Record<string, string>;
   onClose: () => void;
+  onViewHistory: () => void;
 }
 
 // ============ HELPER FUNCTION TYPES ============
 export type MapBackendStatusToState = (backendStatus: string) => TaskState;
 export type MapBackendSubtaskStatus = (backendStatus: string) => Subtask['status'];
-export type CalculateDuration = (startDate?: string, deadline?: string) => string;
+export type CalculateDuration = (startDate?: string, deadline?: string) => number;
 export type ParseExpectedOutcomes = (outcome: string | string[] | undefined) => string[];
-export type GetTaskId = (taskDetails: TaskDetails | null) => string | null;
+export type GetTaskId = (taskDetails: TaskDetails | null) => string | undefined;

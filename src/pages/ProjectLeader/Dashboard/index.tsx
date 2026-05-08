@@ -16,12 +16,12 @@ const DashboardIndex: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  // Elegant brown color palette from sidebar
+  // Updated color palette with #993300 as primary
   const colors = {
-    // Primary colors - Earthy, sophisticated browns
-    primary: "rgb(139, 105, 73)",        // Rich cocoa brown
-    primaryLight: "rgb(168, 135, 105)",  // Lighter cocoa
-    primaryDark: "rgb(109, 84, 60)",     // Dark chocolate
+    // Primary colors - #993300 based
+    primary: "#993300",              // Rich burnt orange/brown
+    primaryLight: "#CC4400",         // Lighter burnt orange
+    primaryDark: "#662200",          // Darker burnt orange
     
     // Secondary colors - Warm neutrals
     secondary: "rgb(181, 153, 127)",     // Warm taupe
@@ -39,7 +39,7 @@ const DashboardIndex: React.FC = () => {
     textLight: "rgb(198, 175, 154)",     // Very light brown for disabled
     
     // Accent colors - Subtle, harmonious
-    accentWarm: "rgb(206, 158, 106)",    // Warm amber-brown
+    accentWarm: "#CC4400",               // Warm amber-brown (matching new theme)
     accentCool: "rgb(156, 141, 124)",    // Cool taupe
     success: "rgb(135, 157, 115)",       // Muted sage green
     warning: "rgb(204, 160, 85)",        // Golden amber
@@ -47,15 +47,15 @@ const DashboardIndex: React.FC = () => {
     info: "rgb(138, 158, 188)",          // Muted blue
     
     // UI elements
-    border: "rgba(139, 105, 73, 0.15)",  // Subtle cocoa borders
-    divider: "rgba(139, 105, 73, 0.08)", // Very subtle dividers
+    border: "rgba(153, 51, 0, 0.15)",    // #993300 based borders
+    divider: "rgba(153, 51, 0, 0.08)",   // Very subtle #993300 dividers
     shadow: "rgba(0, 0, 0, 0.04)",       // Soft shadow
     shadowStrong: "rgba(0, 0, 0, 0.08)", // Stronger shadow
     
-    // Gradients
-    gradientPrimary: "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
-    gradientSecondary: "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
-    gradientSubtle: "linear-gradient(135deg, rgba(139, 105, 73, 0.05), rgba(181, 153, 127, 0.05))",
+    // Gradients - Updated with #993300
+    gradientPrimary: "linear-gradient(135deg, #993300, #CC4400)",
+    gradientSecondary: "linear-gradient(135deg, #CC4400, #E55A1A)",
+    gradientSubtle: "linear-gradient(135deg, rgba(153, 51, 0, 0.05), rgba(204, 68, 0, 0.05))",
   };
 
   const getInitialTab = () => {
@@ -330,12 +330,12 @@ const DashboardIndex: React.FC = () => {
         className="px-8 pt-8 pb-4"
       >
         <div className="flex items-center justify-between">
-          {/* Tab Switchers */}
+          {/* Tab Switchers - Updated Colors */}
           <div 
             className="flex items-center gap-1 p-1.5 rounded-2xl"
             style={{ 
-              backgroundColor: colors.tertiary,
-              border: `1px solid ${colors.border}`,
+              backgroundColor: "#F5F0E9",  // Warm cream background
+              border: `1px solid rgba(153, 51, 0, 0.15)`,
             }}
           >
             {tabs.map((tab) => (
@@ -347,21 +347,23 @@ const DashboardIndex: React.FC = () => {
                 className={`
                   relative px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2
                   transition-all duration-200
-                  ${activeTab === tab.id ? '' : 'hover:bg-white/50'}
                 `}
                 style={{
-                  backgroundColor: activeTab === tab.id ? colors.surface : 'transparent',
-                  color: activeTab === tab.id ? colors.textPrimary : colors.textSecondary,
-                  boxShadow: activeTab === tab.id ? `0 2px 8px ${colors.shadow}` : 'none',
+                  backgroundColor: activeTab === tab.id ? "#FFFFFF" : 'transparent',
+                  color: activeTab === tab.id ? "#993300" : "rgb(124, 94, 66)",
+                  boxShadow: activeTab === tab.id ? `0 2px 8px rgba(153, 51, 0, 0.08)` : 'none',
+                  border: activeTab === tab.id ? `1px solid rgba(153, 51, 0, 0.15)` : 'none',
                 }}
               >
-                {tab.icon}
+                <div style={{ color: activeTab === tab.id ? "#993300" : "rgb(124, 94, 66)" }}>
+                  {tab.icon}
+                </div>
                 <span>{tab.label}</span>
               </motion.button>
             ))}
           </div>
 
-          {/* Action Buttons */}
+          {/* Action Buttons - Updated Colors */}
           <div className="flex items-center gap-2">
             <motion.button
               whileHover={{ scale: 1.05 }}
@@ -369,9 +371,9 @@ const DashboardIndex: React.FC = () => {
               onClick={handleNewTaskClick}
               className="px-3 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 transition-all"
               style={{ 
-                background: colors.gradientPrimary,
+                background: "linear-gradient(135deg, #993300, #CC4400)",
                 color: 'white',
-                boxShadow: `0 4px 12px ${colors.primary}30`
+                boxShadow: `0 4px 12px rgba(153, 51, 0, 0.3)`
               }}
             >
               <Plus size={14} />
@@ -384,9 +386,9 @@ const DashboardIndex: React.FC = () => {
               onClick={handleSprintManagerClick}
               className="px-3 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 transition-all"
               style={{ 
-                background: `linear-gradient(135deg, ${colors.accentWarm}, ${colors.primaryLight})`,
+                background: "linear-gradient(135deg, #CC4400, #E55A1A)",
                 color: 'white',
-                boxShadow: `0 4px 12px ${colors.accentWarm}40`
+                boxShadow: `0 4px 12px rgba(204, 68, 0, 0.3)`
               }}
             >
               <Sprout size={14} />
@@ -399,9 +401,9 @@ const DashboardIndex: React.FC = () => {
               onClick={handleProjectCharterClick}
               className="px-3 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 transition-all"
               style={{ 
-                backgroundColor: colors.surface,
-                border: `1px solid ${colors.border}`,
-                color: colors.primary
+                backgroundColor: "#FFFFFF",
+                border: `1px solid rgba(153, 51, 0, 0.2)`,
+                color: "#993300"
               }}
             >
               <FileText size={14} />

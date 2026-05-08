@@ -1,6 +1,5 @@
-// @/pages/ProjectLeader/Dashboard/TasksTab/TaskDetailsModal/modalHeader.tsx
 import React from "react";
-import { FileText, X } from "lucide-react";
+import { FileText, X, History } from "lucide-react";
 import { TaskDetails } from "@/pages/ProjectLeader/Dashboard/TasksTab/types";
 import { TaskState } from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskDetailsModal/types.ts";
 
@@ -10,6 +9,7 @@ interface ModalHeaderProps {
   getStatusColor: (status: string) => string;
   colors: Record<string, string>;
   onClose: () => void;
+  onViewHistory: () => void;
 }
 
 const ModalHeader: React.FC<ModalHeaderProps> = ({
@@ -18,6 +18,7 @@ const ModalHeader: React.FC<ModalHeaderProps> = ({
   getStatusColor,
   colors,
   onClose,
+  onViewHistory,
 }) => (
   <div className="flex items-center justify-between p-5 border-b" style={{ borderColor: colors.divider }}>
     <div className="flex items-center gap-3">
@@ -41,9 +42,20 @@ const ModalHeader: React.FC<ModalHeaderProps> = ({
         </p>
       </div>
     </div>
-    <button onClick={onClose} className="p-2 rounded-lg transition-colors hover:bg-gray-100" style={{ color: colors.textTertiary }}>
-      <X size={20} />
-    </button>
+    <div className="flex items-center gap-2">
+      <button
+        onClick={onViewHistory}
+        className="p-2 rounded-lg transition-colors hover:bg-gray-100 flex items-center gap-2"
+        style={{ color: colors.primary }}
+        title="View Task History"
+      >
+        <History size={18} />
+        <span className="text-sm font-medium">View Task History</span>
+      </button>
+      <button onClick={onClose} className="p-2 rounded-lg transition-colors hover:bg-gray-100" style={{ color: colors.textTertiary }}>
+        <X size={20} />
+      </button>
+    </div>
   </div>
 );
 

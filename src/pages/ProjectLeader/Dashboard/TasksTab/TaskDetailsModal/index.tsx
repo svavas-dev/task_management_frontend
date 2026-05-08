@@ -11,7 +11,6 @@ import { toast } from "react-hot-toast";
 // Import APIs
 import {
   performTaskAction,
-  uploadTaskAttachment,
   getTaskAttachments,
   getTaskVersions,
   getTaskDetail,
@@ -25,7 +24,6 @@ import {
   TabType,
   Subtask,
   Submission,
-  Attachment,
   HistoryItem,
   TaskDetailsModalProps,
   ApiResponse,
@@ -49,8 +47,6 @@ import {
 import ModalHeader from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskDetailsModal/modalHeader";
 import SubmissionCard from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskDetailsModal/submissionCard";
 import OverviewContent from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskDetailsModal/overviewContent";
-import SubtasksContent from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskDetailsModal/subtasksContent";
-import AttachmentsContent from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskDetailsModal/attachmentsContent";
 import HistoryContent from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskDetailsModal/historyContent";
 
 const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
@@ -66,19 +62,15 @@ const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
   const [activeTab, setActiveTab] = useState<TabType>("overview");
   const [subtasks, setSubtasks] = useState<Subtask[]>([]);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [taskHistory, setTaskHistory] = useState<HistoryItem[]>([]);
-  const [uploadingAttachment, setUploadingAttachment] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [expandedSubtasks, setExpandedSubtasks] = useState<Record<string, boolean>>({});
   const [isLoadingSubtasks, setIsLoadingSubtasks] = useState(false);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
-  const [isLoadingAttachments, setIsLoadingAttachments] = useState(false);
   const [isLoadingTaskDetails] = useState(false);
   const [expectedOutcomes, setExpectedOutcomes] = useState<string[]>([]);
   const [isLoadingSubmissions, setIsLoadingSubmissions] = useState(false);
   const taskId = useMemo(() => getTaskId(selectedTaskDetails), [selectedTaskDetails]);
   const [isApproving, setIsApproving] = useState(false);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
   
   // Ref for modal content to prevent closing when clicking inside
   const modalContentRef = useRef<HTMLDivElement>(null);
@@ -156,12 +148,10 @@ const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
     }
   }, [taskId, selectedTaskDetails?.status, selectedTaskDetails?.expectedOutcome]);
 
-  // Fetch subtasks from backend
+  // Fetch subtasks from backend for overview content display
   const fetchSubtasks = useCallback(async () => {
-    if (!taskId || !["TO_DO", "IN_PROGRESS", "UNDER_REVIEW", "COMPLETED"].includes(taskState)) {
-      return;
-    }
-
+    if (!taskId) return;
+    
     setIsLoadingSubtasks(true);
 
     try {
@@ -201,44 +191,27 @@ const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
     } finally {
       setIsLoadingSubtasks(false);
     }
-  }, [taskId, taskState]);
+  }, [taskId]);
 
-  // Fetch attachments from backend
+  // Fetch attachments from backend - kept for potential future use but not used in UI
   const fetchAttachments = useCallback(async () => {
     if (!taskId) return;
     
-    setIsLoadingAttachments(true);
     try {
       const response = await getTaskAttachments(taskId) as ApiResponse<AttachmentApiItem[]>;
       const attachmentsData = response.data?.data;
       if (Array.isArray(attachmentsData)) {
-        const fetchedAttachments: Attachment[] = attachmentsData.map((item: AttachmentApiItem) => ({
-          id: item.id || item._id || '',
-          name: item.fileName || item.name || 'Unknown',
-          url: item.url,
-          uploadedAt: item.uploadedAt || item.createdAt || new Date().toISOString(),
-          uploadedBy: typeof item.uploadedBy === 'object' && item.uploadedBy?.name 
-            ? item.uploadedBy.name 
-            : typeof item.uploadedBy === 'string'
-              ? item.uploadedBy 
-              : 'Unknown',
-          size: item.size,
-        }));
-        setAttachments(fetchedAttachments);
+        // Attachments fetched but not used in UI as per requirements
+        console.log("Attachments fetched but not displayed:", attachmentsData.length);
       }
     } catch (error) {
       console.error("Error fetching attachments:", error);
-      toast.error("Failed to load attachments");
-    } finally {
-      setIsLoadingAttachments(false);
     }
   }, [taskId]);
 
   // Fetch task history from backend
   const fetchHistory = useCallback(async () => {
-    if (!taskId || !["IN_PROGRESS", "UNDER_REVIEW", "COMPLETED"].includes(taskState)) {
-      return;
-    }
+    if (!taskId) return;
     
     setIsLoadingHistory(true);
     try {
@@ -278,7 +251,7 @@ const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
     } finally {
       setIsLoadingHistory(false);
     }
-  }, [taskId, taskState]);
+  }, [taskId]);
 
   // Fetch submissions from backend
   const fetchSubmissions = useCallback(async () => {
@@ -334,30 +307,9 @@ const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
       fetchSubtasks();
       fetchAttachments();
       fetchSubmissions();
-      
-      if (["IN_PROGRESS", "UNDER_REVIEW", "COMPLETED"].includes(taskState)) {
-        fetchHistory();
-      }
+      fetchHistory();
     }
   }, [taskId, taskState, fetchSubtasks, fetchAttachments, fetchSubmissions, fetchHistory]);
-
-  // Handle file upload
-  const handleFileUpload = async () => {
-    if (!selectedFile || !taskId) return;
-
-    setUploadingAttachment(true);
-    try {
-      await uploadTaskAttachment(taskId, selectedFile);
-      toast.success("File uploaded successfully");
-      setSelectedFile(null);
-      await fetchAttachments();
-    } catch (error) {
-      console.error("Error uploading file:", error);
-      toast.error("Failed to upload file");
-    } finally {
-      setUploadingAttachment(false);
-    }
-  };
 
   // Handle mark task as complete
   const handleMarkComplete = async () => {
@@ -516,14 +468,6 @@ const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
           >
             {tab.icon}
             {tab.label}
-            {tab.id === 'submissions' && (
-              <span className="ml-1 px-1.5 py-0.5 text-[10px] rounded-full" style={{ 
-                backgroundColor: `${colors.warning}15`,
-                color: colors.warning 
-              }}>
-                Soon
-              </span>
-            )}
           </button>
         ))}
       </div>
@@ -552,38 +496,6 @@ const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
             onMarkComplete={handleMarkComplete}
             onAcceptWork={handleApproveWork}
             duration={duration}
-          />
-        );
-      case "subtasks":
-        return (
-          <SubtasksContent 
-            subtasks={subtasks}
-            taskState={taskState}
-            colors={colors}
-            expandedSubtasks={expandedSubtasks}
-            setExpandedSubtasks={setExpandedSubtasks}
-            onMarkComplete={handleMarkComplete}
-            isLoading={isLoadingTaskDetails || isLoadingSubtasks}
-          />
-        );
-      case "attachments":
-        return (
-          <AttachmentsContent 
-            attachments={attachments}
-            selectedFile={selectedFile}
-            setSelectedFile={setSelectedFile}
-            uploadingAttachment={uploadingAttachment}
-            onFileUpload={handleFileUpload}
-            colors={colors}
-            isLoading={isLoadingAttachments}
-          />
-        );
-      case "history":
-        return (
-          <HistoryContent 
-            history={taskHistory}
-            colors={colors}
-            isLoading={isLoadingHistory}
           />
         );
       case "submissions":
@@ -631,6 +543,7 @@ const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
               getStatusColor={getStatusColor}
               colors={colors}
               onClose={() => setShowTaskDetailsModal(false)}
+              onViewHistory={() => setShowHistoryModal(true)}
             />
           )}
 
@@ -665,6 +578,50 @@ const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
           ) : null}
         </div>
       </motion.div>
+
+      {/* History Modal */}
+      {showHistoryModal && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-[10000] flex items-center justify-center p-4"
+          style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}
+          onClick={() => setShowHistoryModal(false)}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            className="rounded-2xl shadow-2xl w-full max-w-2xl max-h-[80vh] overflow-hidden flex flex-col"
+            style={{
+              backgroundColor: colors.surface,
+              border: `1px solid ${colors.border}`,
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between p-5 border-b" style={{ borderColor: colors.divider }}>
+              <h3 className="text-lg font-semibold" style={{ color: colors.textPrimary }}>
+                Task History - {selectedTaskDetails?.title}
+              </h3>
+              <button
+                onClick={() => setShowHistoryModal(false)}
+                className="p-2 rounded-lg transition-colors hover:bg-gray-100"
+                style={{ color: colors.textTertiary }}
+              >
+                ✕
+              </button>
+            </div>
+            <div className="overflow-y-auto flex-1 p-4">
+              <HistoryContent 
+                history={taskHistory}
+                colors={colors}
+                isLoading={isLoadingHistory}
+              />
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
     </>
   );
 
