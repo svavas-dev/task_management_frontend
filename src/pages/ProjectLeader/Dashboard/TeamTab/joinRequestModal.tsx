@@ -1,5 +1,3 @@
-// @/pages/ProjectLeader/Dashboard/TeamTab/joinRequestModal.tsx
-
 import React, { useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -20,68 +18,30 @@ import { getInitials } from "@/pages/ProjectLeader/Dashboard/TeamTab/tsFiles/uti
 interface JoinRequestModalProps {
   request: JoinRequest;
   onClose: () => void;
-  onAccept: (id: string, role: string, category: string) => Promise<void>;
+  onAccept: (id: string, role: string) => Promise<void>;
   onReject: (id: string) => Promise<void>;
   isResponding: boolean;
 }
 
+// Team role options - use actual role names as backend expects
 const roleOptions = [
-  { value: "FRONTEND_DEV", label: "Frontend Developer", icon: "💻" },
-  { value: "BACKEND_DEV", label: "Backend Developer", icon: "⚙️" },
-  { value: "FULLSTACK_DEV", label: "Fullstack Developer", icon: "🔄" },
-  { value: "UX_DESIGNER", label: "UX Designer", icon: "🎨" },
-  { value: "QA_ENGINEER", label: "QA Engineer", icon: "🔍" },
-  { value: "DEVOPS_ENGINEER", label: "DevOps Engineer", icon: "🚀" },
-  { value: "AI_ENGINEER", label: "AI Engineer", icon: "🤖" },
-  { value: "SENIOR_DEV", label: "Senior Developer", icon: "👨‍💻" },
-  { value: "PRODUCT_MANAGER", label: "Product Manager", icon: "📋" },
-  { value: "TEAM_LEAD", label: "Team Lead", icon: "👥" },
-  { value: "MEMBER", label: "Team Member", icon: "🤝" },
+  { value: "Frontend Developer", label: "Frontend Developer", icon: "💻" },
+  { value: "Backend Developer", label: "Backend Developer", icon: "⚙️" },
+  { value: "Fullstack Developer", label: "Fullstack Developer", icon: "🔄" },
+  { value: "UX Designer", label: "UX Designer", icon: "🎨" },
+  { value: "QA Engineer", label: "QA Engineer", icon: "🔍" },
+  { value: "DevOps Engineer", label: "DevOps Engineer", icon: "🚀" },
+  { value: "AI Engineer", label: "AI Engineer", icon: "🤖" },
+  { value: "Senior Developer", label: "Senior Developer", icon: "👨‍💻" },
+  { value: "Product Manager", label: "Product Manager", icon: "📋" },
+  { value: "Team Lead", label: "Team Lead", icon: "👥" },
+  { value: "Member", label: "Team Member", icon: "🤝" },
 ];
 
-const categoryOptions = [
-  {
-    value: "TEAM",
-    label: "Core Team",
-    icon: "⭐",
-    description: "Full-time team members",
-    color: "#8b5cf6",
-  },
-  {
-    value: "MANAGEMENT",
-    label: "Management",
-    icon: "👔",
-    description: "Leadership and management",
-    color: "#3b82f6",
-  },
-  {
-    value: "MENTOR",
-    label: "Mentor",
-    icon: "🎓",
-    description: "Guides and mentors",
-    color: "#10b981",
-  },
-  {
-    value: "ADVISOR",
-    label: "Advisor",
-    icon: "💡",
-    description: "Strategic advisors",
-    color: "#f59e0b",
-  },
-  {
-    value: "STAKEHOLDER",
-    label: "Stakeholder",
-    icon: "🤝",
-    description: "External stakeholders",
-    color: "#06b6d4",
-  },
-  {
-    value: "CONTRACTOR",
-    label: "Contractor",
-    icon: "📝",
-    description: "Contract-based members",
-    color: "#ef4444",
-  },
+// Mentor roles
+const mentorRoles = [
+  { value: "Industry Mentor", label: "Industry Mentor", icon: "🎓" },
+  { value: "Functional Mentor", label: "Functional Mentor", icon: "🧠" },
 ];
 
 export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
@@ -92,7 +52,7 @@ export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
   isResponding,
 }) => {
   const [selectedRole, setSelectedRole] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("");
+  const [roleType, setRoleType] = useState<"TEAM" | "MENTOR">("TEAM");
   const [showAssignment, setShowAssignment] = useState(false);
 
   const handleAcceptClick = () => {
@@ -100,16 +60,19 @@ export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
   };
 
   const handleConfirmAccept = () => {
-    if (selectedRole && selectedCategory) {
-      onAccept(request.id, selectedRole, selectedCategory);
+    if (selectedRole) {
+      onAccept(request.id, selectedRole);
     }
   };
 
   const handleBack = () => {
     setShowAssignment(false);
     setSelectedRole("");
-    setSelectedCategory("");
+    setRoleType("TEAM");
   };
+
+  // Get current role options based on selected type
+  const currentRoleOptions = roleType === "TEAM" ? roleOptions : mentorRoles;
 
   return (
     <>
@@ -146,7 +109,7 @@ export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
                 >
                   {!showAssignment
                     ? "Join Request Details"
-                    : "Assign Role & Category"}
+                    : "Assign Role"}
                 </h3>
                 <p
                   className="text-sm mt-1"
@@ -154,7 +117,7 @@ export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
                 >
                   {!showAssignment
                     ? "Review applicant profile"
-                    : "Select role and category for this member"}
+                    : "Select role for this member"}
                 </p>
               </div>
               <button
@@ -439,6 +402,62 @@ export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
                   </div>
                 </div>
 
+                {/* Role Type Selector */}
+                <div className="space-y-2">
+                  <label
+                    className="block text-xs font-semibold uppercase tracking-wider"
+                    style={{ color: colors.textTertiary }}
+                  >
+                    Member Type
+                  </label>
+
+                  <div
+                    className="flex gap-2 p-1 rounded-xl"
+                    style={{ backgroundColor: colors.highlight }}
+                  >
+                    <button
+                      onClick={() => {
+                        setRoleType("TEAM");
+                        setSelectedRole("");
+                      }}
+                      className="flex-1 px-4 py-2 rounded-lg text-sm font-medium"
+                      style={{
+                        background:
+                          roleType === "TEAM"
+                            ? colors.gradientPrimary
+                            : "transparent",
+                        color:
+                          roleType === "TEAM"
+                            ? "white"
+                            : colors.textSecondary,
+                      }}
+                    >
+                      Core Team
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setRoleType("MENTOR");
+                        setSelectedRole("");
+                      }}
+                      className="flex-1 px-4 py-2 rounded-lg text-sm font-medium"
+                      style={{
+                        background:
+                          roleType === "MENTOR"
+                            ? colors.gradientPrimary
+                            : "transparent",
+                        color:
+                          roleType === "MENTOR"
+                            ? "white"
+                            : colors.textSecondary,
+                      }}
+                    >
+                      Mentor
+                    </button>
+                  </div>
+                </div>
+
+                {/* Role Selection */}
                 <div className="space-y-2">
                   <label
                     className="block text-xs font-semibold uppercase tracking-wider"
@@ -447,7 +466,7 @@ export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
                     Select Role <span className="text-red-500">*</span>
                   </label>
                   <div className="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto">
-                    {roleOptions.map((role) => (
+                    {currentRoleOptions.map((role) => (
                       <motion.button
                         key={role.value}
                         whileHover={{ scale: 1.02 }}
@@ -482,62 +501,6 @@ export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <label
-                    className="block text-xs font-semibold uppercase tracking-wider"
-                    style={{ color: colors.textTertiary }}
-                  >
-                    Select Category <span className="text-red-500">*</span>
-                  </label>
-                  <div className="grid grid-cols-1 gap-2">
-                    {categoryOptions.map((category) => (
-                      <motion.button
-                        key={category.value}
-                        whileHover={{ scale: 1.01 }}
-                        whileTap={{ scale: 0.99 }}
-                        onClick={() => setSelectedCategory(category.value)}
-                        className="p-3 rounded-xl text-left transition-all duration-200"
-                        style={{
-                          background:
-                            selectedCategory === category.value
-                              ? `linear-gradient(135deg, ${category.color}20 0%, ${category.color}10 100%)`
-                              : colors.background,
-                          border: `2px solid ${selectedCategory === category.value ? category.color : colors.border}`,
-                        }}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div
-                            className="w-8 h-8 rounded-lg flex items-center justify-center text-lg"
-                            style={{ backgroundColor: `${category.color}20` }}
-                          >
-                            {category.icon}
-                          </div>
-                          <div className="flex-1">
-                            <p
-                              className="text-sm font-medium"
-                              style={{ color: colors.textPrimary }}
-                            >
-                              {category.label}
-                            </p>
-                            <p
-                              className="text-xs mt-0.5"
-                              style={{ color: colors.textTertiary }}
-                            >
-                              {category.description}
-                            </p>
-                          </div>
-                          {selectedCategory === category.value && (
-                            <div
-                              className="w-2 h-2 rounded-full"
-                              style={{ backgroundColor: category.color }}
-                            />
-                          )}
-                        </div>
-                      </motion.button>
-                    ))}
-                  </div>
-                </div>
-
                 <div className="flex gap-3 pt-4">
                   <button
                     onClick={handleBack}
@@ -554,20 +517,12 @@ export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
                   </button>
                   <button
                     onClick={handleConfirmAccept}
-                    disabled={
-                      !selectedRole || !selectedCategory || isResponding
-                    }
+                    disabled={!selectedRole || isResponding}
                     className="flex-1 px-4 py-3 rounded-xl text-sm font-medium text-white transition-all flex items-center justify-center gap-2 shadow-lg"
                     style={{
                       background: colors.gradientPrimary,
-                      opacity:
-                        !selectedRole || !selectedCategory || isResponding
-                          ? 0.5
-                          : 1,
-                      cursor:
-                        !selectedRole || !selectedCategory || isResponding
-                          ? "not-allowed"
-                          : "pointer",
+                      opacity: !selectedRole || isResponding ? 0.5 : 1,
+                      cursor: !selectedRole || isResponding ? "not-allowed" : "pointer",
                     }}
                   >
                     {isResponding ? (
