@@ -667,4 +667,4 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
   );
 };
 
-export default TeamTab;
+export default TeamTab; // End of TeamTab component
