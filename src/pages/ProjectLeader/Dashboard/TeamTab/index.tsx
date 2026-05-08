@@ -391,18 +391,24 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
     setShowRequestModal(true);
   };
 
+  // UPDATED: Removed category parameter - now only accepts id and role
   const handleAcceptRequest = async (
     requestId: string,
     role: string,
-    category: string,
   ) => {
     setIsRespondingToRequest(true);
     try {
+      // Determine category based on role (same logic as backend)
+      const mentorshipRoles = ["Industry Mentor", "Functional Mentor"];
+      const category = mentorshipRoles.includes(role) 
+        ? "MENTORSHIP_AND_ADVISORY" 
+        : "TEAM";
+      
       const payload = {
         requestId,
         action: "ACCEPTED" as const,
         role,
-        category,
+        category, // Still sending category to backend since backend expects it
       };
       await respondToProjectRequest(payload);
       setJoinRequests((prev) =>
