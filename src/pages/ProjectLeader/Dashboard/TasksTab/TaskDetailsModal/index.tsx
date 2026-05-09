@@ -261,13 +261,13 @@ const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
         submittedAt: sub.createdAt,
         submittedBy: sub.submittedBy,
         status: sub.status?.toLowerCase() || "pending",
-        files: sub.attachments?.map((file: any) => ({
-          id: file.id,
-          name: file.fileName,
-          url: file.fileUrl,
-        })) || [],
+      files: sub.submissionAttachments?.map((file: any) => ({
+  id: file.id,
+  name: file.fileName,
+  url: file.fileUrl,
+})) || [],
       }));
-
+console.log("📦 Submissions from API:", data);
       setSubmissions(mapped);
     } catch (error) {
       console.error("❌ Error fetching submissions:", error);
@@ -276,6 +276,7 @@ const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
     } finally {
       setIsLoadingSubmissions(false);
     }
+    
   }, [taskId]);
 
   // Load initial data
