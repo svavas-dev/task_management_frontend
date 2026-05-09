@@ -261,7 +261,7 @@ const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
         submittedAt: sub.createdAt,
         submittedBy: sub.submittedBy,
         status: sub.status?.toLowerCase() || "pending",
-      files: sub.submissionAttachments?.map((file: any) => ({
+  files: sub.submissionAttachments?.map((file: any) => ({
   id: file.id,
   name: file.fileName,
   url: file.fileUrl,
