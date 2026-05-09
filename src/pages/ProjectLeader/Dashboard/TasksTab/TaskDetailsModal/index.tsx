@@ -11,7 +11,6 @@ import { toast } from "react-hot-toast";
 // Import APIs
 import {
   performTaskAction,
-  getTaskAttachments,
   getTaskVersions,
   getTaskDetail,
   getSubtasks,
@@ -29,7 +28,6 @@ import {
   ApiResponse,
   TaskDetailResponse,
   SubtaskApiItem,
-  AttachmentApiItem,
   HistoryApiItem,
 } from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskDetailsModal/types.ts";
 
