@@ -1,3 +1,5 @@
+// @/pages/ProjectLeader/Dashboard/TasksTab/TaskDetailsModal/types.ts
+
 import { TaskDetails, LoadingState, ErrorState } from "@/pages/ProjectLeader/Dashboard/TasksTab/types";
 
 export type TaskState = "ASSIGNED" | "TO_DO" | "IN_PROGRESS" | "UNDER_REVIEW" | "COMPLETED";
@@ -18,6 +20,8 @@ export interface Subtask {
   notes?: string;
   approved?: boolean;
   reworkNotes?: string;
+  needsRework?: boolean;  // NEW: Flag to indicate if subtask needs rework
+  reworkReason?: string;  // NEW: Reason for rework requirement
 }
 
 export interface SubtaskApiItem {
@@ -36,6 +40,8 @@ export interface SubtaskApiItem {
   startDate?: string;
   deadline?: string;
   notes?: string;
+  needsRework?: boolean;  // NEW: From backend
+  reworkReason?: string;   // NEW: From backend
 }
 
 // ============ SUBMISSION/VERSION TYPES ============
@@ -114,14 +120,12 @@ export interface Submission {
   submittedBy: string;
   submittedById?: string;
   status: 'pending' | 'approved' | 'rejected';
-
   files: {
     id: string;
     name: string;
     url: string;
     size?: number;
   }[];
-
   comments?: {
     id: string;
     text: string;
@@ -276,7 +280,7 @@ export interface SubmissionCardProps {
   colors: Record<string, string>;
   subtasks: Subtask[];
   onApprove?: (submissionId: string) => void;
-  onReject?: (submissionId: string, reason: string) => void;
+  onReject?: (subtaskId: string, reason: string) => void;  // UPDATED: Now expects subtaskId and reason
   onViewDetails?: (submissionId: string) => void;
 }
 

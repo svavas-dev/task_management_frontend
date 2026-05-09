@@ -163,11 +163,14 @@ const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
         return;
       }
 
+      // UPDATED: Added needsRework and reworkReason fields
       const fetchedSubtasks: Subtask[] = subtaskArray.map((item: SubtaskApiItem) => ({
         id: item.id || item._id || '',
         title: item.title || 'Untitled Subtask',
         description: item.description || '',
         status: mapBackendSubtaskStatus(item.status),
+        needsRework: item.needsRework || false,
+        reworkReason: item.reworkReason || "",
         assignee: typeof item.assignee === 'object' && item.assignee?.name
           ? item.assignee.name
           : typeof item.assignee === 'string'
@@ -261,13 +264,13 @@ const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
         submittedAt: sub.createdAt,
         submittedBy: sub.submittedBy,
         status: sub.status?.toLowerCase() || "pending",
-  files: sub.submissionAttachments?.map((file: any) => ({
-  id: file.id,
-  name: file.fileName,
-  url: file.fileUrl,
-})) || [],
+        files: sub.submissionAttachments?.map((file: any) => ({
+          id: file.id,
+          name: file.fileName,
+          url: file.fileUrl,
+        })) || [],
       }));
-console.log("📦 Submissions from API:", data);
+      console.log("📦 Submissions from API:", data);
       setSubmissions(mapped);
     } catch (error) {
       console.error("❌ Error fetching submissions:", error);
@@ -287,19 +290,20 @@ console.log("📦 Submissions from API:", data);
   }, [taskId, fetchTaskState]);
 
   // Load task-specific data when taskId and taskState are available
-useEffect(() => {
-  if (taskId && taskState) {
-    fetchSubtasks();
-    fetchSubmissions();
-    fetchHistory();
-  }
-}, [
-  taskId,
-  taskState,
-  fetchSubtasks,
-  fetchSubmissions,
-  fetchHistory,
-]);
+  useEffect(() => {
+    if (taskId && taskState) {
+      fetchSubtasks();
+      fetchSubmissions();
+      fetchHistory();
+    }
+  }, [
+    taskId,
+    taskState,
+    fetchSubtasks,
+    fetchSubmissions,
+    fetchHistory,
+  ]);
+  
   // Handle mark task as complete
   const handleMarkComplete = async () => {
     if (!taskId) return;
@@ -345,6 +349,29 @@ useEffect(() => {
       toast.error("Failed to approve milestone");
     } finally {
       setIsApproving(false);
+    }
+  };
+
+  // NEW: Handle reject/rework work
+  const handleRejectWork = async (subtaskId: string, reason: string) => {
+    if (!taskId) return;
+    
+    try {
+      await performTaskAction(taskId, "REJECT_WORK", {
+        subtaskId,
+        reworkReason: reason,
+      });
+      
+      toast.success("Rework assigned successfully");
+      setTaskState("IN_PROGRESS");
+      
+      // Refresh all data to reflect changes
+      await fetchSubtasks();
+      await fetchSubmissions();
+      await fetchHistory();
+    } catch (error) {
+      console.error("Error rejecting work:", error);
+      toast.error("Failed to assign rework");
     }
   };
 
@@ -401,14 +428,15 @@ useEffect(() => {
         
         <div className="space-y-3">
           {submissions.map(submission => (
-              <SubmissionCard
-                key={submission.id}
-                submission={submission}
-                colors={colors}
-                subtasks={subtasks}
-                onApprove={handleApproveWork}
-              />
-            ))}
+            <SubmissionCard
+              key={submission.id}
+              submission={submission}
+              colors={colors}
+              subtasks={subtasks}
+              onApprove={handleApproveWork}
+              onReject={handleRejectWork}  // UPDATED: Pass reject handler
+            />
+          ))}
         </div>
         
         {submissions.length > 0 && (
@@ -418,14 +446,15 @@ useEffect(() => {
             </h4>
             <div className="space-y-3 opacity-75">
               {submissions.map(submission => (
-                  <SubmissionCard
-                    key={submission.id}
-                    submission={submission}
-                    colors={colors}
-                    subtasks={subtasks}
-                    onApprove={handleApproveWork}
-                  />
-                ))}
+                <SubmissionCard
+                  key={submission.id}
+                  submission={submission}
+                  colors={colors}
+                  subtasks={subtasks}
+                  onApprove={handleApproveWork}
+                  onReject={handleRejectWork}  // UPDATED: Pass reject handler
+                />
+              ))}
             </div>
           </div>
         )}
