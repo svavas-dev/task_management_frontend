@@ -231,7 +231,7 @@ const SubmissionCard: React.FC<SubmissionCardProps> = ({
                     </div>
                   ))}
                 </div>
-              </div>
+              </div>//
             )}
 
             {/* Attachments */}
