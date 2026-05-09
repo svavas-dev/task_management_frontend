@@ -400,9 +400,7 @@ useEffect(() => {
         </div>
         
         <div className="space-y-3">
-          {submissions
-            .filter(s => s.status === 'pending')
-            .map(submission => (
+          {submissions.map(submission => (
               <SubmissionCard
                 key={submission.id}
                 submission={submission}
@@ -413,15 +411,13 @@ useEffect(() => {
             ))}
         </div>
         
-        {submissions.filter(s => s.status !== 'pending').length > 0 && (
+        {submissions.length > 0 && (
           <div className="mt-6">
             <h4 className="text-sm font-semibold mb-3" style={{ color: colors.textSecondary }}>
               Previous Submissions
             </h4>
             <div className="space-y-3 opacity-75">
-              {submissions
-                .filter(s => s.status !== 'pending')
-                .map(submission => (
+              {submissions.map(submission => (
                   <SubmissionCard
                     key={submission.id}
                     submission={submission}
