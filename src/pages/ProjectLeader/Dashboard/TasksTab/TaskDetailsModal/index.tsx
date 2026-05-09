@@ -194,20 +194,6 @@ const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
   }, [taskId]);
 
   // Fetch attachments from backend - kept for potential future use but not used in UI
-  const fetchAttachments = useCallback(async () => {
-    if (!taskId) return;
-    
-    try {
-      const response = await getTaskAttachments(taskId) as ApiResponse<AttachmentApiItem[]>;
-      const attachmentsData = response.data?.data;
-      if (Array.isArray(attachmentsData)) {
-        // Attachments fetched but not used in UI as per requirements
-        console.log("Attachments fetched but not displayed:", attachmentsData.length);
-      }
-    } catch (error) {
-      console.error("Error fetching attachments:", error);
-    }
-  }, [taskId]);
 
   // Fetch task history from backend
   const fetchHistory = useCallback(async () => {
