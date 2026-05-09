@@ -75,10 +75,6 @@ const SubmissionCard: React.FC<SubmissionCardProps> = ({
     setReworkReason("");
   };
 
-  // Group subtasks by those needing rework
-  const subtasksNeedingRework = subtasks.filter(st => st.needsRework);
-  const otherSubtasks = subtasks.filter(st => !st.needsRework);
-
   return (
     <>
       <motion.div
@@ -95,7 +91,7 @@ const SubmissionCard: React.FC<SubmissionCardProps> = ({
           <div className="flex-1">
             <div className="flex items-center gap-2 mb-1">
               <h5 className="text-sm font-medium" style={{ color: colors.textPrimary }}>
-                Submission v{submission.versionNumber}
+                Subtask Submission v{submission.versionNumber}
               </h5>
               <span
                 className="px-2 py-0.5 rounded text-xs font-medium"
@@ -149,102 +145,57 @@ const SubmissionCard: React.FC<SubmissionCardProps> = ({
           </p>
         </div>
 
-        {/* Subtasks Section */}
-        <div className="mt-3">
-          <p className="text-xs font-medium mb-2" style={{ color: colors.textTertiary }}>
-            Related Subtasks:
-          </p>
-          
-          {/* Subtasks Needing Rework - Highlighted */}
-          {subtasksNeedingRework.length > 0 && (
-            <div className="mb-3">
-              <p className="text-xs font-semibold mb-2" style={{ color: colors.danger }}>
-                ⚠️ Rework Required
-              </p>
-              {subtasksNeedingRework.map(subtask => (
-                <div
-                  key={subtask.id}
-                  className="rounded-lg p-3 mb-2"
-                  style={{
-                    backgroundColor: `${colors.danger}08`,
-                    border: `1px solid ${colors.danger}`,
-                  }}
-                >
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-1">
-                        <h6 className="text-sm font-medium" style={{ color: colors.textPrimary }}>
-                          {subtask.title}
-                        </h6>
-                        <span className="px-1.5 py-0.5 rounded text-xs font-medium" style={{
-                          backgroundColor: `${colors.danger}20`,
-                          color: colors.danger,
-                        }}>
-                          Rework Required
-                        </span>
-                      </div>
-                      <p className="text-xs" style={{ color: colors.textSecondary }}>
-                        Assignee: {subtask.assignee}
-                      </p>
-                      {subtask.reworkReason && (
-                        <div className="mt-2 p-2 rounded" style={{ backgroundColor: `${colors.danger}10` }}>
-                          <p className="text-xs font-medium mb-1" style={{ color: colors.danger }}>
-                            Rework Reason:
-                          </p>
-                          <p className="text-xs" style={{ color: colors.textSecondary }}>
-                            {subtask.reworkReason}
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Other Subtasks */}
-          {otherSubtasks.length > 0 && (
-            <div>
-              <p className="text-xs font-medium mb-2" style={{ color: colors.textTertiary }}>
-                Other Subtasks:
-              </p>
-              {otherSubtasks.map(subtask => (
-                <div
-                  key={subtask.id}
-                  className="rounded-lg p-3 mb-2"
-                  style={{
-                    backgroundColor: `${colors.primary}05`,
-                    border: `1px solid ${colors.border}`,
-                  }}
-                >
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <h6 className="text-sm font-medium mb-1" style={{ color: colors.textPrimary }}>
-                        {subtask.title}
-                      </h6>
-                      <p className="text-xs" style={{ color: colors.textSecondary }}>
-                        Assignee: {subtask.assignee} • Status: {subtask.status}
-                      </p>
-                    </div>
-                    {submission.status === 'pending' && onReject && (
-                      <button
-                        onClick={() => handleOpenRejectModal(subtask.id)}
-                        className="px-2 py-1 rounded text-xs font-medium transition-colors hover:opacity-80"
-                        style={{
-                          backgroundColor: `${colors.danger}15`,
-                          color: colors.danger,
-                          border: `1px solid ${colors.danger}30`,
-                        }}
-                      >
-                        Request Rework
-                      </button>
+        {/* Subtasks List */}
+        <div className="space-y-2">
+          {subtasks.map(subtask => (
+            <div
+              key={subtask.id}
+              className="rounded-lg p-3"
+              style={{
+                backgroundColor: `${colors.primary}05`,
+                border: subtask.needsRework ? `1px solid ${colors.danger}` : `1px solid ${colors.border}`,
+              }}
+            >
+              <div className="flex items-start justify-between">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    <h6 className="text-sm font-medium" style={{ color: colors.textPrimary }}>
+                      {subtask.title}
+                    </h6>
+                    {subtask.needsRework && (
+                      <span className="px-1.5 py-0.5 rounded text-xs font-medium" style={{
+                        backgroundColor: `${colors.danger}20`,
+                        color: colors.danger,
+                      }}>
+                        Rework Required
+                      </span>
                     )}
                   </div>
+                  <p className="text-xs" style={{ color: colors.textSecondary }}>
+                    Assignee: {subtask.assignee} • Status: {subtask.status}
+                  </p>
+                  {subtask.reworkReason && (
+                    <div className="mt-2 text-xs" style={{ color: colors.danger }}>
+                      <span className="font-medium">Reason:</span> {subtask.reworkReason}
+                    </div>
+                  )}
                 </div>
-              ))}
+                {submission.status === 'pending' && onReject && !subtask.needsRework && (
+                  <button
+                    onClick={() => handleOpenRejectModal(subtask.id)}
+                    className="px-2 py-1 rounded text-xs font-medium transition-colors hover:opacity-80"
+                    style={{
+                      backgroundColor: `${colors.danger}15`,
+                      color: colors.danger,
+                      border: `1px solid ${colors.danger}30`,
+                    }}
+                  >
+                    Request Rework
+                  </button>
+                )}
+              </div>
             </div>
-          )}
+          ))}
         </div>
 
         {/* Expanded Content */}
@@ -393,18 +344,6 @@ const SubmissionCard: React.FC<SubmissionCardProps> = ({
                     }}
                     autoFocus
                   />
-                  <p className="text-xs mt-1" style={{ color: colors.textTertiary }}>
-                    Be specific about what changes are needed
-                  </p>
-                </div>
-
-                <div className="p-3 rounded-lg mb-4" style={{ backgroundColor: `${colors.warning}10` }}>
-                  <p className="text-xs" style={{ color: colors.textSecondary }}>
-                    <span className="font-semibold">Note:</span> Requesting rework will:
-                    <br />• Mark this subtask for revision
-                    <br />• Set the parent task back to "In Progress"
-                    <br />• Notify the assignee of required changes
-                  </p>
                 </div>
               </div>
 
