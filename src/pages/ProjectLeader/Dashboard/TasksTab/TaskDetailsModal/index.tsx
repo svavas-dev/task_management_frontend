@@ -302,15 +302,19 @@ const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
   }, [taskId, fetchTaskState]);
 
   // Load task-specific data when taskId and taskState are available
-  useEffect(() => {
-    if (taskId && taskState) {
-      fetchSubtasks();
-      fetchAttachments();
-      fetchSubmissions();
-      fetchHistory();
-    }
-  }, [taskId, taskState, fetchSubtasks, fetchAttachments, fetchSubmissions, fetchHistory]);
-
+useEffect(() => {
+  if (taskId && taskState) {
+    fetchSubtasks();
+    fetchSubmissions();
+    fetchHistory();
+  }
+}, [
+  taskId,
+  taskState,
+  fetchSubtasks,
+  fetchSubmissions,
+  fetchHistory,
+]);
   // Handle mark task as complete
   const handleMarkComplete = async () => {
     if (!taskId) return;
