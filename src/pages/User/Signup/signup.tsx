@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { routes } from "@/config/routes";
 import { registerTeam } from "@/services/auth.service";
-import { useAuth } from "@/hooks/useAuth";
 
 // Modern color palette (keep as is)
 const colors = {
@@ -400,7 +399,6 @@ const StatCard = ({
 const Register: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const authContext = useAuth();
 
   // Form state
   const [firstName, setFirstName] = useState("");
@@ -508,7 +506,7 @@ const Register: React.FC = () => {
 
   // Handle successful registration and auto-login
   // Handle successful registration and auto-login
-const handleSuccessfulRegistration = async (response: any) => {
+const handleSuccessfulRegistration = async (_response: any) => {
   try {
 
     // ==============================
