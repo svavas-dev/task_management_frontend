@@ -1,8 +1,5 @@
-// @/pages/User/NotificationsPage/notificationsPage.tsx
-
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
-  Bell,
   Filter,
   Pin,
   Archive,
@@ -10,12 +7,9 @@ import {
   FolderOpen,
   UserPlus,
   Settings,
-  Search,
-  X,
   Check,
   Eye,
   EyeOff,
-  RefreshCw,
   Inbox,
   ChevronLeft,
   ChevronRight,
@@ -30,38 +24,32 @@ import {
 } from "@/services/pis.service";
 import { ProjectRequestsNotificationsModal } from "@/pages/User/NotificationsPage/projectRequestsNotifcationsModal";
 
-// Elegant color palette matching your platform
+// Modern professional color palette with #993300 as primary
 const colors = {
-  primary: "rgb(139, 105, 73)",
-  primaryLight: "rgb(168, 135, 105)",
-  primaryDark: "rgb(109, 84, 60)",
-  secondary: "rgb(181, 153, 127)",
-  tertiary: "rgb(198, 175, 154)",
-  background: "rgb(245, 240, 233)",
-  surface: "rgb(255, 253, 250)",
-  cardBg: "rgb(251, 247, 242)",
-  textPrimary: "rgb(79, 60, 42)",
-  textSecondary: "rgb(124, 94, 66)",
-  textTertiary: "rgb(156, 133, 109)",
-  textLight: "rgb(198, 175, 154)",
-  accentWarm: "rgb(206, 158, 106)",
-  accentCool: "rgb(156, 141, 124)",
-  success: "rgb(135, 157, 115)",
-  warning: "rgb(204, 160, 85)",
-  danger: "rgb(200, 130, 120)",
-  border: "rgba(139, 105, 73, 0.15)",
-  divider: "rgba(139, 105, 73, 0.08)",
-  shadow: "rgba(0, 0, 0, 0.05)",
-  highlight: "rgba(139, 105, 73, 0.08)",
-  gradientPrimary:
-    "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
-  gradientSecondary:
-    "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
+  primary: "#993300",
+  primaryLight: "#CC4400",
+  primaryDark: "#662200",
+  primaryBg: "rgba(153, 51, 0, 0.08)",
+
+  surface: "#FFFFFF",
+  background: "#F9FAFB",
+  border: "#E5E7EB",
+  divider: "#F3F4F6",
+
+  textPrimary: "#111827",
+  textSecondary: "#4B5563",
+  textTertiary: "#6B7280",
+  textDisabled: "#9CA3AF",
+
+  success: "#10B981",
+  warning: "#F59E0B",
+  danger: "#EF4444",
+  info: "#3B82F6",
+
+  gradientPrimary: "linear-gradient(135deg, #993300, #CC4400)",
 };
 
-// Types
 type NotificationType = "project_invite";
-
 type ReadStatus = "all" | "read" | "unread";
 type DateRange = "all" | "today" | "week" | "month";
 type SortBy = "newest" | "oldest";
@@ -73,11 +61,7 @@ export interface ProjectDetails {
   id: string;
   name: string;
   description: string;
-  owner: {
-    id: string;
-    name: string;
-    email: string;
-  };
+  owner: { id: string; name: string; email: string };
   createdAt: string;
   membersCount: number;
   tasksCount: number;
@@ -93,27 +77,14 @@ export interface ProjectInviteNotification {
   projectId: string;
   projectName: string;
   projectDetails?: ProjectDetails;
-  invitedBy: {
-    id: string;
-    name: string;
-    email: string;
-    avatar?: string;
-  };
+  invitedBy: { id: string; name: string; email: string; avatar?: string };
   status: {
     read: boolean;
     pinned: boolean;
     archived: boolean;
     starred: boolean;
   };
-  timestamps: {
-    created: string;
-    expires?: string;
-  };
-}
-
-interface NotificationGroup {
-  date: string;
-  notifications: ProjectInviteNotification[];
+  timestamps: { created: string; expires?: string };
 }
 
 interface FilterOptions {
@@ -121,53 +92,42 @@ interface FilterOptions {
   dateRange: DateRange;
 }
 
-// Notification Icon Component
-const NotificationIcon: React.FC<{ type: NotificationType }> = ({}) => {
-  return (
-    <div
-      className="relative w-10 h-10 rounded-xl flex items-center justify-center"
-      style={{
-        background: `linear-gradient(135deg, ${colors.primary}20, ${colors.primary}10)`,
-        color: colors.primary,
-      }}
-    >
-      <UserPlus className="w-5 h-5" />
-    </div>
-  );
-};
+const NotificationIcon: React.FC<{ type: NotificationType }> = () => (
+  <div
+    className="w-10 h-10 rounded-xl flex items-center justify-center"
+    style={{ background: colors.primaryBg, color: colors.primary }}
+  >
+    <UserPlus className="w-5 h-5" />
+  </div>
+);
 
-// Main Notifications Page Component
 const NotificationsPage: React.FC = () => {
   const [notifications, setNotifications] = useState<
     ProjectInviteNotification[]
   >([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState(true);
   const [selectedNotifications, setSelectedNotifications] = useState<string[]>(
     [],
   );
   const [activeTab, setActiveTab] = useState<ActiveTab>("all");
-  const [showFilters, setShowFilters] = useState<boolean>(false);
-  const [showSettings, setShowSettings] = useState<boolean>(false);
-  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [showFilters, setShowFilters] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [searchQuery] = useState("");
   const [filters, setFilters] = useState<FilterOptions>({
     readStatus: "all",
     dateRange: "all",
   });
-  const [bulkActionMode, setBulkActionMode] = useState<boolean>(false);
+  const [bulkActionMode, setBulkActionMode] = useState(false);
   const [sortBy, setSortBy] = useState<SortBy>("newest");
   const [groupBy, setGroupBy] = useState<GroupBy>("date");
   const [viewMode, setViewMode] = useState<ViewMode>("list");
-
-  // Modal state
   const [selectedInvite, setSelectedInvite] =
     useState<ProjectInviteNotification | null>(null);
-  const [showModal, setShowModal] = useState<boolean>(false);
-  const [modalLoading, setModalLoading] = useState<boolean>(false);
+  const [showModal, setShowModal] = useState(false);
+  const [modalLoading, setModalLoading] = useState(false);
   const [projectDetails, setProjectDetails] = useState<ProjectDetails | null>(
     null,
   );
-
-  // Pagination state
   const [pagination, setPagination] = useState({
     currentPage: 1,
     totalPages: 1,
@@ -175,7 +135,6 @@ const NotificationsPage: React.FC = () => {
     itemsPerPage: 10,
   });
 
-  // Refs for dropdowns
   const filterButtonRef = useRef<HTMLButtonElement>(null);
   const filterDropdownRef = useRef<HTMLDivElement>(null);
   const [filterDropdownPosition, setFilterDropdownPosition] = useState({
@@ -183,208 +142,151 @@ const NotificationsPage: React.FC = () => {
     left: 0,
   });
 
-  // Load project invites from API
   const loadProjectInvites = async (): Promise<void> => {
     setLoading(true);
     try {
       const response = await getReceivedProjectInvites();
-      // Fix: Access the data property from AxiosResponse
       const invites = response.data?.invites || [];
-
-      // Transform invites to notification format
       const inviteNotifications: ProjectInviteNotification[] = invites.map(
         (invite: any) => ({
           id: invite.id,
           type: "project_invite",
           title: "Project Invitation",
-          message: `${invite.invitedBy?.name || "Someone"} invited you to join project "${invite.projectName}"`,
+          message: `${invite.invitedBy?.name || "Someone"} invited you to join "${invite.projectName}"`,
           inviteId: invite.id,
           projectId: invite.projectId,
           projectName: invite.projectName,
           invitedBy: {
             id: invite.invitedBy?.id || "unknown",
-            name: invite.invitedBy?.name || "Unknown User",
+            name: invite.invitedBy?.name || "Unknown",
             email: invite.invitedBy?.email || "",
-            avatar: invite.invitedBy?.avatar,
           },
           status: {
-            read: false, // You can add read status to your backend if needed
+            read: false,
             pinned: false,
             archived: false,
             starred: false,
           },
-          timestamps: {
-            created: invite.createdAt,
-            expires: invite.expiresAt,
-          },
+          timestamps: { created: invite.createdAt, expires: invite.expiresAt },
         }),
       );
-
       setNotifications(inviteNotifications);
     } catch (error) {
-      console.error("Failed to load project invites:", error);
+      console.error("Failed to load invites:", error);
     } finally {
       setLoading(false);
     }
   };
 
-  // Load notifications on mount
   useEffect(() => {
     loadProjectInvites();
   }, []);
 
-  // Fetch project details when modal opens
   const fetchProjectDetails = async (
     projectId: string,
   ): Promise<ProjectDetails | null> => {
     try {
-      // Replace with your actual API call to fetch project details
-      // const response = await getProjectDetails(projectId);
-      // return response.data;
-
-      // Mock project details for now - replace with actual API call
       return {
         id: projectId,
         name:
           notifications.find((n) => n.projectId === projectId)?.projectName ||
           "Project",
         description:
-          "This is a project where you can collaborate with team members, track tasks, and achieve milestones together.",
-        owner: {
-          id: "1",
-          name: "John Doe",
-          email: "john@example.com",
-        },
+          "Collaborate with team members, track tasks, and achieve milestones.",
+        owner: { id: "1", name: "Project Owner", email: "owner@example.com" },
         createdAt: new Date().toISOString(),
         membersCount: 5,
         tasksCount: 12,
         status: "active",
       };
-    } catch (error) {
-      console.error("Failed to fetch project details:", error);
+    } catch {
       return null;
     }
   };
 
-  // Handle notification click to open modal
   const handleNotificationClick = async (
     notification: ProjectInviteNotification,
-  ): Promise<void> => {
+  ) => {
     setSelectedInvite(notification);
     setModalLoading(true);
     setShowModal(true);
-
-    // Mark as read when clicked
     if (!notification.status.read) {
-      handleMarkRead(notification.id, true);
+      setNotifications((prev) =>
+        prev.map((n) =>
+          n.id === notification.id
+            ? { ...n, status: { ...n.status, read: true } }
+            : n,
+        ),
+      );
     }
-
-    // Fetch project details
     const details = await fetchProjectDetails(notification.projectId);
     setProjectDetails(details);
     setModalLoading(false);
   };
 
-  // Handle accept/reject from modal
-  const handleRespondToInvite = async (
-    action: "ACCEPTED" | "REJECTED",
-  ): Promise<void> => {
+  const handleRespondToInvite = async (action: "ACCEPTED" | "REJECTED") => {
     if (!selectedInvite) return;
-
     try {
       await respondToProjectInvite({
         inviteId: selectedInvite.inviteId,
-        action: action,
+        action,
       });
-
-      // Remove the notification from the list after responding
       setNotifications((prev) =>
         prev.filter((n) => n.id !== selectedInvite.id),
       );
       setShowModal(false);
       setSelectedInvite(null);
       setProjectDetails(null);
-
-      // You can show a success toast here
-      console.log(`Invite ${action.toLowerCase()} successfully`);
     } catch (error) {
       console.error(`Failed to ${action.toLowerCase()} invite:`, error);
-      // Show error toast here
     }
   };
 
-  // Apply filters and search
-  const filteredNotifications = useMemo((): ProjectInviteNotification[] => {
+  const filteredNotifications = useMemo(() => {
     let filtered = [...notifications];
-
-    // Apply tab filter
-    if (activeTab === "unread") {
+    if (activeTab === "unread")
       filtered = filtered.filter((n) => !n.status.read);
-    } else if (activeTab === "pinned") {
+    if (activeTab === "pinned")
       filtered = filtered.filter((n) => n.status.pinned);
-    }
-
-    // Apply search
     if (searchQuery) {
-      const query = searchQuery.toLowerCase();
+      const q = searchQuery.toLowerCase();
       filtered = filtered.filter(
         (n) =>
-          n.title.toLowerCase().includes(query) ||
-          n.message.toLowerCase().includes(query) ||
-          n.projectName.toLowerCase().includes(query) ||
-          n.invitedBy.name.toLowerCase().includes(query),
+          n.title.toLowerCase().includes(q) ||
+          n.message.toLowerCase().includes(q) ||
+          n.projectName.toLowerCase().includes(q) ||
+          n.invitedBy.name.toLowerCase().includes(q),
       );
     }
-
-    // Apply read status filter
-    if (filters.readStatus === "read") {
+    if (filters.readStatus === "read")
       filtered = filtered.filter((n) => n.status.read);
-    } else if (filters.readStatus === "unread") {
+    if (filters.readStatus === "unread")
       filtered = filtered.filter((n) => !n.status.read);
-    }
-
-    // Apply date range filter
     if (filters.dateRange !== "all") {
       const now = new Date();
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
       filtered = filtered.filter((n) => {
         const created = new Date(n.timestamps.created);
-        if (filters.dateRange === "today") {
-          return created >= today;
-        } else if (filters.dateRange === "week") {
-          const weekAgo = new Date(now.getTime() - 7 * 86400000);
-          return created >= weekAgo;
-        } else if (filters.dateRange === "month") {
-          const monthAgo = new Date(now.getTime() - 30 * 86400000);
-          return created >= monthAgo;
-        }
+        if (filters.dateRange === "today") return created >= today;
+        if (filters.dateRange === "week")
+          return created >= new Date(now.getTime() - 7 * 86400000);
+        if (filters.dateRange === "month")
+          return created >= new Date(now.getTime() - 30 * 86400000);
         return true;
       });
     }
-
-    // Apply sorting
-    filtered.sort((a, b) => {
-      if (sortBy === "newest") {
-        return (
-          new Date(b.timestamps.created).getTime() -
+    filtered.sort((a, b) =>
+      sortBy === "newest"
+        ? new Date(b.timestamps.created).getTime() -
           new Date(a.timestamps.created).getTime()
-        );
-      } else {
-        return (
-          new Date(a.timestamps.created).getTime() -
-          new Date(b.timestamps.created).getTime()
-        );
-      }
-    });
-
+        : new Date(a.timestamps.created).getTime() -
+          new Date(b.timestamps.created).getTime(),
+    );
     return filtered;
   }, [notifications, activeTab, searchQuery, filters, sortBy]);
 
-  // Calculate pagination values
   const totalItems = filteredNotifications.length;
   const totalPages = Math.ceil(totalItems / pagination.itemsPerPage);
-
   useEffect(() => {
     setPagination((prev) => ({
       ...prev,
@@ -394,15 +296,11 @@ const NotificationsPage: React.FC = () => {
     }));
   }, [totalItems, totalPages]);
 
-  // Get paginated notifications
-  const paginatedNotifications = useMemo((): ProjectInviteNotification[] => {
-    const validCurrentPage = Math.min(
-      pagination.currentPage,
-      Math.max(1, totalPages),
-    );
-    const startIndex = (validCurrentPage - 1) * pagination.itemsPerPage;
-    const endIndex = startIndex + pagination.itemsPerPage;
-    return filteredNotifications.slice(startIndex, endIndex);
+  const paginatedNotifications = useMemo(() => {
+    const start =
+      (Math.min(pagination.currentPage, Math.max(1, totalPages)) - 1) *
+      pagination.itemsPerPage;
+    return filteredNotifications.slice(start, start + pagination.itemsPerPage);
   }, [
     filteredNotifications,
     pagination.currentPage,
@@ -410,56 +308,40 @@ const NotificationsPage: React.FC = () => {
     totalPages,
   ]);
 
-  // Group notifications
-  const groupedNotifications = useMemo((): NotificationGroup[] => {
-    if (groupBy === "none") {
+  const groupedNotifications = useMemo(() => {
+    if (groupBy === "none")
       return [
         { date: "All Notifications", notifications: paginatedNotifications },
       ];
-    }
-
     const groups: Record<string, ProjectInviteNotification[]> = {};
-
-    paginatedNotifications.forEach((notification) => {
-      const date = new Date(notification.timestamps.created);
+    paginatedNotifications.forEach((n) => {
+      const date = new Date(n.timestamps.created);
       const today = new Date();
       const yesterday = new Date(today.getTime() - 86400000);
-
-      let groupKey: string;
-      if (date.toDateString() === today.toDateString()) {
-        groupKey = "Today";
-      } else if (date.toDateString() === yesterday.toDateString()) {
-        groupKey = "Yesterday";
-      } else {
-        groupKey = format(date, "MMMM d, yyyy");
-      }
-
-      if (!groups[groupKey]) {
-        groups[groupKey] = [];
-      }
-      groups[groupKey].push(notification);
+      let key =
+        date.toDateString() === today.toDateString()
+          ? "Today"
+          : date.toDateString() === yesterday.toDateString()
+            ? "Yesterday"
+            : format(date, "MMMM d, yyyy");
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(n);
     });
-
     return Object.entries(groups).map(([date, notifications]) => ({
       date,
       notifications,
     }));
   }, [paginatedNotifications, groupBy]);
 
-  // Update filter dropdown position
   useEffect(() => {
     if (showFilters && filterButtonRef.current) {
       const rect = filterButtonRef.current.getBoundingClientRect();
-      setFilterDropdownPosition({
-        top: rect.bottom + 8,
-        left: rect.left,
-      });
+      setFilterDropdownPosition({ top: rect.bottom + 8, left: rect.left });
     }
   }, [showFilters]);
 
-  // Handle click outside for filter dropdown
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent): void => {
+    const handleClickOutside = (event: MouseEvent) => {
       if (
         showFilters &&
         filterDropdownRef.current &&
@@ -470,29 +352,16 @@ const NotificationsPage: React.FC = () => {
         setShowFilters(false);
       }
     };
-
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [showFilters]);
 
-  // Pagination handlers
-  const handlePageChange = (page: number): void => {
+  const handlePageChange = (page: number) =>
     setPagination((prev) => ({
       ...prev,
       currentPage: Math.max(1, Math.min(page, prev.totalPages)),
     }));
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const handleFirstPage = (): void => handlePageChange(1);
-  const handleLastPage = (): void => handlePageChange(pagination.totalPages);
-  const handlePrevPage = (): void =>
-    handlePageChange(pagination.currentPage - 1);
-  const handleNextPage = (): void =>
-    handlePageChange(pagination.currentPage + 1);
-
-  // Bulk actions
-  const handleBulkMarkRead = (): void => {
+  const handleBulkMarkRead = () => {
     setNotifications((prev) =>
       prev.map((n) =>
         selectedNotifications.includes(n.id)
@@ -503,8 +372,7 @@ const NotificationsPage: React.FC = () => {
     setSelectedNotifications([]);
     setBulkActionMode(false);
   };
-
-  const handleBulkMarkUnread = (): void => {
+  const handleBulkMarkUnread = () => {
     setNotifications((prev) =>
       prev.map((n) =>
         selectedNotifications.includes(n.id)
@@ -515,8 +383,7 @@ const NotificationsPage: React.FC = () => {
     setSelectedNotifications([]);
     setBulkActionMode(false);
   };
-
-  const handleBulkPin = (): void => {
+  const handleBulkPin = () => {
     setNotifications((prev) =>
       prev.map((n) =>
         selectedNotifications.includes(n.id)
@@ -527,8 +394,7 @@ const NotificationsPage: React.FC = () => {
     setSelectedNotifications([]);
     setBulkActionMode(false);
   };
-
-  const handleBulkArchive = (): void => {
+  const handleBulkArchive = () => {
     setNotifications((prev) =>
       prev.map((n) =>
         selectedNotifications.includes(n.id)
@@ -539,25 +405,20 @@ const NotificationsPage: React.FC = () => {
     setSelectedNotifications([]);
     setBulkActionMode(false);
   };
-
-  const handleBulkDelete = (): void => {
+  const handleBulkDelete = () => {
     setNotifications((prev) =>
       prev.filter((n) => !selectedNotifications.includes(n.id)),
     );
     setSelectedNotifications([]);
     setBulkActionMode(false);
   };
-
-  // Individual actions
-  const handleMarkRead = (id: string, read: boolean): void => {
+  const handleMarkRead = (id: string, read: boolean) =>
     setNotifications((prev) =>
       prev.map((n) =>
         n.id === id ? { ...n, status: { ...n.status, read } } : n,
       ),
     );
-  };
-
-  const handleTogglePin = (id: string): void => {
+  const handleTogglePin = (id: string) =>
     setNotifications((prev) =>
       prev.map((n) =>
         n.id === id
@@ -565,214 +426,153 @@ const NotificationsPage: React.FC = () => {
           : n,
       ),
     );
-  };
-
-  const handleArchive = (id: string): void => {
+  const handleArchive = (id: string) =>
     setNotifications((prev) =>
       prev.map((n) =>
         n.id === id ? { ...n, status: { ...n.status, archived: true } } : n,
       ),
     );
-  };
-
-  const handleDelete = (id: string): void => {
+  const handleDelete = (id: string) =>
     setNotifications((prev) => prev.filter((n) => n.id !== id));
-  };
-
-  // Stats
-  const unreadCount: number = notifications.filter(
-    (n) => !n.status.read,
-  ).length;
-  const pinnedCount: number = notifications.filter(
-    (n) => n.status.pinned,
-  ).length;
-
-  // Handle tab change
-  const handleTabChange = (tab: ActiveTab): void => {
-    setActiveTab(tab);
-  };
-
-  // Handle sort change
-  const handleSortChange = (e: React.ChangeEvent<HTMLSelectElement>): void => {
-    setSortBy(e.target.value as SortBy);
-  };
-
-  // Handle read status change
-  const handleReadStatusChange = (status: ReadStatus): void => {
-    setFilters((prev) => ({ ...prev, readStatus: status }));
-  };
-
-  // Handle date range change
-  const handleDateRangeChange = (
-    e: React.ChangeEvent<HTMLSelectElement>,
-  ): void => {
-    setFilters((prev) => ({ ...prev, dateRange: e.target.value as DateRange }));
-  };
-
-  // Handle clear filters
-  const handleClearFilters = (): void => {
-    setFilters({
-      readStatus: "all",
-      dateRange: "all",
-    });
-  };
-
-  // Refresh notifications
-  const handleRefresh = (): void => {
-    loadProjectInvites();
-  };
+  const unreadCount = notifications.filter((n) => !n.status.read).length;
+  const pinnedCount = notifications.filter((n) => n.status.pinned).length;
 
   return (
-    <div
-      className="min-h-screen"
-      style={{ backgroundColor: colors.background }}
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Search and Actions Bar */}
+    <div style={{ backgroundColor: colors.background, minHeight: "100vh" }}>
+      <div style={{ maxWidth: "1400px", margin: "0 auto", padding: "24px" }}>
+        {/* Action Bar with "Notifications" text on left */}
         <div
-          className="rounded-xl p-4 mb-8 flex items-center justify-between w-full"
           style={{
             backgroundColor: colors.surface,
             border: `1px solid ${colors.border}`,
+            borderRadius: "12px",
+            padding: "12px 16px",
+            marginBottom: "24px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: "12px",
           }}
         >
-          {/* Search */}
-          <div className="relative flex-1 max-w-md">
-            <Search
-              className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4"
-              style={{ color: colors.textTertiary }}
-            />
-            <input
-              type="text"
-              placeholder="Search notifications..."
-              value={searchQuery}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                setSearchQuery(e.target.value)
-              }
-              className="w-full pl-10 pr-4 py-2 rounded-lg text-sm outline-none"
+          {/* Left side - Notifications text */}
+          <div>
+            <h1
               style={{
-                backgroundColor: colors.background,
+                fontSize: "20px",
+                fontWeight: "600",
                 color: colors.textPrimary,
-                border: `1px solid ${colors.border}`,
+                margin: 0,
               }}
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery("")}
-                className="absolute right-3 top-1/2 transform -translate-y-1/2"
-              >
-                <X className="w-4 h-4" style={{ color: colors.textTertiary }} />
-              </button>
-            )}
+            >
+              Notifications
+            </h1>
           </div>
 
-          {/* Action Buttons */}
-          <div className="flex items-center gap-2">
+          {/* Right side - Action Buttons */}
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
             <button
               onClick={() => {
                 setBulkActionMode(!bulkActionMode);
                 setSelectedNotifications([]);
               }}
-              className="px-3 py-2 rounded-lg text-sm transition-all duration-200"
               style={{
+                padding: "6px 12px",
+                borderRadius: "8px",
+                fontSize: "13px",
                 backgroundColor: bulkActionMode
-                  ? colors.highlight
+                  ? colors.primaryBg
                   : "transparent",
-                color: bulkActionMode
-                  ? colors.primaryDark
-                  : colors.textSecondary,
-                border: `1px solid ${bulkActionMode ? colors.primary : colors.border}`,
+                border: `1px solid ${colors.border}`,
+                color: bulkActionMode ? colors.primary : colors.textSecondary,
               }}
             >
               {bulkActionMode ? "Cancel" : "Select"}
             </button>
-
             <button
               ref={filterButtonRef}
               onClick={() => setShowFilters(!showFilters)}
-              className="p-2 rounded-lg transition-all duration-200 relative"
               style={{
-                backgroundColor: showFilters ? colors.highlight : "transparent",
+                padding: "6px 10px",
+                borderRadius: "8px",
+                backgroundColor: showFilters ? colors.primaryBg : "transparent",
                 border: `1px solid ${colors.border}`,
               }}
             >
-              <Filter
-                className="w-4 h-4"
-                style={{ color: colors.textSecondary }}
-              />
+              <Filter size={16} style={{ color: colors.textSecondary }} />
             </button>
-
             <select
               value={sortBy}
-              onChange={handleSortChange}
-              className="px-3 py-2 rounded-lg text-sm outline-none cursor-pointer"
+              onChange={(e) => setSortBy(e.target.value as SortBy)}
               style={{
+                padding: "6px 10px",
+                borderRadius: "8px",
+                fontSize: "13px",
                 backgroundColor: "transparent",
-                color: colors.textSecondary,
                 border: `1px solid ${colors.border}`,
+                color: colors.textSecondary,
+                cursor: "pointer",
               }}
             >
               <option value="newest">Newest First</option>
               <option value="oldest">Oldest First</option>
             </select>
-
             <div
-              className="flex rounded-lg border"
-              style={{ borderColor: colors.border }}
+              style={{
+                display: "flex",
+                borderRadius: "8px",
+                border: `1px solid ${colors.border}`,
+                overflow: "hidden",
+              }}
             >
               <button
                 onClick={() => setViewMode("list")}
-                className="p-2"
                 style={{
+                  padding: "6px 10px",
                   backgroundColor:
-                    viewMode === "list" ? colors.highlight : "transparent",
-                  borderTopLeftRadius: "0.5rem",
-                  borderBottomLeftRadius: "0.5rem",
+                    viewMode === "list" ? colors.primaryBg : "transparent",
                 }}
               >
                 <Eye
-                  className="w-4 h-4"
-                  style={{ color: colors.textSecondary }}
+                  size={14}
+                  style={{
+                    color:
+                      viewMode === "list"
+                        ? colors.primary
+                        : colors.textSecondary,
+                  }}
                 />
               </button>
               <button
                 onClick={() => setViewMode("compact")}
-                className="p-2"
                 style={{
+                  padding: "6px 10px",
                   backgroundColor:
-                    viewMode === "compact" ? colors.highlight : "transparent",
-                  borderTopRightRadius: "0.5rem",
-                  borderBottomRightRadius: "0.5rem",
+                    viewMode === "compact" ? colors.primaryBg : "transparent",
                   borderLeft: `1px solid ${colors.border}`,
                 }}
               >
                 <EyeOff
-                  className="w-4 h-4"
-                  style={{ color: colors.textSecondary }}
+                  size={14}
+                  style={{
+                    color:
+                      viewMode === "compact"
+                        ? colors.primary
+                        : colors.textSecondary,
+                  }}
                 />
               </button>
             </div>
-
             <button
-              onClick={() => setShowSettings(!showSettings)}
-              className="p-2 rounded-lg transition-all duration-200 hover:bg-opacity-20"
-              style={{ backgroundColor: colors.highlight }}
+              onClick={() => setShowSettings(true)}
+              style={{
+                padding: "6px 10px",
+                borderRadius: "8px",
+                backgroundColor: colors.primaryBg,
+                border: `1px solid ${colors.border}`,
+              }}
             >
-              <Settings
-                className="w-5 h-5"
-                style={{ color: colors.textSecondary }}
-              />
-            </button>
-
-            <button
-              onClick={handleRefresh}
-              className="p-2 rounded-lg transition-all duration-200 hover:bg-opacity-20"
-              style={{ backgroundColor: colors.highlight }}
-            >
-              <RefreshCw
-                className="w-5 h-5"
-                style={{ color: colors.textSecondary }}
-              />
+              <Settings size={16} style={{ color: colors.primary }} />
             </button>
           </div>
         </div>
@@ -785,68 +585,97 @@ const NotificationsPage: React.FC = () => {
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="fixed rounded-xl shadow-lg p-4 z-50"
               style={{
+                position: "fixed",
                 backgroundColor: colors.surface,
                 border: `1px solid ${colors.border}`,
+                borderRadius: "12px",
+                padding: "16px",
+                width: "280px",
+                boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
                 top: filterDropdownPosition.top,
                 left: filterDropdownPosition.left,
-                width: "300px",
+                zIndex: 50,
               }}
             >
               <h3
-                className="text-sm font-semibold mb-3"
-                style={{ color: colors.textPrimary }}
+                style={{
+                  fontSize: "14px",
+                  fontWeight: "600",
+                  marginBottom: "12px",
+                  color: colors.textPrimary,
+                }}
               >
                 Filter Notifications
               </h3>
-
-              <div className="mb-4">
+              <div style={{ marginBottom: "12px" }}>
                 <label
-                  className="text-xs font-medium mb-2 block"
-                  style={{ color: colors.textTertiary }}
+                  style={{
+                    fontSize: "12px",
+                    fontWeight: "500",
+                    marginBottom: "8px",
+                    display: "block",
+                    color: colors.textTertiary,
+                  }}
                 >
                   Read Status
                 </label>
-                <div className="flex gap-2">
-                  {(["all", "read", "unread"] as ReadStatus[]).map((status) => (
+                <div style={{ display: "flex", gap: "8px" }}>
+                  {(["all", "read", "unread"] as ReadStatus[]).map((s) => (
                     <button
-                      key={status}
-                      onClick={() => handleReadStatusChange(status)}
-                      className="flex-1 px-2 py-1.5 rounded-lg text-xs capitalize transition-all duration-200"
+                      key={s}
+                      onClick={() =>
+                        setFilters((prev) => ({ ...prev, readStatus: s }))
+                      }
                       style={{
+                        flex: 1,
+                        padding: "6px",
+                        borderRadius: "6px",
+                        fontSize: "12px",
                         backgroundColor:
-                          filters.readStatus === status
-                            ? colors.highlight
+                          filters.readStatus === s
+                            ? colors.primaryBg
                             : "transparent",
-                        color:
-                          filters.readStatus === status
-                            ? colors.primaryDark
-                            : colors.textSecondary,
                         border: `1px solid ${colors.border}`,
+                        color:
+                          filters.readStatus === s
+                            ? colors.primary
+                            : colors.textSecondary,
                       }}
                     >
-                      {status}
+                      {s}
                     </button>
                   ))}
                 </div>
               </div>
-
-              <div className="mb-4">
+              <div style={{ marginBottom: "12px" }}>
                 <label
-                  className="text-xs font-medium mb-2 block"
-                  style={{ color: colors.textTertiary }}
+                  style={{
+                    fontSize: "12px",
+                    fontWeight: "500",
+                    marginBottom: "8px",
+                    display: "block",
+                    color: colors.textTertiary,
+                  }}
                 >
                   Date Range
                 </label>
                 <select
                   value={filters.dateRange}
-                  onChange={handleDateRangeChange}
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none"
+                  onChange={(e) =>
+                    setFilters((prev) => ({
+                      ...prev,
+                      dateRange: e.target.value as DateRange,
+                    }))
+                  }
                   style={{
+                    width: "100%",
+                    padding: "8px",
+                    borderRadius: "8px",
+                    fontSize: "13px",
                     backgroundColor: colors.background,
-                    color: colors.textPrimary,
                     border: `1px solid ${colors.border}`,
+                    color: colors.textPrimary,
                   }}
                 >
                   <option value="all">All Time</option>
@@ -855,13 +684,18 @@ const NotificationsPage: React.FC = () => {
                   <option value="month">Last 30 Days</option>
                 </select>
               </div>
-
               <button
-                onClick={handleClearFilters}
-                className="w-full px-3 py-2 rounded-lg text-sm transition-all duration-200"
+                onClick={() =>
+                  setFilters({ readStatus: "all", dateRange: "all" })
+                }
                 style={{
-                  backgroundColor: colors.highlight,
-                  color: colors.primaryDark,
+                  width: "100%",
+                  padding: "8px",
+                  borderRadius: "8px",
+                  fontSize: "13px",
+                  backgroundColor: colors.primaryBg,
+                  color: colors.primary,
+                  border: "none",
                 }}
               >
                 Clear All Filters
@@ -870,60 +704,16 @@ const NotificationsPage: React.FC = () => {
           )}
         </AnimatePresence>
 
-        {/* Main Content */}
-        <div className="flex gap-6">
-          {/* Left Sidebar */}
-          <div className="w-64 flex-shrink-0 mt-4">
+        {/* Main Content - Two Column Layout without Overview */}
+        <div style={{ display: "flex", gap: "24px" }}>
+          {/* Left Sidebar - Only Tabs */}
+          <div style={{ width: "200px", flexShrink: 0 }}>
             <div
-              className="rounded-xl p-4 mb-4"
               style={{
                 backgroundColor: colors.surface,
                 border: `1px solid ${colors.border}`,
-              }}
-            >
-              <h3
-                className="text-xs font-semibold uppercase tracking-wider mb-3"
-                style={{ color: colors.textTertiary }}
-              >
-                Overview
-              </h3>
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span
-                    className="text-sm"
-                    style={{ color: colors.textSecondary }}
-                  >
-                    Unread
-                  </span>
-                  <span
-                    className="text-sm font-semibold"
-                    style={{ color: colors.textPrimary }}
-                  >
-                    {unreadCount}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span
-                    className="text-sm"
-                    style={{ color: colors.textSecondary }}
-                  >
-                    Pinned
-                  </span>
-                  <span
-                    className="text-sm font-semibold"
-                    style={{ color: colors.textPrimary }}
-                  >
-                    {pinnedCount}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div
-              className="rounded-xl p-2 mb-4"
-              style={{
-                backgroundColor: colors.surface,
-                border: `1px solid ${colors.border}`,
+                borderRadius: "12px",
+                padding: "8px",
               }}
             >
               {[
@@ -950,31 +740,49 @@ const NotificationsPage: React.FC = () => {
                 return (
                   <button
                     key={tab.id}
-                    onClick={() => handleTabChange(tab.id)}
-                    className="flex items-center justify-between w-full px-3 py-2.5 rounded-lg transition-all duration-200 mb-1 last:mb-0"
+                    onClick={() => setActiveTab(tab.id)}
                     style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      width: "100%",
+                      padding: "10px 12px",
+                      borderRadius: "8px",
+                      marginBottom: "4px",
                       backgroundColor:
-                        activeTab === tab.id ? colors.highlight : "transparent",
+                        activeTab === tab.id ? colors.primaryBg : "transparent",
                       color:
                         activeTab === tab.id
-                          ? colors.primaryDark
+                          ? colors.primary
                           : colors.textSecondary,
+                      border: "none",
+                      cursor: "pointer",
                     }}
                   >
-                    <div className="flex items-center">
-                      <Icon className="w-4 h-4 mr-3" />
-                      <span className="text-sm font-medium">{tab.label}</span>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "10px",
+                      }}
+                    >
+                      <Icon size={16} />
+                      <span style={{ fontSize: "13px", fontWeight: "500" }}>
+                        {tab.label}
+                      </span>
                     </div>
                     <span
-                      className="text-xs px-1.5 py-0.5 rounded-full"
                       style={{
+                        fontSize: "11px",
+                        padding: "2px 6px",
+                        borderRadius: "12px",
                         backgroundColor:
                           activeTab === tab.id
-                            ? colors.primary + "20"
-                            : colors.highlight,
+                            ? colors.primaryBg
+                            : colors.divider,
                         color:
                           activeTab === tab.id
-                            ? colors.primaryDark
+                            ? colors.primary
                             : colors.textTertiary,
                       }}
                     >
@@ -986,499 +794,561 @@ const NotificationsPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Main Content Area */}
-          <div className="flex-1 mt-4">
-            {/* Bulk Actions Bar */}
-            <AnimatePresence>
-              {bulkActionMode && selectedNotifications.length > 0 && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  className="mb-4 p-3 rounded-lg flex items-center justify-between"
-                  style={{
-                    backgroundColor: colors.highlight,
-                    border: `1px solid ${colors.primary}`,
-                  }}
-                >
-                  <span
-                    className="text-sm"
-                    style={{ color: colors.primaryDark }}
+          {/* Right Content - Notifications List */}
+          <div style={{ flex: 1 }}>
+            {bulkActionMode && selectedNotifications.length > 0 && (
+              <div
+                style={{
+                  backgroundColor: colors.primaryBg,
+                  border: `1px solid ${colors.primary}`,
+                  borderRadius: "10px",
+                  padding: "12px 16px",
+                  marginBottom: "16px",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                }}
+              >
+                <span style={{ fontSize: "13px", color: colors.primary }}>
+                  {selectedNotifications.length} selected
+                </span>
+                <div style={{ display: "flex", gap: "8px" }}>
+                  <button
+                    onClick={handleBulkMarkRead}
+                    style={{
+                      padding: "6px 12px",
+                      borderRadius: "6px",
+                      fontSize: "12px",
+                      backgroundColor: colors.surface,
+                      color: colors.primary,
+                      border: "none",
+                      cursor: "pointer",
+                    }}
                   >
-                    {selectedNotifications.length} notification
-                    {selectedNotifications.length !== 1 ? "s" : ""} selected
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={handleBulkMarkRead}
-                      className="px-3 py-1.5 rounded-lg text-sm flex items-center"
-                      style={{
-                        backgroundColor: colors.surface,
-                        color: colors.primaryDark,
-                      }}
-                    >
-                      <Check className="w-4 h-4 mr-1" />
-                      Mark Read
-                    </button>
-                    <button
-                      onClick={handleBulkMarkUnread}
-                      className="px-3 py-1.5 rounded-lg text-sm flex items-center"
-                      style={{
-                        backgroundColor: colors.surface,
-                        color: colors.primaryDark,
-                      }}
-                    >
-                      <EyeOff className="w-4 h-4 mr-1" />
-                      Mark Unread
-                    </button>
-                    <button
-                      onClick={handleBulkPin}
-                      className="px-3 py-1.5 rounded-lg text-sm flex items-center"
-                      style={{
-                        backgroundColor: colors.surface,
-                        color: colors.primaryDark,
-                      }}
-                    >
-                      <Pin className="w-4 h-4 mr-1" />
-                      Pin
-                    </button>
-                    <button
-                      onClick={handleBulkArchive}
-                      className="px-3 py-1.5 rounded-lg text-sm flex items-center"
-                      style={{
-                        backgroundColor: colors.surface,
-                        color: colors.primaryDark,
-                      }}
-                    >
-                      <Archive className="w-4 h-4 mr-1" />
-                      Archive
-                    </button>
-                    <button
-                      onClick={handleBulkDelete}
-                      className="px-3 py-1.5 rounded-lg text-sm flex items-center"
-                      style={{
-                        backgroundColor: colors.danger + "20",
-                        color: colors.danger,
-                      }}
-                    >
-                      <Trash2 className="w-4 h-4 mr-1" />
-                      Delete
-                    </button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {/* Notifications List */}
-            <div className="space-y-6">
-              {loading ? (
-                <div className="space-y-4">
-                  {[1, 2, 3, 4, 5].map((i) => (
-                    <div
-                      key={i}
-                      className="rounded-xl p-4 animate-pulse"
-                      style={{
-                        backgroundColor: colors.surface,
-                        border: `1px solid ${colors.border}`,
-                      }}
-                    >
-                      <div className="flex items-start gap-4">
-                        <div
-                          className="w-10 h-10 rounded-xl"
-                          style={{ backgroundColor: colors.highlight }}
-                        />
-                        <div className="flex-1">
-                          <div
-                            className="h-4 w-1/3 rounded mb-2"
-                            style={{ backgroundColor: colors.highlight }}
-                          />
-                          <div
-                            className="h-3 w-2/3 rounded"
-                            style={{ backgroundColor: colors.highlight }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+                    <Check
+                      size={12}
+                      style={{ display: "inline", marginRight: "4px" }}
+                    />
+                    Mark Read
+                  </button>
+                  <button
+                    onClick={handleBulkMarkUnread}
+                    style={{
+                      padding: "6px 12px",
+                      borderRadius: "6px",
+                      fontSize: "12px",
+                      backgroundColor: colors.surface,
+                      color: colors.primary,
+                      border: "none",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <EyeOff
+                      size={12}
+                      style={{ display: "inline", marginRight: "4px" }}
+                    />
+                    Mark Unread
+                  </button>
+                  <button
+                    onClick={handleBulkPin}
+                    style={{
+                      padding: "6px 12px",
+                      borderRadius: "6px",
+                      fontSize: "12px",
+                      backgroundColor: colors.surface,
+                      color: colors.primary,
+                      border: "none",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <Pin
+                      size={12}
+                      style={{ display: "inline", marginRight: "4px" }}
+                    />
+                    Pin
+                  </button>
+                  <button
+                    onClick={handleBulkArchive}
+                    style={{
+                      padding: "6px 12px",
+                      borderRadius: "6px",
+                      fontSize: "12px",
+                      backgroundColor: colors.surface,
+                      color: colors.primary,
+                      border: "none",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <Archive
+                      size={12}
+                      style={{ display: "inline", marginRight: "4px" }}
+                    />
+                    Archive
+                  </button>
+                  <button
+                    onClick={handleBulkDelete}
+                    style={{
+                      padding: "6px 12px",
+                      borderRadius: "6px",
+                      fontSize: "12px",
+                      backgroundColor: `${colors.danger}20`,
+                      color: colors.danger,
+                      border: "none",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <Trash2
+                      size={12}
+                      style={{ display: "inline", marginRight: "4px" }}
+                    />
+                    Delete
+                  </button>
                 </div>
-              ) : paginatedNotifications.length === 0 ? (
+              </div>
+            )}
+
+            {loading ? (
+              <div style={{ textAlign: "center", padding: "60px" }}>
                 <div
-                  className="rounded-xl p-12 text-center"
                   style={{
-                    backgroundColor: colors.surface,
-                    border: `1px solid ${colors.border}`,
+                    width: "40px",
+                    height: "40px",
+                    border: `2px solid ${colors.border}`,
+                    borderTopColor: colors.primary,
+                    borderRadius: "50%",
+                    animation: "spin 1s linear infinite",
+                    margin: "0 auto 16px",
+                  }}
+                ></div>
+                <p style={{ color: colors.textSecondary }}>
+                  Loading notifications...
+                </p>
+              </div>
+            ) : paginatedNotifications.length === 0 ? (
+              <div
+                style={{
+                  backgroundColor: colors.surface,
+                  border: `1px solid ${colors.border}`,
+                  borderRadius: "12px",
+                  padding: "60px",
+                  textAlign: "center",
+                }}
+              >
+                <h3
+                  style={{
+                    fontSize: "16px",
+                    fontWeight: "500",
+                    marginBottom: "8px",
+                    color: colors.textPrimary,
                   }}
                 >
-                  <Bell
-                    className="w-12 h-12 mx-auto mb-4"
-                    style={{ color: colors.textTertiary }}
-                  />
-                  <h3
-                    className="text-lg font-medium mb-2"
-                    style={{ color: colors.textPrimary }}
-                  >
-                    No notifications found
-                  </h3>
-                  <p className="text-sm" style={{ color: colors.textTertiary }}>
-                    {searchQuery
-                      ? "Try adjusting your search query"
-                      : "You have no project invites at the moment"}
-                  </p>
-                </div>
-              ) : (
-                <>
-                  {groupedNotifications.map((group) => (
-                    <div key={group.date}>
-                      <div className="mb-3 flex items-center">
-                        <h3
-                          className="text-sm font-medium"
-                          style={{ color: colors.textTertiary }}
-                        >
-                          {group.date}
-                        </h3>
+                  No notifications
+                </h3>
+                <p style={{ fontSize: "13px", color: colors.textTertiary }}>
+                  {searchQuery
+                    ? "Try adjusting your search"
+                    : "You have no project invites"}
+                </p>
+              </div>
+            ) : (
+              <>
+                {groupedNotifications.map((group) => (
+                  <div key={group.date} style={{ marginBottom: "24px" }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        marginBottom: "12px",
+                      }}
+                    >
+                      <h3
+                        style={{
+                          fontSize: "12px",
+                          fontWeight: "600",
+                          color: colors.textTertiary,
+                          margin: 0,
+                        }}
+                      >
+                        {group.date}
+                      </h3>
+                      <div
+                        style={{
+                          flex: 1,
+                          height: "1px",
+                          backgroundColor: colors.divider,
+                          marginLeft: "12px",
+                        }}
+                      />
+                    </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "8px",
+                      }}
+                    >
+                      {group.notifications.map((notification) => (
                         <div
-                          className="flex-1 ml-4 h-px"
-                          style={{ backgroundColor: colors.divider }}
-                        />
-                      </div>
-
-                      <div className="space-y-3">
-                        {group.notifications.map((notification) => (
-                          <motion.div
-                            key={notification.id}
-                            layout
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -20 }}
-                            className={`rounded-xl transition-all duration-200 cursor-pointer ${
-                              viewMode === "compact" ? "p-3" : "p-4"
-                            }`}
-                            style={{
-                              backgroundColor: colors.surface,
-                              border: `1px solid ${
-                                notification.status.pinned
-                                  ? colors.accentWarm + "40"
-                                  : notification.status.read
-                                    ? colors.border
-                                    : colors.primary + "20"
-                              }`,
-                              boxShadow: notification.status.pinned
-                                ? `0 4px 12px ${colors.accentWarm}20`
-                                : "none",
-                            }}
-                            onClick={() =>
-                              handleNotificationClick(notification)
-                            }
-                          >
-                            <div className="flex items-start gap-4">
-                              {bulkActionMode && (
-                                <input
-                                  type="checkbox"
-                                  checked={selectedNotifications.includes(
-                                    notification.id,
-                                  )}
-                                  onChange={(
-                                    e: React.ChangeEvent<HTMLInputElement>,
-                                  ) => {
-                                    e.stopPropagation();
-                                    if (e.target.checked) {
-                                      setSelectedNotifications((prev) => [
+                          key={notification.id}
+                          onClick={() => handleNotificationClick(notification)}
+                          style={{
+                            backgroundColor: colors.surface,
+                            border: `1px solid ${notification.status.pinned ? colors.primary : colors.border}`,
+                            borderRadius: "12px",
+                            padding: viewMode === "compact" ? "12px" : "16px",
+                            cursor: "pointer",
+                            transition: "all 0.2s",
+                          }}
+                        >
+                          <div style={{ display: "flex", gap: "12px" }}>
+                            {bulkActionMode && (
+                              <input
+                                type="checkbox"
+                                checked={selectedNotifications.includes(
+                                  notification.id,
+                                )}
+                                onChange={(e) => {
+                                  e.stopPropagation();
+                                  e.target.checked
+                                    ? setSelectedNotifications((prev) => [
                                         ...prev,
                                         notification.id,
-                                      ]);
-                                    } else {
-                                      setSelectedNotifications((prev) =>
+                                      ])
+                                    : setSelectedNotifications((prev) =>
                                         prev.filter(
                                           (id) => id !== notification.id,
                                         ),
                                       );
-                                    }
-                                  }}
-                                  className="mt-2 rounded"
-                                  style={{ accentColor: colors.primary }}
-                                />
-                              )}
-
-                              <NotificationIcon type={notification.type} />
-
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-start justify-between mb-1">
-                                  <div>
-                                    <h4
-                                      className="text-sm font-semibold"
-                                      style={{ color: colors.textPrimary }}
-                                    >
-                                      {notification.title}
-                                    </h4>
-                                    <p
-                                      className={`text-sm mt-1 ${viewMode === "compact" ? "line-clamp-1" : ""}`}
-                                      style={{ color: colors.textSecondary }}
-                                    >
-                                      {notification.message}
-                                    </p>
-                                  </div>
-
-                                  <span
-                                    className="text-xs whitespace-nowrap ml-4"
-                                    style={{ color: colors.textTertiary }}
-                                  >
-                                    {formatDistanceToNow(
-                                      new Date(notification.timestamps.created),
-                                      { addSuffix: true },
-                                    )}
-                                  </span>
-                                </div>
-
-                                {viewMode === "list" && (
-                                  <>
-                                    <div className="mt-2 flex items-center">
-                                      <FolderOpen
-                                        className="w-3 h-3 mr-1"
-                                        style={{ color: colors.textTertiary }}
-                                      />
-                                      <span
-                                        className="text-xs"
-                                        style={{ color: colors.textTertiary }}
-                                      >
-                                        {notification.projectName}
-                                      </span>
-                                    </div>
-                                    <div className="mt-2 flex items-center">
-                                      <UserPlus
-                                        className="w-3 h-3 mr-1"
-                                        style={{ color: colors.textTertiary }}
-                                      />
-                                      <span
-                                        className="text-xs"
-                                        style={{ color: colors.textTertiary }}
-                                      >
-                                        Invited by:{" "}
-                                        {notification.invitedBy.name}
-                                      </span>
-                                    </div>
-                                  </>
-                                )}
-                              </div>
-
-                              {!bulkActionMode && (
-                                <div className="flex items-center gap-1">
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleMarkRead(
-                                        notification.id,
-                                        !notification.status.read,
-                                      );
-                                    }}
-                                    className="p-1.5 rounded-lg transition-all duration-200 hover:bg-opacity-20"
-                                    style={{
-                                      color: notification.status.read
-                                        ? colors.textTertiary
-                                        : colors.primary,
-                                    }}
-                                    title={
-                                      notification.status.read
-                                        ? "Mark as unread"
-                                        : "Mark as read"
-                                    }
-                                  >
-                                    {notification.status.read ? (
-                                      <EyeOff className="w-4 h-4" />
-                                    ) : (
-                                      <Eye className="w-4 h-4" />
-                                    )}
-                                  </button>
-
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleTogglePin(notification.id);
-                                    }}
-                                    className="p-1.5 rounded-lg transition-all duration-200 hover:bg-opacity-20"
-                                    style={{
-                                      color: notification.status.pinned
-                                        ? colors.accentWarm
-                                        : colors.textTertiary,
-                                    }}
-                                    title={
-                                      notification.status.pinned
-                                        ? "Unpin"
-                                        : "Pin"
-                                    }
-                                  >
-                                    <Pin className="w-4 h-4" />
-                                  </button>
-
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleArchive(notification.id);
-                                    }}
-                                    className="p-1.5 rounded-lg transition-all duration-200 hover:bg-opacity-20"
-                                    style={{ color: colors.textTertiary }}
-                                    title="Archive"
-                                  >
-                                    <Archive className="w-4 h-4" />
-                                  </button>
-
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleDelete(notification.id);
-                                    }}
-                                    className="p-1.5 rounded-lg transition-all duration-200 hover:bg-opacity-20"
-                                    style={{ color: colors.danger }}
-                                    title="Delete"
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-
-                            {viewMode === "compact" && (
+                                }}
+                                style={{ marginTop: "8px" }}
+                              />
+                            )}
+                            <NotificationIcon type={notification.type} />
+                            <div style={{ flex: 1 }}>
                               <div
-                                className="mt-2 flex items-center gap-3 text-xs"
-                                style={{ color: colors.textTertiary }}
+                                style={{
+                                  display: "flex",
+                                  justifyContent: "space-between",
+                                  alignItems: "flex-start",
+                                  marginBottom: "4px",
+                                }}
                               >
-                                <span>
+                                <h4
+                                  style={{
+                                    fontSize: "14px",
+                                    fontWeight: "600",
+                                    margin: 0,
+                                    color: colors.textPrimary,
+                                  }}
+                                >
+                                  {notification.title}
+                                </h4>
+                                <span
+                                  style={{
+                                    fontSize: "11px",
+                                    color: colors.textTertiary,
+                                  }}
+                                >
                                   {formatDistanceToNow(
                                     new Date(notification.timestamps.created),
                                     { addSuffix: true },
                                   )}
                                 </span>
-                                <span>•</span>
-                                <span>{notification.projectName}</span>
-                                <span>•</span>
-                                <span>
-                                  Invited by: {notification.invitedBy.name}
-                                </span>
                               </div>
-                            )}
-                          </motion.div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-
-                  {/* Pagination Controls */}
-                  {pagination.totalPages > 1 && (
-                    <div className="mt-8 flex items-center justify-between">
-                      <div
-                        className="text-sm"
-                        style={{ color: colors.textTertiary }}
-                      >
-                        Showing{" "}
-                        {(pagination.currentPage - 1) *
-                          pagination.itemsPerPage +
-                          1}{" "}
-                        to{" "}
-                        {Math.min(
-                          pagination.currentPage * pagination.itemsPerPage,
-                          pagination.totalItems,
-                        )}{" "}
-                        of {pagination.totalItems} notifications
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={handleFirstPage}
-                          disabled={pagination.currentPage === 1}
-                          className="p-2 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                          style={{
-                            backgroundColor: colors.highlight,
-                            color: colors.textSecondary,
-                          }}
-                        >
-                          <ChevronsLeft className="w-4 h-4" />
-                        </button>
-
-                        <button
-                          onClick={handlePrevPage}
-                          disabled={pagination.currentPage === 1}
-                          className="p-2 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                          style={{
-                            backgroundColor: colors.highlight,
-                            color: colors.textSecondary,
-                          }}
-                        >
-                          <ChevronLeft className="w-4 h-4" />
-                        </button>
-
-                        <div className="flex items-center gap-1">
-                          {Array.from(
-                            { length: Math.min(5, pagination.totalPages) },
-                            (_, i) => {
-                              let pageNum: number;
-                              if (pagination.totalPages <= 5) {
-                                pageNum = i + 1;
-                              } else if (pagination.currentPage <= 3) {
-                                pageNum = i + 1;
-                              } else if (
-                                pagination.currentPage >=
-                                pagination.totalPages - 2
-                              ) {
-                                pageNum = pagination.totalPages - 4 + i;
-                              } else {
-                                pageNum = pagination.currentPage - 2 + i;
-                              }
-
-                              return (
-                                <button
-                                  key={pageNum}
-                                  onClick={() => handlePageChange(pageNum)}
-                                  className="w-8 h-8 rounded-lg text-sm transition-all duration-200"
+                              <p
+                                style={{
+                                  fontSize: "13px",
+                                  color: colors.textSecondary,
+                                  margin: "4px 0",
+                                }}
+                              >
+                                {notification.message}
+                              </p>
+                              {viewMode === "list" && (
+                                <div
                                   style={{
-                                    backgroundColor:
-                                      pagination.currentPage === pageNum
-                                        ? colors.primary
-                                        : colors.highlight,
-                                    color:
-                                      pagination.currentPage === pageNum
-                                        ? "white"
-                                        : colors.textSecondary,
+                                    display: "flex",
+                                    gap: "16px",
+                                    marginTop: "8px",
                                   }}
                                 >
-                                  {pageNum}
+                                  <div
+                                    style={{
+                                      display: "flex",
+                                      alignItems: "center",
+                                      gap: "4px",
+                                    }}
+                                  >
+                                    <FolderOpen
+                                      size={12}
+                                      style={{ color: colors.textTertiary }}
+                                    />
+                                    <span
+                                      style={{
+                                        fontSize: "11px",
+                                        color: colors.textTertiary,
+                                      }}
+                                    >
+                                      {notification.projectName}
+                                    </span>
+                                  </div>
+                                  <div
+                                    style={{
+                                      display: "flex",
+                                      alignItems: "center",
+                                      gap: "4px",
+                                    }}
+                                  >
+                                    <UserPlus
+                                      size={12}
+                                      style={{ color: colors.textTertiary }}
+                                    />
+                                    <span
+                                      style={{
+                                        fontSize: "11px",
+                                        color: colors.textTertiary,
+                                      }}
+                                    >
+                                      by {notification.invitedBy.name}
+                                    </span>
+                                  </div>
+                                </div>
+                              )}
+                              {viewMode === "compact" && (
+                                <div
+                                  style={{
+                                    display: "flex",
+                                    gap: "12px",
+                                    marginTop: "8px",
+                                    fontSize: "11px",
+                                    color: colors.textTertiary,
+                                  }}
+                                >
+                                  <span>
+                                    {formatDistanceToNow(
+                                      new Date(notification.timestamps.created),
+                                      { addSuffix: true },
+                                    )}
+                                  </span>
+                                  <span>•</span>
+                                  <span>{notification.projectName}</span>
+                                  <span>•</span>
+                                  <span>by {notification.invitedBy.name}</span>
+                                </div>
+                              )}
+                            </div>
+                            {!bulkActionMode && (
+                              <div style={{ display: "flex", gap: "4px" }}>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleMarkRead(
+                                      notification.id,
+                                      !notification.status.read,
+                                    );
+                                  }}
+                                  style={{
+                                    padding: "6px",
+                                    borderRadius: "6px",
+                                    background: "none",
+                                    border: "none",
+                                    cursor: "pointer",
+                                    color: notification.status.read
+                                      ? colors.textTertiary
+                                      : colors.primary,
+                                  }}
+                                >
+                                  {notification.status.read ? (
+                                    <EyeOff size={14} />
+                                  ) : (
+                                    <Eye size={14} />
+                                  )}
                                 </button>
-                              );
-                            },
-                          )}
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleTogglePin(notification.id);
+                                  }}
+                                  style={{
+                                    padding: "6px",
+                                    borderRadius: "6px",
+                                    background: "none",
+                                    border: "none",
+                                    cursor: "pointer",
+                                    color: notification.status.pinned
+                                      ? colors.primary
+                                      : colors.textTertiary,
+                                  }}
+                                >
+                                  <Pin size={14} />
+                                </button>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleArchive(notification.id);
+                                  }}
+                                  style={{
+                                    padding: "6px",
+                                    borderRadius: "6px",
+                                    background: "none",
+                                    border: "none",
+                                    cursor: "pointer",
+                                    color: colors.textTertiary,
+                                  }}
+                                >
+                                  <Archive size={14} />
+                                </button>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleDelete(notification.id);
+                                  }}
+                                  style={{
+                                    padding: "6px",
+                                    borderRadius: "6px",
+                                    background: "none",
+                                    border: "none",
+                                    cursor: "pointer",
+                                    color: colors.danger,
+                                  }}
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         </div>
-
-                        <button
-                          onClick={handleNextPage}
-                          disabled={
-                            pagination.currentPage === pagination.totalPages
-                          }
-                          className="p-2 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                          style={{
-                            backgroundColor: colors.highlight,
-                            color: colors.textSecondary,
-                          }}
-                        >
-                          <ChevronRight className="w-4 h-4" />
-                        </button>
-
-                        <button
-                          onClick={handleLastPage}
-                          disabled={
-                            pagination.currentPage === pagination.totalPages
-                          }
-                          className="p-2 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                          style={{
-                            backgroundColor: colors.highlight,
-                            color: colors.textSecondary,
-                          }}
-                        >
-                          <ChevronsRight className="w-4 h-4" />
-                        </button>
-                      </div>
+                      ))}
                     </div>
-                  )}
-                </>
-              )}
-            </div>
+                  </div>
+                ))}
+
+                {totalPages > 1 && (
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      marginTop: "24px",
+                      paddingTop: "16px",
+                      borderTop: `1px solid ${colors.divider}`,
+                    }}
+                  >
+                    <span
+                      style={{ fontSize: "12px", color: colors.textTertiary }}
+                    >
+                      Showing{" "}
+                      {(pagination.currentPage - 1) * pagination.itemsPerPage +
+                        1}{" "}
+                      to{" "}
+                      {Math.min(
+                        pagination.currentPage * pagination.itemsPerPage,
+                        totalItems,
+                      )}{" "}
+                      of {totalItems}
+                    </span>
+                    <div style={{ display: "flex", gap: "6px" }}>
+                      <button
+                        onClick={() => handlePageChange(1)}
+                        disabled={pagination.currentPage === 1}
+                        style={{
+                          padding: "6px 10px",
+                          borderRadius: "6px",
+                          backgroundColor: colors.divider,
+                          border: "none",
+                          cursor: "pointer",
+                          opacity: pagination.currentPage === 1 ? 0.5 : 1,
+                        }}
+                      >
+                        <ChevronsLeft size={14} />
+                      </button>
+                      <button
+                        onClick={() =>
+                          handlePageChange(pagination.currentPage - 1)
+                        }
+                        disabled={pagination.currentPage === 1}
+                        style={{
+                          padding: "6px 10px",
+                          borderRadius: "6px",
+                          backgroundColor: colors.divider,
+                          border: "none",
+                          cursor: "pointer",
+                          opacity: pagination.currentPage === 1 ? 0.5 : 1,
+                        }}
+                      >
+                        <ChevronLeft size={14} />
+                      </button>
+                      {Array.from(
+                        { length: Math.min(5, totalPages) },
+                        (_, i) => {
+                          let page =
+                            pagination.currentPage <= 3
+                              ? i + 1
+                              : pagination.currentPage >= totalPages - 2
+                                ? totalPages - 4 + i
+                                : pagination.currentPage - 2 + i;
+                          return (
+                            <button
+                              key={page}
+                              onClick={() => handlePageChange(page)}
+                              style={{
+                                width: "32px",
+                                height: "32px",
+                                borderRadius: "6px",
+                                backgroundColor:
+                                  pagination.currentPage === page
+                                    ? colors.primary
+                                    : colors.divider,
+                                color:
+                                  pagination.currentPage === page
+                                    ? "white"
+                                    : colors.textSecondary,
+                                border: "none",
+                                cursor: "pointer",
+                              }}
+                            >
+                              {page}
+                            </button>
+                          );
+                        },
+                      )}
+                      <button
+                        onClick={() =>
+                          handlePageChange(pagination.currentPage + 1)
+                        }
+                        disabled={pagination.currentPage === totalPages}
+                        style={{
+                          padding: "6px 10px",
+                          borderRadius: "6px",
+                          backgroundColor: colors.divider,
+                          border: "none",
+                          cursor: "pointer",
+                          opacity:
+                            pagination.currentPage === totalPages ? 0.5 : 1,
+                        }}
+                      >
+                        <ChevronRight size={14} />
+                      </button>
+                      <button
+                        onClick={() => handlePageChange(totalPages)}
+                        disabled={pagination.currentPage === totalPages}
+                        style={{
+                          padding: "6px 10px",
+                          borderRadius: "6px",
+                          backgroundColor: colors.divider,
+                          border: "none",
+                          cursor: "pointer",
+                          opacity:
+                            pagination.currentPage === totalPages ? 0.5 : 1,
+                        }}
+                      >
+                        <ChevronsRight size={14} />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -1490,106 +1360,137 @@ const NotificationsPage: React.FC = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center"
-            style={{ backgroundColor: "rgba(0, 0, 0, 0.3)" }}
+            style={{
+              position: "fixed",
+              inset: 0,
+              backgroundColor: "rgba(0,0,0,0.4)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              zIndex: 1000,
+            }}
             onClick={() => setShowSettings(false)}
           >
             <motion.div
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
-              className="rounded-xl p-6 max-w-md w-full mx-4"
               style={{
                 backgroundColor: colors.surface,
-                border: `1px solid ${colors.border}`,
+                borderRadius: "16px",
+                padding: "24px",
+                width: "400px",
+                maxWidth: "90%",
               }}
               onClick={(e) => e.stopPropagation()}
             >
               <h2
-                className="text-lg font-semibold mb-4"
-                style={{ color: colors.textPrimary }}
+                style={{
+                  fontSize: "18px",
+                  fontWeight: "600",
+                  marginBottom: "20px",
+                  color: colors.textPrimary,
+                }}
               >
                 Notification Settings
               </h2>
-
-              <div className="space-y-4">
-                {/* Group By Preference */}
-                <div>
-                  <h3
-                    className="text-sm font-medium mb-2"
-                    style={{ color: colors.textPrimary }}
-                  >
-                    Group Notifications By
-                  </h3>
-                  <select
-                    value={groupBy}
-                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
-                      setGroupBy(e.target.value as GroupBy)
-                    }
-                    className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{
-                      backgroundColor: colors.background,
-                      color: colors.textPrimary,
-                      border: `1px solid ${colors.border}`,
-                    }}
-                  >
-                    <option value="date">Date</option>
-                    <option value="none">No Grouping</option>
-                  </select>
-                </div>
-
-                {/* Items Per Page */}
-                <div>
-                  <h3
-                    className="text-sm font-medium mb-2"
-                    style={{ color: colors.textPrimary }}
-                  >
-                    Items Per Page
-                  </h3>
-                  <select
-                    value={pagination.itemsPerPage}
-                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
-                      setPagination((prev) => ({
-                        ...prev,
-                        itemsPerPage: parseInt(e.target.value),
-                        currentPage: 1,
-                      }));
-                    }}
-                    className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{
-                      backgroundColor: colors.background,
-                      color: colors.textPrimary,
-                      border: `1px solid ${colors.border}`,
-                    }}
-                  >
-                    <option value="10">10 per page</option>
-                    <option value="20">20 per page</option>
-                    <option value="50">50 per page</option>
-                  </select>
-                </div>
+              <div style={{ marginBottom: "16px" }}>
+                <label
+                  style={{
+                    fontSize: "13px",
+                    fontWeight: "500",
+                    marginBottom: "8px",
+                    display: "block",
+                    color: colors.textPrimary,
+                  }}
+                >
+                  Group By
+                </label>
+                <select
+                  value={groupBy}
+                  onChange={(e) => setGroupBy(e.target.value as GroupBy)}
+                  style={{
+                    width: "100%",
+                    padding: "10px",
+                    borderRadius: "8px",
+                    backgroundColor: colors.background,
+                    border: `1px solid ${colors.border}`,
+                    color: colors.textPrimary,
+                  }}
+                >
+                  <option value="date">Date</option>
+                  <option value="none">No Grouping</option>
+                </select>
               </div>
-
-              <div className="mt-6 flex justify-end gap-2">
+              <div style={{ marginBottom: "24px" }}>
+                <label
+                  style={{
+                    fontSize: "13px",
+                    fontWeight: "500",
+                    marginBottom: "8px",
+                    display: "block",
+                    color: colors.textPrimary,
+                  }}
+                >
+                  Items Per Page
+                </label>
+                <select
+                  value={pagination.itemsPerPage}
+                  onChange={(e) =>
+                    setPagination((prev) => ({
+                      ...prev,
+                      itemsPerPage: parseInt(e.target.value),
+                      currentPage: 1,
+                    }))
+                  }
+                  style={{
+                    width: "100%",
+                    padding: "10px",
+                    borderRadius: "8px",
+                    backgroundColor: colors.background,
+                    border: `1px solid ${colors.border}`,
+                    color: colors.textPrimary,
+                  }}
+                >
+                  <option value="10">10 per page</option>
+                  <option value="20">20 per page</option>
+                  <option value="50">50 per page</option>
+                </select>
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "flex-end",
+                  gap: "12px",
+                }}
+              >
                 <button
                   onClick={() => setShowSettings(false)}
-                  className="px-4 py-2 rounded-lg text-sm transition-all duration-200"
                   style={{
+                    padding: "8px 16px",
+                    borderRadius: "8px",
+                    fontSize: "13px",
                     backgroundColor: "transparent",
-                    color: colors.textSecondary,
                     border: `1px solid ${colors.border}`,
+                    color: colors.textSecondary,
+                    cursor: "pointer",
                   }}
                 >
                   Cancel
                 </button>
                 <button
                   onClick={() => setShowSettings(false)}
-                  className="px-4 py-2 rounded-lg text-sm transition-all duration-200"
                   style={{
+                    padding: "8px 16px",
+                    borderRadius: "8px",
+                    fontSize: "13px",
                     background: colors.gradientPrimary,
                     color: "white",
+                    border: "none",
+                    cursor: "pointer",
                   }}
                 >
-                  Save Changes
+                  Save
                 </button>
               </div>
             </motion.div>
@@ -1597,7 +1498,6 @@ const NotificationsPage: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Project Requests Notifications Modal */}
       <ProjectRequestsNotificationsModal
         isOpen={showModal}
         onClose={() => setShowModal(false)}

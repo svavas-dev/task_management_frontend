@@ -1,22 +1,42 @@
 // @/components/Header/notifications.tsx
-import React from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Bell } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { NotificationsProps, Notification, NotificationType } from '@/components/Header/types';
-import { routes } from '@/config/routes';
 
-// Mock notifications
-const notifications: Notification[] = [
-  { id: 1, title: 'Task assigned', description: 'You have been assigned to "Design System" project', time: '10 min ago', read: false, type: 'task' },
-  { id: 2, title: 'Mentor feedback', description: 'Dr. Sarah provided feedback on your latest task submission', time: '1 hour ago', read: false, type: 'feedback' },
-  { id: 3, title: 'Project update', description: 'Savanna Redesign project is 75% complete', time: '2 hours ago', read: true, type: 'progress' },
-  { id: 4, title: 'Meeting reminder', description: 'Weekly team sync in 30 minutes', time: '3 hours ago', read: true, type: 'meeting' },
-  { id: 5, title: 'Document approved', description: 'Project requirements document has been approved', time: '5 hours ago', read: true, type: 'document' },
-];
+import React, { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Bell,
+  UserPlus,
+  FolderOpen,
+  Clock,
+  CheckCircle,
+  XCircle,
+} from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { NotificationsProps, Notification } from "@/components/Header/types";
+import { routes } from "@/config/routes";
+import { getReceivedProjectInvites } from "@/services/pis.service";
+
+// Extended notification type for project invites
+interface ProjectInviteNotification extends Omit<Notification, "type"> {
+  type:
+    | Notification["type"]
+    | "project_invite_pending"
+    | "project_invite_accepted"
+    | "project_invite_rejected";
+  inviteId: string;
+  projectId: string;
+  projectName: string;
+  invitedByName: string;
+  status?: string; // PENDING, ACCEPTED, REJECTED
+  response?: string;
+}
 
 // Event type colors
-const getEventTypeColors = (colors: NotificationsProps['colors']): Record<NotificationType, string> => ({
+const getEventTypeColors = (
+  colors: NotificationsProps["colors"],
+): Record<string, string> => ({
+  project_invite_pending: colors.primary,
+  project_invite_accepted: colors.success,
+  project_invite_rejected: colors.danger,
   task: colors.primary,
   feedback: colors.info,
   progress: colors.success,
@@ -32,7 +52,107 @@ const Notifications: React.FC<NotificationsProps> = ({
   buttonRef,
 }) => {
   const navigate = useNavigate();
-  const unreadCount = notifications.filter(n => !n.read).length;
+  const [notifications, setNotifications] = useState<
+    ProjectInviteNotification[]
+  >([]);
+  const [loading, setLoading] = useState(false);
+
+  // Load project invites from API
+  const loadProjectInvites = async () => {
+    setLoading(true);
+    try {
+      const response = await getReceivedProjectInvites();
+      const invites = response.data?.invites || [];
+
+      // Transform invites to notification format - show ALL invites (not just pending)
+      const inviteNotifications: ProjectInviteNotification[] = invites.map(
+        (invite: any) => {
+          // Determine if this invite has been responded to
+          const isResponded =
+            invite.status === "ACCEPTED" || invite.status === "REJECTED";
+          const isAccepted = invite.status === "ACCEPTED";
+          const isRejected = invite.status === "REJECTED";
+
+          let title = "Project Invitation";
+          let description = "";
+          let notificationType = "project_invite_pending";
+
+          if (!isResponded) {
+            description = `${invite.invitedBy?.name || "Someone"} invited you to join "${invite.projectName}"`;
+            notificationType = "project_invite_pending";
+          } else if (isAccepted) {
+            title = "Invitation Accepted";
+            description = `You accepted the invitation to join "${invite.projectName}"`;
+            notificationType = "project_invite_accepted";
+          } else if (isRejected) {
+            title = "Invitation Declined";
+            description = `You declined the invitation to join "${invite.projectName}"`;
+            notificationType = "project_invite_rejected";
+          }
+
+          return {
+            id: invite.id,
+            title: title,
+            description: description,
+            time: formatTimeAgo(invite.updatedAt || invite.createdAt),
+            read: isResponded ? true : false, // Mark responded invites as read
+            type: notificationType as any, // Cast to any to avoid type conflict
+            inviteId: invite.id,
+            projectId: invite.projectId,
+            projectName: invite.projectName,
+            invitedByName: invite.invitedBy?.name || "Someone",
+            status: invite.status,
+            response: invite.status,
+          };
+        },
+      );
+
+      // Sort by most recent first
+      inviteNotifications.sort((a, b) => {
+        const dateA = new Date(a.time);
+        const dateB = new Date(b.time);
+        return dateB.getTime() - dateA.getTime();
+      });
+
+      setNotifications(inviteNotifications);
+    } catch (error) {
+      console.error("Failed to load project invites:", error);
+      setNotifications([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Format time ago
+  const formatTimeAgo = (dateString: string): string => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+
+    if (diffMins < 1) return "Just now";
+    if (diffMins < 60) return `${diffMins} min ago`;
+    if (diffHours < 24)
+      return `${diffHours} hour${diffHours > 1 ? "s" : ""} ago`;
+    return `${diffDays} day${diffDays > 1 ? "s" : ""} ago`;
+  };
+
+  // Load notifications when component mounts and periodically
+  useEffect(() => {
+    loadProjectInvites();
+
+    // Refresh notifications every 30 seconds
+    const interval = setInterval(loadProjectInvites, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Count only PENDING invites as unread
+  const unreadCount = notifications.filter(
+    (n) => n.type === "project_invite_pending" && !n.read,
+  ).length;
+
   const eventTypeColors = getEventTypeColors(colors);
 
   // Handle view all notifications click
@@ -42,22 +162,35 @@ const Notifications: React.FC<NotificationsProps> = ({
   };
 
   // Handle individual notification click
-  const handleNotificationClick = (notification: Notification) => {
+  const handleNotificationClick = (
+    _notification: ProjectInviteNotification,
+  ) => {
     setShowNotifications(false);
-    // You can add specific navigation logic based on notification type
-    // For example, if it's a task notification, navigate to that task
-    if (notification.type === 'task') {
-      // navigate to task details
-    }
-    // For now, just navigate to notifications page
     navigate(routes.notifications);
   };
 
-  // Handle button click - using regular function to avoid implicit any
+  // Handle button click
   const handleButtonClick = () => {
-    // Toggle: if open, close; if closed, open and close events
     setShowNotifications(!showNotifications);
     setShowEvents(false);
+    // Refresh notifications when opening the dropdown
+    if (!showNotifications) {
+      loadProjectInvites();
+    }
+  };
+
+  // Get notification icon based on type
+  const getNotificationIcon = (type: string) => {
+    switch (type) {
+      case "project_invite_pending":
+        return <UserPlus className="w-4 h-4" />;
+      case "project_invite_accepted":
+        return <CheckCircle className="w-4 h-4" />;
+      case "project_invite_rejected":
+        return <XCircle className="w-4 h-4" />;
+      default:
+        return <Bell className="w-4 h-4" />;
+    }
   };
 
   return (
@@ -68,32 +201,42 @@ const Notifications: React.FC<NotificationsProps> = ({
         whileTap={{ scale: 0.95 }}
         onClick={handleButtonClick}
         className="group flex items-center justify-center w-10 h-10 rounded-xl transition-all duration-200 relative"
-        style={{ 
-          backgroundColor: showNotifications ? `${colors.primary}10` : 'transparent'
+        style={{
+          backgroundColor: showNotifications
+            ? `${colors.primary}10`
+            : "transparent",
         }}
       >
-        <div 
+        <div
           className="p-2 rounded-lg transition-colors"
-          style={{ 
+          style={{
             color: showNotifications ? colors.primaryDark : colors.primary,
-            backgroundColor: showNotifications ? colors.highlight : 'transparent'
+            backgroundColor: showNotifications
+              ? colors.highlight
+              : "transparent",
           }}
         >
           <Bell className="w-4.5 h-4.5" />
         </div>
+        {/* Notification badge with count - only for pending invites */}
         {unreadCount > 0 && (
           <motion.div
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
-            className="absolute top-2 right-2 w-2 h-2 rounded-full"
-            style={{ 
+            className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full flex items-center justify-center px-1"
+            style={{
               backgroundColor: colors.danger,
-              boxShadow: `0 0 0 2px ${colors.background}`
+              boxShadow: `0 0 0 2px ${colors.background}`,
+              fontSize: "10px",
+              fontWeight: "bold",
+              color: "white",
             }}
-          />
+          >
+            {unreadCount > 9 ? "9+" : unreadCount}
+          </motion.div>
         )}
       </motion.button>
-      
+
       <AnimatePresence>
         {showNotifications && (
           <motion.div
@@ -102,27 +245,30 @@ const Notifications: React.FC<NotificationsProps> = ({
             exit={{ opacity: 0, y: 12, scale: 0.96 }}
             transition={{ duration: 0.15 }}
             className="absolute right-0 mt-2 w-96 rounded-xl z-50 overflow-hidden"
-            style={{ 
+            style={{
               backgroundColor: colors.surface,
               border: `1px solid ${colors.border}`,
-              boxShadow: `0 20px 40px ${colors.shadowStrong}`
+              boxShadow: `0 20px 40px ${colors.shadowStrong}`,
             }}
           >
             {/* Notifications Header */}
-            <div className="px-4 py-3.5 border-b" style={{ borderColor: colors.divider }}>
+            <div
+              className="px-4 py-3.5 border-b"
+              style={{ borderColor: colors.divider }}
+            >
               <div className="flex items-center justify-between">
-                <h3 
+                <h3
                   className="text-lg font-semibold"
                   style={{ color: colors.textPrimary }}
                 >
                   Notifications
                 </h3>
                 {unreadCount > 0 && (
-                  <div 
+                  <div
                     className="px-2.5 py-1 text-xs font-semibold rounded-full"
-                    style={{ 
+                    style={{
                       background: colors.gradientSuccess,
-                      color: 'white'
+                      color: "white",
                     }}
                   >
                     {unreadCount} new
@@ -130,64 +276,131 @@ const Notifications: React.FC<NotificationsProps> = ({
                 )}
               </div>
             </div>
-            
+
             {/* Notifications List */}
             <div className="max-h-96 overflow-y-auto">
-              {notifications.map((notification) => (
-                <div
-                  key={notification.id}
-                  onClick={() => handleNotificationClick(notification)}
-                  className={`px-4 py-3.5 transition-all duration-200 border-l-3 hover:bg-opacity-30 cursor-pointer ${
-                    notification.read ? 'opacity-90' : ''
-                  }`}
-                  style={{ 
-                    borderLeftColor: notification.read ? 'transparent' : eventTypeColors[notification.type],
-                    backgroundColor: notification.read ? 'transparent' : colors.greenHighlight
-                  }}
-                >
-                  <div className="flex items-start">
-                    <div 
-                      className="w-2 h-2 rounded-full mt-2 mr-3 flex-shrink-0"
-                      style={{ 
-                        backgroundColor: eventTypeColors[notification.type]
-                      }}
-                    />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between mb-1">
-                        <h4 
-                          className="text-sm font-semibold truncate"
-                          style={{ color: colors.textPrimary }}
-                        >
-                          {notification.title}
-                        </h4>
-                        {!notification.read && (
-                          <div 
-                            className="w-2 h-2 rounded-full flex-shrink-0 mt-1 ml-2"
-                            style={{ backgroundColor: colors.success }}
-                          />
-                        )}
+              {loading ? (
+                // Loading skeletons
+                [1, 2, 3].map((i) => (
+                  <div key={i} className="px-4 py-3.5 animate-pulse">
+                    <div className="flex items-start gap-3">
+                      <div
+                        className="w-8 h-8 rounded-lg"
+                        style={{ backgroundColor: colors.divider }}
+                      />
+                      <div className="flex-1">
+                        <div
+                          className="h-4 w-3/4 rounded mb-2"
+                          style={{ backgroundColor: colors.divider }}
+                        />
+                        <div
+                          className="h-3 w-1/2 rounded mb-2"
+                          style={{ backgroundColor: colors.divider }}
+                        />
+                        <div
+                          className="h-3 w-1/4 rounded"
+                          style={{ backgroundColor: colors.divider }}
+                        />
                       </div>
-                      <p 
-                        className="text-sm mb-2 line-clamp-2"
-                        style={{ color: colors.textSecondary }}
-                      >
-                        {notification.description}
-                      </p>
-                      <p 
-                        className="text-xs font-medium"
-                        style={{ color: colors.textTertiary }}
-                      >
-                        {notification.time}
-                      </p>
                     </div>
                   </div>
+                ))
+              ) : notifications.length === 0 ? (
+                // Empty state
+                <div className="px-4 py-8 text-center">
+                  <Bell
+                    className="w-12 h-12 mx-auto mb-3 opacity-50"
+                    style={{ color: colors.textTertiary }}
+                  />
+                  <p className="text-sm" style={{ color: colors.textTertiary }}>
+                    No notifications
+                  </p>
                 </div>
-              ))}
+              ) : (
+                // Show only top 3 most recent notifications (including responded ones)
+                notifications.slice(0, 3).map((notification) => (
+                  <div
+                    key={notification.id}
+                    onClick={() => handleNotificationClick(notification)}
+                    className={`px-4 py-3.5 transition-all duration-200 border-l-3 hover:bg-opacity-30 cursor-pointer ${
+                      notification.read ? "opacity-80" : ""
+                    }`}
+                    style={{
+                      borderLeftColor: notification.read
+                        ? "transparent"
+                        : eventTypeColors[notification.type],
+                      backgroundColor: !notification.read
+                        ? `${colors.primary}05`
+                        : "transparent",
+                    }}
+                  >
+                    <div className="flex items-start gap-3">
+                      {/* Icon */}
+                      <div
+                        className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+                        style={{
+                          backgroundColor: `${eventTypeColors[notification.type]}15`,
+                          color: eventTypeColors[notification.type],
+                        }}
+                      >
+                        {getNotificationIcon(notification.type)}
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-2 mb-1">
+                          <h4
+                            className="text-sm font-semibold truncate pr-2"
+                            style={{ color: colors.textPrimary }}
+                          >
+                            {notification.title}
+                          </h4>
+                          {!notification.read && (
+                            <div
+                              className="w-2 h-2 rounded-full flex-shrink-0 mt-1"
+                              style={{ backgroundColor: colors.success }}
+                            />
+                          )}
+                        </div>
+                        <p
+                          className="text-xs mb-2 line-clamp-2"
+                          style={{ color: colors.textSecondary }}
+                        >
+                          {notification.description}
+                        </p>
+                        <div className="flex items-center gap-3">
+                          <p
+                            className="text-xs font-medium flex items-center gap-1"
+                            style={{ color: colors.textTertiary }}
+                          >
+                            <Clock className="w-3 h-3" />
+                            {notification.time}
+                          </p>
+                          <div className="flex items-center gap-1">
+                            <FolderOpen
+                              className="w-3 h-3"
+                              style={{ color: colors.textTertiary }}
+                            />
+                            <p
+                              className="text-xs truncate max-w-[150px]"
+                              style={{ color: colors.textTertiary }}
+                            >
+                              {notification.projectName}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
-            
+
             {/* Notifications Footer */}
-            <div className="px-4 py-3 border-t" style={{ borderColor: colors.divider }}>
-              <button 
+            <div
+              className="px-4 py-3 border-t"
+              style={{ borderColor: colors.divider }}
+            >
+              <button
                 className="text-sm font-medium transition-colors hover:opacity-80"
                 style={{ color: colors.success }}
                 onClick={handleViewAllClick}
