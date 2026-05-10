@@ -286,11 +286,12 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
               request.id ||
               request.requestId ||
               `req-${Date.now()}-${Math.random()}`,
-            name:
-              profile.fullName ||
-              profile.username ||
-              request.senderName ||
-              "Unknown User",
+        name:
+  profile.fullName ||
+  profile.username ||
+  request.senderName ||
+  request.senderIdName ||
+  "Unknown User",
             email: profile.email || request.senderEmail || "",
             role: formattedRole,
             skills: skillsArray,

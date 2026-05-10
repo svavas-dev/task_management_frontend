@@ -117,6 +117,7 @@ export interface SearchUser {
 }
 
 export interface ApiJoinRequest {
+  senderIdName: any;
   id?: string;
   requestId?: string;
   senderProfile?: Record<string, any>;
