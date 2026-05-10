@@ -26,14 +26,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const isRefreshingProjects = useRef(false);
   const refreshTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // 🔹 Combined logout function (declared first to avoid reference error)
+  // 🔹 Combined logout function
   const logout = useCallback(() => {
     localStorage.removeItem("accessToken");
     localStorage.removeItem("user");
+
     setTokenState(null);
     setUserState(null);
     setUserProjectsCount(null);
-    // Clear any pending refresh
+
     if (refreshTimeoutRef.current) {
       clearTimeout(refreshTimeoutRef.current);
       refreshTimeoutRef.current = null;
@@ -47,6 +48,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     } else {
       localStorage.removeItem("user");
     }
+
     setUserState(newUser);
   }, []);
 
@@ -57,108 +59,153 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     } else {
       localStorage.removeItem("accessToken");
     }
+
     setTokenState(newToken);
   }, []);
 
-  // 🔹 Function to fetch user's projects count - FIXED RACE CONDITION
-  const refreshUserProjectsCount = useCallback(async (forceRefresh = false) => {
-    // Clear any pending timeout first
-    if (refreshTimeoutRef.current) {
-      clearTimeout(refreshTimeoutRef.current);
-      refreshTimeoutRef.current = null;
-    }
-
-    // For forceRefresh, reset the refreshing flag
-    if (forceRefresh && isRefreshingProjects.current) {
-      isRefreshingProjects.current = false;
-    }
-    
-    // Prevent concurrent refreshes
-    if (isRefreshingProjects.current) {
-      return;
-    }
-    
-    if (!token) {
-      if (isMounted.current) {
-        setUserProjectsCount(null);
+  // 🔹 Function to fetch user's projects count
+  const refreshUserProjectsCount = useCallback(
+    async (forceRefresh = false) => {
+      if (refreshTimeoutRef.current) {
+        clearTimeout(refreshTimeoutRef.current);
+        refreshTimeoutRef.current = null;
       }
-      return;
-    }
 
-    isRefreshingProjects.current = true;
-
-    try {
-      const response = await getMyProjects();
-      const projects = response.data.data || [];
-      if (isMounted.current) {
-        setUserProjectsCount(projects.length);
+      if (forceRefresh && isRefreshingProjects.current) {
+        isRefreshingProjects.current = false;
       }
-    } catch (error: any) {
-      console.error("Failed to fetch user projects count:", error);
 
-      if (error?.response?.status === 401) {
-        // 🔥 Token expired → force logout
-        logout();
+      if (isRefreshingProjects.current) {
         return;
       }
 
-      if (isMounted.current) {
-        setUserProjectsCount(null);
+      if (!token) {
+        if (isMounted.current) {
+          setUserProjectsCount(null);
+        }
+        return;
       }
-    } finally {
-      if (isMounted.current) {
-        isRefreshingProjects.current = false;
-      }
-    }
-  }, [token, logout]);
 
-  // 🔹 Combined login function - FIXED to immediately set projects count
-  const login = useCallback(async (newToken: string, userData: UserDataFromAPI) => {
-    setToken(newToken);
-    
-    // Transform API response to match User interface
-    const user: User = {
-      id: userData.id || userData.userId || userData._id || "",
-      email: userData.email || "",
-      name: userData.name || userData.username || null,
-      role: userData.role || null
-    };
-    
-    setUser(user);
-    
-    // ✅ FIX: Use requestAnimationFrame instead of setTimeout for better timing
-    requestAnimationFrame(() => {
-      if (isMounted.current) {
-        refreshUserProjectsCount(true);
-      }
-    });
-  }, [setToken, setUser, refreshUserProjectsCount]);
+      isRefreshingProjects.current = true;
 
-  // 🔹 Auto-login on mount - with cleanup
+      try {
+        const response = await getMyProjects();
+
+        const projects = response.data.data || [];
+
+        if (isMounted.current) {
+          setUserProjectsCount(projects.length);
+        }
+      } catch (error: any) {
+        console.error("Failed to fetch user projects count:", error);
+
+        if (error?.response?.status === 401) {
+          logout();
+          return;
+        }
+
+        if (isMounted.current) {
+          setUserProjectsCount(null);
+        }
+      } finally {
+        if (isMounted.current) {
+          isRefreshingProjects.current = false;
+        }
+      }
+    },
+    [token, logout]
+  );
+
+  // 🔹 FIXED LOGIN FUNCTION
+  const login = useCallback(
+    async (
+      newToken: string,
+      userData: UserDataFromAPI
+    ) => {
+
+      // persist FIRST
+      localStorage.setItem(
+        "accessToken",
+        newToken
+      );
+
+      const user: User = {
+        id:
+          userData.id ||
+          userData.userId ||
+          userData._id ||
+          "",
+
+        email: userData.email || "",
+
+        name:
+          userData.name ||
+          userData.username ||
+          null,
+
+        role:
+          userData.role || null,
+      };
+
+      localStorage.setItem(
+        "user",
+        JSON.stringify(user)
+      );
+
+      // THEN update state
+      setTokenState(newToken);
+
+      setUserState(user);
+
+      // refresh projects slightly later
+      setTimeout(() => {
+
+        if (isMounted.current) {
+          refreshUserProjectsCount(true);
+        }
+
+      }, 100);
+
+    },
+    [refreshUserProjectsCount]
+  );
+
+  // 🔹 Auto-login on mount
   useEffect(() => {
     isMounted.current = true;
 
     const checkAuth = async () => {
       const storedToken = localStorage.getItem("accessToken");
+
       const storedUser = localStorage.getItem("user");
-      
+
       if (storedToken && storedUser) {
         try {
+
           const parsedUser = JSON.parse(storedUser);
+
           if (isMounted.current) {
+
             setUserState(parsedUser);
+
             setTokenState(storedToken);
-            
-            // Fetch projects count after restoring session
+
             await refreshUserProjectsCount();
           }
+
         } catch (error) {
-          console.error("Failed to parse stored user:", error);
+
+          console.error(
+            "Failed to parse stored user:",
+            error
+          );
+
           if (isMounted.current) {
             logout();
           }
         }
       }
+
       if (isMounted.current) {
         setIsLoading(false);
       }
@@ -168,6 +215,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     return () => {
       isMounted.current = false;
+
       if (refreshTimeoutRef.current) {
         clearTimeout(refreshTimeoutRef.current);
         refreshTimeoutRef.current = null;
@@ -175,32 +223,34 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, [logout, refreshUserProjectsCount]);
 
-  // 🔹 Fetch projects count when token/user changes - with proper debouncing and cleanup
+  // 🔹 Fetch projects count when token/user changes
   useEffect(() => {
-    // Don't run if still loading or if no token/user
+
     if (isLoading || !token || !user) {
-      // Don't set to null during login flow
+
       if (!isLoading && (!token || !user)) {
         setUserProjectsCount(null);
       }
+
       return;
     }
 
-    // Clear existing timeout before setting new one
     if (refreshTimeoutRef.current) {
       clearTimeout(refreshTimeoutRef.current);
       refreshTimeoutRef.current = null;
     }
-    
-    // Use a longer timeout to reduce unnecessary refreshes
+
     refreshTimeoutRef.current = setTimeout(() => {
+
       if (isMounted.current) {
         refreshUserProjectsCount();
       }
+
       if (refreshTimeoutRef.current) {
         refreshTimeoutRef.current = null;
       }
-    }, 500); // Increased from 100ms to 500ms
+
+    }, 500);
 
     return () => {
       if (refreshTimeoutRef.current) {
@@ -208,6 +258,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         refreshTimeoutRef.current = null;
       }
     };
+
   }, [token, user, isLoading, refreshUserProjectsCount]);
 
   const isAuthenticated = !!token && !!user;

@@ -1,6 +1,6 @@
 // src/pages/FunctionalMentor/Login/mentorLogin.tsx
 import React, { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   Mail,
@@ -16,18 +16,17 @@ import { useAuth } from "@/hooks/useAuth";
 
 // Savanna Earthy Palette
 const colors = {
-  espresso: "#2C1810",      // Deep brown - primary text, headers
-  weatheredSaddle: "#8B5A2B", // Medium brown - secondary text, borders
-  desertSaddle: "#C66B3D",    // Terracotta - accents, buttons, highlights
-  cream: "#FDF6E9",          // Light cream - card backgrounds
-  beige: "#FAF3E5",           // Soft beige - page background
-  forest: "#3D4B3D",         // Deep green - success accents
+  espresso: "#2C1810",
+  weatheredSaddle: "#8B5A2B",
+  desertSaddle: "#C66B3D",
+  cream: "#FDF6E9",
+  beige: "#FAF3E5",
+  forest: "#3D4B3D",
 };
 
 const AnimatedBackground = () => (
   <div className="absolute inset-0 overflow-hidden pointer-events-none">
     <div className="absolute inset-0" style={{ backgroundColor: colors.beige }}></div>
-    {/* Floating elements */}
     {[...Array(15)].map((_, i) => (
       <motion.div
         key={i}
@@ -63,6 +62,7 @@ const ModernInput = ({
   label,
   autoFocus,
   maxLength,
+  disabled,
 }: any) => {
   const [isFocused, setIsFocused] = useState(false);
 
@@ -91,7 +91,8 @@ const ModernInput = ({
             onBlur={() => setIsFocused(false)}
             autoFocus={autoFocus}
             maxLength={maxLength}
-            className="w-full pl-12 pr-4 py-4 text-sm outline-none transition-all"
+            disabled={disabled}
+            className="w-full pl-12 pr-4 py-4 text-sm outline-none transition-all disabled:opacity-50"
             style={{ background: 'transparent', color: colors.espresso }}
             placeholder={placeholder}
           />
@@ -101,8 +102,26 @@ const ModernInput = ({
   );
 };
 
+// Helper function to handle post-login redirect
+const handlePostLoginRedirect = (navigate: any, location: any, _token: string, _user: any) => {
+  // Check for pending invite
+  const pendingInvite = sessionStorage.getItem('pendingInvite');
+  
+  if (pendingInvite) {
+    const { token: inviteToken } = JSON.parse(pendingInvite);
+    sessionStorage.removeItem('pendingInvite');
+    // Redirect back to accept invite
+    navigate(`/accept-invite/${inviteToken}`);
+  } else if (location.state?.from) {
+    navigate(location.state.from);
+  } else {
+    navigate(routes.mentorDashboard, { replace: true });
+  }
+};
+
 const MentorLogin: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const authContext = useAuth();
 
   const [loginId, setLoginId] = useState("");
@@ -114,21 +133,27 @@ const MentorLogin: React.FC = () => {
     e.preventDefault();
     setIsLoading(true);
     
-    // api to be implemented here
+    // Simulate API call
     setTimeout(() => {
       if (!otpSent) {
         setOtpSent(true);
+        setIsLoading(false);
       } else {
         // Simulation: Successful login for Sarah
         const simulateUser = {
           name: "Dr. Sarah Chen",
           role: "Mentor",
-          email: loginId
+          email: loginId,
+          isMentor: true,
+          profileComplete: true
         };
-        authContext.login("dummy-token", simulateUser);
-        navigate(routes.dashboard, { replace: true });
+        const simulateToken = "dummy-token-" + Date.now();
+        
+        authContext.login(simulateToken, simulateUser);
+        
+        // Check for pending invite after login
+        handlePostLoginRedirect(navigate, location, simulateToken, simulateUser);
       }
-      setIsLoading(false);
     }, 1500);
   };
 

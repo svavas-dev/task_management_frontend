@@ -1,6 +1,6 @@
 // src/pages/User/Login/login.tsx
 import React, { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   Mail,
@@ -375,6 +375,7 @@ const GoogleLoginButton = ({ onSuccess, onError }: { onSuccess: (response: any) 
 // Main Login Component
 const Login: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const authContext = useAuth();
 
   // State for OTP flow
@@ -399,32 +400,49 @@ const Login: React.FC = () => {
     clientId: import.meta.env.VITE_LINKEDIN_CLIENT_ID || '',
     redirectUri: `${window.location.origin}/linkedin-callback`,
     scope: 'r_emailaddress r_liteprofile',
- onSuccess: async (code: string) => {
-  try {
-    setIsLoading(true);
-    // Exchange code for user info (you'll need to implement this on your backend)
-    const response = await fetch('/api/auth/linkedin/callback', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code })
-    });
-    const userData = await response.json();
-    
-    // Call your LinkedIn login API
-    const result = await linkedinLogin(userData);
-    
-    authContext.login(result.token, result.user);
-    navigate(routes.dashboard, { replace: true });
-  } catch (error) {
-    setLoginError("LinkedIn login failed. Please try again.");
-  } finally {
-    setIsLoading(false);
-  }
-},
+    onSuccess: async (code: string) => {
+      try {
+        setIsLoading(true);
+        const response = await fetch('/api/auth/linkedin/callback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code })
+        });
+        const userData = await response.json();
+        
+        const result = await linkedinLogin(userData);
+        
+        authContext.login(result.token, result.user);
+        
+        // Check for pending invite after login
+        handlePostLoginRedirect(result.token, result.user);
+      } catch (error) {
+        setLoginError("LinkedIn login failed. Please try again.");
+      } finally {
+        setIsLoading(false);
+      }
+    },
     onError: () => {
       setLoginError("LinkedIn login failed. Please try again.");
     },
   });
+
+  // Helper function to handle post-login redirect
+  const handlePostLoginRedirect = (_token: string, _user: any) => {
+    // Check for pending invite
+    const pendingInvite = sessionStorage.getItem('pendingInvite');
+    
+    if (pendingInvite) {
+      const { token: inviteToken } = JSON.parse(pendingInvite);
+      sessionStorage.removeItem('pendingInvite');
+      // Redirect back to accept invite
+      navigate(`/accept-invite/${inviteToken}`);
+    } else if (location.state?.from) {
+      navigate(location.state.from);
+    } else {
+      navigate(routes.dashboard, { replace: true });
+    }
+  };
 
   const validateLoginId = (id: string): boolean => {
     if (!id.trim()) {
@@ -480,7 +498,8 @@ const Login: React.FC = () => {
           localStorage.setItem('rememberMe', 'true');
         }
         
-        navigate(routes.dashboard, { replace: true });
+        // Check for pending invite after login
+        handlePostLoginRedirect(response.token, response.user);
       }
     } catch (err) {
       let errorMessage = "Authentication failed. Please try again.";
@@ -533,7 +552,6 @@ const Login: React.FC = () => {
       setIsLoading(true);
       setLoginError("");
       
-      // Decode the JWT to get user info
       const decodeJWT = (token: string) => {
         const base64Url = token.split('.')[1];
         const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
@@ -555,7 +573,9 @@ const Login: React.FC = () => {
       const response = await googleLogin(googleUser);
       
       authContext.login(response.token, response.user);
-      navigate(routes.dashboard, { replace: true });
+      
+      // Check for pending invite after login
+      handlePostLoginRedirect(response.token, response.user);
     } catch (error) {
       setLoginError("Google login failed. Please try again.");
     } finally {

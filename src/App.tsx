@@ -28,6 +28,9 @@ import DesignReview from "@/pages/FunctionalMentor/Advisory/designReview";
 import MentorDirectives from "@/pages/FunctionalMentor/Advisory/directives";
 import MentorLayout from "@/components/mentorLayout";
 
+// Invite Component
+import AcceptInvite from "@/components/acceptInvite";
+
 // Main Pages
 import Dashboard from "@/pages/User/Dashboard/index";
 import ProjectDashboard from "@/Dashboards/ProjectDashboard/projectDashboard";
@@ -76,7 +79,7 @@ const queryClient = new QueryClient({
 // Create a wrapper component to extract projectId from URL params
 const FormsTabWrapper = () => {
   const { projectId } = useParams<{ projectId: string }>();
-  return <FormsTab projectId={projectId || ''} />;
+  return <FormsTab projectId={projectId || ""} />;
 };
 
 function App() {
@@ -84,31 +87,31 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <Router>
         <AuthProvider>
-          <Toaster 
-            position="top-right" 
-            toastOptions={{ 
-              className: 'text-sm font-medium',
-              style: { 
-                borderRadius: '12px', 
-                padding: '12px 16px',
-                fontSize: '14px'
+          <Toaster
+            position="top-right"
+            toastOptions={{
+              className: "text-sm font-medium",
+              style: {
+                borderRadius: "12px",
+                padding: "12px 16px",
+                fontSize: "14px",
               },
               duration: 4000,
               success: {
                 duration: 3000,
                 iconTheme: {
-                  primary: '#10b981',
-                  secondary: '#ffffff',
+                  primary: "#10b981",
+                  secondary: "#ffffff",
                 },
               },
               error: {
                 duration: 5000,
                 iconTheme: {
-                  primary: '#ef4444',
-                  secondary: '#ffffff',
+                  primary: "#ef4444",
+                  secondary: "#ffffff",
                 },
               },
-            }} 
+            }}
           />
           <Routes>
             {/* Public Routes - Only accessible when NOT logged in */}
@@ -142,6 +145,9 @@ function App() {
             {/* Public Respondent View (No Auth Required) */}
             <Route path={routes.publicForm} element={<PublicFormPage />} />
             <Route path={routes.publicSuccess} element={<PublicFormPage />} />
+
+            {/* Invite Route - Public (no auth required initially) */}
+            <Route path={routes.acceptInvite} element={<AcceptInvite />} />
 
             {/* Mentor Routes */}
             <Route

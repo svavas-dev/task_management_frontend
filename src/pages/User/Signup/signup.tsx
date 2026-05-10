@@ -1,6 +1,6 @@
 // src/pages/User/Register/register.tsx
-import React, { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import React, { useState, useEffect } from "react";
+import { useNavigate, Link, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   Mail,
@@ -17,7 +17,7 @@ import { routes } from "@/config/routes";
 import { registerTeam } from "@/services/auth.service";
 import { useAuth } from "@/hooks/useAuth";
 
-// Modern color palette from your spec
+// Modern color palette (keep as is)
 const colors = {
   terracotta: {
     50: "#f7efee",
@@ -86,7 +86,7 @@ const colors = {
   },
 };
 
-// Floating particles for background animation
+// Floating particles (keep as is)
 const FloatingParticles = () => {
   const particles = Array.from({ length: 20 }, (_, i) => ({
     id: i,
@@ -129,7 +129,7 @@ const FloatingParticles = () => {
   );
 };
 
-// Animated gradient background
+// Animated background (keep as is)
 const AnimatedBackground = () => {
   return (
     <div className="absolute inset-0 overflow-hidden">
@@ -165,8 +165,14 @@ const AnimatedBackground = () => {
   );
 };
 
-// Modern glassmorphism card
-const GlassCard = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => {
+// Modern glassmorphism card (keep as is)
+const GlassCard = ({
+  children,
+  className = "",
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) => {
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -184,7 +190,7 @@ const GlassCard = ({ children, className = "" }: { children: React.ReactNode; cl
   );
 };
 
-// Modern input component (exactly same as login) - FIXED with proper label
+// Modern input component (keep as is)
 const ModernInput = ({
   icon: Icon,
   type,
@@ -229,22 +235,26 @@ const ModernInput = ({
         <motion.div
           animate={{
             scale: isFocused ? 1.02 : 1,
-            borderColor: isFocused ? colors.terracotta[400] : colors.terracotta[700],
+            borderColor: isFocused
+              ? colors.terracotta[400]
+              : colors.terracotta[700],
           }}
           transition={{ duration: 0.2 }}
           className="relative rounded-2xl overflow-hidden"
           style={{
             background: `linear-gradient(135deg, ${colors.terracotta[900]}80, ${colors.bordeaux[900]}80)`,
             border: `1px solid ${isFocused ? colors.terracotta[400] : colors.terracotta[700]}`,
-            boxShadow: isFocused ? `0 0 20px ${colors.terracotta[500]}40` : 'none',
+            boxShadow: isFocused
+              ? `0 0 20px ${colors.terracotta[500]}40`
+              : "none",
           }}
         >
           <div className="absolute left-4 top-1/2 transform -translate-y-1/2">
-            <Icon 
-              className="w-5 h-5 transition-all duration-300" 
-              style={{ 
+            <Icon
+              className="w-5 h-5 transition-all duration-300"
+              style={{
                 color: isFocused ? colors.terracotta[300] : colors.sand[400],
-              }} 
+              }}
             />
           </div>
           <input
@@ -259,7 +269,7 @@ const ModernInput = ({
             maxLength={maxLength}
             className="w-full pl-12 pr-4 py-3.5 md:py-4 text-sm md:text-base outline-none transition-all duration-300 disabled:opacity-50"
             style={{
-              background: 'transparent',
+              background: "transparent",
               color: colors.sand[100],
             }}
             placeholder={placeholder}
@@ -285,7 +295,7 @@ const ModernInput = ({
   );
 };
 
-// Modern button component (exactly same as login)
+// Modern button component (keep as is)
 const ModernButton = ({
   children,
   onClick,
@@ -326,7 +336,7 @@ const ModernButton = ({
         style={{
           background: `linear-gradient(135deg, ${colors.terracotta[400]}, ${colors.chestnut[400]})`,
         }}
-        initial={{ x: '100%' }}
+        initial={{ x: "100%" }}
         whileHover={{ x: 0 }}
         transition={{ duration: 0.3 }}
       />
@@ -340,7 +350,9 @@ const ModernButton = ({
         ) : (
           <>
             {children}
-            {Icon && <Icon className="w-4 h-4 md:w-5 md:h-5 group-hover:translate-x-1 transition-transform" />}
+            {Icon && (
+              <Icon className="w-4 h-4 md:w-5 md:h-5 group-hover:translate-x-1 transition-transform" />
+            )}
           </>
         )}
       </span>
@@ -348,8 +360,16 @@ const ModernButton = ({
   );
 };
 
-// Stats card component (exactly same as login)
-const StatCard = ({ icon: Icon, value, label }: { icon: React.ElementType; value: string; label: string }) => {
+// Stats card component (keep as is)
+const StatCard = ({
+  icon: Icon,
+  value,
+  label,
+}: {
+  icon: React.ElementType;
+  value: string;
+  label: string;
+}) => {
   return (
     <motion.div
       whileHover={{ y: -5 }}
@@ -359,17 +379,28 @@ const StatCard = ({ icon: Icon, value, label }: { icon: React.ElementType; value
         border: `1px solid ${colors.terracotta[700]}40`,
       }}
     >
-      <Icon className="w-4 h-4 md:w-5 md:h-5 mb-1 md:mb-2" style={{ color: colors.sand[300] }} />
-      <div className="text-lg md:text-xl font-bold" style={{ color: colors.sand[100] }}>{value}</div>
-      <div className="text-xs" style={{ color: colors.sand[400] }}>{label}</div>
+      <Icon
+        className="w-4 h-4 md:w-5 md:h-5 mb-1 md:mb-2"
+        style={{ color: colors.sand[300] }}
+      />
+      <div
+        className="text-lg md:text-xl font-bold"
+        style={{ color: colors.sand[100] }}
+      >
+        {value}
+      </div>
+      <div className="text-xs" style={{ color: colors.sand[400] }}>
+        {label}
+      </div>
     </motion.div>
   );
 };
 
-// Main Register Component
+// Main Register Component - UPDATED with invite flow
 const Register: React.FC = () => {
   const navigate = useNavigate();
-  useAuth(); // Remove the assignment if not needed, or use it if needed
+  const location = useLocation();
+  const authContext = useAuth();
 
   // Form state
   const [firstName, setFirstName] = useState("");
@@ -380,12 +411,18 @@ const Register: React.FC = () => {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [agreeTerms, setAgreeTerms] = useState(false);
-  
+
   // UI State
   const [isLoading, setIsLoading] = useState(false);
   const [registerError, setRegisterError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-  
+
+  // Pending invite state
+  const [pendingInvite, setPendingInvite] = useState<{
+    token: string;
+    inviteData: any;
+  } | null>(null);
+
   // Validation errors
   const [errors, setErrors] = useState<{
     firstName?: string;
@@ -397,6 +434,36 @@ const Register: React.FC = () => {
     confirmPassword?: string;
     terms?: string;
   }>({});
+
+  // Check for pending invite on mount
+  useEffect(() => {
+    // Check sessionStorage for pending invite
+    const storedInvite = sessionStorage.getItem("pendingInvite");
+    const stateInvite = location.state;
+
+    if (storedInvite) {
+      const invite = JSON.parse(storedInvite);
+      setPendingInvite(invite);
+
+      // Pre-fill email if available
+      if (invite.inviteData?.invite?.email) {
+        setEmail(invite.inviteData.invite.email);
+      }
+    } else if (stateInvite?.inviteToken) {
+      // Also check state for invite token
+      const inviteData = {
+        token: stateInvite.inviteToken,
+        inviteData: stateInvite.inviteData,
+      };
+      sessionStorage.setItem("pendingInvite", JSON.stringify(inviteData));
+      setPendingInvite(inviteData);
+
+      // Pre-fill email if available
+      if (stateInvite.email) {
+        setEmail(stateInvite.email);
+      }
+    }
+  }, [location]);
 
   const validateForm = (): boolean => {
     const newErrors: typeof errors = {};
@@ -439,19 +506,88 @@ const Register: React.FC = () => {
     return Object.keys(newErrors).length === 0;
   };
 
+  // Handle successful registration and auto-login
+  // Handle successful registration and auto-login
+const handleSuccessfulRegistration = async (response: any) => {
+  try {
+
+    // ==============================
+    // INVITE FLOW
+    // ==============================
+
+    if (pendingInvite?.token) {
+
+      const inviteToken = pendingInvite.token;
+
+      setSuccessMessage(
+        "Account created successfully! Please login to continue."
+      );
+
+      setTimeout(() => {
+
+        navigate("/login", {
+          replace: true,
+          state: {
+            from: `/accept-invite/${inviteToken}`,
+            inviteToken: inviteToken,
+            email: email,
+          },
+        });
+
+      }, 1500);
+
+      return;
+    }
+
+    // ==============================
+    // NORMAL FLOW
+    // ==============================
+
+    setSuccessMessage(
+      "Account created successfully! Redirecting to login..."
+    );
+
+    setTimeout(() => {
+
+      navigate(routes.login, {
+        replace: true,
+      });
+
+    }, 2000);
+
+  } catch (err) {
+
+    console.error(
+      "Post-registration handling failed:",
+      err
+    );
+
+    setSuccessMessage(
+      "Account created successfully! Please login to continue."
+    );
+
+    setTimeout(() => {
+
+      navigate(routes.login, {
+        replace: true,
+      });
+
+    }, 2000);
+  }
+};
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     setRegisterError("");
     setSuccessMessage("");
-    
+
     if (!validateForm()) return;
 
     setIsLoading(true);
 
     try {
-      // Send fields exactly as backend expects
-      await registerTeam({
+      const response = await registerTeam({
         Firstname: firstName,
         middlename: middleName || undefined,
         lastname: lastName,
@@ -460,22 +596,17 @@ const Register: React.FC = () => {
         password: password,
       });
 
-      // Show success message
-      setSuccessMessage("Account created successfully! Redirecting to login...");
-      
-      // Redirect to login page after 2 seconds
-      setTimeout(() => {
-        navigate(routes.login, { replace: true });
-      }, 2000);
-
+      await handleSuccessfulRegistration(response);
     } catch (err) {
       let errorMessage = "Registration failed. Please try again.";
-      
-      if (err && typeof err === 'object') {
-        if ('response' in err) {
-          const axiosError = err as { response?: { data?: { message?: string } } };
+
+      if (err && typeof err === "object") {
+        if ("response" in err) {
+          const axiosError = err as {
+            response?: { data?: { message?: string } };
+          };
           errorMessage = axiosError.response?.data?.message || errorMessage;
-        } else if ('message' in err) {
+        } else if ("message" in err) {
           errorMessage = (err as Error).message;
         }
       }
@@ -486,12 +617,16 @@ const Register: React.FC = () => {
     }
   };
 
+  // Show invite info banner if coming from invite
+  const showInviteBanner = pendingInvite && pendingInvite.inviteData?.invite;
+  const inviteInfo = pendingInvite?.inviteData?.invite;
+
   return (
     <div className="h-screen w-screen relative flex overflow-hidden">
       <AnimatedBackground />
-      
-      {/* Left Side - Branding & Stats - Hidden on mobile (EXACT same as login) */}
-      <motion.div 
+
+      {/* Left Side - Branding & Stats */}
+      <motion.div
         initial={{ opacity: 0, x: -50 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.8 }}
@@ -508,13 +643,19 @@ const Register: React.FC = () => {
               border: `1px solid ${colors.terracotta[700]}60`,
             }}
           >
-            <Sparkles className="w-3 h-3 xl:w-4 xl:h-4" style={{ color: colors.sand[300] }} />
-            <span className="text-xs xl:text-sm font-medium tracking-wide" style={{ color: colors.sand[200] }}>
+            <Sparkles
+              className="w-3 h-3 xl:w-4 xl:h-4"
+              style={{ color: colors.sand[300] }}
+            />
+            <span
+              className="text-xs xl:text-sm font-medium tracking-wide"
+              style={{ color: colors.sand[200] }}
+            >
               Join 10,000+ Members
             </span>
           </motion.div>
 
-          <motion.h1 
+          <motion.h1
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
@@ -522,23 +663,26 @@ const Register: React.FC = () => {
             style={{ color: colors.sand[50] }}
           >
             Start your
-            <span className="block italic font-medium mt-1" style={{ color: colors.sand[300] }}>
+            <span
+              className="block italic font-medium mt-1"
+              style={{ color: colors.sand[300] }}
+            >
               journey today
             </span>
           </motion.h1>
 
-          <motion.p 
+          <motion.p
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.4 }}
             className="font-['Inter'] font-light text-base xl:text-lg 2xl:text-xl mb-8 xl:mb-10 2xl:mb-12 max-w-md 2xl:max-w-lg leading-relaxed"
             style={{ color: colors.sand[300] }}
           >
-            Join a thriving ecosystem of innovators, creators, and builders. Together, we rise higher, move faster, and shape tomorrow.
+            Join a thriving ecosystem of innovators, creators, and builders.
+            Together, we rise higher, move faster, and shape tomorrow.
           </motion.p>
 
-          {/* Stats Grid */}
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.5 }}
@@ -550,24 +694,26 @@ const Register: React.FC = () => {
           </motion.div>
         </div>
 
-        {/* Elegant tagline at bottom */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.8 }}
           className="mt-8"
         >
-          <p className="font-['Cormorant_Garamond'] text-lg italic" style={{ color: colors.sand[500] }}>
+          <p
+            className="font-['Cormorant_Garamond'] text-lg italic"
+            style={{ color: colors.sand[500] }}
+          >
             "Together, we rise."
           </p>
         </motion.div>
       </motion.div>
 
-      {/* Right Side - Register Form (Scrollable with padding top) */}
+      {/* Right Side - Register Form */}
       <div className="w-full lg:w-1/2 relative z-10 flex items-start justify-center p-4 sm:p-6 lg:p-8 overflow-y-auto pt-8 lg:pt-12">
         <GlassCard className="w-full max-w-[90%] sm:max-w-md my-8">
           {/* Logo - Mobile Only */}
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             className="lg:hidden text-center mb-6"
@@ -583,13 +729,16 @@ const Register: React.FC = () => {
             >
               <Fingerprint className="w-6 h-6 text-white" />
             </motion.div>
-            <h2 className="text-xl font-bold" style={{ color: colors.sand[100] }}>
+            <h2
+              className="text-xl font-bold"
+              style={{ color: colors.sand[100] }}
+            >
               Create Account
             </h2>
           </motion.div>
 
           {/* Logo - Desktop */}
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             className="hidden lg:block text-center mb-6"
@@ -605,13 +754,44 @@ const Register: React.FC = () => {
             >
               <Fingerprint className="w-7 h-7 text-white" />
             </motion.div>
-            <h2 className="text-2xl font-bold mb-1" style={{ color: colors.sand[100] }}>
+            <h2
+              className="text-2xl font-bold mb-1"
+              style={{ color: colors.sand[100] }}
+            >
               Join the community
             </h2>
             <p className="text-xs" style={{ color: colors.sand[400] }}>
               Get started with your free account
             </p>
           </motion.div>
+
+          {/* Invite Banner - Show if coming from invite */}
+          {showInviteBanner && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mb-4 p-3 rounded-lg"
+              style={{
+                background: `${colors.terracotta[800]}80`,
+                border: `1px solid ${colors.terracotta[600]}`,
+              }}
+            >
+              <p
+                className="text-xs text-center"
+                style={{ color: colors.sand[300] }}
+              >
+                ✨ You've been invited to join{" "}
+                <strong>{inviteInfo.project?.title}</strong> as{" "}
+                <strong>{inviteInfo.role}</strong>
+              </p>
+              <p
+                className="text-xs text-center mt-1"
+                style={{ color: colors.sand[400] }}
+              >
+                Create an account to accept the invitation
+              </p>
+            </motion.div>
+          )}
 
           {/* Success Message */}
           {successMessage && (
@@ -624,7 +804,10 @@ const Register: React.FC = () => {
                 border: `1px solid ${colors.olive[600]}`,
               }}
             >
-              <p className="text-xs text-center" style={{ color: colors.olive[300] }}>
+              <p
+                className="text-xs text-center"
+                style={{ color: colors.olive[300] }}
+              >
                 {successMessage}
               </p>
             </motion.div>
@@ -641,7 +824,10 @@ const Register: React.FC = () => {
                 border: `1px solid ${colors.chestnut[600]}`,
               }}
             >
-              <p className="text-xs text-center" style={{ color: colors.chestnut[300] }}>
+              <p
+                className="text-xs text-center"
+                style={{ color: colors.chestnut[300] }}
+              >
                 {registerError}
               </p>
             </motion.div>
@@ -649,9 +835,12 @@ const Register: React.FC = () => {
 
           {/* Register Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Name fields - First, Middle, Last on same line */}
+            {/* Name fields */}
             <div>
-              <label className="block text-sm font-medium mb-2" style={{ color: colors.sand[200] }}>
+              <label
+                className="block text-sm font-medium mb-2"
+                style={{ color: colors.sand[200] }}
+              >
                 Full Name
               </label>
               <div className="grid grid-cols-3 gap-2">
@@ -663,7 +852,7 @@ const Register: React.FC = () => {
                     value={firstName}
                     onChange={(e) => {
                       setFirstName(e.target.value);
-                      setErrors(prev => ({ ...prev, firstName: undefined }));
+                      setErrors((prev) => ({ ...prev, firstName: undefined }));
                     }}
                     placeholder="First"
                     error={errors.firstName}
@@ -677,7 +866,7 @@ const Register: React.FC = () => {
                     value={middleName}
                     onChange={(e) => {
                       setMiddleName(e.target.value);
-                      setErrors(prev => ({ ...prev, middleName: undefined }));
+                      setErrors((prev) => ({ ...prev, middleName: undefined }));
                     }}
                     placeholder="Middle"
                     error={errors.middleName}
@@ -691,7 +880,7 @@ const Register: React.FC = () => {
                     value={lastName}
                     onChange={(e) => {
                       setLastName(e.target.value);
-                      setErrors(prev => ({ ...prev, lastName: undefined }));
+                      setErrors((prev) => ({ ...prev, lastName: undefined }));
                     }}
                     placeholder="Last"
                     error={errors.lastName}
@@ -707,7 +896,7 @@ const Register: React.FC = () => {
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);
-                setErrors(prev => ({ ...prev, email: undefined }));
+                setErrors((prev) => ({ ...prev, email: undefined }));
                 setRegisterError("");
               }}
               placeholder="Enter your email"
@@ -721,8 +910,10 @@ const Register: React.FC = () => {
               type="text"
               value={username}
               onChange={(e) => {
-                setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''));
-                setErrors(prev => ({ ...prev, username: undefined }));
+                setUsername(
+                  e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""),
+                );
+                setErrors((prev) => ({ ...prev, username: undefined }));
               }}
               placeholder="Choose a username"
               error={errors.username}
@@ -736,7 +927,11 @@ const Register: React.FC = () => {
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
-                setErrors(prev => ({ ...prev, password: undefined, confirmPassword: undefined }));
+                setErrors((prev) => ({
+                  ...prev,
+                  password: undefined,
+                  confirmPassword: undefined,
+                }));
               }}
               placeholder="Create a password"
               error={errors.password}
@@ -750,7 +945,7 @@ const Register: React.FC = () => {
               value={confirmPassword}
               onChange={(e) => {
                 setConfirmPassword(e.target.value);
-                setErrors(prev => ({ ...prev, confirmPassword: undefined }));
+                setErrors((prev) => ({ ...prev, confirmPassword: undefined }));
               }}
               placeholder="Confirm your password"
               error={errors.confirmPassword}
@@ -765,28 +960,43 @@ const Register: React.FC = () => {
                 checked={agreeTerms}
                 onChange={(e) => {
                   setAgreeTerms(e.target.checked);
-                  setErrors(prev => ({ ...prev, terms: undefined }));
+                  setErrors((prev) => ({ ...prev, terms: undefined }));
                 }}
                 className="w-3.5 h-3.5 mt-1 rounded transition-all"
                 style={{
                   accentColor: colors.terracotta[500],
                 }}
-                aria-label="I agree to the Terms of Service and Privacy Policy"
-                aria-describedby={errors.terms ? "terms-error" : undefined}
               />
               <div>
-                <label htmlFor="terms-checkbox" className="text-xs cursor-pointer" style={{ color: colors.sand[300] }}>
+                <label
+                  htmlFor="terms-checkbox"
+                  className="text-xs cursor-pointer"
+                  style={{ color: colors.sand[300] }}
+                >
                   I agree to the{" "}
-                  <Link to="/terms" className="font-semibold hover:underline" style={{ color: colors.terracotta[300] }}>
+                  <Link
+                    to="/terms"
+                    className="font-semibold hover:underline"
+                    style={{ color: colors.terracotta[300] }}
+                  >
                     Terms of Service
                   </Link>{" "}
                   and{" "}
-                  <Link to="/privacy" className="font-semibold hover:underline" style={{ color: colors.terracotta[300] }}>
+                  <Link
+                    to="/privacy"
+                    className="font-semibold hover:underline"
+                    style={{ color: colors.terracotta[300] }}
+                  >
                     Privacy Policy
                   </Link>
                 </label>
                 {errors.terms && (
-                  <p id="terms-error" className="mt-1 text-xs" style={{ color: colors.chestnut[400] }} role="alert">
+                  <p
+                    id="terms-error"
+                    className="mt-1 text-xs"
+                    style={{ color: colors.chestnut[400] }}
+                    role="alert"
+                  >
                     {errors.terms}
                   </p>
                 )}
@@ -799,12 +1009,14 @@ const Register: React.FC = () => {
               icon={ArrowRight}
               variant="primary"
             >
-              Create Account
+              {pendingInvite
+                ? "Create Account & Accept Invitation"
+                : "Create Account"}
             </ModernButton>
           </form>
 
           {/* Sign In Link */}
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.3 }}
@@ -813,7 +1025,11 @@ const Register: React.FC = () => {
             <p className="text-xs" style={{ color: colors.sand[400] }}>
               Already have an account?{" "}
               <Link
-                to="/login"
+                to={
+                  pendingInvite
+                    ? `/login?invite=${pendingInvite.token}`
+                    : "/login"
+                }
                 className="font-semibold transition-all hover:underline"
                 style={{ color: colors.terracotta[300] }}
               >

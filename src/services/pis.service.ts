@@ -1,4 +1,5 @@
 // @/services/pis.service.ts
+
 import { pisClient } from "./pisclient";
 
 // ============================================================================
@@ -72,7 +73,48 @@ export const respondToProjectRequest = (payload: {
 export const getReceivedProjectRequests = () => {
   return pisClient.get(`/requests/requests/myrequests`);
 };
+export const validateInvite = (token: string) => {
+  return pisClient.get(`/invites/validate`, {
+    params: {
+      token,
+    },
+  });
+};
+export const acceptExternalInvite = (
+  token: string
+) => {
+  return pisClient.post(
+    `/invites/accept-external`,
+    {
+      token,
+    }
+  );
+};
+/**
+ * Get received project invites
+ * GET /api/requests/invites/received
+ */
+export const getReceivedProjectInvites = () => {
+  return pisClient.get(
+    `/requests/invites/received`
+  );
+};
 
+/**
+ * Respond to project invite
+ * POST /api/requests/invites/respond
+ */
+export const respondToProjectInvite = (
+  payload: {
+    inviteId: string;
+    action: "ACCEPTED" | "REJECTED";
+  }
+) => {
+  return pisClient.post(
+    `/requests/invites/respond`,
+    payload
+  );
+};
 // ============================================================================
 // PROJECT CHARTER APIs
 // ============================================================================

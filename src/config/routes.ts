@@ -22,6 +22,9 @@ export const routes = {
   mentorSettings: "/mentor-dashboard/settings",
   mentorNotifications: "/mentor-dashboard/notifications",
 
+  // --- Invite Routes ---
+  acceptInvite: "/accept-invite/:token",
+
   // --- Main Pages ---
   dashboard: "/user-dashboard",
   projectCharter: "/projects/:projectId/charter",
@@ -77,13 +80,21 @@ export const routes = {
 /**
  * Helper to build dynamic routes
  */
-export function buildRoute(route: string, params: Record<string, string>): string {
+export function buildRoute(
+  route: string,
+  params: Record<string, string>,
+): string {
   let result = route;
   Object.entries(params).forEach(([key, value]) => {
     result = result.replace(`:${key}`, value);
   });
   return result;
 }
+
+/**
+ * Helper function to generate accept invite URL
+ */
+export const getAcceptInviteUrl = (token: string) => `/accept-invite/${token}`;
 
 /**
  * Helper function to generate member performance URL

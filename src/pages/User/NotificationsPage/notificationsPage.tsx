@@ -3,28 +3,18 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   Bell,
-  CheckCheck,
-  Clock,
   Filter,
   Pin,
   Archive,
   Trash2,
-  CheckCircle2,
-  AlertCircle,
-  MessageSquare,
-  Users,
-  Calendar,
   FolderOpen,
   UserPlus,
-  AtSign,
   Settings,
   Search,
   X,
   Check,
   Eye,
   EyeOff,
-  Star,
-  StarOff,
   RefreshCw,
   Inbox,
   ChevronLeft,
@@ -34,6 +24,11 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { formatDistanceToNow, format } from "date-fns";
+import {
+  getReceivedProjectInvites,
+  respondToProjectInvite,
+} from "@/services/pis.service";
+import { ProjectRequestsNotificationsModal } from "@/pages/User/NotificationsPage/projectRequestsNotifcationsModal";
 
 // Elegant color palette matching your platform
 const colors = {
@@ -58,262 +53,76 @@ const colors = {
   divider: "rgba(139, 105, 73, 0.08)",
   shadow: "rgba(0, 0, 0, 0.05)",
   highlight: "rgba(139, 105, 73, 0.08)",
-  gradientPrimary: "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
-  gradientSecondary: "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
+  gradientPrimary:
+    "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
+  gradientSecondary:
+    "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
 };
 
 // Types
-type NotificationType = 
-  | 'task_assigned' 
-  | 'task_completed' 
-  | 'task_updated' 
-  | 'comment' 
-  | 'mention' 
-  | 'project_added' 
-  | 'project_removed' 
-  | 'deadline' 
-  | 'milestone' 
-  | 'team_joined' 
-  | 'role_changed' 
-  | 'system' 
-  | 'security';
+type NotificationType = "project_invite";
 
-type ReadStatus = 'all' | 'read' | 'unread';
-type DateRange = 'all' | 'today' | 'week' | 'month';
-type SortBy = 'newest' | 'oldest';
-type GroupBy = 'date' | 'project' | 'none';
-type ViewMode = 'list' | 'compact';
-type ActiveTab = 'all' | 'unread' | 'mentions' | 'pinned';
+type ReadStatus = "all" | "read" | "unread";
+type DateRange = "all" | "today" | "week" | "month";
+type SortBy = "newest" | "oldest";
+type GroupBy = "date" | "none";
+type ViewMode = "list" | "compact";
+type ActiveTab = "all" | "unread" | "pinned";
 
-interface Actor {
+export interface ProjectDetails {
   id: string;
   name: string;
-  avatar?: string;
-  initials: string;
+  description: string;
+  owner: {
+    id: string;
+    name: string;
+    email: string;
+  };
+  createdAt: string;
+  membersCount: number;
+  tasksCount: number;
+  status: string;
 }
 
-interface Target {
-  type: 'task' | 'project' | 'comment' | 'team';
-  id: string;
-  name: string;
-  url: string;
-  projectId?: string;
-  projectName?: string;
-}
-
-interface NotificationStatus {
-  read: boolean;
-  pinned: boolean;
-  archived: boolean;
-  starred: boolean;
-}
-
-interface NotificationTimestamps {
-  created: string;
-  expires?: string;
-}
-
-interface NotificationAction {
-  label: string;
-  url: string;
-  method: 'GET' | 'POST';
-}
-
-interface NotificationMetadata {
-  dueDate?: string;
-  status?: string;
-  comment?: string;
-}
-
-export interface Notification {
+export interface ProjectInviteNotification {
   id: string;
   type: NotificationType;
   title: string;
   message: string;
-  actor: Actor;
-  target: Target;
-  metadata?: NotificationMetadata;
-  status: NotificationStatus;
-  timestamps: NotificationTimestamps;
-  actions?: NotificationAction[];
+  inviteId: string;
+  projectId: string;
+  projectName: string;
+  projectDetails?: ProjectDetails;
+  invitedBy: {
+    id: string;
+    name: string;
+    email: string;
+    avatar?: string;
+  };
+  status: {
+    read: boolean;
+    pinned: boolean;
+    archived: boolean;
+    starred: boolean;
+  };
+  timestamps: {
+    created: string;
+    expires?: string;
+  };
 }
 
 interface NotificationGroup {
   date: string;
-  notifications: Notification[];
+  notifications: ProjectInviteNotification[];
 }
 
 interface FilterOptions {
-  types: string[];
-  projects: string[];
   readStatus: ReadStatus;
   dateRange: DateRange;
 }
 
-// Pagination interface
-interface Pagination {
-  currentPage: number;
-  totalPages: number;
-  totalItems: number;
-  itemsPerPage: number;
-}
-
-// Notification template type
-interface NotificationTemplate {
-  title: string;
-  message: string;
-}
-
-type NotificationTemplates = {
-  [key in NotificationType]?: NotificationTemplate;
-};
-
-// Mock Data Generator
-const generateMockNotifications = (count: number): Notification[] => {
-  const types: NotificationType[] = [
-    'task_assigned', 'task_completed', 'comment', 'mention', 
-    'project_added', 'deadline', 'milestone', 'team_joined'
-  ];
-  
-  const actors: Actor[] = [
-    { id: '1', name: 'John Doe', initials: 'JD' },
-    { id: '2', name: 'Sarah Smith', initials: 'SS' },
-    { id: '3', name: 'Mike Johnson', initials: 'MJ' },
-    { id: '4', name: 'Emily Brown', initials: 'EB' },
-  ];
-  
-  const projects = [
-    { id: 'p1', name: 'Mobile App Development' },
-    { id: 'p2', name: 'Website Redesign' },
-    { id: 'p3', name: 'API Integration' },
-    { id: 'p4', name: 'Marketing Campaign' },
-  ];
-
-  const notificationTemplates: NotificationTemplates = {
-    task_assigned: {
-      title: 'New Task Assigned',
-      message: 'You have been assigned to task: {task}',
-    },
-    task_completed: {
-      title: 'Task Completed',
-      message: 'Task "{task}" has been marked as complete',
-    },
-    comment: {
-      title: 'New Comment',
-      message: '{actor} commented on task "{task}"',
-    },
-    mention: {
-      title: 'You were mentioned',
-      message: '{actor} mentioned you in a comment',
-    },
-    deadline: {
-      title: 'Upcoming Deadline',
-      message: 'Task "{task}" is due in {days} days',
-    },
-    milestone: {
-      title: 'Milestone Reached',
-      message: 'Project "{project}" reached milestone: {milestone}',
-    },
-    project_added: {
-      title: 'Added to Project',
-      message: 'You have been added to project "{project}"',
-    },
-    team_joined: {
-      title: 'Team Member Joined',
-      message: '{actor} joined project "{project}"',
-    },
-  };
-
-  const tasks = ['UI Design', 'Backend API', 'Testing', 'Documentation', 'Deployment'];
-  const milestones = ['Sprint 1', 'MVP Complete', 'Beta Release', 'Launch'];
-
-  return Array.from({ length: count }, (_, i) => {
-    const type = types[Math.floor(Math.random() * types.length)];
-    const actor = actors[Math.floor(Math.random() * actors.length)];
-    const project = projects[Math.floor(Math.random() * projects.length)];
-    const task = tasks[Math.floor(Math.random() * tasks.length)];
-    const milestone = milestones[Math.floor(Math.random() * milestones.length)];
-    const daysUntil = Math.floor(Math.random() * 7) + 1;
-    
-    const createdDate = new Date();
-    createdDate.setHours(createdDate.getHours() - Math.floor(Math.random() * 72));
-    
-    const template = notificationTemplates[type];
-    const title = template?.title || 'Notification';
-    const message = (template?.message || '')
-      .replace('{actor}', actor.name.split(' ')[0])
-      .replace('{task}', task)
-      .replace('{project}', project.name)
-      .replace('{milestone}', milestone)
-      .replace('{days}', daysUntil.toString());
-
-    return {
-      id: `notif_${i}_${Date.now()}`,
-      type,
-      title,
-      message,
-      actor: {
-        ...actor,
-        avatar: `https://ui-avatars.com/api/?name=${actor.name}&background=8B6949&color=fff&bold=true`,
-      },
-      target: {
-        type: type.includes('task') ? 'task' : type.includes('project') ? 'project' : 'comment',
-        id: `target_${i}`,
-        name: task,
-        url: `/projects/${project.id}/tasks/task_${i}`,
-        projectId: project.id,
-        projectName: project.name,
-      },
-      metadata: {
-        dueDate: type === 'deadline' ? new Date(Date.now() + daysUntil * 86400000).toISOString() : undefined,
-        comment: type === 'comment' ? 'Great work! Can we review this tomorrow?' : undefined,
-      },
-      status: {
-        read: Math.random() > 0.4,
-        pinned: Math.random() > 0.9,
-        archived: false,
-        starred: Math.random() > 0.8,
-      },
-      timestamps: {
-        created: createdDate.toISOString(),
-        expires: type === 'deadline' ? new Date(Date.now() + 7 * 86400000).toISOString() : undefined,
-      },
-      actions: type === 'task_assigned' ? [
-        { label: 'View Task', url: `/tasks/task_${i}`, method: 'GET' },
-        { label: 'Accept', url: `/api/tasks/task_${i}/accept`, method: 'POST' },
-      ] : type === 'comment' ? [
-        { label: 'Reply', url: `/api/comments/task_${i}/reply`, method: 'POST' },
-        { label: 'View Thread', url: `/tasks/task_${i}#comments`, method: 'GET' },
-      ] : undefined,
-    };
-  });
-};
-
 // Notification Icon Component
-const NotificationIcon: React.FC<{ type: NotificationType }> = ({ type }) => {
-  const getIcon = (): React.ReactNode => {
-    switch (type) {
-      case 'task_assigned':
-        return <CheckCircle2 className="w-5 h-5" />;
-      case 'task_completed':
-        return <CheckCheck className="w-5 h-5" />;
-      case 'comment':
-        return <MessageSquare className="w-5 h-5" />;
-      case 'mention':
-        return <AtSign className="w-5 h-5" />;
-      case 'project_added':
-        return <UserPlus className="w-5 h-5" />;
-      case 'deadline':
-        return <Calendar className="w-5 h-5" />;
-      case 'milestone':
-        return <AlertCircle className="w-5 h-5" />;
-      case 'team_joined':
-        return <Users className="w-5 h-5" />;
-      default:
-        return <Bell className="w-5 h-5" />;
-    }
-  };
-
+const NotificationIcon: React.FC<{ type: NotificationType }> = ({}) => {
   return (
     <div
       className="relative w-10 h-10 rounded-xl flex items-center justify-center"
@@ -322,33 +131,44 @@ const NotificationIcon: React.FC<{ type: NotificationType }> = ({ type }) => {
         color: colors.primary,
       }}
     >
-      {getIcon()}
+      <UserPlus className="w-5 h-5" />
     </div>
   );
 };
 
 // Main Notifications Page Component
 const NotificationsPage: React.FC = () => {
-  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [notifications, setNotifications] = useState<
+    ProjectInviteNotification[]
+  >([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [selectedNotifications, setSelectedNotifications] = useState<string[]>([]);
-  const [activeTab, setActiveTab] = useState<ActiveTab>('all');
+  const [selectedNotifications, setSelectedNotifications] = useState<string[]>(
+    [],
+  );
+  const [activeTab, setActiveTab] = useState<ActiveTab>("all");
   const [showFilters, setShowFilters] = useState<boolean>(false);
   const [showSettings, setShowSettings] = useState<boolean>(false);
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState<string>("");
   const [filters, setFilters] = useState<FilterOptions>({
-    types: [],
-    projects: [],
-    readStatus: 'all',
-    dateRange: 'all',
+    readStatus: "all",
+    dateRange: "all",
   });
   const [bulkActionMode, setBulkActionMode] = useState<boolean>(false);
-  const [sortBy, setSortBy] = useState<SortBy>('newest');
-  const [groupBy, setGroupBy] = useState<GroupBy>('date');
-  const [viewMode, setViewMode] = useState<ViewMode>('list');
+  const [sortBy, setSortBy] = useState<SortBy>("newest");
+  const [groupBy, setGroupBy] = useState<GroupBy>("date");
+  const [viewMode, setViewMode] = useState<ViewMode>("list");
+
+  // Modal state
+  const [selectedInvite, setSelectedInvite] =
+    useState<ProjectInviteNotification | null>(null);
+  const [showModal, setShowModal] = useState<boolean>(false);
+  const [modalLoading, setModalLoading] = useState<boolean>(false);
+  const [projectDetails, setProjectDetails] = useState<ProjectDetails | null>(
+    null,
+  );
 
   // Pagination state
-  const [pagination, setPagination] = useState<Pagination>({
+  const [pagination, setPagination] = useState({
     currentPage: 1,
     totalPages: 1,
     totalItems: 0,
@@ -358,77 +178,184 @@ const NotificationsPage: React.FC = () => {
   // Refs for dropdowns
   const filterButtonRef = useRef<HTMLButtonElement>(null);
   const filterDropdownRef = useRef<HTMLDivElement>(null);
-  const [filterDropdownPosition, setFilterDropdownPosition] = useState({ top: 0, left: 0 });
+  const [filterDropdownPosition, setFilterDropdownPosition] = useState({
+    top: 0,
+    left: 0,
+  });
 
-  // Load notifications
-  useEffect(() => {
-    const loadNotifications = async (): Promise<void> => {
-      setLoading(true);
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      const mockNotifications = generateMockNotifications(50);
-      setNotifications(mockNotifications);
+  // Load project invites from API
+  const loadProjectInvites = async (): Promise<void> => {
+    setLoading(true);
+    try {
+      const response = await getReceivedProjectInvites();
+      // Fix: Access the data property from AxiosResponse
+      const invites = response.data?.invites || [];
+
+      // Transform invites to notification format
+      const inviteNotifications: ProjectInviteNotification[] = invites.map(
+        (invite: any) => ({
+          id: invite.id,
+          type: "project_invite",
+          title: "Project Invitation",
+          message: `${invite.invitedBy?.name || "Someone"} invited you to join project "${invite.projectName}"`,
+          inviteId: invite.id,
+          projectId: invite.projectId,
+          projectName: invite.projectName,
+          invitedBy: {
+            id: invite.invitedBy?.id || "unknown",
+            name: invite.invitedBy?.name || "Unknown User",
+            email: invite.invitedBy?.email || "",
+            avatar: invite.invitedBy?.avatar,
+          },
+          status: {
+            read: false, // You can add read status to your backend if needed
+            pinned: false,
+            archived: false,
+            starred: false,
+          },
+          timestamps: {
+            created: invite.createdAt,
+            expires: invite.expiresAt,
+          },
+        }),
+      );
+
+      setNotifications(inviteNotifications);
+    } catch (error) {
+      console.error("Failed to load project invites:", error);
+    } finally {
       setLoading(false);
-    };
-    loadNotifications();
+    }
+  };
+
+  // Load notifications on mount
+  useEffect(() => {
+    loadProjectInvites();
   }, []);
 
-  // Apply filters and search - using useMemo (without setState inside)
-  const filteredNotifications = useMemo((): Notification[] => {
+  // Fetch project details when modal opens
+  const fetchProjectDetails = async (
+    projectId: string,
+  ): Promise<ProjectDetails | null> => {
+    try {
+      // Replace with your actual API call to fetch project details
+      // const response = await getProjectDetails(projectId);
+      // return response.data;
+
+      // Mock project details for now - replace with actual API call
+      return {
+        id: projectId,
+        name:
+          notifications.find((n) => n.projectId === projectId)?.projectName ||
+          "Project",
+        description:
+          "This is a project where you can collaborate with team members, track tasks, and achieve milestones together.",
+        owner: {
+          id: "1",
+          name: "John Doe",
+          email: "john@example.com",
+        },
+        createdAt: new Date().toISOString(),
+        membersCount: 5,
+        tasksCount: 12,
+        status: "active",
+      };
+    } catch (error) {
+      console.error("Failed to fetch project details:", error);
+      return null;
+    }
+  };
+
+  // Handle notification click to open modal
+  const handleNotificationClick = async (
+    notification: ProjectInviteNotification,
+  ): Promise<void> => {
+    setSelectedInvite(notification);
+    setModalLoading(true);
+    setShowModal(true);
+
+    // Mark as read when clicked
+    if (!notification.status.read) {
+      handleMarkRead(notification.id, true);
+    }
+
+    // Fetch project details
+    const details = await fetchProjectDetails(notification.projectId);
+    setProjectDetails(details);
+    setModalLoading(false);
+  };
+
+  // Handle accept/reject from modal
+  const handleRespondToInvite = async (
+    action: "ACCEPTED" | "REJECTED",
+  ): Promise<void> => {
+    if (!selectedInvite) return;
+
+    try {
+      await respondToProjectInvite({
+        inviteId: selectedInvite.inviteId,
+        action: action,
+      });
+
+      // Remove the notification from the list after responding
+      setNotifications((prev) =>
+        prev.filter((n) => n.id !== selectedInvite.id),
+      );
+      setShowModal(false);
+      setSelectedInvite(null);
+      setProjectDetails(null);
+
+      // You can show a success toast here
+      console.log(`Invite ${action.toLowerCase()} successfully`);
+    } catch (error) {
+      console.error(`Failed to ${action.toLowerCase()} invite:`, error);
+      // Show error toast here
+    }
+  };
+
+  // Apply filters and search
+  const filteredNotifications = useMemo((): ProjectInviteNotification[] => {
     let filtered = [...notifications];
 
     // Apply tab filter
-    if (activeTab === 'unread') {
-      filtered = filtered.filter(n => !n.status.read);
-    } else if (activeTab === 'mentions') {
-      filtered = filtered.filter(n => n.type === 'mention');
-    } else if (activeTab === 'pinned') {
-      filtered = filtered.filter(n => n.status.pinned);
+    if (activeTab === "unread") {
+      filtered = filtered.filter((n) => !n.status.read);
+    } else if (activeTab === "pinned") {
+      filtered = filtered.filter((n) => n.status.pinned);
     }
 
     // Apply search
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(n => 
-        n.title.toLowerCase().includes(query) ||
-        n.message.toLowerCase().includes(query) ||
-        n.actor.name.toLowerCase().includes(query) ||
-        n.target.name.toLowerCase().includes(query)
-      );
-    }
-
-    // Apply type filters
-    if (filters.types.length > 0) {
-      filtered = filtered.filter(n => filters.types.includes(n.type));
-    }
-
-    // Apply project filters
-    if (filters.projects.length > 0) {
-      filtered = filtered.filter(n => 
-        n.target.projectId && filters.projects.includes(n.target.projectId)
+      filtered = filtered.filter(
+        (n) =>
+          n.title.toLowerCase().includes(query) ||
+          n.message.toLowerCase().includes(query) ||
+          n.projectName.toLowerCase().includes(query) ||
+          n.invitedBy.name.toLowerCase().includes(query),
       );
     }
 
     // Apply read status filter
-    if (filters.readStatus === 'read') {
-      filtered = filtered.filter(n => n.status.read);
-    } else if (filters.readStatus === 'unread') {
-      filtered = filtered.filter(n => !n.status.read);
+    if (filters.readStatus === "read") {
+      filtered = filtered.filter((n) => n.status.read);
+    } else if (filters.readStatus === "unread") {
+      filtered = filtered.filter((n) => !n.status.read);
     }
 
     // Apply date range filter
-    if (filters.dateRange !== 'all') {
+    if (filters.dateRange !== "all") {
       const now = new Date();
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      
-      filtered = filtered.filter(n => {
+
+      filtered = filtered.filter((n) => {
         const created = new Date(n.timestamps.created);
-        if (filters.dateRange === 'today') {
+        if (filters.dateRange === "today") {
           return created >= today;
-        } else if (filters.dateRange === 'week') {
+        } else if (filters.dateRange === "week") {
           const weekAgo = new Date(now.getTime() - 7 * 86400000);
           return created >= weekAgo;
-        } else if (filters.dateRange === 'month') {
+        } else if (filters.dateRange === "month") {
           const monthAgo = new Date(now.getTime() - 30 * 86400000);
           return created >= monthAgo;
         }
@@ -438,24 +365,28 @@ const NotificationsPage: React.FC = () => {
 
     // Apply sorting
     filtered.sort((a, b) => {
-      if (sortBy === 'newest') {
-        return new Date(b.timestamps.created).getTime() - new Date(a.timestamps.created).getTime();
+      if (sortBy === "newest") {
+        return (
+          new Date(b.timestamps.created).getTime() -
+          new Date(a.timestamps.created).getTime()
+        );
       } else {
-        return new Date(a.timestamps.created).getTime() - new Date(b.timestamps.created).getTime();
+        return (
+          new Date(a.timestamps.created).getTime() -
+          new Date(b.timestamps.created).getTime()
+        );
       }
     });
 
     return filtered;
   }, [notifications, activeTab, searchQuery, filters, sortBy]);
 
-  // Calculate pagination values during render (no useEffect needed)
+  // Calculate pagination values
   const totalItems = filteredNotifications.length;
   const totalPages = Math.ceil(totalItems / pagination.itemsPerPage);
-  
-  // Ensure current page is valid (if totalPages changes and currentPage is out of bounds)
-  const validCurrentPage = Math.min(pagination.currentPage, Math.max(1, totalPages));
+
   useEffect(() => {
-    setPagination(prev => ({
+    setPagination((prev) => ({
       ...prev,
       totalItems,
       totalPages,
@@ -463,40 +394,46 @@ const NotificationsPage: React.FC = () => {
     }));
   }, [totalItems, totalPages]);
 
-  // Get paginated notifications - using useMemo
-  const paginatedNotifications = useMemo((): Notification[] => {
+  // Get paginated notifications
+  const paginatedNotifications = useMemo((): ProjectInviteNotification[] => {
+    const validCurrentPage = Math.min(
+      pagination.currentPage,
+      Math.max(1, totalPages),
+    );
     const startIndex = (validCurrentPage - 1) * pagination.itemsPerPage;
     const endIndex = startIndex + pagination.itemsPerPage;
     return filteredNotifications.slice(startIndex, endIndex);
-  }, [filteredNotifications, validCurrentPage, pagination.itemsPerPage]);
+  }, [
+    filteredNotifications,
+    pagination.currentPage,
+    pagination.itemsPerPage,
+    totalPages,
+  ]);
 
-  // Group notifications - using useMemo
+  // Group notifications
   const groupedNotifications = useMemo((): NotificationGroup[] => {
-    if (groupBy === 'none') {
-      return [{ date: 'All Notifications', notifications: paginatedNotifications }];
+    if (groupBy === "none") {
+      return [
+        { date: "All Notifications", notifications: paginatedNotifications },
+      ];
     }
 
-    const groups: Record<string, Notification[]> = {};
-    
-    paginatedNotifications.forEach(notification => {
+    const groups: Record<string, ProjectInviteNotification[]> = {};
+
+    paginatedNotifications.forEach((notification) => {
+      const date = new Date(notification.timestamps.created);
+      const today = new Date();
+      const yesterday = new Date(today.getTime() - 86400000);
+
       let groupKey: string;
-      
-      if (groupBy === 'date') {
-        const date = new Date(notification.timestamps.created);
-        const today = new Date();
-        const yesterday = new Date(today.getTime() - 86400000);
-        
-        if (date.toDateString() === today.toDateString()) {
-          groupKey = 'Today';
-        } else if (date.toDateString() === yesterday.toDateString()) {
-          groupKey = 'Yesterday';
-        } else {
-          groupKey = format(date, 'MMMM d, yyyy');
-        }
+      if (date.toDateString() === today.toDateString()) {
+        groupKey = "Today";
+      } else if (date.toDateString() === yesterday.toDateString()) {
+        groupKey = "Yesterday";
       } else {
-        groupKey = notification.target.projectName || 'Other';
+        groupKey = format(date, "MMMM d, yyyy");
       }
-      
+
       if (!groups[groupKey]) {
         groups[groupKey] = [];
       }
@@ -534,166 +471,170 @@ const NotificationsPage: React.FC = () => {
       }
     };
 
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [showFilters]);
 
   // Pagination handlers
   const handlePageChange = (page: number): void => {
-    setPagination(prev => ({
+    setPagination((prev) => ({
       ...prev,
       currentPage: Math.max(1, Math.min(page, prev.totalPages)),
     }));
-    // Scroll to top of notifications
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleFirstPage = (): void => handlePageChange(1);
   const handleLastPage = (): void => handlePageChange(pagination.totalPages);
-  const handlePrevPage = (): void => handlePageChange(pagination.currentPage - 1);
-  const handleNextPage = (): void => handlePageChange(pagination.currentPage + 1);
+  const handlePrevPage = (): void =>
+    handlePageChange(pagination.currentPage - 1);
+  const handleNextPage = (): void =>
+    handlePageChange(pagination.currentPage + 1);
 
   // Bulk actions
   const handleBulkMarkRead = (): void => {
-    setNotifications(prev =>
-      prev.map(n =>
-        selectedNotifications.includes(n.id) ? { ...n, status: { ...n.status, read: true } } : n
-      )
+    setNotifications((prev) =>
+      prev.map((n) =>
+        selectedNotifications.includes(n.id)
+          ? { ...n, status: { ...n.status, read: true } }
+          : n,
+      ),
     );
     setSelectedNotifications([]);
     setBulkActionMode(false);
   };
 
   const handleBulkMarkUnread = (): void => {
-    setNotifications(prev =>
-      prev.map(n =>
-        selectedNotifications.includes(n.id) ? { ...n, status: { ...n.status, read: false } } : n
-      )
+    setNotifications((prev) =>
+      prev.map((n) =>
+        selectedNotifications.includes(n.id)
+          ? { ...n, status: { ...n.status, read: false } }
+          : n,
+      ),
     );
     setSelectedNotifications([]);
     setBulkActionMode(false);
   };
 
   const handleBulkPin = (): void => {
-    setNotifications(prev =>
-      prev.map(n =>
-        selectedNotifications.includes(n.id) ? { ...n, status: { ...n.status, pinned: true } } : n
-      )
+    setNotifications((prev) =>
+      prev.map((n) =>
+        selectedNotifications.includes(n.id)
+          ? { ...n, status: { ...n.status, pinned: true } }
+          : n,
+      ),
     );
     setSelectedNotifications([]);
     setBulkActionMode(false);
   };
 
   const handleBulkArchive = (): void => {
-    setNotifications(prev =>
-      prev.map(n =>
-        selectedNotifications.includes(n.id) ? { ...n, status: { ...n.status, archived: true } } : n
-      )
+    setNotifications((prev) =>
+      prev.map((n) =>
+        selectedNotifications.includes(n.id)
+          ? { ...n, status: { ...n.status, archived: true } }
+          : n,
+      ),
     );
     setSelectedNotifications([]);
     setBulkActionMode(false);
   };
 
   const handleBulkDelete = (): void => {
-    setNotifications(prev => prev.filter(n => !selectedNotifications.includes(n.id)));
+    setNotifications((prev) =>
+      prev.filter((n) => !selectedNotifications.includes(n.id)),
+    );
     setSelectedNotifications([]);
     setBulkActionMode(false);
   };
 
   // Individual actions
   const handleMarkRead = (id: string, read: boolean): void => {
-    setNotifications(prev =>
-      prev.map(n =>
-        n.id === id ? { ...n, status: { ...n.status, read } } : n
-      )
+    setNotifications((prev) =>
+      prev.map((n) =>
+        n.id === id ? { ...n, status: { ...n.status, read } } : n,
+      ),
     );
   };
 
   const handleTogglePin = (id: string): void => {
-    setNotifications(prev =>
-      prev.map(n =>
-        n.id === id ? { ...n, status: { ...n.status, pinned: !n.status.pinned } } : n
-      )
-    );
-  };
-
-  const handleToggleStar = (id: string): void => {
-    setNotifications(prev =>
-      prev.map(n =>
-        n.id === id ? { ...n, status: { ...n.status, starred: !n.status.starred } } : n
-      )
+    setNotifications((prev) =>
+      prev.map((n) =>
+        n.id === id
+          ? { ...n, status: { ...n.status, pinned: !n.status.pinned } }
+          : n,
+      ),
     );
   };
 
   const handleArchive = (id: string): void => {
-    setNotifications(prev =>
-      prev.map(n =>
-        n.id === id ? { ...n, status: { ...n.status, archived: true } } : n
-      )
+    setNotifications((prev) =>
+      prev.map((n) =>
+        n.id === id ? { ...n, status: { ...n.status, archived: true } } : n,
+      ),
     );
   };
 
   const handleDelete = (id: string): void => {
-    setNotifications(prev => prev.filter(n => n.id !== id));
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
   };
 
   // Stats
-  const unreadCount: number = notifications.filter(n => !n.status.read).length;
-  const mentionCount: number = notifications.filter(n => n.type === 'mention' && !n.status.read).length;
-  const pinnedCount: number = notifications.filter(n => n.status.pinned).length;
+  const unreadCount: number = notifications.filter(
+    (n) => !n.status.read,
+  ).length;
+  const pinnedCount: number = notifications.filter(
+    (n) => n.status.pinned,
+  ).length;
 
-  // Handle tab change with proper typing
+  // Handle tab change
   const handleTabChange = (tab: ActiveTab): void => {
     setActiveTab(tab);
   };
 
-  // Handle sort change with proper typing
+  // Handle sort change
   const handleSortChange = (e: React.ChangeEvent<HTMLSelectElement>): void => {
     setSortBy(e.target.value as SortBy);
   };
 
   // Handle read status change
   const handleReadStatusChange = (status: ReadStatus): void => {
-    setFilters(prev => ({ ...prev, readStatus: status }));
+    setFilters((prev) => ({ ...prev, readStatus: status }));
   };
 
   // Handle date range change
-  const handleDateRangeChange = (e: React.ChangeEvent<HTMLSelectElement>): void => {
-    setFilters(prev => ({ ...prev, dateRange: e.target.value as DateRange }));
-  };
-
-  // Handle type checkbox change
-  const handleTypeChange = (type: string, checked: boolean): void => {
-    if (checked) {
-      setFilters(prev => ({
-        ...prev,
-        types: [...prev.types, type]
-      }));
-    } else {
-      setFilters(prev => ({
-        ...prev,
-        types: prev.types.filter(t => t !== type)
-      }));
-    }
+  const handleDateRangeChange = (
+    e: React.ChangeEvent<HTMLSelectElement>,
+  ): void => {
+    setFilters((prev) => ({ ...prev, dateRange: e.target.value as DateRange }));
   };
 
   // Handle clear filters
   const handleClearFilters = (): void => {
     setFilters({
-      types: [],
-      projects: [],
-      readStatus: 'all',
-      dateRange: 'all',
+      readStatus: "all",
+      dateRange: "all",
     });
   };
 
+  // Refresh notifications
+  const handleRefresh = (): void => {
+    loadProjectInvites();
+  };
+
   return (
-    <div className="min-h-screen" style={{ backgroundColor: colors.background }}>
+    <div
+      className="min-h-screen"
+      style={{ backgroundColor: colors.background }}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Search and Actions Bar - Full Width */}
+        {/* Search and Actions Bar */}
         <div
           className="rounded-xl p-4 mb-8 flex items-center justify-between w-full"
-          style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
+          style={{
+            backgroundColor: colors.surface,
+            border: `1px solid ${colors.border}`,
+          }}
         >
           {/* Search */}
           <div className="relative flex-1 max-w-md">
@@ -705,7 +646,9 @@ const NotificationsPage: React.FC = () => {
               type="text"
               placeholder="Search notifications..."
               value={searchQuery}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                setSearchQuery(e.target.value)
+              }
               className="w-full pl-10 pr-4 py-2 rounded-lg text-sm outline-none"
               style={{
                 backgroundColor: colors.background,
@@ -715,7 +658,7 @@ const NotificationsPage: React.FC = () => {
             />
             {searchQuery && (
               <button
-                onClick={() => setSearchQuery('')}
+                onClick={() => setSearchQuery("")}
                 className="absolute right-3 top-1/2 transform -translate-y-1/2"
               >
                 <X className="w-4 h-4" style={{ color: colors.textTertiary }} />
@@ -725,7 +668,6 @@ const NotificationsPage: React.FC = () => {
 
           {/* Action Buttons */}
           <div className="flex items-center gap-2">
-            {/* Bulk Select Toggle */}
             <button
               onClick={() => {
                 setBulkActionMode(!bulkActionMode);
@@ -733,40 +675,39 @@ const NotificationsPage: React.FC = () => {
               }}
               className="px-3 py-2 rounded-lg text-sm transition-all duration-200"
               style={{
-                backgroundColor: bulkActionMode ? colors.highlight : 'transparent',
-                color: bulkActionMode ? colors.primaryDark : colors.textSecondary,
+                backgroundColor: bulkActionMode
+                  ? colors.highlight
+                  : "transparent",
+                color: bulkActionMode
+                  ? colors.primaryDark
+                  : colors.textSecondary,
                 border: `1px solid ${bulkActionMode ? colors.primary : colors.border}`,
               }}
             >
-              {bulkActionMode ? 'Cancel' : 'Select'}
+              {bulkActionMode ? "Cancel" : "Select"}
             </button>
 
-            {/* Filter Button */}
             <button
               ref={filterButtonRef}
               onClick={() => setShowFilters(!showFilters)}
               className="p-2 rounded-lg transition-all duration-200 relative"
               style={{
-                backgroundColor: showFilters ? colors.highlight : 'transparent',
+                backgroundColor: showFilters ? colors.highlight : "transparent",
                 border: `1px solid ${colors.border}`,
               }}
             >
-              <Filter className="w-4 h-4" style={{ color: colors.textSecondary }} />
-              {(filters.types.length > 0 || filters.projects.length > 0) && (
-                <span
-                  className="absolute -top-1 -right-1 w-2 h-2 rounded-full"
-                  style={{ backgroundColor: colors.accentWarm }}
-                />
-              )}
+              <Filter
+                className="w-4 h-4"
+                style={{ color: colors.textSecondary }}
+              />
             </button>
 
-            {/* Sort Dropdown */}
             <select
               value={sortBy}
               onChange={handleSortChange}
               className="px-3 py-2 rounded-lg text-sm outline-none cursor-pointer"
               style={{
-                backgroundColor: 'transparent',
+                backgroundColor: "transparent",
                 color: colors.textSecondary,
                 border: `1px solid ${colors.border}`,
               }}
@@ -775,49 +716,63 @@ const NotificationsPage: React.FC = () => {
               <option value="oldest">Oldest First</option>
             </select>
 
-            {/* View Mode Toggle */}
-            <div className="flex rounded-lg border" style={{ borderColor: colors.border }}>
+            <div
+              className="flex rounded-lg border"
+              style={{ borderColor: colors.border }}
+            >
               <button
-                onClick={() => setViewMode('list')}
+                onClick={() => setViewMode("list")}
                 className="p-2"
                 style={{
-                  backgroundColor: viewMode === 'list' ? colors.highlight : 'transparent',
-                  borderTopLeftRadius: '0.5rem',
-                  borderBottomLeftRadius: '0.5rem',
+                  backgroundColor:
+                    viewMode === "list" ? colors.highlight : "transparent",
+                  borderTopLeftRadius: "0.5rem",
+                  borderBottomLeftRadius: "0.5rem",
                 }}
               >
-                <Eye className="w-4 h-4" style={{ color: colors.textSecondary }} />
+                <Eye
+                  className="w-4 h-4"
+                  style={{ color: colors.textSecondary }}
+                />
               </button>
               <button
-                onClick={() => setViewMode('compact')}
+                onClick={() => setViewMode("compact")}
                 className="p-2"
                 style={{
-                  backgroundColor: viewMode === 'compact' ? colors.highlight : 'transparent',
-                  borderTopRightRadius: '0.5rem',
-                  borderBottomRightRadius: '0.5rem',
+                  backgroundColor:
+                    viewMode === "compact" ? colors.highlight : "transparent",
+                  borderTopRightRadius: "0.5rem",
+                  borderBottomRightRadius: "0.5rem",
                   borderLeft: `1px solid ${colors.border}`,
                 }}
               >
-                <EyeOff className="w-4 h-4" style={{ color: colors.textSecondary }} />
+                <EyeOff
+                  className="w-4 h-4"
+                  style={{ color: colors.textSecondary }}
+                />
               </button>
             </div>
 
-            {/* Settings Button */}
             <button
               onClick={() => setShowSettings(!showSettings)}
               className="p-2 rounded-lg transition-all duration-200 hover:bg-opacity-20"
               style={{ backgroundColor: colors.highlight }}
             >
-              <Settings className="w-5 h-5" style={{ color: colors.textSecondary }} />
+              <Settings
+                className="w-5 h-5"
+                style={{ color: colors.textSecondary }}
+              />
             </button>
 
-            {/* Refresh Button */}
             <button
-              onClick={() => window.location.reload()}
+              onClick={handleRefresh}
               className="p-2 rounded-lg transition-all duration-200 hover:bg-opacity-20"
               style={{ backgroundColor: colors.highlight }}
             >
-              <RefreshCw className="w-5 h-5" style={{ color: colors.textSecondary }} />
+              <RefreshCw
+                className="w-5 h-5"
+                style={{ color: colors.textSecondary }}
+              />
             </button>
           </div>
         </div>
@@ -836,27 +791,38 @@ const NotificationsPage: React.FC = () => {
                 border: `1px solid ${colors.border}`,
                 top: filterDropdownPosition.top,
                 left: filterDropdownPosition.left,
-                width: '300px',
+                width: "300px",
               }}
             >
-              <h3 className="text-sm font-semibold mb-3" style={{ color: colors.textPrimary }}>
+              <h3
+                className="text-sm font-semibold mb-3"
+                style={{ color: colors.textPrimary }}
+              >
                 Filter Notifications
               </h3>
 
-              {/* Read Status */}
               <div className="mb-4">
-                <label className="text-xs font-medium mb-2 block" style={{ color: colors.textTertiary }}>
+                <label
+                  className="text-xs font-medium mb-2 block"
+                  style={{ color: colors.textTertiary }}
+                >
                   Read Status
                 </label>
                 <div className="flex gap-2">
-                  {(['all', 'read', 'unread'] as ReadStatus[]).map((status) => (
+                  {(["all", "read", "unread"] as ReadStatus[]).map((status) => (
                     <button
                       key={status}
                       onClick={() => handleReadStatusChange(status)}
                       className="flex-1 px-2 py-1.5 rounded-lg text-xs capitalize transition-all duration-200"
                       style={{
-                        backgroundColor: filters.readStatus === status ? colors.highlight : 'transparent',
-                        color: filters.readStatus === status ? colors.primaryDark : colors.textSecondary,
+                        backgroundColor:
+                          filters.readStatus === status
+                            ? colors.highlight
+                            : "transparent",
+                        color:
+                          filters.readStatus === status
+                            ? colors.primaryDark
+                            : colors.textSecondary,
                         border: `1px solid ${colors.border}`,
                       }}
                     >
@@ -866,9 +832,11 @@ const NotificationsPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Date Range */}
               <div className="mb-4">
-                <label className="text-xs font-medium mb-2 block" style={{ color: colors.textTertiary }}>
+                <label
+                  className="text-xs font-medium mb-2 block"
+                  style={{ color: colors.textTertiary }}
+                >
                   Date Range
                 </label>
                 <select
@@ -888,41 +856,6 @@ const NotificationsPage: React.FC = () => {
                 </select>
               </div>
 
-              {/* Notification Types */}
-              <div className="mb-4">
-                <label className="text-xs font-medium mb-2 block" style={{ color: colors.textTertiary }}>
-                  Notification Types
-                </label>
-                <div className="space-y-2 max-h-40 overflow-y-auto">
-                  {[
-                    { value: 'task_assigned', label: 'Task Assignments' },
-                    { value: 'task_completed', label: 'Task Completions' },
-                    { value: 'comment', label: 'Comments' },
-                    { value: 'mention', label: 'Mentions' },
-                    { value: 'deadline', label: 'Deadlines' },
-                    { value: 'milestone', label: 'Milestones' },
-                    { value: 'project_added', label: 'Project Additions' },
-                    { value: 'team_joined', label: 'Team Updates' },
-                  ].map((type) => (
-                    <label key={type.value} className="flex items-center">
-                      <input
-                        type="checkbox"
-                        checked={filters.types.includes(type.value)}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => 
-                          handleTypeChange(type.value, e.target.checked)
-                        }
-                        className="rounded mr-2"
-                        style={{ accentColor: colors.primary }}
-                      />
-                      <span className="text-sm" style={{ color: colors.textSecondary }}>
-                        {type.label}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              {/* Clear Filters */}
               <button
                 onClick={handleClearFilters}
                 className="w-full px-3 py-2 rounded-lg text-sm transition-all duration-200"
@@ -937,44 +870,81 @@ const NotificationsPage: React.FC = () => {
           )}
         </AnimatePresence>
 
-        {/* Main Content with Sidebar */}
+        {/* Main Content */}
         <div className="flex gap-6">
-          {/* Left Sidebar - Filters & Tabs - Moved down with mt-4 */}
+          {/* Left Sidebar */}
           <div className="w-64 flex-shrink-0 mt-4">
-            {/* Stats Cards */}
             <div
               className="rounded-xl p-4 mb-4"
-              style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
+              style={{
+                backgroundColor: colors.surface,
+                border: `1px solid ${colors.border}`,
+              }}
             >
-              <h3 className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: colors.textTertiary }}>
+              <h3
+                className="text-xs font-semibold uppercase tracking-wider mb-3"
+                style={{ color: colors.textTertiary }}
+              >
                 Overview
               </h3>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm" style={{ color: colors.textSecondary }}>Unread</span>
-                  <span className="text-sm font-semibold" style={{ color: colors.textPrimary }}>{unreadCount}</span>
+                  <span
+                    className="text-sm"
+                    style={{ color: colors.textSecondary }}
+                  >
+                    Unread
+                  </span>
+                  <span
+                    className="text-sm font-semibold"
+                    style={{ color: colors.textPrimary }}
+                  >
+                    {unreadCount}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-sm" style={{ color: colors.textSecondary }}>Mentions</span>
-                  <span className="text-sm font-semibold" style={{ color: colors.textPrimary }}>{mentionCount}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm" style={{ color: colors.textSecondary }}>Pinned</span>
-                  <span className="text-sm font-semibold" style={{ color: colors.textPrimary }}>{pinnedCount}</span>
+                  <span
+                    className="text-sm"
+                    style={{ color: colors.textSecondary }}
+                  >
+                    Pinned
+                  </span>
+                  <span
+                    className="text-sm font-semibold"
+                    style={{ color: colors.textPrimary }}
+                  >
+                    {pinnedCount}
+                  </span>
                 </div>
               </div>
             </div>
 
-            {/* Tabs */}
             <div
               className="rounded-xl p-2 mb-4"
-              style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
+              style={{
+                backgroundColor: colors.surface,
+                border: `1px solid ${colors.border}`,
+              }}
             >
               {[
-                { id: 'all' as ActiveTab, label: 'All', count: notifications.length, icon: Inbox },
-                { id: 'unread' as ActiveTab, label: 'Unread', count: unreadCount, icon: Eye },
-                { id: 'mentions' as ActiveTab, label: 'Mentions', count: mentionCount, icon: AtSign },
-                { id: 'pinned' as ActiveTab, label: 'Pinned', count: pinnedCount, icon: Pin },
+                {
+                  id: "all" as ActiveTab,
+                  label: "All",
+                  count: notifications.length,
+                  icon: Inbox,
+                },
+                {
+                  id: "unread" as ActiveTab,
+                  label: "Unread",
+                  count: unreadCount,
+                  icon: Eye,
+                },
+                {
+                  id: "pinned" as ActiveTab,
+                  label: "Pinned",
+                  count: pinnedCount,
+                  icon: Pin,
+                },
               ].map((tab) => {
                 const Icon = tab.icon;
                 return (
@@ -983,8 +953,12 @@ const NotificationsPage: React.FC = () => {
                     onClick={() => handleTabChange(tab.id)}
                     className="flex items-center justify-between w-full px-3 py-2.5 rounded-lg transition-all duration-200 mb-1 last:mb-0"
                     style={{
-                      backgroundColor: activeTab === tab.id ? colors.highlight : 'transparent',
-                      color: activeTab === tab.id ? colors.primaryDark : colors.textSecondary,
+                      backgroundColor:
+                        activeTab === tab.id ? colors.highlight : "transparent",
+                      color:
+                        activeTab === tab.id
+                          ? colors.primaryDark
+                          : colors.textSecondary,
                     }}
                   >
                     <div className="flex items-center">
@@ -994,8 +968,14 @@ const NotificationsPage: React.FC = () => {
                     <span
                       className="text-xs px-1.5 py-0.5 rounded-full"
                       style={{
-                        backgroundColor: activeTab === tab.id ? colors.primary + '20' : colors.highlight,
-                        color: activeTab === tab.id ? colors.primaryDark : colors.textTertiary,
+                        backgroundColor:
+                          activeTab === tab.id
+                            ? colors.primary + "20"
+                            : colors.highlight,
+                        color:
+                          activeTab === tab.id
+                            ? colors.primaryDark
+                            : colors.textTertiary,
                       }}
                     >
                       {tab.count}
@@ -1021,8 +1001,12 @@ const NotificationsPage: React.FC = () => {
                     border: `1px solid ${colors.primary}`,
                   }}
                 >
-                  <span className="text-sm" style={{ color: colors.primaryDark }}>
-                    {selectedNotifications.length} notification{selectedNotifications.length !== 1 ? 's' : ''} selected
+                  <span
+                    className="text-sm"
+                    style={{ color: colors.primaryDark }}
+                  >
+                    {selectedNotifications.length} notification
+                    {selectedNotifications.length !== 1 ? "s" : ""} selected
                   </span>
                   <div className="flex items-center gap-2">
                     <button
@@ -1073,7 +1057,7 @@ const NotificationsPage: React.FC = () => {
                       onClick={handleBulkDelete}
                       className="px-3 py-1.5 rounded-lg text-sm flex items-center"
                       style={{
-                        backgroundColor: colors.danger + '20',
+                        backgroundColor: colors.danger + "20",
                         color: colors.danger,
                       }}
                     >
@@ -1088,54 +1072,76 @@ const NotificationsPage: React.FC = () => {
             {/* Notifications List */}
             <div className="space-y-6">
               {loading ? (
-                // Loading Skeleton
                 <div className="space-y-4">
                   {[1, 2, 3, 4, 5].map((i) => (
                     <div
                       key={i}
                       className="rounded-xl p-4 animate-pulse"
-                      style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
+                      style={{
+                        backgroundColor: colors.surface,
+                        border: `1px solid ${colors.border}`,
+                      }}
                     >
                       <div className="flex items-start gap-4">
-                        <div className="w-10 h-10 rounded-xl" style={{ backgroundColor: colors.highlight }} />
+                        <div
+                          className="w-10 h-10 rounded-xl"
+                          style={{ backgroundColor: colors.highlight }}
+                        />
                         <div className="flex-1">
-                          <div className="h-4 w-1/3 rounded mb-2" style={{ backgroundColor: colors.highlight }} />
-                          <div className="h-3 w-2/3 rounded" style={{ backgroundColor: colors.highlight }} />
+                          <div
+                            className="h-4 w-1/3 rounded mb-2"
+                            style={{ backgroundColor: colors.highlight }}
+                          />
+                          <div
+                            className="h-3 w-2/3 rounded"
+                            style={{ backgroundColor: colors.highlight }}
+                          />
                         </div>
                       </div>
                     </div>
                   ))}
                 </div>
               ) : paginatedNotifications.length === 0 ? (
-                // Empty State
                 <div
                   className="rounded-xl p-12 text-center"
-                  style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
+                  style={{
+                    backgroundColor: colors.surface,
+                    border: `1px solid ${colors.border}`,
+                  }}
                 >
-                  <Bell className="w-12 h-12 mx-auto mb-4" style={{ color: colors.textTertiary }} />
-                  <h3 className="text-lg font-medium mb-2" style={{ color: colors.textPrimary }}>
+                  <Bell
+                    className="w-12 h-12 mx-auto mb-4"
+                    style={{ color: colors.textTertiary }}
+                  />
+                  <h3
+                    className="text-lg font-medium mb-2"
+                    style={{ color: colors.textPrimary }}
+                  >
                     No notifications found
                   </h3>
                   <p className="text-sm" style={{ color: colors.textTertiary }}>
-                    {searchQuery || filters.types.length > 0 
-                      ? "Try adjusting your filters or search query"
-                      : "You're all caught up! Check back later for updates"}
+                    {searchQuery
+                      ? "Try adjusting your search query"
+                      : "You have no project invites at the moment"}
                   </p>
                 </div>
               ) : (
                 <>
-                  {/* Grouped Notifications */}
                   {groupedNotifications.map((group) => (
                     <div key={group.date}>
-                      {/* Group Header */}
                       <div className="mb-3 flex items-center">
-                        <h3 className="text-sm font-medium" style={{ color: colors.textTertiary }}>
+                        <h3
+                          className="text-sm font-medium"
+                          style={{ color: colors.textTertiary }}
+                        >
                           {group.date}
                         </h3>
-                        <div className="flex-1 ml-4 h-px" style={{ backgroundColor: colors.divider }} />
+                        <div
+                          className="flex-1 ml-4 h-px"
+                          style={{ backgroundColor: colors.divider }}
+                        />
                       </div>
 
-                      {/* Notifications */}
                       <div className="space-y-3">
                         {group.notifications.map((notification) => (
                           <motion.div
@@ -1144,34 +1150,48 @@ const NotificationsPage: React.FC = () => {
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0, y: -20 }}
-                            className={`rounded-xl transition-all duration-200 ${
-                              viewMode === 'compact' ? 'p-3' : 'p-4'
+                            className={`rounded-xl transition-all duration-200 cursor-pointer ${
+                              viewMode === "compact" ? "p-3" : "p-4"
                             }`}
                             style={{
                               backgroundColor: colors.surface,
                               border: `1px solid ${
-                                notification.status.pinned 
-                                  ? colors.accentWarm + '40'
-                                  : notification.status.read 
-                                    ? colors.border 
-                                    : colors.primary + '20'
+                                notification.status.pinned
+                                  ? colors.accentWarm + "40"
+                                  : notification.status.read
+                                    ? colors.border
+                                    : colors.primary + "20"
                               }`,
-                              boxShadow: notification.status.pinned 
+                              boxShadow: notification.status.pinned
                                 ? `0 4px 12px ${colors.accentWarm}20`
-                                : 'none',
+                                : "none",
                             }}
+                            onClick={() =>
+                              handleNotificationClick(notification)
+                            }
                           >
                             <div className="flex items-start gap-4">
-                              {/* Checkbox for bulk actions */}
                               {bulkActionMode && (
                                 <input
                                   type="checkbox"
-                                  checked={selectedNotifications.includes(notification.id)}
-                                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                                  checked={selectedNotifications.includes(
+                                    notification.id,
+                                  )}
+                                  onChange={(
+                                    e: React.ChangeEvent<HTMLInputElement>,
+                                  ) => {
+                                    e.stopPropagation();
                                     if (e.target.checked) {
-                                      setSelectedNotifications(prev => [...prev, notification.id]);
+                                      setSelectedNotifications((prev) => [
+                                        ...prev,
+                                        notification.id,
+                                      ]);
                                     } else {
-                                      setSelectedNotifications(prev => prev.filter(id => id !== notification.id));
+                                      setSelectedNotifications((prev) =>
+                                        prev.filter(
+                                          (id) => id !== notification.id,
+                                        ),
+                                      );
                                     }
                                   }}
                                   className="mt-2 rounded"
@@ -1179,111 +1199,121 @@ const NotificationsPage: React.FC = () => {
                                 />
                               )}
 
-                              {/* Icon */}
                               <NotificationIcon type={notification.type} />
 
-                              {/* Content */}
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-start justify-between mb-1">
                                   <div>
-                                    <h4 className="text-sm font-semibold" style={{ color: colors.textPrimary }}>
+                                    <h4
+                                      className="text-sm font-semibold"
+                                      style={{ color: colors.textPrimary }}
+                                    >
                                       {notification.title}
                                     </h4>
-                                    <p className={`text-sm mt-1 ${viewMode === 'compact' ? 'line-clamp-1' : ''}`} style={{ color: colors.textSecondary }}>
+                                    <p
+                                      className={`text-sm mt-1 ${viewMode === "compact" ? "line-clamp-1" : ""}`}
+                                      style={{ color: colors.textSecondary }}
+                                    >
                                       {notification.message}
                                     </p>
                                   </div>
 
-                                  {/* Time */}
-                                  <span className="text-xs whitespace-nowrap ml-4" style={{ color: colors.textTertiary }}>
-                                    {formatDistanceToNow(new Date(notification.timestamps.created), { addSuffix: true })}
+                                  <span
+                                    className="text-xs whitespace-nowrap ml-4"
+                                    style={{ color: colors.textTertiary }}
+                                  >
+                                    {formatDistanceToNow(
+                                      new Date(notification.timestamps.created),
+                                      { addSuffix: true },
+                                    )}
                                   </span>
                                 </div>
 
-                                {/* Metadata */}
-                                {notification.metadata && viewMode === 'list' && (
-                                  <div className="mt-2 flex items-center gap-4">
-                                    {notification.metadata.dueDate && (
-                                      <span className="text-xs flex items-center" style={{ color: colors.warning }}>
-                                        <Clock className="w-3 h-3 mr-1" />
-                                        Due {formatDistanceToNow(new Date(notification.metadata.dueDate), { addSuffix: true })}
-                                      </span>
-                                    )}
-                                    {notification.metadata.comment && (
-                                      <span className="text-xs flex items-center" style={{ color: colors.textTertiary }}>
-                                        <MessageSquare className="w-3 h-3 mr-1" />
-                                        "{notification.metadata.comment.substring(0, 30)}..."
-                                      </span>
-                                    )}
-                                  </div>
-                                )}
-
-                                {/* Project Context */}
-                                {notification.target.projectName && viewMode === 'list' && (
-                                  <div className="mt-2 flex items-center">
-                                    <FolderOpen className="w-3 h-3 mr-1" style={{ color: colors.textTertiary }} />
-                                    <span className="text-xs" style={{ color: colors.textTertiary }}>
-                                      {notification.target.projectName}
-                                    </span>
-                                  </div>
-                                )}
-
-                                {/* Actions */}
-                                {notification.actions && viewMode === 'list' && (
-                                  <div className="mt-3 flex items-center gap-2">
-                                    {notification.actions.map((action, index) => (
-                                      <button
-                                        key={index}
-                                        onClick={() => window.location.href = action.url}
-                                        className="px-2 py-1 rounded-lg text-xs transition-all duration-200 hover:bg-opacity-20"
-                                        style={{
-                                          backgroundColor: colors.highlight,
-                                          color: colors.primary,
-                                        }}
+                                {viewMode === "list" && (
+                                  <>
+                                    <div className="mt-2 flex items-center">
+                                      <FolderOpen
+                                        className="w-3 h-3 mr-1"
+                                        style={{ color: colors.textTertiary }}
+                                      />
+                                      <span
+                                        className="text-xs"
+                                        style={{ color: colors.textTertiary }}
                                       >
-                                        {action.label}
-                                      </button>
-                                    ))}
-                                  </div>
+                                        {notification.projectName}
+                                      </span>
+                                    </div>
+                                    <div className="mt-2 flex items-center">
+                                      <UserPlus
+                                        className="w-3 h-3 mr-1"
+                                        style={{ color: colors.textTertiary }}
+                                      />
+                                      <span
+                                        className="text-xs"
+                                        style={{ color: colors.textTertiary }}
+                                      >
+                                        Invited by:{" "}
+                                        {notification.invitedBy.name}
+                                      </span>
+                                    </div>
+                                  </>
                                 )}
                               </div>
 
-                              {/* Action Buttons */}
                               {!bulkActionMode && (
                                 <div className="flex items-center gap-1">
-                                  {/* Read/Unread */}
                                   <button
-                                    onClick={() => handleMarkRead(notification.id, !notification.status.read)}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleMarkRead(
+                                        notification.id,
+                                        !notification.status.read,
+                                      );
+                                    }}
                                     className="p-1.5 rounded-lg transition-all duration-200 hover:bg-opacity-20"
-                                    style={{ color: notification.status.read ? colors.textTertiary : colors.primary }}
-                                    title={notification.status.read ? 'Mark as unread' : 'Mark as read'}
+                                    style={{
+                                      color: notification.status.read
+                                        ? colors.textTertiary
+                                        : colors.primary,
+                                    }}
+                                    title={
+                                      notification.status.read
+                                        ? "Mark as unread"
+                                        : "Mark as read"
+                                    }
                                   >
-                                    {notification.status.read ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                    {notification.status.read ? (
+                                      <EyeOff className="w-4 h-4" />
+                                    ) : (
+                                      <Eye className="w-4 h-4" />
+                                    )}
                                   </button>
 
-                                  {/* Pin */}
                                   <button
-                                    onClick={() => handleTogglePin(notification.id)}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleTogglePin(notification.id);
+                                    }}
                                     className="p-1.5 rounded-lg transition-all duration-200 hover:bg-opacity-20"
-                                    style={{ color: notification.status.pinned ? colors.accentWarm : colors.textTertiary }}
-                                    title={notification.status.pinned ? 'Unpin' : 'Pin'}
+                                    style={{
+                                      color: notification.status.pinned
+                                        ? colors.accentWarm
+                                        : colors.textTertiary,
+                                    }}
+                                    title={
+                                      notification.status.pinned
+                                        ? "Unpin"
+                                        : "Pin"
+                                    }
                                   >
                                     <Pin className="w-4 h-4" />
                                   </button>
 
-                                  {/* Star */}
                                   <button
-                                    onClick={() => handleToggleStar(notification.id)}
-                                    className="p-1.5 rounded-lg transition-all duration-200 hover:bg-opacity-20"
-                                    style={{ color: notification.status.starred ? colors.warning : colors.textTertiary }}
-                                    title={notification.status.starred ? 'Unstar' : 'Star'}
-                                  >
-                                    {notification.status.starred ? <Star className="w-4 h-4" /> : <StarOff className="w-4 h-4" />}
-                                  </button>
-
-                                  {/* Archive */}
-                                  <button
-                                    onClick={() => handleArchive(notification.id)}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleArchive(notification.id);
+                                    }}
                                     className="p-1.5 rounded-lg transition-all duration-200 hover:bg-opacity-20"
                                     style={{ color: colors.textTertiary }}
                                     title="Archive"
@@ -1291,9 +1321,11 @@ const NotificationsPage: React.FC = () => {
                                     <Archive className="w-4 h-4" />
                                   </button>
 
-                                  {/* Delete */}
                                   <button
-                                    onClick={() => handleDelete(notification.id)}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleDelete(notification.id);
+                                    }}
                                     className="p-1.5 rounded-lg transition-all duration-200 hover:bg-opacity-20"
                                     style={{ color: colors.danger }}
                                     title="Delete"
@@ -1304,16 +1336,23 @@ const NotificationsPage: React.FC = () => {
                               )}
                             </div>
 
-                            {/* Compact View Metadata */}
-                            {viewMode === 'compact' && (
-                              <div className="mt-2 flex items-center gap-3 text-xs" style={{ color: colors.textTertiary }}>
-                                <span>{formatDistanceToNow(new Date(notification.timestamps.created), { addSuffix: true })}</span>
-                                {notification.target.projectName && (
-                                  <>
-                                    <span>•</span>
-                                    <span>{notification.target.projectName}</span>
-                                  </>
-                                )}
+                            {viewMode === "compact" && (
+                              <div
+                                className="mt-2 flex items-center gap-3 text-xs"
+                                style={{ color: colors.textTertiary }}
+                              >
+                                <span>
+                                  {formatDistanceToNow(
+                                    new Date(notification.timestamps.created),
+                                    { addSuffix: true },
+                                  )}
+                                </span>
+                                <span>•</span>
+                                <span>{notification.projectName}</span>
+                                <span>•</span>
+                                <span>
+                                  Invited by: {notification.invitedBy.name}
+                                </span>
                               </div>
                             )}
                           </motion.div>
@@ -1325,12 +1364,22 @@ const NotificationsPage: React.FC = () => {
                   {/* Pagination Controls */}
                   {pagination.totalPages > 1 && (
                     <div className="mt-8 flex items-center justify-between">
-                      <div className="text-sm" style={{ color: colors.textTertiary }}>
-                        Showing {(pagination.currentPage - 1) * pagination.itemsPerPage + 1} to{' '}
-                        {Math.min(pagination.currentPage * pagination.itemsPerPage, pagination.totalItems)} of{' '}
-                        {pagination.totalItems} notifications
+                      <div
+                        className="text-sm"
+                        style={{ color: colors.textTertiary }}
+                      >
+                        Showing{" "}
+                        {(pagination.currentPage - 1) *
+                          pagination.itemsPerPage +
+                          1}{" "}
+                        to{" "}
+                        {Math.min(
+                          pagination.currentPage * pagination.itemsPerPage,
+                          pagination.totalItems,
+                        )}{" "}
+                        of {pagination.totalItems} notifications
                       </div>
-                      
+
                       <div className="flex items-center gap-2">
                         <button
                           onClick={handleFirstPage}
@@ -1343,7 +1392,7 @@ const NotificationsPage: React.FC = () => {
                         >
                           <ChevronsLeft className="w-4 h-4" />
                         </button>
-                        
+
                         <button
                           onClick={handlePrevPage}
                           disabled={pagination.currentPage === 1}
@@ -1355,39 +1404,53 @@ const NotificationsPage: React.FC = () => {
                         >
                           <ChevronLeft className="w-4 h-4" />
                         </button>
-                        
+
                         <div className="flex items-center gap-1">
-                          {Array.from({ length: Math.min(5, pagination.totalPages) }, (_, i) => {
-                            let pageNum: number;
-                            if (pagination.totalPages <= 5) {
-                              pageNum = i + 1;
-                            } else if (pagination.currentPage <= 3) {
-                              pageNum = i + 1;
-                            } else if (pagination.currentPage >= pagination.totalPages - 2) {
-                              pageNum = pagination.totalPages - 4 + i;
-                            } else {
-                              pageNum = pagination.currentPage - 2 + i;
-                            }
-                            
-                            return (
-                              <button
-                                key={pageNum}
-                                onClick={() => handlePageChange(pageNum)}
-                                className="w-8 h-8 rounded-lg text-sm transition-all duration-200"
-                                style={{
-                                  backgroundColor: pagination.currentPage === pageNum ? colors.primary : colors.highlight,
-                                  color: pagination.currentPage === pageNum ? 'white' : colors.textSecondary,
-                                }}
-                              >
-                                {pageNum}
-                              </button>
-                            );
-                          })}
+                          {Array.from(
+                            { length: Math.min(5, pagination.totalPages) },
+                            (_, i) => {
+                              let pageNum: number;
+                              if (pagination.totalPages <= 5) {
+                                pageNum = i + 1;
+                              } else if (pagination.currentPage <= 3) {
+                                pageNum = i + 1;
+                              } else if (
+                                pagination.currentPage >=
+                                pagination.totalPages - 2
+                              ) {
+                                pageNum = pagination.totalPages - 4 + i;
+                              } else {
+                                pageNum = pagination.currentPage - 2 + i;
+                              }
+
+                              return (
+                                <button
+                                  key={pageNum}
+                                  onClick={() => handlePageChange(pageNum)}
+                                  className="w-8 h-8 rounded-lg text-sm transition-all duration-200"
+                                  style={{
+                                    backgroundColor:
+                                      pagination.currentPage === pageNum
+                                        ? colors.primary
+                                        : colors.highlight,
+                                    color:
+                                      pagination.currentPage === pageNum
+                                        ? "white"
+                                        : colors.textSecondary,
+                                  }}
+                                >
+                                  {pageNum}
+                                </button>
+                              );
+                            },
+                          )}
                         </div>
-                        
+
                         <button
                           onClick={handleNextPage}
-                          disabled={pagination.currentPage === pagination.totalPages}
+                          disabled={
+                            pagination.currentPage === pagination.totalPages
+                          }
                           className="p-2 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                           style={{
                             backgroundColor: colors.highlight,
@@ -1396,10 +1459,12 @@ const NotificationsPage: React.FC = () => {
                         >
                           <ChevronRight className="w-4 h-4" />
                         </button>
-                        
+
                         <button
                           onClick={handleLastPage}
-                          disabled={pagination.currentPage === pagination.totalPages}
+                          disabled={
+                            pagination.currentPage === pagination.totalPages
+                          }
                           className="p-2 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                           style={{
                             backgroundColor: colors.highlight,
@@ -1426,7 +1491,7 @@ const NotificationsPage: React.FC = () => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex items-center justify-center"
-            style={{ backgroundColor: 'rgba(0, 0, 0, 0.3)' }}
+            style={{ backgroundColor: "rgba(0, 0, 0, 0.3)" }}
             onClick={() => setShowSettings(false)}
           >
             <motion.div
@@ -1434,93 +1499,33 @@ const NotificationsPage: React.FC = () => {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
               className="rounded-xl p-6 max-w-md w-full mx-4"
-              style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
+              style={{
+                backgroundColor: colors.surface,
+                border: `1px solid ${colors.border}`,
+              }}
               onClick={(e) => e.stopPropagation()}
             >
-              <h2 className="text-lg font-semibold mb-4" style={{ color: colors.textPrimary }}>
+              <h2
+                className="text-lg font-semibold mb-4"
+                style={{ color: colors.textPrimary }}
+              >
                 Notification Settings
               </h2>
 
-              {/* Settings Content */}
               <div className="space-y-4">
-                {/* Email Notifications */}
-                <div>
-                  <h3 className="text-sm font-medium mb-2" style={{ color: colors.textPrimary }}>
-                    Email Notifications
-                  </h3>
-                  <div className="space-y-2">
-                    {['Immediate', 'Daily Digest', 'Weekly Summary'].map((option) => (
-                      <label key={option} className="flex items-center justify-between">
-                        <span className="text-sm" style={{ color: colors.textSecondary }}>{option}</span>
-                        <input
-                          type="checkbox"
-                          defaultChecked={option === 'Immediate'}
-                          className="rounded"
-                          style={{ accentColor: colors.primary }}
-                        />
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Push Notifications */}
-                <div>
-                  <h3 className="text-sm font-medium mb-2" style={{ color: colors.textPrimary }}>
-                    Push Notifications
-                  </h3>
-                  <div className="space-y-2">
-                    {['Desktop', 'Mobile'].map((option) => (
-                      <label key={option} className="flex items-center justify-between">
-                        <span className="text-sm" style={{ color: colors.textSecondary }}>{option}</span>
-                        <input
-                          type="checkbox"
-                          defaultChecked
-                          className="rounded"
-                          style={{ accentColor: colors.primary }}
-                        />
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Quiet Hours */}
-                <div>
-                  <h3 className="text-sm font-medium mb-2" style={{ color: colors.textPrimary }}>
-                    Quiet Hours
-                  </h3>
-                  <div className="flex gap-2">
-                    <input
-                      type="time"
-                      defaultValue="22:00"
-                      className="flex-1 px-3 py-2 rounded-lg text-sm"
-                      style={{
-                        backgroundColor: colors.background,
-                        color: colors.textPrimary,
-                        border: `1px solid ${colors.border}`,
-                      }}
-                    />
-                    <span className="text-sm self-center" style={{ color: colors.textSecondary }}>to</span>
-                    <input
-                      type="time"
-                      defaultValue="08:00"
-                      className="flex-1 px-3 py-2 rounded-lg text-sm"
-                      style={{
-                        backgroundColor: colors.background,
-                        color: colors.textPrimary,
-                        border: `1px solid ${colors.border}`,
-                      }}
-                    />
-                  </div>
-                </div>
-
                 {/* Group By Preference */}
                 <div>
-                  <h3 className="text-sm font-medium mb-2" style={{ color: colors.textPrimary }}>
+                  <h3
+                    className="text-sm font-medium mb-2"
+                    style={{ color: colors.textPrimary }}
+                  >
                     Group Notifications By
                   </h3>
                   <select
                     value={groupBy}
-                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setGroupBy(e.target.value as GroupBy)}
+                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+                      setGroupBy(e.target.value as GroupBy)
+                    }
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{
                       backgroundColor: colors.background,
@@ -1529,19 +1534,47 @@ const NotificationsPage: React.FC = () => {
                     }}
                   >
                     <option value="date">Date</option>
-                    <option value="project">Project</option>
                     <option value="none">No Grouping</option>
+                  </select>
+                </div>
+
+                {/* Items Per Page */}
+                <div>
+                  <h3
+                    className="text-sm font-medium mb-2"
+                    style={{ color: colors.textPrimary }}
+                  >
+                    Items Per Page
+                  </h3>
+                  <select
+                    value={pagination.itemsPerPage}
+                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
+                      setPagination((prev) => ({
+                        ...prev,
+                        itemsPerPage: parseInt(e.target.value),
+                        currentPage: 1,
+                      }));
+                    }}
+                    className="w-full px-3 py-2 rounded-lg text-sm outline-none"
+                    style={{
+                      backgroundColor: colors.background,
+                      color: colors.textPrimary,
+                      border: `1px solid ${colors.border}`,
+                    }}
+                  >
+                    <option value="10">10 per page</option>
+                    <option value="20">20 per page</option>
+                    <option value="50">50 per page</option>
                   </select>
                 </div>
               </div>
 
-              {/* Footer */}
               <div className="mt-6 flex justify-end gap-2">
                 <button
                   onClick={() => setShowSettings(false)}
                   className="px-4 py-2 rounded-lg text-sm transition-all duration-200"
                   style={{
-                    backgroundColor: 'transparent',
+                    backgroundColor: "transparent",
                     color: colors.textSecondary,
                     border: `1px solid ${colors.border}`,
                   }}
@@ -1553,7 +1586,7 @@ const NotificationsPage: React.FC = () => {
                   className="px-4 py-2 rounded-lg text-sm transition-all duration-200"
                   style={{
                     background: colors.gradientPrimary,
-                    color: 'white',
+                    color: "white",
                   }}
                 >
                   Save Changes
@@ -1563,6 +1596,16 @@ const NotificationsPage: React.FC = () => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Project Requests Notifications Modal */}
+      <ProjectRequestsNotificationsModal
+        isOpen={showModal}
+        onClose={() => setShowModal(false)}
+        notification={selectedInvite}
+        projectDetails={projectDetails}
+        loading={modalLoading}
+        onRespond={handleRespondToInvite}
+      />
     </div>
   );
 };
