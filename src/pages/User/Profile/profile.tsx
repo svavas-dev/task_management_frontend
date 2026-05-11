@@ -11,10 +11,9 @@ import {
   Github,
   Twitter,
   Upload,
-  Camera,
   FileText,
-  Briefcase,
-  PawPrint,
+  MapPin,
+  Calendar,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
@@ -25,48 +24,6 @@ import {
 } from "@/pages/User/Profile/types";
 import { getMyProfile, updateMyProfile } from "@/services/auth.service";
 
-// Animal emoji mapping (replacing react-animals)
-const animalEmojis: Record<string, string> = {
-  lion: "🦁",
-  wolf: "🐺",
-  meerkat: "🦫",
-  turtle: "🐢",
-  cat: "🐱",
-  dog: "🐶",
-  elephant: "🐘",
-  giraffe: "🦒",
-  monkey: "🐒",
-  tiger: "🐯",
-  zebra: "🦓",
-  bear: "🐻",
-  rabbit: "🐰",
-  fox: "🦊",
-  deer: "🦌",
-};
-
-// Avatar component using emoji instead of react-animals
-const AvatarEmoji: React.FC<{
-  animal: string;
-  size?: string;
-  color?: string;
-  circle?: boolean;
-}> = ({ animal, size = "120px", color = "#8B4513", circle = true }) => {
-  const emoji = animalEmojis[animal?.toLowerCase()] || "🦁";
-  
-  return (
-    <div
-      className={`${circle ? "rounded-full" : "rounded-lg"} flex items-center justify-center overflow-hidden bg-gradient-to-br from-[#FAEBD7] to-[#F4A460]/30`}
-      style={{
-        width: size,
-        height: size,
-        backgroundColor: `${color}20`,
-      }}
-    >
-      <span style={{ fontSize: `calc(${size} * 0.6)` }}>{emoji}</span>
-    </div>
-  );
-};
-
 const ProfilePage: React.FC = () => {
   useAuth();
   const [loading, setLoading] = useState(true);
@@ -74,7 +31,6 @@ const ProfilePage: React.FC = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [error, setError] = useState<string>("");
   const [success, setSuccess] = useState<string>("");
-  const [showAnimalPicker, setShowAnimalPicker] = useState(false);
 
   const [profileData, setProfileData] = useState<ProfileFormData>({
     Firstname: "",
@@ -106,32 +62,6 @@ const ProfilePage: React.FC = () => {
   const [imagePreview, setImagePreview] = useState<string>("");
   const [resumeName, setResumeName] = useState<string>("");
 
-  // Generate consistent color from username
-  const getUserColor = (username: string = ""): string => {
-    const colors = ["#8B4513", "#D2691E", "#F4A460", "#A0522D", "#CD853F", "#B8860B", "#C19A6B", "#9C7C5B"];
-    const hash = username.split("").reduce((a, b) => a + b.charCodeAt(0), 0);
-    return colors[hash % colors.length];
-  };
-
-  // Valid animals list
-  const validAnimals = ["lion", "wolf", "meerkat", "turtle"];
-
-  // Check if an animal is valid, otherwise return fallback
-  const getValidAnimal = (animal: string): string => {
-    if (validAnimals.includes(animal)) {
-      return animal;
-    }
-    return "lion";
-  };
-
-  // Animal options
-  const animalOptions = [
-    { name: "lion", display: "Lion", emoji: "🦁" },
-    { name: "wolf", display: "Wolf", emoji: "🐺" },
-    { name: "meerkat", display: "Meerkat", emoji: "🦫" },
-    { name: "turtle", display: "Turtle", emoji: "🐢" },
-  ];
-
   useEffect(() => {
     fetchProfile();
   }, []);
@@ -147,24 +77,6 @@ const ProfilePage: React.FC = () => {
       if (!data) {
         setIsEditing(true);
         return;
-      }
-
-      // Determine avatar type from stored data
-      const avatarType = data.avatarType || (data.profilePhoto && !data.profilePhoto.startsWith("animal:") ? "upload" : "animal");
-      
-      // Extract animal name if it's an animal avatar
-      let avatarAnimal = "lion";
-      if (data.avatarAnimal) {
-        avatarAnimal = getValidAnimal(data.avatarAnimal);
-      } else if (data.profilePhoto?.startsWith("animal:")) {
-        const storedAnimal = data.profilePhoto.replace("animal:", "");
-        avatarAnimal = getValidAnimal(storedAnimal);
-      }
-      
-      // Clean profilePhoto if it's an animal marker
-      let profilePhoto = data.profilePhoto || "";
-      if (profilePhoto.startsWith("animal:")) {
-        profilePhoto = "";
       }
 
       setProfileData({
@@ -187,12 +99,12 @@ const ProfilePage: React.FC = () => {
           twitter: data.links?.twitter || "",
           resume: data.links?.resume || "",
         },
-        profilePhoto: profilePhoto,
-        avatarType: avatarType,
-        avatarAnimal: avatarAnimal,
+        profilePhoto: data.profilePhoto || "",
+        avatarType: "upload",
+        avatarAnimal: "lion",
       });
 
-      if (data.profilePhoto && !data.profilePhoto.startsWith("animal:")) {
+      if (data.profilePhoto) {
         setImagePreview(data.profilePhoto);
       }
       
@@ -221,8 +133,6 @@ const ProfilePage: React.FC = () => {
       setProfileImage(file);
       const previewUrl = URL.createObjectURL(file);
       setImagePreview(previewUrl);
-      setProfileData(prev => ({ ...prev, avatarType: "upload" }));
-      setShowAnimalPicker(false);
     }
   };
 
@@ -242,26 +152,12 @@ const ProfilePage: React.FC = () => {
     }
   };
 
-  const handleAnimalSelect = (animal: string) => {
-    setProfileData(prev => ({
-      ...prev,
-      avatarType: "animal",
-      avatarAnimal: animal,
-      profilePhoto: "",
-    }));
-    setProfileImage(null);
-    setImagePreview("");
-    setShowAnimalPicker(false);
-  };
-
   const handleRemoveImage = () => {
     setProfileImage(null);
     setImagePreview("");
     setProfileData(prev => ({
       ...prev,
       profilePhoto: "",
-      avatarType: "animal",
-      avatarAnimal: prev.avatarAnimal || "lion",
     }));
   };
 
@@ -400,10 +296,6 @@ const ProfilePage: React.FC = () => {
         }
       }
 
-      if (profileData.avatarType === "animal") {
-        profilePhotoUrl = `animal:${profileData.avatarAnimal}`;
-      }
-
       const apiData: Partial<ProfileData> = {
         Firstname: profileData.Firstname,
         middlename: profileData.middlename || null,
@@ -428,8 +320,8 @@ const ProfilePage: React.FC = () => {
           resume: resumeUrl,
         },
         profilePhoto: profilePhotoUrl,
-        avatarType: profileData.avatarType,
-        avatarAnimal: profileData.avatarAnimal,
+        avatarType: "upload",
+        avatarAnimal: undefined,
       };
 
       const response = await updateMyProfile(apiData);
@@ -460,35 +352,89 @@ const ProfilePage: React.FC = () => {
   const currentYear = new Date().getFullYear();
   const yearOptions = Array.from({ length: 50 }, (_, i) => currentYear - i + 5);
 
+  // Earthy color palette matching Kanban view
+  const colors = {
+    primary: "#D4A373",
+    primaryDark: "#B5835A",
+    surface: "#FFFFFF",
+    background: "#FFFFFF",
+    border: "#E8DCC8",
+    borderDark: "#C6AF99",
+    textPrimary: "#2C1810",
+    textSecondary: "#5A5046",
+    textTertiary: "#8B7355",
+    inputBg: "#FAF7F2",
+    inputBgDisabled: "#F0EBE3",
+    accent: "#879D73",
+    danger: "#C88278",
+  };
+
+
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#FFF9F0] to-[#FEF8EB] flex items-center justify-center">
+      <div 
+        className="min-h-screen flex items-center justify-center"
+      >
         <div className="text-center">
-          <div className="w-16 h-16 border-4 border-[#8B4513]/20 border-t-[#8B4513] rounded-full animate-spin mx-auto"></div>
-          <p className="mt-4 text-[#8B4513]">Loading profile...</p>
+          <div 
+            className="w-16 h-16 border-4 border-t-transparent rounded-full animate-spin mx-auto"
+            style={{ borderColor: `${colors.primary}20`, borderTopColor: colors.primary }}
+          ></div>
+          <p className="mt-4" style={{ color: colors.textSecondary }}>Loading profile...</p>
         </div>
       </div>
     );
   }
 
+  const fullName = [profileData.Firstname, profileData.middlename, profileData.lastname]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#FFF9F0] to-[#FEF8EB]">
-      <div className="max-w-6xl mx-auto px-4 py-8">
+    <div 
+      className="min-h-screen relative"
+    >
+      {/* Subtle pattern overlay */}
+      <div 
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          backgroundImage: `radial-gradient(${colors.primary}15 1px, transparent 1px)`,
+          backgroundSize: '30px 30px',
+          opacity: 0.3,
+        }}
+      />
+      
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 relative z-10">
         {/* Header */}
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
           <div>
-            <h1 className="text-3xl font-bold text-[#2C1810]">Profile</h1>
-            <p className="text-[#8B4513]/60">
-              Manage your personal information
+            <h1 className="text-2xl font-bold" style={{ color: colors.textPrimary }}>Profile Settings</h1>
+            <p className="text-sm mt-1" style={{ color: colors.textSecondary }}>
+              Manage your personal and professional information
             </p>
           </div>
           <button
             onClick={() => setIsEditing(!isEditing)}
-            className="flex items-center px-4 py-2 bg-gradient-to-r from-[#8B4513] to-[#D2691E] text-white rounded-lg hover:shadow-lg transition-all duration-200"
+            className="mt-4 sm:mt-0 flex items-center px-4 py-2 rounded-lg transition-all duration-200"
+            style={{ 
+              border: `1px solid ${colors.borderDark}`,
+              color: colors.textSecondary,
+              backgroundColor: colors.surface
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.borderColor = colors.primary;
+              e.currentTarget.style.color = colors.primary;
+              e.currentTarget.style.backgroundColor = `${colors.primary}08`;
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.borderColor = colors.borderDark;
+              e.currentTarget.style.color = colors.textSecondary;
+              e.currentTarget.style.backgroundColor = colors.surface;
+            }}
             type="button"
           >
             <Edit2 className="w-4 h-4 mr-2" />
-            {isEditing ? "Cancel Editing" : "Edit Profile"}
+            {isEditing ? "Cancel" : "Edit Profile"}
           </button>
         </div>
 
@@ -497,9 +443,10 @@ const ProfilePage: React.FC = () => {
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg"
+            className="mb-6 p-4 rounded-lg"
+            style={{ backgroundColor: `${colors.danger}10`, border: `1px solid ${colors.danger}30` }}
           >
-            <div className="flex items-center text-red-700">
+            <div className="flex items-center" style={{ color: colors.danger }}>
               <X className="w-5 h-5 mr-2" />
               <span>{error}</span>
             </div>
@@ -510,9 +457,10 @@ const ProfilePage: React.FC = () => {
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg"
+            className="mb-6 p-4 rounded-lg"
+            style={{ backgroundColor: `${colors.accent}10`, border: `1px solid ${colors.accent}30` }}
           >
-            <div className="flex items-center text-green-700">
+            <div className="flex items-center" style={{ color: colors.accent }}>
               <Save className="w-5 h-5 mr-2" />
               <span>{success}</span>
             </div>
@@ -521,280 +469,348 @@ const ProfilePage: React.FC = () => {
 
         <form onSubmit={handleSubmit}>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            {/* Left Column - Profile Image & Basic Info */}
+            {/* Left Column - Profile Card */}
             <div className="lg:col-span-1 space-y-6">
-              {/* Profile Image / Animal Avatar Section */}
-              <div className="bg-white rounded-2xl p-6 shadow-lg border border-[#EADBC8]/50">
-                <h2 className="text-lg font-semibold text-[#2C1810] mb-4 flex items-center">
-                  <Camera className="w-5 h-5 mr-2 text-[#8B4513]" />
-                  Profile Avatar
-                </h2>
-                
-                <div className="flex flex-col items-center">
-                  {/* Avatar Display */}
-                  <div className="relative mb-4">
-                    <div className="w-40 h-40 rounded-full bg-gradient-to-br from-[#FAEBD7] to-[#F4A460]/30 flex items-center justify-center overflow-hidden border-4 border-white shadow-lg">
-                      {profileData.avatarType === "upload" && imagePreview ? (
-                        <img
-                          src={imagePreview}
-                          alt="Profile"
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <AvatarEmoji
-                          animal={profileData.avatarAnimal}
-                          size="160px"
-                          color={getUserColor(profileData.username || profileData.Firstname)}
-                          circle
-                        />
-                      )}
-                    </div>
-                    
-                    {isEditing && (
-                      <div className="absolute bottom-2 right-2 flex space-x-2">
-                        <label className="cursor-pointer p-2 bg-[#8B4513] text-white rounded-full hover:bg-[#D2691E] transition-colors">
-                          <Upload className="w-4 h-4" />
+              {/* Profile Card */}
+              <div 
+                className="rounded-xl shadow-sm overflow-hidden transition-all duration-200"
+                style={{ 
+                  backgroundColor: colors.surface,
+                  border: `1px solid ${colors.border}`,
+                }}
+              >
+                <div 
+                  className="relative h-32"
+                  style={{ background: `linear-gradient(135deg, ${colors.primary} 0%, ${colors.primaryDark} 100%)` }}
+                ></div>
+                <div className="relative px-6 pb-6">
+                  <div className="flex justify-center -mt-12 mb-4">
+                    <div className="relative">
+                      <div 
+                        className="w-24 h-24 rounded-full p-1 shadow-md"
+                        style={{ backgroundColor: colors.surface }}
+                      >
+                        {imagePreview ? (
+                          <img
+                            src={imagePreview}
+                            alt={fullName}
+                            className="w-full h-full rounded-full object-cover"
+                          />
+                        ) : (
+                          <div 
+                            className="w-full h-full rounded-full flex items-center justify-center"
+                            style={{ background: `linear-gradient(135deg, ${colors.primary}20, ${colors.primaryDark}10)` }}
+                          >
+                            <span className="text-3xl font-semibold" style={{ color: colors.primary }}>
+                              {profileData.Firstname?.charAt(0) || "U"}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                      {isEditing && (
+                        <label 
+                          className="absolute bottom-0 right-0 p-1.5 rounded-full shadow-md cursor-pointer transition-all duration-200"
+                          style={{ 
+                            backgroundColor: colors.surface,
+                            border: `1px solid ${colors.borderDark}`,
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.borderColor = colors.primary;
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.borderColor = colors.borderDark;
+                          }}
+                        >
+                          <CameraIcon className="w-3.5 h-3.5" style={{ color: colors.textSecondary }} />
                           <input
                             type="file"
                             accept="image/*"
                             onChange={handleImageChange}
                             className="hidden"
-                            aria-label="Upload profile image"
                           />
                         </label>
-                        {profileData.avatarType === "upload" && imagePreview && (
-                          <button
-                            type="button"
-                            onClick={handleRemoveImage}
-                            className="p-2 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors"
-                            aria-label="Remove profile image"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="text-center">
+                    <h2 className="text-xl font-semibold" style={{ color: colors.textPrimary }}>{fullName || "Add your name"}</h2>
+                    <p className="text-sm mt-1" style={{ color: colors.textSecondary }}>@{profileData.username || "username"}</p>
+                    {profileData.about && (
+                      <p className="text-sm mt-3" style={{ color: colors.textSecondary }}>{profileData.about}</p>
                     )}
                   </div>
 
-                  {/* Upload Photo Button */}
-                  {isEditing && (
-                    <>
-                      <label className="cursor-pointer px-4 py-2 bg-gradient-to-r from-[#8B4513] to-[#D2691E] text-white rounded-lg hover:shadow-lg transition-all duration-200 mb-3 w-full text-center">
-                        <Upload className="w-4 h-4 inline mr-2" />
-                        Upload Photo
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={handleImageChange}
-                          className="hidden"
-                        />
-                      </label>
+                  {isEditing && imagePreview && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveImage}
+                      className="mt-3 text-xs w-full text-center transition-colors"
+                      style={{ color: colors.danger }}
+                      onMouseEnter={(e) => e.currentTarget.style.opacity = '0.8'}
+                      onMouseLeave={(e) => e.currentTarget.style.opacity = '1'}
+                    >
+                      Remove photo
+                    </button>
+                  )}
+                </div>
+              </div>
 
-                      {/* Animal Avatar Toggle */}
+              {/* Contact Info Card */}
+              <div 
+                className="rounded-xl shadow-sm p-6 transition-all duration-200"
+                style={{ 
+                  backgroundColor: colors.surface,
+                  border: `1px solid ${colors.border}`,
+                }}
+              >
+                <h3 className="text-sm font-medium mb-4 flex items-center" style={{ color: colors.textPrimary }}>
+                  <User className="w-4 h-4 mr-2" style={{ color: colors.primary }} />
+                  Basic Information
+                </h3>
+                <div className="space-y-3">
+                  <div className="flex items-start text-sm">
+                    <MapPin className="w-4 h-4 mt-0.5 mr-2 flex-shrink-0" style={{ color: colors.textTertiary }} />
+                    <span style={{ color: colors.textSecondary }}>
+                      {profileData.country || "Country not set"}
+                      {profileData.pincode && `, ${profileData.pincode}`}
+                    </span>
+                  </div>
+                  <div className="flex items-start text-sm">
+                    <Calendar className="w-4 h-4 mt-0.5 mr-2 flex-shrink-0" style={{ color: colors.textTertiary }} />
+                    <span style={{ color: colors.textSecondary }}>
+                      Gender: {genderOptions.find(g => g.value === profileData.gender)?.label || "Not set"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Resume Card */}
+              <div 
+                className="rounded-xl shadow-sm p-6 transition-all duration-200"
+                style={{ 
+                  backgroundColor: colors.surface,
+                  border: `1px solid ${colors.border}`,
+                }}
+              >
+                <h3 className="text-sm font-medium mb-4 flex items-center" style={{ color: colors.textPrimary }}>
+                  <FileText className="w-4 h-4 mr-2" style={{ color: colors.primary }} />
+                  Resume / CV
+                </h3>
+                {resumeName ? (
+                  <div 
+                    className="flex items-center justify-between p-3 rounded-lg"
+                    style={{ 
+                      backgroundColor: colors.inputBg,
+                      border: `1px solid ${colors.border}`,
+                    }}
+                  >
+                    <div className="flex items-center">
+                      <FileText className="w-4 h-4 mr-2" style={{ color: colors.primary }} />
+                      <span className="text-sm truncate" style={{ color: colors.textSecondary }}>{resumeName}</span>
+                    </div>
+                    {isEditing && (
                       <button
                         type="button"
-                        onClick={() => setShowAnimalPicker(!showAnimalPicker)}
-                        className="flex items-center px-4 py-2 bg-[#FAEBD7] text-[#8B4513] rounded-lg hover:bg-[#F4A460]/30 transition-all duration-200 w-full justify-center"
+                        onClick={handleRemoveResume}
+                        className="p-1 transition-colors"
+                        style={{ color: colors.danger }}
+                        onMouseEnter={(e) => e.currentTarget.style.opacity = '0.8'}
+                        onMouseLeave={(e) => e.currentTarget.style.opacity = '1'}
                       >
-                        <PawPrint className="w-4 h-4 mr-2" />
-                        Choose Animal Avatar
+                        <X className="w-4 h-4" />
                       </button>
-                    </>
-                  )}
-
-                  {/* Animal Picker Grid */}
-                  {showAnimalPicker && isEditing && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="mt-4 p-4 bg-[#FAEBD7]/30 rounded-lg w-full"
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-sm" style={{ color: colors.textTertiary }}>No resume uploaded</p>
+                )}
+                {isEditing && (
+                  <div className="mt-4">
+                    <label 
+                      className="flex items-center justify-center w-full px-4 py-2 rounded-lg text-sm transition-all duration-200 cursor-pointer"
+                      style={{ 
+                        border: `1px solid ${colors.borderDark}`,
+                        color: colors.textSecondary,
+                        backgroundColor: colors.surface
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.borderColor = colors.primary;
+                        e.currentTarget.style.color = colors.primary;
+                        e.currentTarget.style.backgroundColor = `${colors.primary}08`;
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.borderColor = colors.borderDark;
+                        e.currentTarget.style.color = colors.textSecondary;
+                        e.currentTarget.style.backgroundColor = colors.surface;
+                      }}
                     >
-                      <h3 className="text-sm font-medium text-[#8B4513] mb-3 text-center">
-                        Select your spirit animal
-                      </h3>
-                      <div className="grid grid-cols-2 gap-4">
-                        {animalOptions.map((animal) => (
-                          <div
-                            key={animal.name}
-                            onClick={() => handleAnimalSelect(animal.name)}
-                            className={`cursor-pointer hover:scale-110 transition-transform text-center p-3 rounded-lg ${
-                              profileData.avatarAnimal === animal.name && profileData.avatarType === "animal"
-                                ? "bg-[#8B4513]/20 border-2 border-[#8B4513]"
-                                : "border-2 border-transparent hover:border-[#8B4513]/30"
-                            }`}
-                          >
-                            <AvatarEmoji
-                              animal={animal.name}
-                              size="60px"
-                              color={getUserColor(profileData.username || profileData.Firstname)}
-                              circle
-                            />
-                            <p className="text-sm capitalize mt-2 text-[#2C1810] font-medium">
-                              {animal.emoji} {animal.display}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    </motion.div>
-                  )}
-
-                  <p className="text-sm text-[#8B4513]/60 text-center mt-3">
-                    Choose lion, wolf, meerkat, or turtle avatar
-                  </p>
-                </div>
-              </div>
-
-              {/* Resume Upload */}
-              <div className="bg-white rounded-2xl p-6 shadow-lg border border-[#EADBC8]/50">
-                <h2 className="text-lg font-semibold text-[#2C1810] mb-4 flex items-center">
-                  <FileText className="w-5 h-5 mr-2 text-[#8B4513]" />
-                  Resume
-                </h2>
-                <div className="flex flex-col items-center">
-                  {resumeName ? (
-                    <div className="w-full p-4 bg-[#FAEBD7]/30 rounded-lg mb-4">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center">
-                          <FileText className="w-5 h-5 text-[#8B4513] mr-2" />
-                          <span className="text-sm text-[#2C1810] truncate">
-                            {resumeName}
-                          </span>
-                        </div>
-                        {isEditing && (
-                          <button
-                            type="button"
-                            onClick={handleRemoveResume}
-                            className="p-1 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors"
-                            aria-label="Remove resume"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="w-full mb-4 text-center text-[#8B4513]/60">
-                      No resume uploaded
-                    </div>
-                  )}
-                  {isEditing && (
-                    <>
-                      <label className="cursor-pointer w-full px-4 py-2 bg-gradient-to-r from-[#8B4513] to-[#D2691E] text-white rounded-lg hover:shadow-lg transition-all duration-200 text-center">
-                        <Upload className="w-4 h-4 inline mr-2" />
-                        Upload Resume (PDF)
-                        <input
-                          type="file"
-                          accept=".pdf"
-                          onChange={handleResumeChange}
-                          className="hidden"
-                          aria-label="Upload resume"
-                        />
-                      </label>
-                      <p className="mt-2 text-sm text-[#8B4513]/60">
-                        Max 10MB. PDF format only.
-                      </p>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {/* About Section */}
-              <div className="bg-white rounded-2xl p-6 shadow-lg border border-[#EADBC8]/50">
-                <h2 className="text-lg font-semibold text-[#2C1810] mb-4 flex items-center">
-                  <User className="w-5 h-5 mr-2 text-[#8B4513]" />
-                  Add your Bio
-                </h2>
-                <textarea
-                  name="about"
-                  value={profileData.about}
-                  onChange={handleInputChange}
-                  disabled={!isEditing}
-                  placeholder="Tell us about yourself..."
-                  className="w-full h-40 px-4 py-3 bg-[#FAEBD7]/20 border border-[#EADBC8] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B4513]/30 focus:border-[#8B4513] disabled:bg-gray-100 disabled:cursor-not-allowed text-[#2C1810] resize-none"
-                  aria-label="About me"
-                />
+                      <Upload className="w-4 h-4 mr-2" />
+                      Upload Resume (PDF)
+                      <input
+                        type="file"
+                        accept=".pdf"
+                        onChange={handleResumeChange}
+                        className="hidden"
+                      />
+                    </label>
+                    <p className="mt-2 text-xs" style={{ color: colors.textTertiary }}>Max 10MB. PDF only.</p>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Middle Column - Rest of the form remains the same */}
+            {/* Right Column - Form Fields */}
             <div className="lg:col-span-2 space-y-6">
               {/* Personal Information */}
-              <div className="bg-white rounded-2xl p-6 shadow-lg border border-[#EADBC8]/50">
-                <h2 className="text-lg font-semibold text-[#2C1810] mb-6 flex items-center">
-                  <User className="w-5 h-5 mr-2 text-[#8B4513]" />
+              <div 
+                className="rounded-xl shadow-sm p-6 transition-all duration-200"
+                style={{ 
+                  backgroundColor: colors.surface,
+                  border: `1px solid ${colors.border}`,
+                }}
+              >
+                <h3 className="text-base font-medium mb-6 pb-2" style={{ color: colors.textPrimary, borderBottom: `1px solid ${colors.border}` }}>
                   Personal Information
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   <div>
-                    <label htmlFor="firstname" className="block text-sm font-medium text-[#8B4513] mb-2">
-                      First Name *
+                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
+                      First Name <span className="text-red-500">*</span>
                     </label>
                     <input
-                      id="firstname"
                       type="text"
                       name="Firstname"
                       value={profileData.Firstname}
                       onChange={handleInputChange}
                       disabled={!isEditing}
-                      required
-                      className="w-full px-4 py-2.5 bg-[#FAEBD7]/20 border border-[#EADBC8] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B4513]/30 focus:border-[#8B4513] disabled:bg-gray-100 disabled:cursor-not-allowed text-[#2C1810]"
+                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
+                      style={{ 
+                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
+                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
+                        color: colors.textPrimary,
+                      }}
+                      onFocus={(e) => {
+                        if (isEditing) {
+                          e.currentTarget.style.borderColor = colors.primary;
+                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
+                        }
+                      }}
+                      onBlur={(e) => {
+                        e.currentTarget.style.borderColor = colors.borderDark;
+                        e.currentTarget.style.boxShadow = 'none';
+                      }}
                     />
                   </div>
                   <div>
-                    <label htmlFor="middlename" className="block text-sm font-medium text-[#8B4513] mb-2">
+                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
                       Middle Name
                     </label>
                     <input
-                      id="middlename"
                       type="text"
                       name="middlename"
                       value={profileData.middlename || ""}
                       onChange={handleInputChange}
                       disabled={!isEditing}
-                      className="w-full px-4 py-2.5 bg-[#FAEBD7]/20 border border-[#EADBC8] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B4513]/30 focus:border-[#8B4513] disabled:bg-gray-100 disabled:cursor-not-allowed text-[#2C1810]"
+                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
+                      style={{ 
+                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
+                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
+                        color: colors.textPrimary,
+                      }}
+                      onFocus={(e) => {
+                        if (isEditing) {
+                          e.currentTarget.style.borderColor = colors.primary;
+                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
+                        }
+                      }}
+                      onBlur={(e) => {
+                        e.currentTarget.style.borderColor = colors.borderDark;
+                        e.currentTarget.style.boxShadow = 'none';
+                      }}
                     />
                   </div>
                   <div>
-                    <label htmlFor="lastname" className="block text-sm font-medium text-[#8B4513] mb-2">
-                      Last Name *
+                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
+                      Last Name <span className="text-red-500">*</span>
                     </label>
                     <input
-                      id="lastname"
                       type="text"
                       name="lastname"
                       value={profileData.lastname}
                       onChange={handleInputChange}
                       disabled={!isEditing}
-                      required
-                      className="w-full px-4 py-2.5 bg-[#FAEBD7]/20 border border-[#EADBC8] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B4513]/30 focus:border-[#8B4513] disabled:bg-gray-100 disabled:cursor-not-allowed text-[#2C1810]"
+                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
+                      style={{ 
+                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
+                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
+                        color: colors.textPrimary,
+                      }}
+                      onFocus={(e) => {
+                        if (isEditing) {
+                          e.currentTarget.style.borderColor = colors.primary;
+                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
+                        }
+                      }}
+                      onBlur={(e) => {
+                        e.currentTarget.style.borderColor = colors.borderDark;
+                        e.currentTarget.style.boxShadow = 'none';
+                      }}
                     />
                   </div>
                   <div>
-                    <label htmlFor="username" className="block text-sm font-medium text-[#8B4513] mb-2">
+                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
                       Username
                     </label>
                     <input
-                      id="username"
                       type="text"
                       name="username"
                       value={profileData.username || ""}
                       onChange={handleInputChange}
                       disabled={!isEditing}
-                      className="w-full px-4 py-2.5 bg-[#FAEBD7]/20 border border-[#EADBC8] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B4513]/30 focus:border-[#8B4513] disabled:bg-gray-100 disabled:cursor-not-allowed text-[#2C1810]"
+                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
+                      style={{ 
+                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
+                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
+                        color: colors.textPrimary,
+                      }}
+                      onFocus={(e) => {
+                        if (isEditing) {
+                          e.currentTarget.style.borderColor = colors.primary;
+                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
+                        }
+                      }}
+                      onBlur={(e) => {
+                        e.currentTarget.style.borderColor = colors.borderDark;
+                        e.currentTarget.style.boxShadow = 'none';
+                      }}
                     />
                   </div>
                   <div>
-                    <label htmlFor="gender" className="block text-sm font-medium text-[#8B4513] mb-2">
-                      Gender *
+                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
+                      Gender <span className="text-red-500">*</span>
                     </label>
                     <select
-                      id="gender"
                       name="gender"
                       value={profileData.gender}
                       onChange={handleInputChange}
                       disabled={!isEditing}
-                      required
-                      className="w-full px-4 py-2.5 bg-[#FAEBD7]/20 border border-[#EADBC8] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B4513]/30 focus:border-[#8B4513] disabled:bg-gray-100 disabled:cursor-not-allowed text-[#2C1810]"
+                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
+                      style={{ 
+                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
+                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
+                        color: colors.textPrimary,
+                      }}
+                      onFocus={(e) => {
+                        if (isEditing) {
+                          e.currentTarget.style.borderColor = colors.primary;
+                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
+                        }
+                      }}
+                      onBlur={(e) => {
+                        e.currentTarget.style.borderColor = colors.borderDark;
+                        e.currentTarget.style.boxShadow = 'none';
+                      }}
                     >
                       {genderOptions.map((option) => (
                         <option key={option.value} value={option.value}>
@@ -804,89 +820,159 @@ const ProfilePage: React.FC = () => {
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="country" className="block text-sm font-medium text-[#8B4513] mb-2">
-                      Country *
+                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
+                      Country <span className="text-red-500">*</span>
                     </label>
                     <input
-                      id="country"
                       type="text"
                       name="country"
                       value={profileData.country}
                       onChange={handleInputChange}
                       disabled={!isEditing}
-                      required
-                      className="w-full px-4 py-2.5 bg-[#FAEBD7]/20 border border-[#EADBC8] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B4513]/30 focus:border-[#8B4513] disabled:bg-gray-100 disabled:cursor-not-allowed text-[#2C1810]"
+                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
+                      style={{ 
+                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
+                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
+                        color: colors.textPrimary,
+                      }}
+                      onFocus={(e) => {
+                        if (isEditing) {
+                          e.currentTarget.style.borderColor = colors.primary;
+                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
+                        }
+                      }}
+                      onBlur={(e) => {
+                        e.currentTarget.style.borderColor = colors.borderDark;
+                        e.currentTarget.style.boxShadow = 'none';
+                      }}
                     />
                   </div>
                   <div>
-                    <label htmlFor="pincode" className="block text-sm font-medium text-[#8B4513] mb-2">
-                      Pincode *
+                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
+                      Pincode <span className="text-red-500">*</span>
                     </label>
                     <input
-                      id="pincode"
                       type="text"
                       name="pincode"
                       value={profileData.pincode}
                       onChange={handleInputChange}
                       disabled={!isEditing}
-                      required
-                      pattern="\d{6}"
                       maxLength={6}
-                      className="w-full px-4 py-2.5 bg-[#FAEBD7]/20 border border-[#EADBC8] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B4513]/30 focus:border-[#8B4513] disabled:bg-gray-100 disabled:cursor-not-allowed text-[#2C1810]"
+                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
+                      style={{ 
+                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
+                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
+                        color: colors.textPrimary,
+                      }}
+                      onFocus={(e) => {
+                        if (isEditing) {
+                          e.currentTarget.style.borderColor = colors.primary;
+                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
+                        }
+                      }}
+                      onBlur={(e) => {
+                        e.currentTarget.style.borderColor = colors.borderDark;
+                        e.currentTarget.style.boxShadow = 'none';
+                      }}
                     />
                   </div>
                 </div>
               </div>
 
               {/* Education Information */}
-              <div className="bg-white rounded-2xl p-6 shadow-lg border border-[#EADBC8]/50">
-                <h2 className="text-lg font-semibold text-[#2C1810] mb-6 flex items-center">
-                  <GraduationCap className="w-5 h-5 mr-2 text-[#8B4513]" />
-                  Education Information
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div 
+                className="rounded-xl shadow-sm p-6 transition-all duration-200"
+                style={{ 
+                  backgroundColor: colors.surface,
+                  border: `1px solid ${colors.border}`,
+                }}
+              >
+                <h3 className="text-base font-medium mb-6 pb-2 flex items-center" style={{ color: colors.textPrimary, borderBottom: `1px solid ${colors.border}` }}>
+                  <GraduationCap className="w-5 h-5 mr-2" style={{ color: colors.primary }} />
+                  Education
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   <div>
-                    <label htmlFor="institute" className="block text-sm font-medium text-[#8B4513] mb-2">
-                      Institute *
+                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
+                      Institute <span className="text-red-500">*</span>
                     </label>
                     <input
-                      id="institute"
                       type="text"
                       name="institute"
                       value={profileData.institute}
                       onChange={handleInputChange}
                       disabled={!isEditing}
-                      required
-                      className="w-full px-4 py-2.5 bg-[#FAEBD7]/20 border border-[#EADBC8] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B4513]/30 focus:border-[#8B4513] disabled:bg-gray-100 disabled:cursor-not-allowed text-[#2C1810]"
+                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
+                      style={{ 
+                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
+                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
+                        color: colors.textPrimary,
+                      }}
+                      onFocus={(e) => {
+                        if (isEditing) {
+                          e.currentTarget.style.borderColor = colors.primary;
+                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
+                        }
+                      }}
+                      onBlur={(e) => {
+                        e.currentTarget.style.borderColor = colors.borderDark;
+                        e.currentTarget.style.boxShadow = 'none';
+                      }}
                     />
                   </div>
                   <div>
-                    <label htmlFor="course" className="block text-sm font-medium text-[#8B4513] mb-2">
-                      Course *
+                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
+                      Course <span className="text-red-500">*</span>
                     </label>
                     <input
-                      id="course"
                       type="text"
                       name="course"
                       value={profileData.course}
                       onChange={handleInputChange}
                       disabled={!isEditing}
-                      required
-                      className="w-full px-4 py-2.5 bg-[#FAEBD7]/20 border border-[#EADBC8] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B4513]/30 focus:border-[#8B4513] disabled:bg-gray-100 disabled:cursor-not-allowed text-[#2C1810]"
+                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
+                      style={{ 
+                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
+                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
+                        color: colors.textPrimary,
+                      }}
+                      onFocus={(e) => {
+                        if (isEditing) {
+                          e.currentTarget.style.borderColor = colors.primary;
+                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
+                        }
+                      }}
+                      onBlur={(e) => {
+                        e.currentTarget.style.borderColor = colors.borderDark;
+                        e.currentTarget.style.boxShadow = 'none';
+                      }}
                     />
                   </div>
                   <div>
-                    <label htmlFor="yearofpassing" className="block text-sm font-medium text-[#8B4513] mb-2">
-                      Year of Passing *
+                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
+                      Year of Passing <span className="text-red-500">*</span>
                     </label>
                     <select
-                      id="yearofpassing"
                       name="yearofpassing"
                       value={profileData.yearofpassing}
                       onChange={handleInputChange}
                       disabled={!isEditing}
-                      required
-                      className="w-full px-4 py-2.5 bg-[#FAEBD7]/20 border border-[#EADBC8] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B4513]/30 focus:border-[#8B4513] disabled:bg-gray-100 disabled:cursor-not-allowed text-[#2C1810]"
+                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
+                      style={{ 
+                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
+                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
+                        color: colors.textPrimary,
+                      }}
+                      onFocus={(e) => {
+                        if (isEditing) {
+                          e.currentTarget.style.borderColor = colors.primary;
+                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
+                        }
+                      }}
+                      onBlur={(e) => {
+                        e.currentTarget.style.borderColor = colors.borderDark;
+                        e.currentTarget.style.boxShadow = 'none';
+                      }}
                     >
                       {yearOptions.map((year) => (
                         <option key={year} value={year}>
@@ -898,116 +984,231 @@ const ProfilePage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Skills */}
-              <div className="bg-white rounded-2xl p-6 shadow-lg border border-[#EADBC8]/50">
-                <h2 className="text-lg font-semibold text-[#2C1810] mb-4 flex items-center">
-                  <Briefcase className="w-5 h-5 mr-2 text-[#8B4513]" />
-                  Skills
-                </h2>
-                <div>
-                  <label htmlFor="skills" className="block text-sm font-medium text-[#8B4513] mb-2">
-                    Enter your skills (comma separated)
-                  </label>
-                  <input
-                    id="skills"
-                    type="text"
-                    name="skills"
-                    value={profileData.skills}
-                    onChange={handleInputChange}
-                    disabled={!isEditing}
-                    placeholder="e.g., JavaScript, React, Node.js, UI/UX Design"
-                    className="w-full px-4 py-2.5 bg-[#FAEBD7]/20 border border-[#EADBC8] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B4513]/30 focus:border-[#8B4513] disabled:bg-gray-100 disabled:cursor-not-allowed text-[#2C1810]"
-                  />
-                  <p className="mt-2 text-sm text-[#8B4513]/60">
-                    Separate skills with commas. Example: JavaScript, Python, Design
-                  </p>
-                </div>
-                {profileData.skills && (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {profileData.skills.split(",").map((skill: string, index: number) => {
-                      const trimmedSkill = skill.trim();
-                      return trimmedSkill ? (
-                        <span
-                          key={index}
-                          className="px-3 py-1 bg-gradient-to-r from-[#FAEBD7] to-[#F4A460]/30 text-[#8B4513] rounded-full text-sm font-medium"
-                        >
-                          {trimmedSkill}
-                        </span>
-                      ) : null;
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Links */}
-              <div className="bg-white rounded-2xl p-6 shadow-lg border border-[#EADBC8]/50">
-                <h2 className="text-lg font-semibold text-[#2C1810] mb-4 flex items-center">
-                  <LinkIcon className="w-5 h-5 mr-2 text-[#8B4513]" />
-                  Social Links & Portfolio
-                </h2>
-                <div className="space-y-4">
+              {/* About & Skills */}
+              <div 
+                className="rounded-xl shadow-sm p-6 transition-all duration-200"
+                style={{ 
+                  backgroundColor: colors.surface,
+                  border: `1px solid ${colors.border}`,
+                }}
+              >
+                <h3 className="text-base font-medium mb-6 pb-2" style={{ color: colors.textPrimary, borderBottom: `1px solid ${colors.border}` }}>
+                  Professional Details
+                </h3>
+                <div className="space-y-5">
                   <div>
-                    <label htmlFor="portfolio" className="text-sm font-medium text-[#8B4513] mb-2 flex items-center">
-                      <Globe className="w-4 h-4 mr-2" />
-                      Portfolio Website
+                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
+                      About Me
+                    </label>
+                    <textarea
+                      name="about"
+                      value={profileData.about}
+                      onChange={handleInputChange}
+                      disabled={!isEditing}
+                      rows={4}
+                      placeholder="Tell us about your professional background, experience, and career aspirations..."
+                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none resize-none"
+                      style={{ 
+                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
+                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
+                        color: colors.textPrimary,
+                      }}
+                      onFocus={(e) => {
+                        if (isEditing) {
+                          e.currentTarget.style.borderColor = colors.primary;
+                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
+                        }
+                      }}
+                      onBlur={(e) => {
+                        e.currentTarget.style.borderColor = colors.borderDark;
+                        e.currentTarget.style.boxShadow = 'none';
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
+                      Skills
                     </label>
                     <input
-                      id="portfolio"
+                      type="text"
+                      name="skills"
+                      value={profileData.skills}
+                      onChange={handleInputChange}
+                      disabled={!isEditing}
+                      placeholder="React, TypeScript, Node.js, Python, UI/UX Design"
+                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
+                      style={{ 
+                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
+                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
+                        color: colors.textPrimary,
+                      }}
+                      onFocus={(e) => {
+                        if (isEditing) {
+                          e.currentTarget.style.borderColor = colors.primary;
+                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
+                        }
+                      }}
+                      onBlur={(e) => {
+                        e.currentTarget.style.borderColor = colors.borderDark;
+                        e.currentTarget.style.boxShadow = 'none';
+                      }}
+                    />
+                    <p className="mt-1 text-xs" style={{ color: colors.textTertiary }}>Separate skills with commas</p>
+                    {profileData.skills && (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {profileData.skills.split(",").map((skill: string, index: number) => {
+                          const trimmedSkill = skill.trim();
+                          return trimmedSkill ? (
+                            <span
+                              key={index}
+                              className="px-2 py-1 rounded-md text-xs"
+                              style={{ 
+                                backgroundColor: `${colors.primary}12`,
+                                border: `1px solid ${colors.primary}30`,
+                                color: colors.textPrimary
+                              }}
+                            >
+                              {trimmedSkill}
+                            </span>
+                          ) : null;
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Social Links */}
+              <div 
+                className="rounded-xl shadow-sm p-6 transition-all duration-200"
+                style={{ 
+                  backgroundColor: colors.surface,
+                  border: `1px solid ${colors.border}`,
+                }}
+              >
+                <h3 className="text-base font-medium mb-6 pb-2 flex items-center" style={{ color: colors.textPrimary, borderBottom: `1px solid ${colors.border}` }}>
+                  <LinkIcon className="w-5 h-5 mr-2" style={{ color: colors.primary }} />
+                  Social Links
+                </h3>
+                <div className="space-y-4">
+                  <div>
+                    <label className="flex items-center text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
+                      <Globe className="w-4 h-4 mr-2" style={{ color: colors.textTertiary }} />
+                      Portfolio
+                    </label>
+                    <input
                       type="url"
                       name="links.portfolio"
                       value={profileData.links.portfolio}
                       onChange={handleInputChange}
                       disabled={!isEditing}
                       placeholder="https://yourportfolio.com"
-                      className="w-full px-4 py-2.5 bg-[#FAEBD7]/20 border border-[#EADBC8] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B4513]/30 focus:border-[#8B4513] disabled:bg-gray-100 disabled:cursor-not-allowed text-[#2C1810]"
+                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
+                      style={{ 
+                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
+                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
+                        color: colors.textPrimary,
+                      }}
+                      onFocus={(e) => {
+                        if (isEditing) {
+                          e.currentTarget.style.borderColor = colors.primary;
+                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
+                        }
+                      }}
+                      onBlur={(e) => {
+                        e.currentTarget.style.borderColor = colors.borderDark;
+                        e.currentTarget.style.boxShadow = 'none';
+                      }}
                     />
                   </div>
                   <div>
-                    <label htmlFor="linkedin" className="text-sm font-medium text-[#8B4513] mb-2 flex items-center">
-                      <Linkedin className="w-4 h-4 mr-2" />
+                    <label className="flex items-center text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
+                      <Linkedin className="w-4 h-4 mr-2" style={{ color: colors.textTertiary }} />
                       LinkedIn
                     </label>
                     <input
-                      id="linkedin"
                       type="url"
                       name="links.linkedin"
                       value={profileData.links.linkedin}
                       onChange={handleInputChange}
                       disabled={!isEditing}
-                      placeholder="https://linkedin.com/in/yourusername"
-                      className="w-full px-4 py-2.5 bg-[#FAEBD7]/20 border border-[#EADBC8] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B4513]/30 focus:border-[#8B4513] disabled:bg-gray-100 disabled:cursor-not-allowed text-[#2C1810]"
+                      placeholder="https://linkedin.com/in/username"
+                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
+                      style={{ 
+                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
+                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
+                        color: colors.textPrimary,
+                      }}
+                      onFocus={(e) => {
+                        if (isEditing) {
+                          e.currentTarget.style.borderColor = colors.primary;
+                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
+                        }
+                      }}
+                      onBlur={(e) => {
+                        e.currentTarget.style.borderColor = colors.borderDark;
+                        e.currentTarget.style.boxShadow = 'none';
+                      }}
                     />
                   </div>
                   <div>
-                    <label htmlFor="github" className="block text-sm font-medium text-[#8B4513] mb-2 items-center">
-                      <Github className="w-4 h-4 mr-2" />
+                    <label className="flex items-center text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
+                      <Github className="w-4 h-4 mr-2" style={{ color: colors.textTertiary }} />
                       GitHub
                     </label>
                     <input
-                      id="github"
                       type="url"
                       name="links.github"
                       value={profileData.links.github}
                       onChange={handleInputChange}
                       disabled={!isEditing}
-                      placeholder="https://github.com/yourusername"
-                      className="w-full px-4 py-2.5 bg-[#FAEBD7]/20 border border-[#EADBC8] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B4513]/30 focus:border-[#8B4513] disabled:bg-gray-100 disabled:cursor-not-allowed text-[#2C1810]"
+                      placeholder="https://github.com/username"
+                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
+                      style={{ 
+                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
+                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
+                        color: colors.textPrimary,
+                      }}
+                      onFocus={(e) => {
+                        if (isEditing) {
+                          e.currentTarget.style.borderColor = colors.primary;
+                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
+                        }
+                      }}
+                      onBlur={(e) => {
+                        e.currentTarget.style.borderColor = colors.borderDark;
+                        e.currentTarget.style.boxShadow = 'none';
+                      }}
                     />
                   </div>
                   <div>
-                    <label htmlFor="twitter" className="block text-sm font-medium text-[#8B4513] mb-2 items-center">
-                      <Twitter className="w-4 h-4 mr-2" />
+                    <label className="flex items-center text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
+                      <Twitter className="w-4 h-4 mr-2" style={{ color: colors.textTertiary }} />
                       Twitter
                     </label>
                     <input
-                      id="twitter"
                       type="url"
                       name="links.twitter"
                       value={profileData.links.twitter}
                       onChange={handleInputChange}
                       disabled={!isEditing}
-                      placeholder="https://twitter.com/yourusername"
-                      className="w-full px-4 py-2.5 bg-[#FAEBD7]/20 border border-[#EADBC8] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B4513]/30 focus:border-[#8B4513] disabled:bg-gray-100 disabled:cursor-not-allowed text-[#2C1810]"
+                      placeholder="https://twitter.com/username"
+                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
+                      style={{ 
+                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
+                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
+                        color: colors.textPrimary,
+                      }}
+                      onFocus={(e) => {
+                        if (isEditing) {
+                          e.currentTarget.style.borderColor = colors.primary;
+                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
+                        }
+                      }}
+                      onBlur={(e) => {
+                        e.currentTarget.style.borderColor = colors.borderDark;
+                        e.currentTarget.style.boxShadow = 'none';
+                      }}
                     />
                   </div>
                 </div>
@@ -1019,10 +1220,24 @@ const ProfilePage: React.FC = () => {
                   <button
                     type="submit"
                     disabled={saving}
-                    className="flex items-center px-6 py-3 bg-gradient-to-r from-[#8B4513] to-[#D2691E] text-white rounded-lg hover:shadow-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="flex items-center px-6 py-2.5 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                    style={{ 
+                      background: `linear-gradient(135deg, ${colors.primary} 0%, ${colors.primaryDark} 100%)`,
+                      color: colors.surface,
+                    }}
+                    onMouseEnter={(e) => {
+                      if (!saving) {
+                        e.currentTarget.style.transform = 'translateY(-1px)';
+                        e.currentTarget.style.boxShadow = `0 4px 12px ${colors.primary}40`;
+                      }
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.transform = 'translateY(0)';
+                      e.currentTarget.style.boxShadow = 'none';
+                    }}
                   >
-                    <Save className="w-5 h-5 mr-2" />
-                    {saving ? "Saving..." : "Save Profile"}
+                    <Save className="w-4 h-4 mr-2" />
+                    {saving ? "Saving..." : "Save Changes"}
                   </button>
                 </div>
               )}
@@ -1033,5 +1248,13 @@ const ProfilePage: React.FC = () => {
     </div>
   );
 };
+
+// Camera icon component
+const CameraIcon: React.FC<{ className?: string; style?: React.CSSProperties }> = ({ className, style }) => (
+  <svg className={className} style={style} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+  </svg>
+);
 
 export default ProfilePage;
