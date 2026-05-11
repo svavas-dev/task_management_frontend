@@ -31,10 +31,9 @@ export interface KRA {
 // CSF with all backend fields - Frontend representation
 export interface CriticalSuccessFactor {
   id: string;
-  csf: string;  // This becomes objective for backend
-  kras: KRA[];  // This becomes targetOutcome (comma-separated) for backend
+  csf: string; 
+  kras: KRA[];  
   weight: number;
-  trl: number;
   startDate: string;
   deadline: string;
   budget: number;
