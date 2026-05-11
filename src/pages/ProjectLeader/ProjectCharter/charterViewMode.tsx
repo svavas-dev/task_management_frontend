@@ -341,6 +341,7 @@ const StakeholderCard: React.FC<{ role: any }> = ({ role }) => {
 };
 
 // ========== Charter Header Component ==========
+// UPDATED: Button logic now directly calls the props without local state
 const CharterHeader: React.FC<{
   charter: CharterVersion;
   userRole: UserRole;
@@ -348,6 +349,11 @@ const CharterHeader: React.FC<{
   onCreateNewVersion: () => void;
 }> = ({ charter, userRole, onEdit, onCreateNewVersion }) => {
   const isLeader = userRole === "LEADER" || userRole === "CO_LEADER";
+
+  // Determine if the current version is editable (DRAFT or NEEDS_REVISION)
+  const isEditable =
+    charter.status === "DRAFT" || charter.status === "NEEDS_REVISION";
+
   return (
     <div
       className="bg-white rounded-lg border overflow-hidden"
@@ -388,8 +394,7 @@ const CharterHeader: React.FC<{
             </div>
             {isLeader && (
               <div className="flex gap-2">
-                {charter.status === "DRAFT" ||
-                charter.status === "NEEDS_REVISION" ? (
+                {isEditable ? (
                   <button
                     onClick={onEdit}
                     className="px-4 py-2 rounded-md text-sm font-medium flex items-center gap-2 hover:shadow-md"

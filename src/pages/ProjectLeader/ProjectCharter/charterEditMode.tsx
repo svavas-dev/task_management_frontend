@@ -1,5 +1,6 @@
-// CharterEditMode.tsx
-import React, { useState, useEffect } from "react";
+// @/pages/ProjectLeader/ProjectCharter/charterEditMode.tsx
+
+import React, { useState, useEffect, useCallback } from "react";
 import {
   X,
   Plus,
@@ -23,7 +24,7 @@ import {
 } from "./types";
 import { getProjectmeta } from "@/services/pis.service";
 
-// CSF Table Component (Internal)
+// CSF Table Component (Internal) - FIXED infinite loop
 const CSFTable: React.FC<{
   successFactors: CriticalSuccessFactor[];
   readOnly?: boolean;
@@ -33,10 +34,15 @@ const CSFTable: React.FC<{
   const [csfs, setCsfs] = useState<CriticalSuccessFactor[]>(successFactors);
   const [weightError, setWeightError] = useState<string>("");
 
+  // Update local state when prop changes (only on initial load or when successFactors reference changes)
   useEffect(() => {
-    if (onUpdate) onUpdate(csfs);
+    setCsfs(successFactors);
+  }, [successFactors]);
 
+  // Handle validation and parent updates - FIXED dependency issue
+  useEffect(() => {
     const totalWeight = csfs.reduce((sum, csf) => sum + csf.weight, 0);
+
     if (totalWeight > 100) {
       setWeightError(
         `Total weight (${totalWeight}%) exceeds 100%. Please reduce by ${totalWeight - 100}%.`,
@@ -51,7 +57,14 @@ const CSFTable: React.FC<{
       setWeightError("");
       if (onValidationChange) onValidationChange(true);
     }
-  }, [csfs, onUpdate, onValidationChange]);
+  }, [csfs]); // Only depend on csfs, not on callbacks
+
+  // Notify parent of changes - only when csfs changes
+  useEffect(() => {
+    if (onUpdate) {
+      onUpdate(csfs);
+    }
+  }, [csfs, onUpdate]);
 
   const addCSF = () => {
     setCsfs([
@@ -123,6 +136,7 @@ const CSFTable: React.FC<{
 
   const removeCSF = (index: number) =>
     setCsfs(csfs.filter((_, i) => i !== index));
+
   const totalWeight = csfs.reduce((sum, csf) => sum + csf.weight, 0);
 
   return (
@@ -384,6 +398,15 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
 
   const isLeader = userRole === "LEADER" || userRole === "CO_LEADER";
 
+  // Stabilize callbacks to prevent infinite loops
+  const handleCSFUpdate = useCallback((csfs: CriticalSuccessFactor[]) => {
+    setFormData((prev) => ({ ...prev, successFactors: csfs }));
+  }, []);
+
+  const handleCSFValidationChange = useCallback((isValid: boolean) => {
+    setIsCSFValid(isValid);
+  }, []);
+
   const handleTimelineStartDateChange = (value: string) => {
     if (
       value &&
@@ -513,9 +536,6 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
         (r) => r.id !== id,
       ),
     }));
-
-  const handleUpdateCSFs = (csfs: CriticalSuccessFactor[]) =>
-    setFormData((prev) => ({ ...prev, successFactors: csfs }));
 
   const validateForm = (): boolean => {
     const errors: Record<string, string> = {};
@@ -1127,8 +1147,8 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
               <CSFTable
                 successFactors={formData.successFactors}
                 readOnly={false}
-                onUpdate={handleUpdateCSFs}
-                onValidationChange={setIsCSFValid}
+                onUpdate={handleCSFUpdate}
+                onValidationChange={handleCSFValidationChange}
               />
             </div>
           </div>

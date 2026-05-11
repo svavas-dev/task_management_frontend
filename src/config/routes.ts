@@ -28,6 +28,8 @@ export const routes = {
   // --- Main Pages ---
   dashboard: "/user-dashboard",
   projectCharter: "/projects/:projectId/charter",
+  projectCharterCreate: "/projects/:projectId/charter/create",
+  projectCharterEdit: "/projects/:projectId/charter/edit/:versionId",
   tasks: "/tasks",
   taskDetail: "/tasks/:id",
   projectDashboard: "/projects/:projectId",
@@ -125,6 +127,18 @@ export const getFormResponsesUrl = (formId: string) =>
 
 export const getProjectFormsUrl = (projectId: string) =>
   `/projects/${projectId}/forms`;
+
+/**
+ * Charter Routes Convenience Builders
+ */
+export const getCharterViewUrl = (projectId: string) =>
+  `/projects/${projectId}/charter`;
+
+export const getCharterCreateUrl = (projectId: string) =>
+  `/projects/${projectId}/charter/create`;
+
+export const getCharterEditUrl = (projectId: string, versionId: string) =>
+  `/projects/${projectId}/charter/edit/${versionId}`;
 
 /* ── Form Routes Convenience Builders ── */
 export const formRoutes = {

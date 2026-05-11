@@ -287,6 +287,28 @@ function App() {
             />
 
             <Route
+              path="/projects/:projectId/charter/create"
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <ProjectCharterPage />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/projects/:projectId/charter/edit/:versionId"
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <ProjectCharterPage />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
               path={routes.sprintManager}
               element={
                 <ProtectedRoute>

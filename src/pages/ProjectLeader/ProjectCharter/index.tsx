@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Shield } from "lucide-react";
+import { Shield, FileText, Plus } from "lucide-react";
 import {
   UserRole,
   ProjectCharterState,
@@ -28,12 +28,23 @@ import {
 } from "@/services/pis.service";
 
 const ProjectCharter: React.FC = () => {
-  const { projectId } = useParams<{ projectId: string }>();
+  const { projectId, versionId } = useParams<{
+    projectId: string;
+    versionId: string;
+  }>();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(true);
   const [userRole, setUserRole] = useState<UserRole>("MEMBER");
   const [projectName, setProjectName] = useState("Project");
   const [projectIndustry, setProjectIndustry] = useState("");
+  const [editingVersion, setEditingVersion] = useState<CharterVersion | null>(
+    null,
+  );
+
+  // Determine mode from URL
+  const pathname = window.location.pathname;
+  const isCreateMode = pathname.includes("/charter/create");
+  const isEditMode = pathname.includes("/charter/edit/");
 
   const [state, setState] = useState<ProjectCharterState>({
     activeVersionId: null,
@@ -41,11 +52,6 @@ const ProjectCharter: React.FC = () => {
     isLoading: false,
     error: null,
   });
-
-  const [showEditor, setShowEditor] = useState(false);
-  const [editingVersionId, setEditingVersionId] = useState<string | null>(null);
-  const [viewingVersionId, setViewingVersionId] = useState<string | null>(null);
-  const [isCreatingNewVersion, setIsCreatingNewVersion] = useState(false);
 
   const convertToNewCSFFormat = (
     legacyCSFs: any[],
@@ -162,6 +168,51 @@ const ProjectCharter: React.FC = () => {
     }
   };
 
+  const loadVersionForEdit = async (versionId: string) => {
+    try {
+      const res = await getCharterVersionById(versionId);
+      const v = res.data.version;
+
+      const formatted: CharterVersion = {
+        id: v.id,
+        version: `v${v.versionNumber}`,
+        versionNumber: v.versionNumber,
+        status: v.validationStatus,
+        projectName: v.projectName || projectName,
+        projectType: v.projectType || "PRODUCT",
+        industry: v.industry || projectIndustry,
+        aim: v.aim || v.projectAim || "",
+        mission: v.mission || "",
+        vision: v.vision || "",
+        problemIdentified: v.problemIdentified || "",
+        stakeholders: v.stakeholders || [],
+        rolesAndResponsibilities: v.rolesAndResponsibilities || [],
+        timeline: v.timeline || {
+          startDate: v.projectstart || "",
+          endDate: v.projectend || "",
+          milestones: [],
+        },
+        successFactors: convertToNewCSFFormat(v.csfs || []),
+        csfs: v.csfs || [],
+        risksAndAssumptions: v.risksAndChallenges || "",
+        risksAndChallenges: v.risksAndChallenges || "",
+        approvalDate: v.approvalDate || "",
+        createdBy: v.createdBy || "",
+        createdAt: v.createdAt,
+        updatedAt: v.updatedAt || v.createdAt,
+        versionDate: new Date(v.createdAt).toLocaleDateString(),
+        validationFeedback: [],
+        projectstart: v.projectstart,
+        projectend: v.projectend,
+        projectAim: v.projectAim || v.aim || "",
+      };
+      setEditingVersion(formatted);
+    } catch (err) {
+      console.error("Failed to load version for edit", err);
+      navigate(`/projects/${projectId}/charter`);
+    }
+  };
+
   useEffect(() => {
     if (!projectId) {
       navigate("/projects");
@@ -204,6 +255,11 @@ const ProjectCharter: React.FC = () => {
         else setUserRole("MEMBER");
 
         await loadCharterData(projectId);
+
+        // If in edit mode, load the specific version
+        if (isEditMode && versionId) {
+          await loadVersionForEdit(versionId);
+        }
       } catch (err) {
         console.error("Failed to load project", err);
         navigate("/projects");
@@ -213,7 +269,7 @@ const ProjectCharter: React.FC = () => {
     };
 
     fetchProjectData();
-  }, [projectId, navigate]);
+  }, [projectId, navigate, isEditMode, versionId]);
 
   const handleBackToDashboard = () => {
     navigate(`/projects/${projectId}`);
@@ -227,127 +283,26 @@ const ProjectCharter: React.FC = () => {
       return;
     }
 
-    setEditingVersionId(null);
-    setIsCreatingNewVersion(true);
-    setShowEditor(true);
-    setViewingVersionId(null);
+    // Navigate to create mode URL
+    navigate(`/projects/${projectId}/charter/create`);
   };
 
   const handleEditDraft = () => {
     const draftVersion = state.versions.find((v) => v.status === "DRAFT");
     if (draftVersion) {
-      setEditingVersionId(draftVersion.id);
-      setIsCreatingNewVersion(false);
-      setShowEditor(true);
+      // Navigate to edit mode URL
+      navigate(`/projects/${projectId}/charter/edit/${draftVersion.id}`);
     }
   };
 
-  const handleViewVersion = async (versionId: string) => {
-    try {
-      setState((prev) => ({ ...prev, isLoading: true }));
-
-      const res = await getCharterVersionById(versionId);
-      const v = res.data.version;
-
-      interface BackendVersion {
-        id: string;
-        versionNumber: number;
-        validationStatus: CharterStatus;
-        projectName?: string;
-        projectType?: ProjectType;
-        industry?: string;
-        aim?: string;
-        projectAim?: string;
-        mission?: string;
-        vision?: string;
-        problemIdentified?: string;
-        stakeholders: Stakeholder[];
-        rolesAndResponsibilities?: RoleResponsibility[];
-        timeline?: {
-          startDate: string;
-          endDate: string;
-          milestones?: any[];
-        };
-        csfs?: Array<{
-          id: string;
-          objective: string;
-          targetOutcome: string;
-          weight: number;
-          projectedTRL: number;
-          startDate: string;
-          endDate: string;
-          projectedBudget: number;
-          kras?: KRA[];
-        }>;
-        risksAndChallenges: string;
-        approvalDate: string;
-        createdBy: string;
-        createdAt: string;
-        updatedAt: string;
-        projectstart?: string;
-        projectend?: string;
-      }
-
-      const backendVersion = v as BackendVersion;
-
-      const formatted: CharterVersion = {
-        id: backendVersion.id,
-        version: `v${backendVersion.versionNumber}`,
-        versionNumber: backendVersion.versionNumber,
-        status: backendVersion.validationStatus,
-        projectName: backendVersion.projectName || projectName,
-        projectType: backendVersion.projectType || "PRODUCT",
-        industry: backendVersion.industry || projectIndustry,
-        aim: backendVersion.aim || backendVersion.projectAim || "",
-        mission: backendVersion.mission || "",
-        vision: backendVersion.vision || "",
-        problemIdentified: backendVersion.problemIdentified || "",
-        stakeholders: backendVersion.stakeholders || [],
-        rolesAndResponsibilities: backendVersion.rolesAndResponsibilities || [],
-        timeline: backendVersion.timeline || {
-          startDate: backendVersion.projectstart || "",
-          endDate: backendVersion.projectend || "",
-          milestones: [],
-        },
-        successFactors: convertToNewCSFFormat(backendVersion.csfs || []),
-        csfs: backendVersion.csfs || [],
-        risksAndAssumptions: backendVersion.risksAndChallenges || "",
-        risksAndChallenges: backendVersion.risksAndChallenges || "",
-        approvalDate: backendVersion.approvalDate || "",
-        createdBy: backendVersion.createdBy || "",
-        createdAt: backendVersion.createdAt,
-        updatedAt: backendVersion.updatedAt || backendVersion.createdAt,
-        versionDate: new Date(backendVersion.createdAt).toLocaleDateString(),
-        validationFeedback: [],
-        projectstart: backendVersion.projectstart,
-        projectend: backendVersion.projectend,
-        projectAim: backendVersion.projectAim || backendVersion.aim || "",
-      };
-
-      setState(
-        (prev): ProjectCharterState => ({
-          ...prev,
-          versions: prev.versions.map((ver) =>
-            ver.id === versionId ? formatted : ver,
-          ),
-          isLoading: false,
-        }),
-      );
-
-      setViewingVersionId(versionId);
-      setShowEditor(false);
-    } catch (err) {
-      console.error("Failed to fetch version", err);
-      setState((prev) => ({ ...prev, isLoading: false }));
-    }
+  const handleViewVersion = async (_versionId: string) => {
+    navigate(`/projects/${projectId}/charter`);
   };
 
   const handleEditVersion = (versionId: string) => {
     const version = state.versions.find((v) => v.id === versionId);
     if (version?.status === "DRAFT") {
-      setEditingVersionId(versionId);
-      setIsCreatingNewVersion(false);
-      setShowEditor(true);
+      navigate(`/projects/${projectId}/charter/edit/${versionId}`);
     }
   };
 
@@ -356,7 +311,6 @@ const ProjectCharter: React.FC = () => {
       setState((prev) => ({ ...prev, isLoading: true }));
       await acceptCharterVersion(versionId);
       await loadCharterData(projectId!);
-      setViewingVersionId(null);
     } catch (err) {
       console.error("Failed to accept version", err);
       alert("Failed to accept charter version");
@@ -369,7 +323,6 @@ const ProjectCharter: React.FC = () => {
     const version = state.versions.find((v) => v.id === versionId);
     if (version?.status === "ACCEPTED") {
       setState((prev) => ({ ...prev, activeVersionId: versionId }));
-      setViewingVersionId(null);
     }
   };
 
@@ -395,30 +348,36 @@ const ProjectCharter: React.FC = () => {
         industry: data.industry || projectIndustry,
       };
 
-      if (editingVersionId && !isCreatingNewVersion) {
-        await updatecharterVersion(editingVersionId, enrichedData);
+      if (isEditMode && editingVersion) {
+        // Update existing draft version
+        await updatecharterVersion(editingVersion.id, enrichedData);
       } else if (!state.activeVersionId) {
+        // First time creating charter
         await createProjectCharter(projectId, enrichedData);
-      } else if (isCreatingNewVersion) {
+      } else if (isCreateMode) {
+        // Creating new version from accepted version
         const acceptedVersion = state.versions.find(
           (v) => v.status === "ACCEPTED",
         );
 
-        if (!acceptedVersion) {
-          throw new Error(
-            "Cannot create new version: No ACCEPTED version exists.",
-          );
+        if (!acceptedVersion && state.versions.length > 0) {
+          alert("You must accept a version before creating a new one.");
+          navigate(`/projects/${projectId}/charter`);
+          return;
         }
 
-        const res = await createNewCharterVersion(acceptedVersion.id);
-        const newVersionId = res.data.versionId;
-        await updatecharterVersion(newVersionId, enrichedData);
+        if (acceptedVersion) {
+          const res = await createNewCharterVersion(acceptedVersion.id);
+          const newVersionId = res.data.versionId;
+          await updatecharterVersion(newVersionId, enrichedData);
+        } else {
+          await createProjectCharter(projectId, enrichedData);
+        }
       }
 
       await loadCharterData(projectId);
-      setShowEditor(false);
-      setEditingVersionId(null);
-      setIsCreatingNewVersion(false);
+      // After successful submit, navigate back to view mode
+      navigate(`/projects/${projectId}/charter`);
     } catch (err) {
       console.error("Charter submission failed", err);
       setState((prev) => ({
@@ -430,54 +389,77 @@ const ProjectCharter: React.FC = () => {
   };
 
   const handleCancelEdit = () => {
-    setShowEditor(false);
-    setEditingVersionId(null);
-    setIsCreatingNewVersion(false);
+    // Navigate back to view mode
+    navigate(`/projects/${projectId}/charter`);
   };
 
   const activeVersion = state.versions.find(
     (v) => v.id === state.activeVersionId,
   );
-  const viewingVersion = viewingVersionId
-    ? state.versions.find((v) => v.id === viewingVersionId)
-    : null;
-  const displayVersion = viewingVersion || activeVersion;
 
-  const safeDisplayVersion = displayVersion
+  const safeDisplayVersion = activeVersion
     ? {
-        ...displayVersion,
-        successFactors: displayVersion.successFactors || [],
-        stakeholders: displayVersion.stakeholders || [],
-        rolesAndResponsibilities: displayVersion.rolesAndResponsibilities || [],
-        validationFeedback: displayVersion.validationFeedback || [],
-        risksAndChallenges: displayVersion.risksAndChallenges || "",
-        projectAim: displayVersion.projectAim || displayVersion.aim || "",
-        aim: displayVersion.aim || "",
-        mission: displayVersion.mission || "",
-        vision: displayVersion.vision || "",
-        problemIdentified: displayVersion.problemIdentified || "",
-        projectName: displayVersion.projectName || projectName,
-        projectType: displayVersion.projectType || "PRODUCT",
-        industry: displayVersion.industry || projectIndustry,
-        timeline: displayVersion.timeline || {
-          startDate: displayVersion.projectstart || "",
-          endDate: displayVersion.projectend || "",
+        ...activeVersion,
+        successFactors: activeVersion.successFactors || [],
+        stakeholders: activeVersion.stakeholders || [],
+        rolesAndResponsibilities: activeVersion.rolesAndResponsibilities || [],
+        validationFeedback: activeVersion.validationFeedback || [],
+        risksAndChallenges: activeVersion.risksAndChallenges || "",
+        projectAim: activeVersion.projectAim || activeVersion.aim || "",
+        aim: activeVersion.aim || "",
+        mission: activeVersion.mission || "",
+        vision: activeVersion.vision || "",
+        problemIdentified: activeVersion.problemIdentified || "",
+        projectName: activeVersion.projectName || projectName,
+        projectType: activeVersion.projectType || "PRODUCT",
+        industry: activeVersion.industry || projectIndustry,
+        timeline: activeVersion.timeline || {
+          startDate: activeVersion.projectstart || "",
+          endDate: activeVersion.projectend || "",
           milestones: [],
         },
-        approvalDate: displayVersion.approvalDate || "",
-        version: displayVersion.version || "v1",
-        versionNumber: displayVersion.versionNumber || 1,
-        status: displayVersion.status || "DRAFT",
-        createdBy: displayVersion.createdBy || "",
-        createdAt: displayVersion.createdAt || new Date().toISOString(),
-        id: displayVersion.id,
-        updatedAt: displayVersion.updatedAt || new Date().toISOString(),
-        projectstart: displayVersion.projectstart,
-        projectend: displayVersion.projectend,
-        isActive: displayVersion.id === state.activeVersionId,
+        approvalDate: activeVersion.approvalDate || "",
+        version: activeVersion.version || "v1",
+        versionNumber: activeVersion.versionNumber || 1,
+        status: activeVersion.status || "DRAFT",
+        createdBy: activeVersion.createdBy || "",
+        createdAt: activeVersion.createdAt || new Date().toISOString(),
+        id: activeVersion.id,
+        updatedAt: activeVersion.updatedAt || new Date().toISOString(),
+        projectstart: activeVersion.projectstart,
+        projectend: activeVersion.projectend,
+        isActive: activeVersion.id === state.activeVersionId,
       }
     : null;
 
+  // Show edit mode (when URL has /edit)
+  if (isEditMode && editingVersion) {
+    return (
+      <CharterEditMode
+        initialData={editingVersion}
+        userRole={userRole}
+        isCreatingNewVersion={false}
+        projectId={projectId}
+        onSubmit={handleSubmitCharter}
+        onCancel={handleCancelEdit}
+      />
+    );
+  }
+
+  // Show create mode (when URL has /create)
+  if (isCreateMode) {
+    return (
+      <CharterEditMode
+        userRole={userRole}
+        isCreatingNewVersion={true}
+        projectId={projectId}
+        onSubmit={handleSubmitCharter}
+        onCancel={handleCancelEdit}
+      />
+    );
+  }
+
+  // Show loading state
   if (isLoading) {
     return (
       <div
@@ -504,6 +486,7 @@ const ProjectCharter: React.FC = () => {
     );
   }
 
+  // Show access denied for members
   if (userRole === "MEMBER") {
     return (
       <div
@@ -539,33 +522,48 @@ const ProjectCharter: React.FC = () => {
     );
   }
 
-  if (showEditor) {
+  // Show no charter found state
+  if (!safeDisplayVersion && !isLoading) {
+    const isLeader = userRole === "LEADER" || userRole === "CO_LEADER";
     return (
-      <div className="min-h-screen" style={{ marginLeft: "80px" }}>
-        <button
-          onClick={handleCancelEdit}
-          className="flex items-center text-sm mb-6 transition-colors hover:opacity-80 mx-6 mt-6"
-          style={{ color: "#6B7280" }}
-        >
-          <ArrowLeft size={16} className="mr-2" />
-          Back to Charter
-        </button>
-        <CharterEditMode // <-- Changed here
-          initialData={
-            editingVersionId
-              ? state.versions.find((v) => v.id === editingVersionId)
-              : undefined
-          }
-          userRole={userRole}
-          isCreatingNewVersion={isCreatingNewVersion}
-          projectId={projectId}
-          onSubmit={handleSubmitCharter}
-          onCancel={handleCancelEdit}
-        />
+      <div
+        className="min-h-screen"
+        style={{ backgroundColor: "#F8F9FA", marginLeft: "80px" }}
+      >
+        <div className="max-w-2xl mx-auto mt-16">
+          <div className="bg-white rounded-lg border border-[#E5E7EB] p-12 text-center">
+            <div className="w-20 h-20 rounded-full mx-auto mb-6 flex items-center justify-center bg-[#993300] bg-opacity-10">
+              <FileText size={40} className="text-[#993300]" />
+            </div>
+            <h2 className="text-2xl font-semibold mb-3 text-[#111827]">
+              No Charter Found
+            </h2>
+            <p className="text-base mb-8 text-[#4B5563]">
+              This project doesn't have a charter yet. Create one to define
+              objectives and success factors.
+            </p>
+            {isLeader && (
+              <button
+                onClick={() =>
+                  navigate(`/projects/${projectId}/charter/create`)
+                }
+                className="px-8 py-3 rounded-md text-base font-medium flex items-center gap-2 mx-auto transition-all hover:shadow-lg"
+                style={{
+                  background: "linear-gradient(135deg, #993300, #CC4400)",
+                  color: "white",
+                }}
+              >
+                <Plus size={20} />
+                Create Project Charter
+              </button>
+            )}
+          </div>
+        </div>
       </div>
     );
   }
 
+  // Show view mode
   return (
     <div className="min-h-screen">
       <div className="max-w-7xl mx-auto py-4">

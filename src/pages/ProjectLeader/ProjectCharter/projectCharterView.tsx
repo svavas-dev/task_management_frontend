@@ -1,9 +1,8 @@
 // @/pages/ProjectLeader/ProjectCharter/projectCharterView.tsx
-import React, { useState } from "react";
+import React from "react";
 import { FileText, Plus } from "lucide-react";
 import { CharterVersion, UserRole, ProjectCharterState } from "@/pages/ProjectLeader/ProjectCharter/types";
 import { CharterViewMode } from "@/pages/ProjectLeader/ProjectCharter/charterViewMode";
-import { CharterEditMode } from "@/pages/ProjectLeader/ProjectCharter/charterEditMode";
 
 interface ProjectCharterViewProps {
   projectId: string;
@@ -35,65 +34,7 @@ export const ProjectCharterView: React.FC<ProjectCharterViewProps> = ({
   onMakeActive,
   onDeleteVersion,
 }) => {
-  const [isEditing, setIsEditing] = useState(false);
-  const [editingVersion, setEditingVersion] = useState<CharterVersion | null>(null);
-  const [isCreatingNew, setIsCreatingNew] = useState(false);
-
   const isLeader = userRole === "LEADER" || userRole === "CO_LEADER";
-
-  const handleEdit = () => {
-    if (displayVersion) {
-      setEditingVersion(displayVersion);
-      setIsEditing(true);
-    }
-  };
-
-  const handleCreateNew = () => {
-    setIsCreatingNew(true);
-  };
-
-  const handleEditorSubmit = () => {
-    if (isCreatingNew) {
-      onCreateNewVersion();
-    } else if (isEditing && editingVersion) {
-      onEditDraft();
-    }
-    setIsEditing(false);
-    setEditingVersion(null);
-    setIsCreatingNew(false);
-  };
-
-  const handleEditorCancel = () => {
-    setIsEditing(false);
-    setEditingVersion(null);
-    setIsCreatingNew(false);
-  };
-
-  // Show edit mode
-  if (isEditing && editingVersion) {
-    return (
-      <CharterEditMode
-        initialData={editingVersion}
-        userRole={userRole}
-        projectId={projectId}
-        onSubmit={handleEditorSubmit}
-        onCancel={handleEditorCancel}
-      />
-    );
-  }
-
-  // Show create mode
-  if (isCreatingNew) {
-    return (
-      <CharterEditMode
-        userRole={userRole}
-        isCreatingNewVersion={true}
-        projectId={projectId}
-        onSubmit={handleEditorSubmit}
-        onCancel={handleEditorCancel}
-      />
-    );
-  }
 
   // Show view mode - No Charter Found
   if (!displayVersion) {
@@ -109,7 +50,7 @@ export const ProjectCharterView: React.FC<ProjectCharterViewProps> = ({
           </p>
           {isLeader && (
             <button
-              onClick={handleCreateNew}
+              onClick={onCreateNewVersion}
               className="px-8 py-3 rounded-md text-base font-medium flex items-center gap-2 mx-auto transition-all hover:shadow-lg"
               style={{ background: "linear-gradient(135deg, #993300, #CC4400)", color: "white" }}
             >
@@ -122,7 +63,7 @@ export const ProjectCharterView: React.FC<ProjectCharterViewProps> = ({
     );
   }
 
-  // Show view mode with charter
+  // Show view mode with charter - Directly passing parent handlers without local state
   return (
     <CharterViewMode
       projectId={projectId}
@@ -130,8 +71,8 @@ export const ProjectCharterView: React.FC<ProjectCharterViewProps> = ({
       userRole={userRole}
       state={state}
       displayVersion={displayVersion}
-      onEdit={handleEdit}
-      onCreateNewVersion={handleCreateNew}
+      onEdit={onEditDraft}
+      onCreateNewVersion={onCreateNewVersion}
       onViewVersion={onViewVersion}
       onEditVersion={onEditVersion}
       onAcceptVersion={onAcceptVersion}
