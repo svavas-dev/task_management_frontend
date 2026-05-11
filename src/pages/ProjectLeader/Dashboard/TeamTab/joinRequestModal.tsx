@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import {
   X,
@@ -15,11 +15,13 @@ import {
   GraduationCap,
   Check,
   Send,
+  Loader2,
 } from "lucide-react";
 import { JoinRequest } from "@/pages/ProjectLeader/Dashboard/TeamTab/tsFiles/types";
 import { getInitials } from "@/pages/ProjectLeader/Dashboard/TeamTab/tsFiles/utils";
+import { getprojectroles } from "@/services/pis.service";
 
-// #993300 based color theme to match invite modal
+// #993300 based color theme
 const modalColors = {
   primary: "#993300",
   primaryLight: "#CC4400",
@@ -51,28 +53,20 @@ interface JoinRequestModalProps {
   onAccept: (id: string, role: string) => Promise<void>;
   onReject: (id: string) => Promise<void>;
   isResponding: boolean;
+  projectId: string; // Add projectId prop to fetch roles for this project
 }
 
-// Team role options - use actual role names as backend expects
-const roleOptions = [
-  { value: "Frontend Developer", label: "Frontend Developer", icon: "💻", description: "Build responsive user interfaces" },
-  { value: "Backend Developer", label: "Backend Developer", icon: "⚙️", description: "Develop server-side logic" },
-  { value: "Fullstack Developer", label: "Fullstack Developer", icon: "🔄", description: "End-to-end development" },
-  { value: "UX Designer", label: "UX Designer", icon: "🎨", description: "Create user experiences" },
-  { value: "QA Engineer", label: "QA Engineer", icon: "🔍", description: "Ensure quality standards" },
-  { value: "DevOps Engineer", label: "DevOps Engineer", icon: "🚀", description: "Manage deployment pipelines" },
-  { value: "AI Engineer", label: "AI Engineer", icon: "🤖", description: "Build AI solutions" },
-  { value: "Senior Developer", label: "Senior Developer", icon: "👨‍💻", description: "Lead technical development" },
-  { value: "Product Manager", label: "Product Manager", icon: "📋", description: "Drive product vision" },
-  { value: "Team Lead", label: "Team Lead", icon: "👥", description: "Lead team execution" },
-  { value: "Member", label: "Team Member", icon: "🤝", description: "Contribute to team goals" },
-];
-
-// Mentor roles
+// Mentor roles (these are fixed mentor types, not from charter)
 const mentorRoles = [
   { value: "Industry Mentor", label: "Industry Mentor", icon: "🎓", description: "Domain expertise guidance" },
   { value: "Functional Mentor", label: "Functional Mentor", icon: "🧠", description: "Technical functional guidance" },
 ];
+
+interface RoleOption {
+  value: string;
+  label: string;
+  description: string;
+}
 
 export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
   request,
@@ -80,10 +74,70 @@ export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
   onAccept,
   onReject,
   isResponding,
+  projectId, // Add projectId prop
 }) => {
   const [selectedRole, setSelectedRole] = useState("");
   const [roleType, setRoleType] = useState<"TEAM" | "MENTOR">("TEAM");
   const [showAssignment, setShowAssignment] = useState(false);
+  
+  // State for charter roles
+  const [availableRoles, setAvailableRoles] = useState<RoleOption[]>([]);
+  const [isLoadingRoles, setIsLoadingRoles] = useState(false);
+  const [rolesError, setRolesError] = useState<string | null>(null);
+
+  // Fetch roles from project charter when modal opens
+  useEffect(() => {
+    const fetchProjectRoles = async () => {
+      if (!projectId || !showAssignment) return;
+
+      setIsLoadingRoles(true);
+      setRolesError(null);
+
+      try {
+        const response = await getprojectroles(projectId);
+
+        let rolesData = [];
+        if (response?.data?.data && Array.isArray(response.data.data)) {
+          rolesData = response.data.data;
+        } else if (response?.data && Array.isArray(response.data)) {
+          rolesData = response.data;
+        } else if (Array.isArray(response)) {
+          rolesData = response;
+        } else if (
+          response?.data?.rolesAndResponsibilities &&
+          Array.isArray(response.data.rolesAndResponsibilities)
+        ) {
+          rolesData = response.data.rolesAndResponsibilities;
+        }
+
+        if (rolesData.length === 0) {
+          setRolesError(
+            "No roles defined in project charter. Please define roles first."
+          );
+          setAvailableRoles([]);
+        } else {
+          const roleOptions = rolesData.map((role: any) => ({
+            value: role.role,
+            label: role.role,
+            description: `${role.responsibilities?.length || 0} responsibilities • ${role.expectations?.length || 0} expectations`,
+          }));
+          setAvailableRoles(roleOptions);
+          // Auto-select first role if none selected
+          if (roleOptions.length > 0 && !selectedRole && roleType === "TEAM") {
+            setSelectedRole(roleOptions[0].value);
+          }
+        }
+      } catch (error) {
+        console.error("Failed to fetch project roles:", error);
+        setRolesError("Failed to load roles from charter. Please check project settings.");
+        setAvailableRoles([]);
+      } finally {
+        setIsLoadingRoles(false);
+      }
+    };
+
+    fetchProjectRoles();
+  }, [projectId, showAssignment, roleType]);
 
   const handleAcceptClick = () => {
     setShowAssignment(true);
@@ -102,7 +156,7 @@ export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
   };
 
   // Get current role options based on selected type
-  const currentRoleOptions = roleType === "TEAM" ? roleOptions : mentorRoles;
+  const currentRoleOptions = roleType === "TEAM" ? availableRoles : mentorRoles;
 
   return (
     <>
@@ -128,7 +182,7 @@ export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
           className="rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col pointer-events-auto shadow-2xl overflow-hidden"
           style={{ background: modalColors.surface }}
         >
-          {/* Header with gradient - matching invite modal */}
+          {/* Header with gradient */}
           <div
             className="relative px-8 py-6"
             style={{ background: modalColors.gradientPrimary }}
@@ -425,7 +479,7 @@ export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
                   </div>
                 </div>
 
-                {/* Member Type Selection - Card based matching invite modal */}
+                {/* Member Type Selection */}
                 <div>
                   <label
                     className="block text-xs font-semibold uppercase tracking-wider mb-3"
@@ -437,7 +491,7 @@ export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
                     <button
                       onClick={() => {
                         setRoleType("TEAM");
-                        setSelectedRole("");
+                        setSelectedRole(availableRoles[0]?.value || "");
                       }}
                       className={`p-4 rounded-xl text-left transition-all duration-200 ${roleType === "TEAM" ? "ring-2" : "hover:shadow-md"}`}
                       style={{
@@ -472,7 +526,7 @@ export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
                         className="text-xs mt-1"
                         style={{ color: modalColors.textTertiary }}
                       >
-                        Project team member
+                        Project team member from charter
                       </p>
                     </button>
                     <button
@@ -519,31 +573,87 @@ export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
                   </div>
                 </div>
 
-                {/* Role Selection - Professional Cards matching invite modal */}
+                {/* Role Selection - Shows charter roles when "Core Team" is selected */}
                 <div>
                   <label
                     className="block text-xs font-semibold uppercase tracking-wider mb-3"
                     style={{ color: modalColors.textTertiary }}
                   >
-                    {roleType === "TEAM" ? "Select Team Role" : "Select Mentor Type"}
+                    {roleType === "TEAM" ? "Select Role from Charter" : "Select Mentor Type"}
                   </label>
-                  <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-                    {currentRoleOptions.map((role) => (
-                      <button
-                        key={role.value}
-                        onClick={() => setSelectedRole(role.value)}
-                        className="w-full p-3 rounded-xl text-left transition-all duration-200 flex items-center justify-between group"
-                        style={{
-                          background:
-                            selectedRole === role.value
-                              ? modalColors.primaryBg
-                              : modalColors.background,
-                          border: `1px solid ${selectedRole === role.value ? modalColors.primary : modalColors.border}`,
-                        }}
+
+                  {roleType === "TEAM" && isLoadingRoles ? (
+                    <div className="text-center py-8">
+                      <Loader2 className="w-8 h-8 animate-spin mx-auto" style={{ color: modalColors.primary }} />
+                      <p
+                        className="text-xs mt-3"
+                        style={{ color: modalColors.textTertiary }}
                       >
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xl">{role.icon}</span>
+                        Loading roles from charter...
+                      </p>
+                    </div>
+                  ) : roleType === "TEAM" && rolesError ? (
+                    <div
+                      className="p-4 rounded-xl text-center"
+                      style={{
+                        backgroundColor: `${modalColors.danger}10`,
+                        border: `1px solid ${modalColors.danger}30`,
+                      }}
+                    >
+                      <p
+                        className="text-sm"
+                        style={{ color: modalColors.danger }}
+                      >
+                        {rolesError}
+                      </p>
+                      <p
+                        className="text-xs mt-2"
+                        style={{ color: modalColors.textTertiary }}
+                      >
+                        Please define roles in the project charter first.
+                      </p>
+                    </div>
+                  ) : currentRoleOptions.length === 0 ? (
+                    <div
+                      className="p-4 rounded-xl text-center"
+                      style={{
+                        backgroundColor: `${modalColors.warning}10`,
+                        border: `1px solid ${modalColors.warning}30`,
+                      }}
+                    >
+                      <p
+                        className="text-sm"
+                        style={{ color: modalColors.warning }}
+                      >
+                        {roleType === "TEAM"
+                          ? "No roles defined in project charter"
+                          : "No mentor roles available"}
+                      </p>
+                      <p
+                        className="text-xs mt-2"
+                        style={{ color: modalColors.textTertiary }}
+                      >
+                        {roleType === "TEAM"
+                          ? "Please define roles in the charter before adding team members."
+                          : "Please select a mentor role to continue."}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                      {currentRoleOptions.map((role) => (
+                        <button
+                          key={role.value}
+                          onClick={() => setSelectedRole(role.value)}
+                          className="w-full p-3 rounded-xl text-left transition-all duration-200 flex items-center justify-between group"
+                          style={{
+                            background:
+                              selectedRole === role.value
+                                ? modalColors.primaryBg
+                                : modalColors.background,
+                            border: `1px solid ${selectedRole === role.value ? modalColors.primary : modalColors.border}`,
+                          }}
+                        >
+                          <div className="flex-1">
                             <p
                               className="font-semibold text-sm"
                               style={{
@@ -555,25 +665,25 @@ export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
                             >
                               {role.label}
                             </p>
+                            {role.description && (
+                              <p
+                                className="text-xs mt-1"
+                                style={{ color: modalColors.textTertiary }}
+                              >
+                                {role.description}
+                              </p>
+                            )}
                           </div>
-                          {role.description && (
-                            <p
-                              className="text-xs mt-1 ml-7"
-                              style={{ color: modalColors.textTertiary }}
-                            >
-                              {role.description}
-                            </p>
+                          {selectedRole === role.value && (
+                            <Check
+                              size={18}
+                              style={{ color: modalColors.primary }}
+                            />
                           )}
-                        </div>
-                        {selectedRole === role.value && (
-                          <Check
-                            size={18}
-                            style={{ color: modalColors.primary }}
-                          />
-                        )}
-                      </button>
-                    ))}
-                  </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Action Buttons */}
@@ -588,7 +698,7 @@ export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
                   </button>
                   <button
                     onClick={handleConfirmAccept}
-                    disabled={!selectedRole || isResponding}
+                    disabled={!selectedRole || isResponding || (roleType === "TEAM" && availableRoles.length === 0)}
                     className="flex-1 px-6 py-3 rounded-xl text-sm font-semibold text-white transition-all duration-200 flex items-center justify-center gap-2 shadow-lg hover:shadow-xl disabled:opacity-50"
                     style={{ background: modalColors.gradientPrimary }}
                   >

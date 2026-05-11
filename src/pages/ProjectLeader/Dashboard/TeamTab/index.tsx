@@ -655,6 +655,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
             onAccept={handleAcceptRequest}
             onReject={handleRejectRequest}
             isResponding={isRespondingToRequest}
+               projectId={projectId}
           />
         )}
       </AnimatePresence>
