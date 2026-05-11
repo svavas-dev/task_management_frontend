@@ -3,16 +3,17 @@
 import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
-  ChevronDown, Search, Loader2, Sparkles, Layers,
+  ChevronDown, Search, Loader2, Sparkles, 
   Briefcase, TreePine, HardDrive, Factory, Zap, Droplets,
   Building2, Truck, Coffee, Laptop, Home,
   Users, Wrench, Crown, School, Heart, Music, Umbrella,
   Globe2, Microscope, Megaphone, Stethoscope, GraduationCap,
-  Utensils, Package, Cpu, Trophy, Theater, ShoppingBag as ShoppingBagIcon
+  Utensils, ShoppingBag as ShoppingBagIcon,
+  Check, ChevronRight
 } from "lucide-react";
 import { getNicCodes } from "@/services/pis.service";
 
-// Types
+// Types (keep your existing types)
 interface BackendNicCode {
   code: string;
   section: string;
@@ -70,18 +71,6 @@ const popularIndustries: PopularIndustry[] = [
   { code: "851", name: "Education", icon: GraduationCap },
   { code: "702", name: "Business Consulting", icon: Briefcase },
   { code: "561", name: "Food & Restaurants", icon: Utensils },
-  { code: "620", name: "IT Consultancy", icon: Users },
-  { code: "721", name: "Engineering R&D", icon: Wrench },
-  { code: "631", name: "Web Platforms", icon: Globe2 },
-  { code: "582", name: "Software Publishing", icon: Package },
-  { code: "620", name: "Tech Services", icon: Cpu },
-  { code: "851", name: "EdTech", icon: School },
-  { code: "869", name: "HealthTech", icon: Heart },
-  { code: "649", name: "Venture Capital", icon: Briefcase },
-  { code: "931", name: "Sports & Fitness", icon: Trophy },
-  { code: "900", name: "Creative Arts", icon: Theater },
-  { code: "749", name: "Professional Services", icon: Briefcase },
-  { code: "479", name: "E-commerce", icon: ShoppingBagIcon },
 ];
 
 const sectionIcons: Record<string, React.ElementType> = {
@@ -113,8 +102,8 @@ const DefaultIcon = Briefcase;
 export const IndustrySelector: React.FC<IndustrySelectorProps> = ({ value, onChange, colors }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedSection, setSelectedSection] = useState<string | null>(null);
-  const [selectedDivision, setSelectedDivision] = useState<string | null>(null);
+  const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
+  const [expandedDivisions, setExpandedDivisions] = useState<Set<string>>(new Set());
   const [nicSections, setNicSections] = useState<NICSection[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -149,67 +138,76 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({ value, onCha
     fetchNicCodes();
   }, []);
 
-  const transformNicData = (data: BackendNicCode[]): NICSection[] => {
-    const sectionMap: { [key: string]: any } = {};
-    
-    data.forEach(item => {
-      if (!sectionMap[item.section]) {
-        sectionMap[item.section] = {
-          letter: item.section,
-          name: `Section ${item.section}`,
-          icon: sectionIcons[item.section] || DefaultIcon,
-          description: `Activities in section ${item.section}`,
-          divisions: {},
-        };
-      }
-      
-      const section = sectionMap[item.section];
-      
-      const divisionKey = `${item.section}-${item.division}`;
-      if (!section.divisions[divisionKey]) {
-        section.divisions[divisionKey] = {
-          name: `Division ${item.division}`,
-          icon: DefaultIcon,
-          description: `Activities in division ${item.division}`,
-          groups: {},
-        };
-      }
-      
-      const division = section.divisions[divisionKey];
-      
-      const groupKey = item.group_code;
-      if (!division.groups[groupKey]) {
-        division.groups[groupKey] = {
-          code: groupKey,
-          name: `Group ${groupKey}`,
-          subclasses: [],
-        };
-      }
-      
-      const group = division.groups[groupKey];
-      
-      group.subclasses.push({
-        code: item.code,
-        name: item.name,
-        description: item.description,
-      });
+const transformNicData = (data: BackendNicCode[]): NICSection[] => {
+  const sectionMap: Record<string, any> = {};
+
+  data.forEach((item) => {
+    const sectionLetter = item.section;
+    const divisionNumber = item.division;
+    const groupNumber = item.group_code;
+
+    // SECTION - Use the actual name from backend
+    if (!sectionMap[sectionLetter]) {
+      sectionMap[sectionLetter] = {
+        letter: sectionLetter,
+        name: item.name.split(' - ')[0] || `Section ${sectionLetter}`, // Use actual section name
+        icon: sectionIcons[sectionLetter] || DefaultIcon,
+        description: item.description || `Activities in section ${sectionLetter}`,
+        divisions: {},
+      };
+    }
+
+    const section = sectionMap[sectionLetter];
+
+    // DIVISION - Use actual division name from backend
+    if (!section.divisions[divisionNumber]) {
+      const divisionName = item.name.split(' - ')[1] || `Division ${divisionNumber}`;
+      section.divisions[divisionNumber] = {
+        name: divisionName,
+        icon: DefaultIcon,
+        description: item.description || `Activities in ${divisionName}`,
+        groups: {},
+      };
+    }
+
+    const division = section.divisions[divisionNumber];
+
+    // GROUP - Use actual group name from backend
+    if (!division.groups[groupNumber]) {
+      const groupName = item.name.split(' - ')[2] || `Group ${groupNumber}`;
+      division.groups[groupNumber] = {
+        code: groupNumber,
+        name: groupName,
+        subclasses: [],
+      };
+    }
+
+    const group = division.groups[groupNumber];
+
+    // SUBCLASS - This is the actual selectable item
+    const subclassName = item.name.split(' - ').pop() || item.name;
+    group.subclasses.push({
+      code: item.code,
+      name: subclassName,
+      description: item.description,
     });
-    
-    return Object.values(sectionMap).map((section: any) => ({
-      ...section,
-      divisions: Object.values(section.divisions).map((division: any) => ({
-        ...division,
-        groups: Object.values(division.groups),
-      })),
-    }));
-  };
+  });
+
+  return Object.values(sectionMap).map((section: any) => ({
+    ...section,
+    divisions: Object.values(section.divisions).map((division: any) => ({
+      ...division,
+      groups: Object.values(division.groups),
+    })),
+  }));
+};
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsOpen(false);
-        setSelectedSection(null);
-        setSelectedDivision(null);
+        setExpandedSections(new Set());
+        setExpandedDivisions(new Set());
         setSearchTerm("");
       }
     };
@@ -225,7 +223,7 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({ value, onCha
         for (const group of division.groups) {
           const subclass = group.subclasses?.find(s => s.code === value);
           if (subclass) {
-            return `${section.name} → ${division.name} → ${group.name} → ${subclass.name}`;
+            return subclass.name;
           }
         }
       }
@@ -236,8 +234,8 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({ value, onCha
   const handleSelectSubclass = (subclass: NICSubclass) => {
     onChange(subclass.code);
     setIsOpen(false);
-    setSelectedSection(null);
-    setSelectedDivision(null);
+    setExpandedSections(new Set());
+    setExpandedDivisions(new Set());
     setSearchTerm("");
   };
 
@@ -248,14 +246,34 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({ value, onCha
           if (group.code.startsWith(industry.code) && group.subclasses && group.subclasses.length > 0) {
             onChange(group.subclasses[0].code);
             setIsOpen(false);
-            setSelectedSection(null);
-            setSelectedDivision(null);
+            setExpandedSections(new Set());
+            setExpandedDivisions(new Set());
             setSearchTerm("");
             return;
           }
         }
       }
     }
+  };
+
+  const toggleSection = (sectionLetter: string) => {
+    const newExpanded = new Set(expandedSections);
+    if (newExpanded.has(sectionLetter)) {
+      newExpanded.delete(sectionLetter);
+    } else {
+      newExpanded.add(sectionLetter);
+    }
+    setExpandedSections(newExpanded);
+  };
+
+  const toggleDivision = (divisionKey: string) => {
+    const newExpanded = new Set(expandedDivisions);
+    if (newExpanded.has(divisionKey)) {
+      newExpanded.delete(divisionKey);
+    } else {
+      newExpanded.add(divisionKey);
+    }
+    setExpandedDivisions(newExpanded);
   };
 
   const filteredSections = searchTerm.trim() === "" 
@@ -345,6 +363,7 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({ value, onCha
               flexDirection: 'column',
             }}
           >
+            {/* Search Bar */}
             <div className="p-3 border-b flex-shrink-0" style={{ borderColor: colors.border }}>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: colors.text.tertiary }} />
@@ -354,8 +373,6 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({ value, onCha
                   value={searchTerm}
                   onChange={(e) => {
                     setSearchTerm(e.target.value);
-                    setSelectedSection(null);
-                    setSelectedDivision(null);
                   }}
                   className="w-full pl-9 pr-4 py-2 rounded-lg text-sm"
                   style={{
@@ -365,33 +382,26 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({ value, onCha
                   }}
                 />
               </div>
-              {searchTerm && (
-                <p className="text-xs mt-2" style={{ color: colors.text.tertiary }}>
-                  Showing {filteredSections.reduce((acc, section) => 
-                    acc + section.divisions.reduce((divAcc, div) => 
-                      divAcc + div.groups.reduce((groupAcc, group) => 
-                        groupAcc + (group.subclasses?.length || 0), 0), 0), 0)} matching categories
-                </p>
-              )}
             </div>
 
+            {/* Popular Industries - Only show when not searching */}
             {!searchTerm && (
               <div className="p-3 border-b flex-shrink-0" style={{ borderColor: colors.border }}>
                 <p className="text-xs font-semibold mb-2 flex items-center gap-1" style={{ color: colors.text.secondary }}>
                   <Sparkles className="w-3 h-3" />
                   Popular Industries
                 </p>
-                <div className="grid grid-cols-2 gap-2 max-h-[200px] overflow-y-auto pr-1">
+                <div className="grid grid-cols-2 gap-2">
                   {popularIndustries.map((industry, index) => {
                     const Icon = industry.icon;
                     return (
                       <button
                         key={index}
                         onClick={() => handleSelectPopular(industry)}
-                        className="flex items-center gap-2 p-2 rounded-lg transition-all hover:scale-[1.02]"
+                        className="flex items-center gap-2 p-2 rounded-lg transition-all hover:scale-[1.02] text-left"
                         style={{
                           backgroundColor: colors.surface.dark,
-                          border: '1px solid transparent',
+                          border: `1px solid ${colors.border}`,
                         }}
                       >
                         <div className="p-1.5 rounded-lg flex-shrink-0" style={{ backgroundColor: colors.primary.soft }}>
@@ -407,131 +417,114 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({ value, onCha
               </div>
             )}
 
+            {/* Industry Hierarchy - All items visible, click to expand/collapse */}
             <div className="overflow-y-auto flex-1 p-2">
-              {!searchTerm && (
-                <p className="text-xs font-semibold mb-2 px-2 flex items-center gap-1" style={{ color: colors.text.secondary }}>
-                  <Layers className="w-3 h-3" />
-                  Browse All Industries
-                </p>
-              )}
-              
               {filteredSections.map((section) => {
                 const SectionIcon = section.icon;
-                const isSectionExpanded = selectedSection === section.letter;
+                const isSectionExpanded = expandedSections.has(section.letter);
                 
                 return (
-                  <div key={section.letter} className="mb-2">
+                  <div key={section.letter} className="mb-1">
+                    {/* Section Header - Always visible */}
                     <button
-                      onClick={() => {
-                        setSelectedSection(isSectionExpanded ? null : section.letter);
-                        setSelectedDivision(null);
-                      }}
-                      className="w-full flex items-center gap-3 p-3 rounded-lg text-sm font-medium transition-all hover:scale-[1.02]"
+                      onClick={() => toggleSection(section.letter)}
+                      className="w-full flex items-center gap-3 p-3 rounded-lg text-left transition-all"
                       style={{
-                        backgroundColor: isSectionExpanded ? colors.primary.soft : 'transparent',
+                        backgroundColor: colors.surface.dark,
                         color: colors.text.primary,
-                        border: `1px solid ${isSectionExpanded ? colors.primary.light : 'transparent'}`,
                       }}
                     >
                       <div className="p-2 rounded-lg flex-shrink-0" style={{ backgroundColor: colors.primary.soft }}>
                         <SectionIcon className="w-4 h-4" style={{ color: colors.primary.DEFAULT }} />
                       </div>
-                      <span className="flex-1 text-left">
-                        <span className="font-semibold">{section.name}</span>
-                        <span className="block text-xs mt-0.5" style={{ color: colors.text.tertiary }}>
-                          {section.description}
-                        </span>
+                      <span className="flex-1 font-medium">
+                        {section.name}
                       </span>
-                      <ChevronDown
-                        className={`w-4 h-4 transition-transform flex-shrink-0 ${isSectionExpanded ? 'rotate-180' : ''}`}
+                      <ChevronRight
+                        className={`w-4 h-4 transition-transform flex-shrink-0 ${isSectionExpanded ? 'rotate-90' : ''}`}
                         style={{ color: colors.text.tertiary }}
                       />
                     </button>
                     
-                    <AnimatePresence>
-                      {isSectionExpanded && (
-                        <motion.div
-                          initial={{ opacity: 0, height: 0 }}
-                          animate={{ opacity: 1, height: 'auto' }}
-                          exit={{ opacity: 0, height: 0 }}
-                          className="overflow-hidden"
-                        >
-                          <div className="pl-12 pr-2 py-2 space-y-2">
-                            {section.divisions.map((division, divIndex) => {
-                              const DivisionIcon = division.icon;
-                              const isDivisionExpanded = selectedDivision === division.name;
-                              
-                              return (
-                                <div key={divIndex}>
-                                  <button
-                                    onClick={() => setSelectedDivision(isDivisionExpanded ? null : division.name)}
-                                    className="w-full text-left px-3 py-2 rounded-lg transition-colors"
-                                    style={{
-                                      backgroundColor: isDivisionExpanded ? colors.primary.soft : 'transparent',
-                                    }}
-                                  >
-                                    <div className="flex items-center gap-2">
-                                      <DivisionIcon className="w-3.5 h-3.5 flex-shrink-0" style={{ color: colors.primary.DEFAULT }} />
-                                      <span className="text-sm font-medium" style={{ color: colors.text.secondary }}>
-                                        {division.name}
-                                      </span>
-                                    </div>
-                                    <p className="text-xs mt-1 pl-5" style={{ color: colors.text.tertiary }}>
-                                      {division.description}
-                                    </p>
-                                  </button>
+                    {/* Divisions - Visible when section expanded */}
+                    {isSectionExpanded && (
+                      <div className="ml-6 mt-1 space-y-1">
+                        {section.divisions.map((division, divIndex) => {
+                          const divisionKey = `${section.letter}-${divIndex}`;
+                          const isDivisionExpanded = expandedDivisions.has(divisionKey);
+                          
+                          return (
+                            <div key={divIndex}>
+                              {/* Division Header */}
+                              <button
+                                onClick={() => toggleDivision(divisionKey)}
+                                className="w-full text-left px-3 py-2 rounded-lg transition-colors flex items-center justify-between"
+                                style={{
+                                  backgroundColor: colors.surface.dark,
+                                }}
+                              >
+                                <span className="text-sm font-medium" style={{ color: colors.text.secondary }}>
+                                  {division.name}
+                                </span>
+                                <ChevronRight
+                                  className={`w-3 h-3 transition-transform ${isDivisionExpanded ? 'rotate-90' : ''}`}
+                                  style={{ color: colors.text.tertiary }}
+                                />
+                              </button>
 
-                                  <AnimatePresence>
-                                    {isDivisionExpanded && (
-                                      <motion.div
-                                        initial={{ opacity: 0, x: -10 }}
-                                        animate={{ opacity: 1, x: 0 }}
-                                        exit={{ opacity: 0, x: -10 }}
-                                        className="pl-5 mt-1 space-y-1"
-                                      >
-                                        {division.groups.map((group, groupIndex) => (
-                                          <div key={groupIndex}>
-                                            <div className="px-3 py-2">
-                                              <span className="text-sm font-medium" style={{ color: colors.text.secondary }}>
-                                                {group.name}
-                                              </span>
-                                            </div>
-                                            {group.subclasses?.map((subclass, subIndex) => (
-                                              <button
-                                                key={subIndex}
-                                                onClick={() => handleSelectSubclass(subclass)}
-                                                className="w-full text-left px-6 py-2 rounded-lg text-sm transition-all hover:scale-[1.02] group"
-                                                style={{
-                                                  backgroundColor: value === subclass.code ? colors.primary.soft : 'transparent',
-                                                  color: colors.text.primary,
-                                                  border: value === subclass.code ? `1px solid ${colors.primary.light}` : '1px solid transparent',
-                                                }}
-                                              >
-                                                <span className="block text-xs" style={{ color: colors.text.secondary }}>
-                                                  {subclass.name}
-                                                </span>
-                                                <span className="text-[10px] opacity-0 group-hover:opacity-100 transition-opacity" style={{ color: colors.text.tertiary }}>
-                                                  Code: {subclass.code}
-                                                </span>
-                                                {subclass.description && (
-                                                  <p className="text-[10px] mt-1 opacity-0 group-hover:opacity-100 transition-opacity" style={{ color: colors.text.tertiary }}>
-                                                    {subclass.description}
-                                                  </p>
-                                                )}
-                                              </button>
-                                            ))}
+                              {/* Groups and Subclasses - Visible when division expanded */}
+                              {isDivisionExpanded && (
+                                <div className="ml-4 mt-1 space-y-2">
+                                  {division.groups.map((group, groupIndex) => (
+                                    <div key={groupIndex} className="space-y-1">
+                                      {/* Group Name */}
+                                      <div className="px-3 py-1">
+                                        <span className="text-xs font-semibold" style={{ color: colors.text.tertiary }}>
+                                          {group.name}
+                                        </span>
+                                      </div>
+                                      {/* All Subclasses - Always visible when group is shown */}
+                                      {group.subclasses?.map((subclass, subIndex) => (
+                                        <button
+                                          key={subIndex}
+                                          onClick={() => handleSelectSubclass(subclass)}
+                                          className="w-full text-left px-4 py-2 rounded-lg transition-all flex items-center justify-between gap-2"
+                                          style={{
+                                            backgroundColor: value === subclass.code ? colors.primary.soft : colors.surface.dark,
+                                            color: colors.text.primary,
+                                            border: value === subclass.code ? `1px solid ${colors.primary.light}` : `1px solid ${colors.border}`,
+                                          }}
+                                        >
+                                          <div className="flex-1">
+                                            <span className="text-sm block">
+                                              {subclass.name}
+                                            </span>
+                                            {subclass.description && (
+                                              <p className="text-xs mt-0.5" style={{ color: colors.text.tertiary }}>
+                                                {subclass.description}
+                                              </p>
+                                            )}
                                           </div>
-                                        ))}
-                                      </motion.div>
-                                    )}
-                                  </AnimatePresence>
+                                          {value === subclass.code && (
+                                            <Check className="w-4 h-4 flex-shrink-0" style={{ color: colors.primary.DEFAULT }} />
+                                          )}
+                                          <span className="text-xs font-mono px-2 py-0.5 rounded" style={{ 
+                                            backgroundColor: colors.surface.light,
+                                            color: colors.text.tertiary 
+                                          }}>
+                                            {subclass.code}
+                                          </span>
+                                        </button>
+                                      ))}
+                                    </div>
+                                  ))}
                                 </div>
-                              );
-                            })}
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 );
               })}
