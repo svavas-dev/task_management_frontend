@@ -270,49 +270,73 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
 
       const transformed: JoinRequest[] = filtered.map(
         (request: ApiJoinRequest) => {
-          const profile = request.senderProfile || request.profile || {};
+          console.log("REQUEST OBJECT:", request);
+          console.log("REQUEST NAME:", request.senderId);
+        const profile = request.senderProfile || request.profile || {};
 
-          let skillsArray: string[] = [];
-          if (Array.isArray(profile.skills)) skillsArray = profile.skills;
-          else if (typeof profile.skills === "string")
-            skillsArray = [profile.skills];
-          else if (Array.isArray(request.skills)) skillsArray = request.skills;
+const skillsArray = Array.isArray(profile.skills)
+  ? profile.skills
+  : typeof profile.skills === "string"
+    ? [profile.skills]
+    : [];
 
           const rawRole = request.role || profile.role || "Team Member";
           const formattedRole = formatRoleDisplay(rawRole);
 
-          return {
-            id:
-              request.id ||
-              request.requestId ||
-              `req-${Date.now()}-${Math.random()}`,
-        name:
-  profile.fullName ||
-  profile.username ||
-  request.senderName ||
-  request.senderIdName ||
-  "Unknown User",
-            email: profile.email || request.senderEmail || "",
-            role: formattedRole,
-            skills: skillsArray,
-            requestedAt: request.createdAt
-              ? new Date(request.createdAt).toISOString().split("T")[0]
-              : new Date().toISOString().split("T")[0],
-            status: "pending" as JoinRequestStatus,
-            avatarColor: generateAvatarColor(
-              profile.fullName || profile.username || "",
-            ),
-            phone: profile.phone || profile.phoneNumber || "",
-            location: profile.location || profile.city || profile.country || "",
-            experience: profile.experience || profile.yearsOfExperience || "",
-            education: profile.education || profile.qualification || "",
-            bio: profile.bio || profile.about || profile.description || "",
-            portfolio: profile.portfolio || profile.website || "",
-            github: profile.github || profile.githubUrl || "",
-            linkedin: profile.linkedin || profile.linkedinUrl || "",
-            projectId: request.projectId || projectId,
-            userId: request.senderId || profile.id,
-          };
+       return {
+  id:
+    request.id ||
+    request.requestId ||
+    `req-${Date.now()}-${Math.random()}`,
+
+  name:
+    request.senderId ||
+    profile.fullName ||
+    "Unknown User",
+
+  email: profile.email || request.email || "",
+
+  role: formattedRole,
+
+  skills: skillsArray,
+
+  requestedAt: request.createdAt
+    ? new Date(request.createdAt).toISOString().split("T")[0]
+    : new Date().toISOString().split("T")[0],
+
+  status: "pending" as JoinRequestStatus,
+
+  avatarColor: generateAvatarColor(
+    request.senderId || profile.fullName || ""
+  ),
+
+  phone: profile.phone || "",
+
+  location:
+    [
+      profile.city,
+      profile.state,
+      profile.country,
+    ]
+      .filter(Boolean)
+      .join(", "),
+
+  experience: profile.experience || "",
+
+  education: profile.education || "",
+
+  bio: profile.bio || "",
+
+  portfolio: profile.portfolio || "",
+
+  github: profile.github || "",
+
+  linkedin: profile.linkedin || "",
+
+  projectId: request.projectId || projectId,
+
+  userId: request.senderId || request.senderId,
+};
         },
       );
 
