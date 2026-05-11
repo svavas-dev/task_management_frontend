@@ -1,4 +1,5 @@
-// ProjectCharter.tsx - Updated parent component
+// @/pages/ProjectLeader/ProjectCharter/index.tsx
+
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, Shield } from "lucide-react";

@@ -1,6 +1,5 @@
 // @/pages/ProjectLeader/ProjectCharter/charterViewMode.tsx
 
-// CharterViewMode.tsx
 import React from "react";
 import {
   Target,

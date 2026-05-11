@@ -1,6 +1,6 @@
 # File Tree: task_management_frontend
 
-**Generated:** 5/6/2026, 12:26:37 PM
+**Generated:** 5/11/2026, 3:23:26 PM
 **Root Path:** `d:\VS_Code\Sthitih_Final_React\task_management_frontend`
 
 ├── 📁 public
@@ -35,6 +35,7 @@
 │ │ ├── 📁 sidebar
 │ │ │ ├── 📄 mentorSidebar.tsx
 │ │ │ └── 📄 sidebar.tsx
+│ │ ├── 📄 acceptInvite.tsx
 │ │ ├── 📄 layout.tsx
 │ │ ├── 📄 loadingSpinner.tsx
 │ │ └── 📄 mentorLayout.tsx
@@ -105,6 +106,7 @@
 │ │ │ │ └── 📄 mentorLogin.tsx
 │ │ │ ├── 📁 Profile
 │ │ │ │ └── 📄 mentorProfilePage.tsx
+│ │ │ ├── 📁 ProfileIncomplete
 │ │ │ ├── 📄 functionalMentorDashboard.tsx
 │ │ │ ├── 📄 index.tsx
 │ │ │ └── 📄 types.ts
@@ -127,11 +129,9 @@
 │ │ │ │ │ │ └── 📄 documentsVault.tsx
 │ │ │ │ │ ├── 📁 FormsTab
 │ │ │ │ │ │ └── 📄 formsTab.tsx
-│ │ │ │ │ ├── 📄 index.tsx
-│ │ │ │ │ └── 📄 resourcesTab.tsx
+│ │ │ │ │ └── 📄 index.tsx
 │ │ │ │ ├── 📁 TasksTab
 │ │ │ │ │ ├── 📁 TaskDetailsModal
-│ │ │ │ │ │ ├── 📄 attachmentsContent.tsx
 │ │ │ │ │ │ ├── 📄 constants.tsx
 │ │ │ │ │ │ ├── 📄 helpers.ts
 │ │ │ │ │ │ ├── 📄 historyContent.tsx
@@ -139,7 +139,6 @@
 │ │ │ │ │ │ ├── 📄 modalHeader.tsx
 │ │ │ │ │ │ ├── 📄 overviewContent.tsx
 │ │ │ │ │ │ ├── 📄 submissionCard.tsx
-│ │ │ │ │ │ ├── 📄 subtasksContent.tsx
 │ │ │ │ │ │ ├── 📄 taskDetailsModal.tsx
 │ │ │ │ │ │ └── 📄 types.ts
 │ │ │ │ │ ├── 📁 TaskViews
@@ -178,21 +177,13 @@
 │ │ │ │ ├── 📄 overviewTab.tsx
 │ │ │ │ └── 📄 types.ts
 │ │ │ └── 📁 ProjectCharter
-│ │ │ ├── 📁 components
-│ │ │ │ ├── 📄 charterContent.tsx
-│ │ │ │ ├── 📄 charterHeader.tsx
-│ │ │ │ ├── 📄 csfItem.tsx
-│ │ │ │ ├── 📄 csfTable.tsx
-│ │ │ │ ├── 📄 stakeHolderCard.tsx
-│ │ │ │ ├── 📄 statCard.tsx
-│ │ │ │ ├── 📄 statusBadge.tsx
-│ │ │ │ ├── 📄 timelineSection.tsx
-│ │ │ │ ├── 📄 validationPanel.tsx
-│ │ │ │ └── 📄 versionList.tsx
-│ │ │ ├── 📄 charterEditor.tsx
+│ │ │ ├── 📄 charterEditMode.tsx
+│ │ │ ├── 📄 charterViewMode.tsx
+│ │ │ ├── 📄 consolidated_projectCharterView.tsx
 │ │ │ ├── 📄 index.tsx
 │ │ │ ├── 📄 projectCharterView.tsx
-│ │ │ └── 📄 types.ts
+│ │ │ ├── 📄 types.ts
+│ │ │ └── 📄 versionHistory.tsx
 │ │ ├── 📁 ProjectMember
 │ │ │ └── 📁 Dashboard
 │ │ │ ├── 📁 DocumentsVault
@@ -282,7 +273,8 @@
 │ │ ├── 📁 NotFound
 │ │ │ └── 📄 notFound.tsx
 │ │ ├── 📁 NotificationsPage
-│ │ │ └── 📄 notificationsPage.tsx
+│ │ │ ├── 📄 notificationsPage.tsx
+│ │ │ └── 📄 projectRequestsNotifcationsModal.tsx
 │ │ ├── 📁 Profile
 │ │ │ ├── 📄 profile.tsx
 │ │ │ └── 📄 types.ts
