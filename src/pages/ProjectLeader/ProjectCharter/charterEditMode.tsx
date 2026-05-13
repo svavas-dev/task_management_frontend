@@ -21,7 +21,8 @@ import {
   UserRole,
   ProjectType,
   CriticalSuccessFactor,
-} from "./types";
+  CSF,
+} from "@/pages/ProjectLeader/ProjectCharter/types";
 import { getProjectmeta } from "@/services/pis.service";
 
 // CSF Table Component (Internal) - FIXED infinite loop
@@ -577,6 +578,22 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
     return Object.keys(errors).length === 0 && isCSFValid;
   };
 
+  // Transform frontend CriticalSuccessFactor to backend CSF format
+  const transformSuccessFactorsToCSFs = (
+    successFactors: CriticalSuccessFactor[],
+  ): CSF[] => {
+    return successFactors.map((csf) => ({
+      id: csf.id,
+      objective: csf.csf, // frontend 'csf' → backend 'objective'
+      targetOutcome: csf.kras.map((kra) => kra.description).join(", "), // Convert KRAs array to string or join them
+      weight: csf.weight,
+      projectedTRL: 1, // Default TRL value (you might want to add this to your frontend form)
+      startDate: csf.startDate || null,
+      endDate: csf.deadline || null, // frontend 'deadline' → backend 'endDate'
+      projectedBudget: csf.budget,
+    }));
+  };
+
   const handleSubmit = () => {
     if (!validateForm()) {
       alert("Please fix the validation errors before submitting.");
@@ -595,7 +612,7 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
       projectend: formatDateForBackend(formData.timeline.endDate),
       rolesAndResponsibilities: formData.rolesAndResponsibilities,
       risksAndAssumptions: risks.filter((r) => r.trim()).join("\n") || null,
-      successFactors: formData.successFactors,
+      csfs: transformSuccessFactorsToCSFs(formData.successFactors), // ← Transform here
       approvalDate: new Date().toISOString(),
       stakeholders: [],
     };

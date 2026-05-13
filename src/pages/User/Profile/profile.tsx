@@ -894,7 +894,7 @@ const ProfilePage: React.FC = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   <div>
                     <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      Institute <span className="text-red-500">*</span>
+                      Institute / Organisation <span className="text-red-500">*</span>
                     </label>
                     <input
                       type="text"
@@ -922,7 +922,7 @@ const ProfilePage: React.FC = () => {
                   </div>
                   <div>
                     <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      Course <span className="text-red-500">*</span>
+                      Course / Department<span className="text-red-500">*</span>
                     </label>
                     <input
                       type="text"

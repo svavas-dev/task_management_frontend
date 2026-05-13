@@ -5,17 +5,15 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Bell,
   CheckSquare,
-  MessageSquare,
   FileText,
-  ChevronRight,
   Loader2,
   Clock,
   ArrowUpCircle,
-  Target,
   Flag,
   Handshake,
   ShieldAlert,
   XCircle,
+  Users,
 } from "lucide-react";
 import {
   getMyTasks,
@@ -29,9 +27,7 @@ import { getTaskdropdown } from "@/services/tms.service";
 import { useParams } from "react-router-dom";
 import {
   Task,
-  TeamMessage,
   SubTask,
-  Meeting,
   PerformanceMetric,
   TaskAttachment,
   TaskComment,
@@ -40,43 +36,63 @@ import {
   TaskSubmissionData,
   TaskBlockNegotiateData,
   ModalType,
-  CollaborationMessage,
 } from "@/pages/ProjectMember/Dashboard/types";
-import DashboardTab from "@/pages/ProjectMember/Dashboard/dashboardTab";
-import TasksTab from "@/pages/ProjectMember/Dashboard/tasksTab";
-import CollaborationTab from "@/pages/ProjectMember/Dashboard/collaborationTab";
+import TasksTab from "@/pages/ProjectMember/Dashboard/TasksTab/tasksTab";
 import DocumentsTab from "@/pages/ProjectMember/Dashboard/DocumentsVault/index";
+import TeamTab from "@/pages/ProjectMember/Dashboard/teamsTab";
 
-// Elegant brown color palette from DashboardIndex
+// White background theme with brand colors
 const colors = {
-  primary: "rgb(139, 105, 73)",
-  primaryLight: "rgb(168, 135, 105)",
-  primaryDark: "rgb(109, 84, 60)",
-  secondary: "rgb(181, 153, 127)",
-  tertiary: "rgb(198, 175, 154)",
-  background: "rgb(245, 240, 233)",
-  surface: "rgb(255, 253, 250)",
-  cardBg: "rgb(251, 247, 242)",
-  textPrimary: "rgb(79, 60, 42)",
-  textSecondary: "rgb(124, 94, 66)",
-  textTertiary: "rgb(156, 133, 109)",
-  textLight: "rgb(198, 175, 154)",
-  accentWarm: "rgb(206, 158, 106)",
-  accentCool: "rgb(156, 141, 124)",
-  success: "rgb(135, 157, 115)",
-  warning: "rgb(204, 160, 85)",
-  danger: "rgb(200, 130, 120)",
-  info: "rgb(138, 158, 188)",
-  border: "rgba(139, 105, 73, 0.15)",
-  divider: "rgba(139, 105, 73, 0.08)",
-  shadow: "rgba(0, 0, 0, 0.04)",
-  shadowStrong: "rgba(0, 0, 0, 0.08)",
-  gradientPrimary:
-    "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
-  gradientSecondary:
-    "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
+  // Primary Brand Colors
+  primary: "#993300",
+  primaryDark: "#662200",
+  primaryLight: "#CC4400",
+
+  // Surface & Background
+  surface: "#FFFFFF",
+  background: "#FFFFFF",
+
+  // Border Colors
+  border: "#E5E7EB",
+  borderDark: "#D1D5DB",
+  borderFocus: "#993300",
+
+  // Text Colors
+  textPrimary: "#111827",
+  textSecondary: "#6B7280",
+  textTertiary: "#9CA3AF",
+
+  // Input Field Colors
+  inputBg: "#F9FAFB",
+  inputBgDisabled: "#F3F4F6",
+
+  // Status Colors
+  accent: "#10B981",
+  danger: "#EF4444",
+  warning: "#F59E0B",
+  info: "#3B82F6",
+
+  // Priority Colors
+  priorityHigh: "#EF4444",
+  priorityMedium: "#F59E0B",
+  priorityLow: "#10B981",
+
+  // Status Colors for tasks
+  statusAssigned: "#6B7280",
+  statusAccepted: "#8B5CF6",
+  statusInProgress: "#F59E0B",
+  statusUnderReview: "#8B5CF6",
+  statusCompleted: "#10B981",
+
+  // Gradients
+  gradientPrimary: "linear-gradient(135deg, #993300 0%, #CC4400 100%)",
+  gradientSecondary: "linear-gradient(135deg, #CC4400 0%, #993300 100%)",
   gradientSubtle:
-    "linear-gradient(135deg, rgba(139, 105, 73, 0.05), rgba(181, 153, 127, 0.05))",
+    "linear-gradient(135deg, rgba(153, 51, 0, 0.05), rgba(204, 68, 0, 0.05))",
+
+  // UI Elements
+  shadow: "rgba(0, 0, 0, 0.05)",
+  shadowStrong: "rgba(0, 0, 0, 0.1)",
 };
 
 interface TaskDropdownItem {
@@ -140,15 +156,12 @@ const TeamMemberDashboard: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
 
   // ========== State Management ==========
-  const [activeTab, setActiveTab] = useState<
-    "dashboard" | "tasks" | "collaboration" | "documents"
-  >(() => {
-    const savedTab = localStorage.getItem("teamMemberDashboardActiveTab");
-    return (
-      (savedTab as "dashboard" | "tasks" | "collaboration" | "documents") ||
-      "dashboard"
-    );
-  });
+  const [activeTab, setActiveTab] = useState<"tasks" | "documents" | "team">(
+    () => {
+      const savedTab = localStorage.getItem("teamMemberDashboardActiveTab");
+      return (savedTab as "tasks" | "documents" | "team") || "tasks";
+    },
+  );
 
   const [tasks, setTasks] = useState<Task[]>([]);
   const [taskDropdownList, setTaskDropdownList] = useState<TaskDropdownItem[]>(
@@ -168,6 +181,7 @@ const TeamMemberDashboard: React.FC = () => {
   );
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [searchQuery, setSearchQuery] = useState<string>("");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -190,7 +204,7 @@ const TeamMemberDashboard: React.FC = () => {
       blockerType: "",
     });
 
-  const [performanceMetrics] = useState<PerformanceMetric[]>([
+  const [] = useState<PerformanceMetric[]>([
     { label: "Task Completion", value: 85, target: 90, unit: "%", trend: "up" },
     {
       label: "On-time Delivery",
@@ -209,25 +223,17 @@ const TeamMemberDashboard: React.FC = () => {
     },
   ]);
 
-  const [teamMessages, setTeamMessages] = useState<TeamMessage[]>([]);
-  const [meetings] = useState<Meeting[]>([]);
-  const [collaborationMessages, setCollaborationMessages] = useState<
-    CollaborationMessage[]
-  >([]);
-  const [newMessage, setNewMessage] = useState<string>("");
   const [currentTaskFilter, setCurrentTaskFilter] = useState<string>("all");
-  const [searchQuery, setSearchQuery] = useState<string>("");
 
   // ========== Refs to prevent auto-refresh issues ==========
   const isMounted = useRef(true);
   const refreshIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const isRefreshingTasks = useRef(false);
 
-  // ========== Fetch Tasks Function (memoized to prevent recreation) ==========
+  // ========== Fetch Tasks Function ==========
   const fetchMyTasks = useCallback(async () => {
     if (!projectId || !isMounted.current) return;
 
-    // Prevent concurrent refreshes
     if (isRefreshingTasks.current) {
       return;
     }
@@ -293,7 +299,7 @@ const TeamMemberDashboard: React.FC = () => {
     }
   }, [projectId]);
 
-  // ========== Effect with clean interval management ==========
+  // ========== Effects ==========
   useEffect(() => {
     isMounted.current = true;
 
@@ -301,12 +307,10 @@ const TeamMemberDashboard: React.FC = () => {
 
     fetchMyTasks();
 
-    // Clear any existing interval
     if (refreshIntervalRef.current) {
       clearInterval(refreshIntervalRef.current);
     }
 
-    // Set new interval with longer duration to reduce refreshes
     refreshIntervalRef.current = setInterval(() => {
       fetchMyTasks();
     }, 60000);
@@ -339,9 +343,6 @@ const TeamMemberDashboard: React.FC = () => {
   }, [activeTab]);
 
   // ========== Derived State ==========
-  const today = new Date().toISOString().split("T")[0];
-  const todaysTasks = tasks.filter((task) => task.deadline?.startsWith(today));
-  const unreadMessages = teamMessages.filter((msg) => !msg.read).length;
   const completedTasks = tasks.filter(
     (task) => task.status === "COMPLETED",
   ).length;
@@ -439,7 +440,6 @@ const TeamMemberDashboard: React.FC = () => {
         description,
         parentTaskId,
       });
-
       await fetchMyTasks();
     } catch (error) {
       console.error("Failed to add subtask:", error);
@@ -584,19 +584,6 @@ const TeamMemberDashboard: React.FC = () => {
     }
   };
 
-  const getTrendIcon = (trend: PerformanceMetric["trend"]): React.ReactNode => {
-    switch (trend) {
-      case "up":
-        return <ChevronRight className="w-4 h-4 text-emerald-600 rotate-90" />;
-      case "down":
-        return <ChevronRight className="w-4 h-4 text-red-600 -rotate-90" />;
-      case "stable":
-        return <div className="w-4 h-1 bg-amber-500 rounded"></div>;
-      default:
-        return null;
-    }
-  };
-
   const openSubtaskSubmissionModal = (task: Task, subtask: SubTask): void => {
     setSelectedTask(task);
     setSelectedSubTask(subtask);
@@ -628,10 +615,7 @@ const TeamMemberDashboard: React.FC = () => {
     setIsLoading(true);
     try {
       const res = await fetchTaskCommentsAPI(taskId);
-      setTaskComments((prev) => ({
-        ...prev,
-        [taskId]: res.data.data || [],
-      }));
+      setTaskComments((prev) => ({ ...prev, [taskId]: res.data.data || [] }));
     } catch (error) {
       console.error("Failed to fetch comments:", error);
     } finally {
@@ -643,10 +627,7 @@ const TeamMemberDashboard: React.FC = () => {
     setIsLoading(true);
     try {
       const res = await fetchTaskHistoryAPI(taskId);
-      setTaskHistory((prev) => ({
-        ...prev,
-        [taskId]: res.data.data || [],
-      }));
+      setTaskHistory((prev) => ({ ...prev, [taskId]: res.data.data || [] }));
     } catch (error) {
       console.error("Failed to fetch history:", error);
     } finally {
@@ -654,7 +635,7 @@ const TeamMemberDashboard: React.FC = () => {
     }
   };
 
-  // ========== FIXED: Task Action Handler ==========
+  // ========== Task Action Handler ==========
   const handleTaskAction = async (
     taskId: string,
     action: TaskAction,
@@ -761,25 +742,6 @@ const TeamMemberDashboard: React.FC = () => {
       attachments: [],
     });
     setActiveModal("viewBlock");
-  };
-
-  const handleSendMessage = (): void => {
-    if (!newMessage.trim()) return;
-
-    const message: CollaborationMessage = {
-      id: `msg-${Date.now()}`,
-      sender: "You",
-      content: newMessage,
-      timestamp: new Date().toISOString(),
-      type: "text",
-    };
-
-    setCollaborationMessages([message, ...collaborationMessages]);
-    setNewMessage("");
-  };
-
-  const handleMarkAllAsRead = (): void => {
-    setTeamMessages(teamMessages.map((msg) => ({ ...msg, read: true })));
   };
 
   // ========== Modal Handlers ==========
@@ -1011,9 +973,7 @@ const TeamMemberDashboard: React.FC = () => {
       }
     }
 
-    let payload: Record<string, unknown> = {
-      action: action,
-    };
+    let payload: Record<string, unknown> = { action: action };
 
     if (action === "RAISE_BLOCKER") {
       payload.blockerType = blockNegotiateData.blockerType;
@@ -1069,68 +1029,16 @@ const TeamMemberDashboard: React.FC = () => {
     }
   };
 
-  const isParentTask = (task: Task): boolean => {
-    return task.level === 0;
-  };
-
   // ========== Tab Config ==========
   const tabsConfig = [
-    { id: "dashboard", label: "Dashboard", icon: <Target size={16} /> },
     { id: "tasks", label: "My Tasks", icon: <CheckSquare size={16} /> },
-    {
-      id: "collaboration",
-      label: "Collaboration",
-      icon: <MessageSquare size={16} />,
-    },
     { id: "documents", label: "Documents", icon: <FileText size={16} /> },
+    { id: "team", label: "Team", icon: <Users size={16} /> },
   ];
 
   // ========== Main Render ==========
   const getTabContent = (): React.ReactNode => {
     switch (activeTab) {
-      case "dashboard":
-        return (
-          <DashboardTab
-            tasks={todaysTasks}
-            performanceMetrics={performanceMetrics}
-            teamMessages={teamMessages}
-            meetings={meetings}
-            unreadMessages={unreadMessages}
-            completedTasks={completedTasks}
-            atRiskTasks={atRiskTasks}
-            tasksCount={tasks.length}
-            isLoading={isLoading}
-            onMarkAllAsRead={handleMarkAllAsRead}
-            onOpenTaskDetailModal={openTaskDetailModal}
-            onOpenSubmissionModal={openSubmissionModal}
-            onOpenSubtaskSubmissionModal={openSubtaskSubmissionModal}
-            onOpenBlockNegotiateModal={openBlockNegotiateModal}
-            onTaskAction={handleTaskAction}
-            selectedTask={selectedTask}
-            activeModal={activeModal}
-            submissionData={submissionData}
-            blockNegotiateData={blockNegotiateData}
-            isSubmitting={isSubmitting}
-            fileInputRef={fileInputRef as React.RefObject<HTMLInputElement>}
-            onCloseModal={closeModal}
-            onFileUpload={handleFileUpload}
-            onRemoveAttachment={removeAttachment}
-            onSubmitWork={handleSubmitWork}
-            onBlockNegotiateSubmit={handleBlockNegotiateSubmit}
-            onSetSubmissionData={setSubmissionData}
-            onSetBlockNegotiateData={setBlockNegotiateData}
-            getStatusIcon={getStatusIcon}
-            getStatusColor={getStatusColor}
-            getStatusLabel={getStatusLabel}
-            getPriorityColor={getPriorityColor}
-            getTrendIcon={getTrendIcon}
-            getAvailableActions={getAvailableActions}
-            shouldShowParentTaskActions={isParentTask}
-            getAvailableActionsForTask={undefined}
-            onMarkTaskAsDone={handleMarkTaskAsDone}
-            areAllSubtasksCompleted={areAllSubtasksCompleted}
-          />
-        );
       case "tasks":
         return (
           <TasksTab
@@ -1185,21 +1093,10 @@ const TeamMemberDashboard: React.FC = () => {
             taskDropdownList={taskDropdownList}
           />
         );
-      case "collaboration":
-        return (
-          <CollaborationTab
-            teamMessages={teamMessages}
-            collaborationMessages={collaborationMessages}
-            meetings={meetings}
-            unreadMessages={unreadMessages}
-            newMessage={newMessage}
-            onSetNewMessage={setNewMessage}
-            onSendMessage={handleSendMessage}
-            onMarkAllAsRead={handleMarkAllAsRead}
-          />
-        );
       case "documents":
         return <DocumentsTab projectId={projectId || ""} />;
+      case "team":
+        return <TeamTab projectId={projectId || ""} />;
       default:
         return null;
     }
@@ -1210,7 +1107,7 @@ const TeamMemberDashboard: React.FC = () => {
       className="min-h-screen"
       style={{ backgroundColor: colors.background }}
     >
-      {/* Floating Navigation - Switchers */}
+      {/* Floating Navigation - Restored original styling */}
       <motion.div
         initial={{ y: 10, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
@@ -1220,7 +1117,7 @@ const TeamMemberDashboard: React.FC = () => {
         <div
           className="flex items-center gap-1 p-1.5 rounded-2xl max-w-fit"
           style={{
-            backgroundColor: colors.tertiary,
+            backgroundColor: colors.background,
             border: `1px solid ${colors.border}`,
           }}
         >
@@ -1228,28 +1125,19 @@ const TeamMemberDashboard: React.FC = () => {
             <motion.button
               key={tab.id}
               onClick={() =>
-                setActiveTab(
-                  tab.id as
-                    | "dashboard"
-                    | "tasks"
-                    | "collaboration"
-                    | "documents",
-                )
+                setActiveTab(tab.id as "tasks" | "documents" | "team")
               }
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               className={`
                 relative px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2
                 transition-all duration-200
-                ${activeTab === tab.id ? "" : "hover:bg-white/50"}
               `}
               style={{
                 backgroundColor:
                   activeTab === tab.id ? colors.surface : "transparent",
                 color:
-                  activeTab === tab.id
-                    ? colors.textPrimary
-                    : colors.textSecondary,
+                  activeTab === tab.id ? colors.primary : colors.textSecondary,
                 boxShadow:
                   activeTab === tab.id ? `0 2px 8px ${colors.shadow}` : "none",
               }}
@@ -1261,7 +1149,7 @@ const TeamMemberDashboard: React.FC = () => {
         </div>
       </motion.div>
 
-      {/* Main Content */}
+      {/* Main Content - Restored original padding/margins */}
       <div className="px-8 pb-8">
         <AnimatePresence mode="wait">
           <motion.div

@@ -159,7 +159,7 @@ export const acceptCharterVersion = (versionId: string) => {
 };
 
 export const createNewCharterVersion = (baseVersionId: string) => {
-  return pisClient.post(`/charter/version/${baseVersionId}/new`, null);
+  return pisClient.post(`/charter/version/${baseVersionId}/new`);
 };
 
 export const updatecharterVersion = (versionId: string, payload: any) => {

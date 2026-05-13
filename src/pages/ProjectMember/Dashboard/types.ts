@@ -9,7 +9,6 @@ export interface Task {
   description?: string;
   expectedOutcome: string[];
   priority: 'LOW' | 'MEDIUM' | 'HIGH';
-  // ✅ COMPLETE STATUS LIST MATCHING BACKEND ENUM
    status: 'ASSIGNED' | 'ACCEPTED' | 'IN_PROGRESS' | 'SUBMITTED' | 'READY_FOR_REVIEW' | 'UNDER_REVIEW' | 'MARK_AS_DONE' | 'BLOCKER_PENDING_APPROVAL' | 'BLOCKED' | 'NEGOTIATION' | 'COMPLETED' | 'MISSED' | 'FAILED' | 'REJECTED';
   parentTaskId?: string;
   level: number;
@@ -25,7 +24,6 @@ export interface Task {
   // ✅ BLOCK & NEGOTIATION FIELDS
   blockReason?: string;
   blockDetails?: string;
- 
   blockedAt?: string;
   blockedBy?: string;
     blockType?: 'DEPENDENCY_TASK' | 'REQUIREMENTS_MISSING' | 'EXTERNAL_DEPENDENCY' | 'OTHER';
@@ -47,18 +45,15 @@ export interface SubTask {
   parentTaskId: string | null;
   title: string;
   description?: string;
-  // ✅ COMPLETE STATUS LIST FOR SUBTASKS
   status: 'PENDING' | 'IN_PROGRESS' | 'SUBMITTED' | 'READY_FOR_REVIEW' | 'UNDER_REVIEW' | 'MARK_AS_DONE' | 'COMPLETED' | 'BLOCKED';
   isExpectedOutcome: boolean;
   createdAt: string;
   updatedAt: string;
   assignedTo?: string;
   submittedAt?: string;
-  
-  // ✅ BLOCK FIELDS FOR SUBTASKS
   blockReason?: string;
   blockDetails?: string;
-  blockType?: string; // Added for blocker type categorization
+  blockType?: string; 
 }
 
 export type TaskAction = 
