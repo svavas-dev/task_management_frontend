@@ -25,7 +25,7 @@ import {
 } from "@/pages/ProjectLeader/ProjectCharter/types";
 import { getProjectmeta } from "@/services/pis.service";
 
-// CSF Table Component (Internal) - FIXED infinite loop
+// CSF Table Component (Internal)
 const CSFTable: React.FC<{
   successFactors: CriticalSuccessFactor[];
   readOnly?: boolean;
@@ -35,12 +35,10 @@ const CSFTable: React.FC<{
   const [csfs, setCsfs] = useState<CriticalSuccessFactor[]>(successFactors);
   const [weightError, setWeightError] = useState<string>("");
 
-  // Update local state when prop changes (only on initial load or when successFactors reference changes)
   useEffect(() => {
     setCsfs(successFactors);
   }, [successFactors]);
 
-  // Handle validation and parent updates - FIXED dependency issue
   useEffect(() => {
     const totalWeight = csfs.reduce((sum, csf) => sum + csf.weight, 0);
 
@@ -58,9 +56,8 @@ const CSFTable: React.FC<{
       setWeightError("");
       if (onValidationChange) onValidationChange(true);
     }
-  }, [csfs]); // Only depend on csfs, not on callbacks
+  }, [csfs]);
 
-  // Notify parent of changes - only when csfs changes
   useEffect(() => {
     if (onUpdate) {
       onUpdate(csfs);
@@ -141,43 +138,55 @@ const CSFTable: React.FC<{
   const totalWeight = csfs.reduce((sum, csf) => sum + csf.weight, 0);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {csfs.map((csf, idx) => (
         <div
           key={csf.id}
-          className="rounded-lg border-2 p-5"
-          style={{ borderColor: "#D1D5DB", backgroundColor: "#FFFFFF" }}
+          className="rounded-lg p-5 shadow-sm"
+          style={{
+            border: `1px solid rgba(139, 105, 73, 0.25)`,
+            backgroundColor: "#FFFFFF",
+          }}
         >
-          <div className="flex items-start justify-between mb-4">
-            <div className="flex-1">
+          {/* CSF Title - Full width */}
+          <div className="mb-4">
+            <label className="block text-sm font-semibold mb-2 text-[#4B5563]">
+              Critical Success Factor *
+            </label>
+            <div className="flex items-start gap-2">
               <input
                 type="text"
                 value={csf.csf}
                 onChange={(e) => updateCSF(idx, "csf", e.target.value)}
                 disabled={readOnly}
-                className="w-full text-base font-semibold p-3 rounded-md border-2 focus:outline-none focus:ring-2"
+                className="flex-1 text-base font-medium p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300]"
                 style={{
-                  borderColor: "#D1D5DB",
+                  border: `1px solid rgba(139, 105, 73, 0.3)`,
                   backgroundColor: readOnly ? "#F9FAFB" : "#FFFFFF",
                   color: "#111827",
                 }}
                 placeholder="Enter Critical Success Factor..."
               />
+              {!readOnly && (
+                <button
+                  onClick={() => removeCSF(idx)}
+                  className="p-2 rounded-md text-[#EF4444] hover:bg-red-50 transition-colors"
+                  style={{ border: `1px solid rgba(139, 105, 73, 0.2)` }}
+                >
+                  <Trash2 size={18} />
+                </button>
+              )}
             </div>
-            {!readOnly && (
-              <button
-                onClick={() => removeCSF(idx)}
-                className="ml-2 p-2 rounded-md text-[#EF4444] hover:bg-red-50"
-              >
-                <Trash2 size={18} />
-              </button>
-            )}
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
-            <div>
-              <label className="block text-sm font-medium mb-1.5 text-[#4B5563]">
-                Weight (%)
+
+          {/* Weight - Left/Right Layout */}
+          <div className="flex flex-col md:flex-row md:items-center mb-4">
+            <div className="md:w-1/4 mb-2 md:mb-0">
+              <label className="block text-sm font-semibold text-[#4B5563]">
+                Weight (%) *
               </label>
+            </div>
+            <div className="md:w-3/4">
               <input
                 type="number"
                 value={csf.weight}
@@ -188,9 +197,9 @@ const CSFTable: React.FC<{
                   updateCSF(idx, "weight", newWeight);
                 }}
                 disabled={readOnly}
-                className="w-full text-base p-3 rounded-md border-2 focus:outline-none focus:ring-2"
+                className="w-full md:w-1/2 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300]"
                 style={{
-                  borderColor: "#D1D5DB",
+                  border: `1px solid rgba(139, 105, 73, 0.3)`,
                   backgroundColor: readOnly ? "#F9FAFB" : "#FFFFFF",
                   color: "#111827",
                 }}
@@ -198,44 +207,58 @@ const CSFTable: React.FC<{
                 max="100"
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium mb-1.5 text-[#4B5563]">
-                Start Date
+          </div>
+
+          {/* Start Date & Deadline - On same line */}
+          <div className="flex flex-col md:flex-row md:items-center mb-4">
+            <div className="md:w-1/4 mb-2 md:mb-0">
+              <label className="block text-sm font-semibold text-[#4B5563]">
+                Timeline
               </label>
-              <input
-                type="date"
-                value={csf.startDate}
-                onChange={(e) => updateCSF(idx, "startDate", e.target.value)}
-                disabled={readOnly}
-                className="w-full text-base p-3 rounded-md border-2 focus:outline-none focus:ring-2"
-                style={{
-                  borderColor: "#D1D5DB",
-                  backgroundColor: readOnly ? "#F9FAFB" : "#FFFFFF",
-                  color: "#111827",
-                }}
-              />
             </div>
-            <div>
-              <label className="block text-sm font-medium mb-1.5 text-[#4B5563]">
-                Deadline
-              </label>
-              <input
-                type="date"
-                value={csf.deadline}
-                onChange={(e) => updateCSF(idx, "deadline", e.target.value)}
-                disabled={readOnly}
-                className="w-full text-base p-3 rounded-md border-2 focus:outline-none focus:ring-2"
-                style={{
-                  borderColor: "#D1D5DB",
-                  backgroundColor: readOnly ? "#F9FAFB" : "#FFFFFF",
-                  color: "#111827",
-                }}
-              />
+            <div className="md:w-3/4">
+              <div className="flex flex-col sm:flex-row gap-3">
+                <input
+                  type="date"
+                  value={csf.startDate}
+                  onChange={(e) => updateCSF(idx, "startDate", e.target.value)}
+                  disabled={readOnly}
+                  className="flex-1 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300]"
+                  style={{
+                    border: `1px solid rgba(139, 105, 73, 0.3)`,
+                    backgroundColor: readOnly ? "#F9FAFB" : "#FFFFFF",
+                    color: "#111827",
+                  }}
+                  placeholder="Start Date"
+                />
+                <span className="text-center text-[#6B7280] self-center hidden sm:block">
+                  →
+                </span>
+                <input
+                  type="date"
+                  value={csf.deadline}
+                  onChange={(e) => updateCSF(idx, "deadline", e.target.value)}
+                  disabled={readOnly}
+                  className="flex-1 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300]"
+                  style={{
+                    border: `1px solid rgba(139, 105, 73, 0.3)`,
+                    backgroundColor: readOnly ? "#F9FAFB" : "#FFFFFF",
+                    color: "#111827",
+                  }}
+                  placeholder="Deadline"
+                />
+              </div>
             </div>
-            <div>
-              <label className="block text-sm font-medium mb-1.5 text-[#4B5563]">
+          </div>
+
+          {/* Budget - Left/Right Layout */}
+          <div className="flex flex-col md:flex-row md:items-center mb-4">
+            <div className="md:w-1/4 mb-2 md:mb-0">
+              <label className="block text-sm font-semibold text-[#4B5563]">
                 Budget (INR)
               </label>
+            </div>
+            <div className="md:w-3/4">
               <input
                 type="number"
                 value={csf.budget}
@@ -243,9 +266,9 @@ const CSFTable: React.FC<{
                   updateCSF(idx, "budget", parseInt(e.target.value) || 0)
                 }
                 disabled={readOnly}
-                className="w-full text-base p-3 rounded-md border-2 focus:outline-none focus:ring-2"
+                className="w-full md:w-1/2 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300]"
                 style={{
-                  borderColor: "#D1D5DB",
+                  border: `1px solid rgba(139, 105, 73, 0.3)`,
                   backgroundColor: readOnly ? "#F9FAFB" : "#FFFFFF",
                   color: "#111827",
                 }}
@@ -253,8 +276,10 @@ const CSFTable: React.FC<{
               />
             </div>
           </div>
-          <div>
-            <label className="block text-sm font-medium mb-2 text-[#4B5563]">
+
+          {/* KRAs Section - Full width */}
+          <div className="mt-4">
+            <label className="block text-sm font-semibold mb-2 text-[#4B5563]">
               Key Result Areas (KRAs)
             </label>
             <div className="space-y-2">
@@ -265,9 +290,9 @@ const CSFTable: React.FC<{
                     value={kra.description}
                     onChange={(e) => updateKRA(idx, kidx, e.target.value)}
                     disabled={readOnly}
-                    className="flex-1 text-base p-3 rounded-md border-2 focus:outline-none focus:ring-2"
+                    className="flex-1 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300]"
                     style={{
-                      borderColor: "#D1D5DB",
+                      border: `1px solid rgba(139, 105, 73, 0.3)`,
                       backgroundColor: readOnly ? "#F9FAFB" : "#FFFFFF",
                       color: "#111827",
                     }}
@@ -276,7 +301,8 @@ const CSFTable: React.FC<{
                   {!readOnly && csf.kras.length > 0 && (
                     <button
                       onClick={() => removeKRA(idx, kidx)}
-                      className="p-2 rounded-md text-[#EF4444] hover:bg-red-50"
+                      className="p-2 rounded-md text-[#EF4444] hover:bg-red-50 transition-colors"
+                      style={{ border: `1px solid rgba(139, 105, 73, 0.2)` }}
                     >
                       <X size={16} />
                     </button>
@@ -286,7 +312,7 @@ const CSFTable: React.FC<{
               {!readOnly && (
                 <button
                   onClick={() => addKRA(idx)}
-                  className="text-sm flex items-center gap-1 mt-2 text-[#993300] font-medium"
+                  className="text-sm flex items-center gap-1 mt-2 text-[#993300] font-semibold hover:underline"
                 >
                   <Plus size={16} /> Add KRA
                 </button>
@@ -296,27 +322,39 @@ const CSFTable: React.FC<{
         </div>
       ))}
       {!readOnly && csfs.length < 2 && (
-        <p className="text-sm text-[#F59E0B] font-medium">
-          Minimum 2 CSFs required. Add at least {2 - csfs.length} more.
-        </p>
+        <div
+          className="p-3 rounded-md bg-[#FEF3C7]"
+          style={{ border: `1px solid rgba(245, 158, 11, 0.4)` }}
+        >
+          <p className="text-sm text-[#F59E0B] font-medium">
+            ⚠️ Minimum 2 CSFs required. Add at least {2 - csfs.length} more.
+          </p>
+        </div>
       )}
       {!readOnly && (
         <button
           onClick={addCSF}
-          className="w-full p-4 rounded-lg border-2 border-dashed hover:shadow-sm flex items-center justify-center gap-2 font-medium"
-          style={{ borderColor: "#D1D5DB", color: "#993300" }}
+          className="w-full p-4 rounded-lg border-2 border-dashed hover:shadow-md flex items-center justify-center gap-2 font-semibold transition-all"
+          style={{
+            borderColor: "rgba(139, 105, 73, 0.4)",
+            color: "#993300",
+            backgroundColor: "#F9FAFB",
+          }}
         >
           <Plus size={18} />
           Add Critical Success Factor
         </button>
       )}
       {csfs.length > 0 && (
-        <div className="flex justify-end pt-4 border-t-2 border-[#E5E7EB]">
+        <div
+          className="flex justify-end pt-4 border-t"
+          style={{ borderColor: "rgba(139, 105, 73, 0.15)" }}
+        >
           <div className="text-right">
             <p className="text-sm text-[#6B7280] font-medium">
               Total Weight:{" "}
               <span
-                className={`font-semibold text-base ${
+                className={`font-bold text-base ${
                   totalWeight === 100
                     ? "text-green-600"
                     : totalWeight > 100
@@ -382,6 +420,7 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
     successFactors: initialData?.successFactors || [],
   });
 
+  // Initialize risks with at least one empty field
   const [risks, setRisks] = useState<string[]>(() => {
     const risksStr = formData.risksAndAssumptions;
     if (risksStr && typeof risksStr === "string") {
@@ -399,7 +438,6 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
 
   const isLeader = userRole === "LEADER" || userRole === "CO_LEADER";
 
-  // Stabilize callbacks to prevent infinite loops
   const handleCSFUpdate = useCallback((csfs: CriticalSuccessFactor[]) => {
     setFormData((prev) => ({ ...prev, successFactors: csfs }));
   }, []);
@@ -437,6 +475,33 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
       timeline: { ...prev.timeline, endDate: value },
     }));
   };
+
+  // Initialize default CSFs if none exist
+  useEffect(() => {
+    if (formData.successFactors.length === 0 && !initialData) {
+      const defaultCSFs: CriticalSuccessFactor[] = [
+        {
+          id: `csf-default-1-${Date.now()}`,
+          csf: "",
+          kras: [],
+          weight: 0,
+          startDate: "",
+          deadline: "",
+          budget: 0,
+        },
+        {
+          id: `csf-default-2-${Date.now() + 1}`,
+          csf: "",
+          kras: [],
+          weight: 0,
+          startDate: "",
+          deadline: "",
+          budget: 0,
+        },
+      ];
+      setFormData((prev) => ({ ...prev, successFactors: defaultCSFs }));
+    }
+  }, [initialData]);
 
   useEffect(() => {
     const fetchProjectMeta = async () => {
@@ -578,18 +643,17 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
     return Object.keys(errors).length === 0 && isCSFValid;
   };
 
-  // Transform frontend CriticalSuccessFactor to backend CSF format
   const transformSuccessFactorsToCSFs = (
     successFactors: CriticalSuccessFactor[],
   ): CSF[] => {
     return successFactors.map((csf) => ({
       id: csf.id,
-      objective: csf.csf, // frontend 'csf' → backend 'objective'
-      targetOutcome: csf.kras.map((kra) => kra.description).join(", "), // Convert KRAs array to string or join them
+      objective: csf.csf,
+      targetOutcome: csf.kras.map((kra) => kra.description).join(", "),
       weight: csf.weight,
-      projectedTRL: 1, // Default TRL value (you might want to add this to your frontend form)
+      projectedTRL: 1,
       startDate: csf.startDate || null,
-      endDate: csf.deadline || null, // frontend 'deadline' → backend 'endDate'
+      endDate: csf.deadline || null,
       projectedBudget: csf.budget,
     }));
   };
@@ -612,7 +676,7 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
       projectend: formatDateForBackend(formData.timeline.endDate),
       rolesAndResponsibilities: formData.rolesAndResponsibilities,
       risksAndAssumptions: risks.filter((r) => r.trim()).join("\n") || null,
-      csfs: transformSuccessFactorsToCSFs(formData.successFactors), // ← Transform here
+      csfs: transformSuccessFactorsToCSFs(formData.successFactors),
       approvalDate: new Date().toISOString(),
       stakeholders: [],
     };
@@ -629,12 +693,18 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
 
   if (!isLeader) {
     return (
-      <div className="w-full bg-[#F9FAFB]">
-        <div className="bg-white rounded-lg border-2 border-[#E5E7EB] p-12 text-center">
-          <div className="w-20 h-20 rounded-full mx-auto mb-6 flex items-center justify-center bg-[#993300] bg-opacity-10">
+      <div className="w-full bg-[#F8F9FA]">
+        <div
+          className="bg-white rounded-lg p-12 text-center shadow-sm"
+          style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
+        >
+          <div
+            className="w-20 h-20 rounded-full mx-auto mb-6 flex items-center justify-center bg-[#99330015]"
+            style={{ border: `1px solid rgba(139, 105, 73, 0.2)` }}
+          >
             <Shield size={40} className="text-[#993300]" />
           </div>
-          <h3 className="text-xl font-semibold mb-3 text-[#111827]">
+          <h3 className="text-xl font-bold mb-3 text-[#111827]">
             Access Denied
           </h3>
           <p className="text-base mb-6 text-[#4B5563]">
@@ -642,7 +712,12 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
           </p>
           <button
             onClick={onCancel}
-            className="px-6 py-2.5 rounded-md text-sm font-medium border-2 border-[#E5E7EB] text-[#4B5563] hover:bg-gray-50"
+            className="px-6 py-2.5 rounded-md text-sm font-semibold transition-all"
+            style={{
+              border: `1px solid rgba(139, 105, 73, 0.3)`,
+              color: "#4B5563",
+              backgroundColor: "white",
+            }}
           >
             Go Back
           </button>
@@ -652,14 +727,16 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
   }
 
   return (
-    <div className="w-full bg-[#F9FAFB]">
-      {/* Scrollable Form - No Header Buttons */}
-      <div className="w-full px-8 py-6">
+    <div className="w-full bg-[#F8F9FA]">
+      <div className="w-full px-6 py-6">
         <div className="space-y-6">
           {/* Validation Summary */}
           {Object.keys(formErrors).length > 0 && (
-            <div className="bg-red-50 border-2 border-red-200 rounded-lg p-4">
-              <p className="text-base font-semibold text-red-800 mb-2">
+            <div
+              className="bg-red-50 rounded-lg p-4 shadow-sm"
+              style={{ border: `1px solid rgba(239, 68, 68, 0.3)` }}
+            >
+              <p className="text-base font-bold text-red-800 mb-2">
                 Please fix the following:
               </p>
               <ul className="list-disc list-inside space-y-1">
@@ -674,236 +751,280 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
 
           {/* Basic Information */}
           <div
-            className="bg-white rounded-lg border-2 overflow-hidden"
-            style={{ borderColor: "#D1D5DB" }}
+            className="bg-white rounded-lg overflow-hidden shadow-sm"
+            style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
           >
             <div
-              className="px-6 py-4 border-b-2"
-              style={{ borderColor: "#E5E7EB", backgroundColor: "#F9FAFB" }}
+              className="px-6 py-4 border-b"
+              style={{
+                borderColor: "rgba(139, 105, 73, 0.15)",
+                backgroundColor: "#F9FAFB",
+              }}
             >
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-md bg-[#99330010]">
+                <div
+                  className="p-2 rounded-md bg-[#99330015]"
+                  style={{ border: `1px solid rgba(139, 105, 73, 0.2)` }}
+                >
                   <Briefcase size={20} style={{ color: "#993300" }} />
                 </div>
-                <h2 className="text-lg font-semibold text-[#111827]">
+                <h2 className="text-lg font-bold text-[#111827]">
                   Basic Information
                 </h2>
               </div>
             </div>
             <div className="p-6 space-y-5">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                <div>
-                  <label className="block text-sm font-semibold mb-1.5 text-[#4B5563]">
+              {/* Project Name - Left/Right */}
+              <div className="flex flex-col md:flex-row md:items-center">
+                <div className="md:w-1/4 mb-2 md:mb-0">
+                  <label className="block text-sm font-semibold text-[#4B5563]">
                     Project Name
                   </label>
+                </div>
+                <div className="md:w-3/4">
                   <div
-                    className="w-full text-base p-3 rounded-md border-2 bg-[#F9FAFB]"
-                    style={{ borderColor: "#D1D5DB" }}
+                    className="w-full text-base p-3 rounded-md bg-[#F9FAFB] text-[#111827]"
+                    style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
                   >
                     {isLoadingMeta
                       ? "Loading..."
                       : displayProjectName || "Not set"}
                   </div>
                 </div>
-                <div>
-                  <label className="block text-sm font-semibold mb-1.5 text-[#4B5563]">
-                    Project Type *
+              </div>
+
+              {/* Project Type & Industry - On same line */}
+              <div className="flex flex-col md:flex-row md:items-start">
+                <div className="md:w-1/4 mb-2 md:mb-0">
+                  <label className="block text-sm font-semibold text-[#4B5563]">
+                    Project Details
                   </label>
-                  <select
-                    value={formData.projectType}
-                    onChange={(e) =>
-                      setFormData((prev) => ({
-                        ...prev,
-                        projectType: e.target.value as ProjectType,
-                      }))
-                    }
-                    className="w-full text-base p-3 rounded-md border-2 focus:outline-none focus:ring-2 bg-white"
-                    style={{ borderColor: "#D1D5DB", color: "#111827" }}
-                  >
-                    <option value="PRODUCT">Product Development</option>
-                    <option value="SERVICE">Service Delivery</option>
-                    <option value="RESEARCH_INNOVATION">
-                      Research & Innovation
-                    </option>
-                  </select>
                 </div>
-                <div>
-                  <label className="block text-sm font-semibold mb-1.5 text-[#4B5563]">
-                    Industry
-                  </label>
-                  <div
-                    className="w-full text-base p-3 rounded-md border-2 bg-[#F9FAFB]"
-                    style={{ borderColor: "#D1D5DB" }}
-                  >
-                    {isLoadingMeta
-                      ? "Loading..."
-                      : displayIndustry || "Not set"}
+                <div className="md:w-3/4">
+                  <div className="flex flex-col sm:flex-row gap-4">
+                    <div className="flex-1">
+                      <select
+                        value={formData.projectType}
+                        onChange={(e) =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            projectType: e.target.value as ProjectType,
+                          }))
+                        }
+                        className="w-full text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827]"
+                        style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
+                      >
+                        <option value="PRODUCT">Product Development</option>
+                        <option value="SERVICE">Service Delivery</option>
+                        <option value="RESEARCH_INNOVATION">
+                          Research & Innovation
+                        </option>
+                      </select>
+                    </div>
+                    <div className="flex-1">
+                      <div
+                        className="w-full text-base p-3 rounded-md bg-[#F9FAFB] text-[#111827]"
+                        style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
+                      >
+                        {isLoadingMeta
+                          ? "Loading..."
+                          : displayIndustry || "Not set"}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
-              <div>
-                <label className="block text-sm font-semibold mb-1.5 text-[#4B5563]">
-                  Project Aim *
-                </label>
-                <textarea
-                  value={formData.aim}
-                  onChange={(e) =>
-                    setFormData((prev) => ({ ...prev, aim: e.target.value }))
-                  }
-                  className={`w-full text-base p-3 rounded-md border-2 focus:outline-none focus:ring-2 bg-white ${formErrors.aim ? "border-red-500" : ""} text-[#111827] min-h-[100px]`}
-                  style={{
-                    borderColor: formErrors.aim ? "#EF4444" : "#D1D5DB",
-                  }}
-                  placeholder="Describe the project's main purpose and objectives..."
-                />
-                {formErrors.aim && (
-                  <p className="text-sm text-red-500 mt-1">{formErrors.aim}</p>
-                )}
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div>
-                  <label className="block text-sm font-semibold mb-1.5 text-[#4B5563]">
-                    Mission
+
+              {/* Project Aim - Left/Right */}
+              <div className="flex flex-col md:flex-row">
+                <div className="md:w-1/4 mb-2 md:mb-0">
+                  <label className="block text-sm font-semibold text-[#4B5563] pt-2">
+                    Project Aim *
                   </label>
+                </div>
+                <div className="md:w-3/4">
                   <textarea
-                    value={formData.mission}
+                    value={formData.aim}
+                    onChange={(e) =>
+                      setFormData((prev) => ({ ...prev, aim: e.target.value }))
+                    }
+                    className={`w-full text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827] min-h-[100px]`}
+                    style={{
+                      border: formErrors.aim
+                        ? `1px solid rgba(239, 68, 68, 0.5)`
+                        : `1px solid rgba(139, 105, 73, 0.3)`,
+                    }}
+                    placeholder="Describe the project's main purpose and objectives..."
+                  />
+                  {formErrors.aim && (
+                    <p className="text-sm text-red-500 mt-1">
+                      {formErrors.aim}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Mission & Vision - On same line */}
+              <div className="flex flex-col md:flex-row">
+                <div className="md:w-1/4 mb-2 md:mb-0">
+                  <label className="block text-sm font-semibold text-[#4B5563] pt-2">
+                    Mission & Vision
+                  </label>
+                </div>
+                <div className="md:w-3/4">
+                  <div className="flex flex-col sm:flex-row gap-4">
+                    <div className="flex-1">
+                      <textarea
+                        value={formData.mission}
+                        onChange={(e) =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            mission: e.target.value,
+                          }))
+                        }
+                        className="w-full text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827] min-h-[80px]"
+                        style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
+                        placeholder="Mission"
+                      />
+                    </div>
+                    <div className="flex-1">
+                      <textarea
+                        value={formData.vision}
+                        onChange={(e) =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            vision: e.target.value,
+                          }))
+                        }
+                        className="w-full text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827] min-h-[80px]"
+                        style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
+                        placeholder="Vision"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Problem Identified - Left/Right */}
+              <div className="flex flex-col md:flex-row">
+                <div className="md:w-1/4 mb-2 md:mb-0">
+                  <label className="block text-sm font-semibold text-[#4B5563] pt-2">
+                    Problem Identified
+                  </label>
+                </div>
+                <div className="md:w-3/4">
+                  <textarea
+                    value={formData.problemIdentified}
                     onChange={(e) =>
                       setFormData((prev) => ({
                         ...prev,
-                        mission: e.target.value,
+                        problemIdentified: e.target.value,
                       }))
                     }
-                    className="w-full text-base p-3 rounded-md border-2 focus:outline-none focus:ring-2 bg-white"
-                    style={{
-                      borderColor: "#D1D5DB",
-                      color: "#111827",
-                      minHeight: "80px",
-                    }}
-                    placeholder="What is the team's mission?"
+                    className="w-full text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827] min-h-[80px]"
+                    style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
+                    placeholder="What problem does this project solve?"
                   />
                 </div>
-                <div>
-                  <label className="block text-sm font-semibold mb-1.5 text-[#4B5563]">
-                    Vision
-                  </label>
-                  <textarea
-                    value={formData.vision}
-                    onChange={(e) =>
-                      setFormData((prev) => ({
-                        ...prev,
-                        vision: e.target.value,
-                      }))
-                    }
-                    className="w-full text-base p-3 rounded-md border-2 focus:outline-none focus:ring-2 bg-white"
-                    style={{
-                      borderColor: "#D1D5DB",
-                      color: "#111827",
-                      minHeight: "80px",
-                    }}
-                    placeholder="What is the long-term vision?"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-semibold mb-1.5 text-[#4B5563]">
-                  Problem Identified
-                </label>
-                <textarea
-                  value={formData.problemIdentified}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      problemIdentified: e.target.value,
-                    }))
-                  }
-                  className="w-full text-base p-3 rounded-md border-2 focus:outline-none focus:ring-2 bg-white"
-                  style={{
-                    borderColor: "#D1D5DB",
-                    color: "#111827",
-                    minHeight: "80px",
-                  }}
-                  placeholder="What problem does this project solve?"
-                />
               </div>
             </div>
           </div>
 
-          {/* Timeline */}
+          {/* Timeline - Start Date & End Date on same line */}
           <div
-            className="bg-white rounded-lg border-2 overflow-hidden"
-            style={{ borderColor: "#D1D5DB" }}
+            className="bg-white rounded-lg overflow-hidden shadow-sm"
+            style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
           >
             <div
-              className="px-6 py-4 border-b-2"
-              style={{ borderColor: "#E5E7EB", backgroundColor: "#F9FAFB" }}
+              className="px-6 py-4 border-b"
+              style={{
+                borderColor: "rgba(139, 105, 73, 0.15)",
+                backgroundColor: "#F9FAFB",
+              }}
             >
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-md bg-[#99330010]">
+                <div
+                  className="p-2 rounded-md bg-[#99330015]"
+                  style={{ border: `1px solid rgba(139, 105, 73, 0.2)` }}
+                >
                   <Calendar size={20} style={{ color: "#993300" }} />
                 </div>
-                <h2 className="text-lg font-semibold text-[#111827]">
+                <h2 className="text-lg font-bold text-[#111827]">
                   Project Timeline
                 </h2>
               </div>
             </div>
             <div className="p-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-sm font-semibold mb-1.5 text-[#4B5563]">
-                    Start Date
+              <div className="flex flex-col md:flex-row md:items-center">
+                <div className="md:w-1/4 mb-2 md:mb-0">
+                  <label className="block text-sm font-semibold text-[#4B5563]">
+                    Timeline
                   </label>
-                  <input
-                    type="date"
-                    value={formData.timeline.startDate}
-                    onChange={(e) =>
-                      handleTimelineStartDateChange(e.target.value)
-                    }
-                    className="w-full text-base p-3 rounded-md border-2 focus:outline-none focus:ring-2 bg-white"
-                    style={{ borderColor: "#D1D5DB", color: "#111827" }}
-                  />
                 </div>
-                <div>
-                  <label className="block text-sm font-semibold mb-1.5 text-[#4B5563]">
-                    End Date
-                  </label>
-                  <input
-                    type="date"
-                    value={formData.timeline.endDate}
-                    onChange={(e) =>
-                      handleTimelineEndDateChange(e.target.value)
-                    }
-                    className="w-full text-base p-3 rounded-md border-2 focus:outline-none focus:ring-2 bg-white"
-                    style={{ borderColor: "#D1D5DB", color: "#111827" }}
-                  />
+                <div className="md:w-3/4">
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <input
+                      type="date"
+                      value={formData.timeline.startDate}
+                      onChange={(e) =>
+                        handleTimelineStartDateChange(e.target.value)
+                      }
+                      className="flex-1 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827]"
+                      style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
+                      placeholder="Start Date"
+                    />
+                    <span className="text-center text-[#6B7280] self-center hidden sm:block">
+                      →
+                    </span>
+                    <input
+                      type="date"
+                      value={formData.timeline.endDate}
+                      onChange={(e) =>
+                        handleTimelineEndDateChange(e.target.value)
+                      }
+                      className="flex-1 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827]"
+                      style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
+                      placeholder="End Date"
+                    />
+                  </div>
                 </div>
               </div>
               {formErrors.timeline && (
-                <p className="text-sm text-red-500 mt-2">
+                <p className="text-sm text-red-500 mt-2 md:ml-[25%]">
                   {formErrors.timeline}
                 </p>
               )}
             </div>
           </div>
 
-          {/* Roles & Responsibilities */}
+          {/* Roles & Responsibilities - Left/Right Layout with nested content */}
           <div
-            className="bg-white rounded-lg border-2 overflow-hidden"
-            style={{ borderColor: "#D1D5DB" }}
+            className="bg-white rounded-lg overflow-hidden shadow-sm"
+            style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
           >
             <div
-              className="px-6 py-4 border-b-2"
-              style={{ borderColor: "#E5E7EB", backgroundColor: "#F9FAFB" }}
+              className="px-6 py-4 border-b"
+              style={{
+                borderColor: "rgba(139, 105, 73, 0.15)",
+                backgroundColor: "#F9FAFB",
+              }}
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-md bg-[#CC440010]">
+                  <div
+                    className="p-2 rounded-md bg-[#CC440015]"
+                    style={{ border: `1px solid rgba(139, 105, 73, 0.2)` }}
+                  >
                     <Users size={20} style={{ color: "#CC4400" }} />
                   </div>
-                  <h2 className="text-lg font-semibold text-[#111827]">
+                  <h2 className="text-lg font-bold text-[#111827]">
                     Roles & Responsibilities
                   </h2>
                 </div>
-                <span className="text-sm px-3 py-1 rounded-full bg-[#E5E7EB] text-[#6B7280] font-medium">
+                <span
+                  className="text-sm px-3 py-1 rounded-full bg-[#E5E7EB] text-[#6B7280] font-semibold"
+                  style={{ border: `1px solid rgba(139, 105, 73, 0.2)` }}
+                >
                   {formData.rolesAndResponsibilities.length} Role
                   {formData.rolesAndResponsibilities.length !== 1 ? "s" : ""}
                 </span>
@@ -914,94 +1035,121 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
                 <p className="text-sm text-red-500 mb-4">{formErrors.roles}</p>
               )}
 
-              {formData.rolesAndResponsibilities.map((role) => (
-                <div
-                  key={role.id}
-                  className="p-5 rounded-lg bg-[#F9FAFB] border-2 mb-4"
-                  style={{ borderColor: "#D1D5DB" }}
-                >
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-md flex items-center justify-center bg-[#99330015]">
-                        <UserCheck size={18} style={{ color: "#993300" }} />
+              {/* Roles List */}
+              <div className="space-y-4">
+                {formData.rolesAndResponsibilities.map((role) => (
+                  <div
+                    key={role.id}
+                    className="rounded-lg p-5 bg-[#F9FAFB]"
+                    style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
+                  >
+                    <div className="flex items-start justify-between mb-4">
+                      <div className="flex items-center gap-3">
+                        <div
+                          className="w-10 h-10 rounded-md flex items-center justify-center bg-[#99330015]"
+                          style={{
+                            border: `1px solid rgba(139, 105, 73, 0.2)`,
+                          }}
+                        >
+                          <UserCheck size={18} style={{ color: "#993300" }} />
+                        </div>
+                        <h3 className="text-lg font-bold text-[#111827]">
+                          {role.role}
+                        </h3>
                       </div>
-                      <h3 className="text-lg font-semibold text-[#111827]">
-                        {role.role}
-                      </h3>
+                      <button
+                        onClick={() => handleRemoveRole(role.id)}
+                        className="p-1.5 rounded-md text-[#EF4444] hover:bg-red-50 transition-colors"
+                        style={{ border: `1px solid rgba(139, 105, 73, 0.2)` }}
+                      >
+                        <Trash2 size={18} />
+                      </button>
                     </div>
-                    <button
-                      onClick={() => handleRemoveRole(role.id)}
-                      className="p-1.5 rounded-md text-[#EF4444] hover:bg-red-50"
-                    >
-                      <Trash2 size={18} />
-                    </button>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      {role.responsibilities?.length > 0 && (
+                        <div>
+                          <p className="text-sm font-semibold mb-2 flex items-center gap-2 text-[#4B5563]">
+                            <CheckSquare size={14} className="text-[#10B981]" />{" "}
+                            Responsibilities
+                          </p>
+                          <ul className="space-y-1.5">
+                            {role.responsibilities.map((resp, idx) => (
+                              <li
+                                key={idx}
+                                className="text-base flex items-start gap-2 text-[#6B7280]"
+                              >
+                                <span className="text-[#10B981]">•</span>
+                                <span>{resp}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {role.expectations?.length > 0 && (
+                        <div>
+                          <p className="text-sm font-semibold mb-2 flex items-center gap-2 text-[#4B5563]">
+                            <Target size={14} className="text-[#CC4400]" />{" "}
+                            Expectations
+                          </p>
+                          <ul className="space-y-1.5">
+                            {role.expectations.map((exp, idx) => (
+                              <li
+                                key={idx}
+                                className="text-base flex items-start gap-2 text-[#6B7280]"
+                              >
+                                <span className="text-[#CC4400]">→</span>
+                                <span>{exp}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    {role.responsibilities?.length > 0 && (
-                      <div>
-                        <p className="text-sm font-semibold mb-2 flex items-center gap-2 text-[#4B5563]">
-                          <CheckSquare size={14} className="text-[#10B981]" />{" "}
-                          Responsibilities
-                        </p>
-                        <ul className="space-y-1.5">
-                          {role.responsibilities.map((resp, idx) => (
-                            <li
-                              key={idx}
-                              className="text-base flex items-start gap-2 text-[#6B7280]"
-                            >
-                              <span className="text-[#10B981]">•</span>
-                              <span>{resp}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    {role.expectations?.length > 0 && (
-                      <div>
-                        <p className="text-sm font-semibold mb-2 flex items-center gap-2 text-[#4B5563]">
-                          <Target size={14} className="text-[#CC4400]" />{" "}
-                          Expectations
-                        </p>
-                        <ul className="space-y-1.5">
-                          {role.expectations.map((exp, idx) => (
-                            <li
-                              key={idx}
-                              className="text-base flex items-start gap-2 text-[#6B7280]"
-                            >
-                              <span className="text-[#CC4400]">→</span>
-                              <span>{exp}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
 
               {/* Add New Role Form */}
               <div
-                className="rounded-lg p-5 bg-[#F9FAFB] border-2 border-dashed"
-                style={{ borderColor: "#D1D5DB" }}
+                className="rounded-lg p-5 mt-4 bg-[#F9FAFB] border-2 border-dashed"
+                style={{ borderColor: "rgba(139, 105, 73, 0.4)" }}
               >
-                <p className="text-base font-semibold mb-4 flex items-center gap-2 text-[#4B5563]">
+                <p className="text-base font-bold mb-4 flex items-center gap-2 text-[#4B5563]">
                   <Plus size={16} style={{ color: "#993300" }} /> Add New Role
                 </p>
-                <div className="space-y-4">
-                  <input
-                    type="text"
-                    value={newRole.role}
-                    onChange={(e) =>
-                      setNewRole((prev) => ({ ...prev, role: e.target.value }))
-                    }
-                    className="w-full text-base p-3 rounded-md border-2 focus:outline-none focus:ring-2 bg-white"
-                    style={{ borderColor: "#D1D5DB", color: "#111827" }}
-                    placeholder="Role Name (e.g., Project Manager)"
-                  />
-                  <div>
-                    <label className="block text-sm font-medium mb-1 text-[#6B7280]">
+
+                {/* Role Name - Left/Right */}
+                <div className="flex flex-col md:flex-row md:items-center mb-4">
+                  <div className="md:w-1/4 mb-2 md:mb-0">
+                    <label className="block text-sm font-semibold text-[#4B5563]">
+                      Role Name
+                    </label>
+                  </div>
+                  <div className="md:w-3/4">
+                    <input
+                      type="text"
+                      value={newRole.role}
+                      onChange={(e) =>
+                        setNewRole((prev) => ({
+                          ...prev,
+                          role: e.target.value,
+                        }))
+                      }
+                      className="w-full md:w-1/2 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827]"
+                      style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
+                      placeholder="e.g., Project Manager"
+                    />
+                  </div>
+                </div>
+
+                {/* Responsibilities */}
+                <div className="flex flex-col md:flex-row mb-4">
+                  <div className="md:w-1/4 mb-2 md:mb-0">
+                    <label className="block text-sm font-semibold text-[#4B5563]">
                       Responsibilities
                     </label>
+                  </div>
+                  <div className="md:w-3/4">
                     {newRole.responsibilities.map((resp, idx) => (
                       <div key={idx} className="flex items-center gap-2 mb-2">
                         <input
@@ -1010,14 +1158,19 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
                           onChange={(e) =>
                             handleUpdateResponsibility(idx, e.target.value)
                           }
-                          className="flex-1 text-base p-3 rounded-md border-2 focus:outline-none focus:ring-2 bg-white"
-                          style={{ borderColor: "#D1D5DB", color: "#111827" }}
+                          className="flex-1 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827]"
+                          style={{
+                            border: `1px solid rgba(139, 105, 73, 0.3)`,
+                          }}
                           placeholder={`Responsibility ${idx + 1}`}
                         />
                         {newRole.responsibilities.length > 1 && (
                           <button
                             onClick={() => handleRemoveResponsibility(idx)}
-                            className="p-1.5 rounded-md text-[#EF4444] hover:bg-red-50"
+                            className="p-1.5 rounded-md text-[#EF4444] hover:bg-red-50 transition-colors"
+                            style={{
+                              border: `1px solid rgba(139, 105, 73, 0.2)`,
+                            }}
                           >
                             <Trash2 size={16} />
                           </button>
@@ -1026,15 +1179,21 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
                     ))}
                     <button
                       onClick={handleAddResponsibility}
-                      className="text-sm flex items-center gap-1 mt-2 text-[#993300] font-medium"
+                      className="text-sm flex items-center gap-1 mt-2 text-[#993300] font-semibold hover:underline"
                     >
                       <Plus size={14} /> Add Responsibility
                     </button>
                   </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1 text-[#6B7280]">
+                </div>
+
+                {/* Expectations */}
+                <div className="flex flex-col md:flex-row mb-4">
+                  <div className="md:w-1/4 mb-2 md:mb-0">
+                    <label className="block text-sm font-semibold text-[#4B5563]">
                       Expectations
                     </label>
+                  </div>
+                  <div className="md:w-3/4">
                     {newRole.expectations.map((exp, idx) => (
                       <div key={idx} className="flex items-center gap-2 mb-2">
                         <input
@@ -1043,14 +1202,19 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
                           onChange={(e) =>
                             handleUpdateExpectation(idx, e.target.value)
                           }
-                          className="flex-1 text-base p-3 rounded-md border-2 focus:outline-none focus:ring-2 bg-white"
-                          style={{ borderColor: "#D1D5DB", color: "#111827" }}
+                          className="flex-1 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827]"
+                          style={{
+                            border: `1px solid rgba(139, 105, 73, 0.3)`,
+                          }}
                           placeholder={`Expectation ${idx + 1}`}
                         />
                         {newRole.expectations.length > 1 && (
                           <button
                             onClick={() => handleRemoveExpectation(idx)}
-                            className="p-1.5 rounded-md text-[#EF4444] hover:bg-red-50"
+                            className="p-1.5 rounded-md text-[#EF4444] hover:bg-red-50 transition-colors"
+                            style={{
+                              border: `1px solid rgba(139, 105, 73, 0.2)`,
+                            }}
                           >
                             <Trash2 size={16} />
                           </button>
@@ -1059,41 +1223,48 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
                     ))}
                     <button
                       onClick={handleAddExpectation}
-                      className="text-sm flex items-center gap-1 mt-2 text-[#993300] font-medium"
+                      className="text-sm flex items-center gap-1 mt-2 text-[#993300] font-semibold hover:underline"
                     >
                       <Plus size={14} /> Add Expectation
                     </button>
                   </div>
-                  <button
-                    onClick={handleAddRole}
-                    className="w-full px-4 py-3 rounded-md text-base font-medium flex items-center justify-center gap-2 hover:shadow-md"
-                    style={{
-                      background: "linear-gradient(135deg, #993300, #CC4400)",
-                      color: "white",
-                    }}
-                    disabled={!newRole.role}
-                  >
-                    <Plus size={18} /> Add Role
-                  </button>
                 </div>
+
+                <button
+                  onClick={handleAddRole}
+                  className="w-full px-4 py-3 rounded-md text-base font-semibold flex items-center justify-center gap-2 hover:shadow-md transition-all"
+                  style={{
+                    background: "linear-gradient(135deg, #993300, #CC4400)",
+                    color: "white",
+                  }}
+                  disabled={!newRole.role}
+                >
+                  <Plus size={18} /> Add Role
+                </button>
               </div>
             </div>
           </div>
 
-          {/* Risks & Assumptions */}
+          {/* Risks & Assumptions - Left/Right Layout */}
           <div
-            className="bg-white rounded-lg border-2 overflow-hidden"
-            style={{ borderColor: "#D1D5DB" }}
+            className="bg-white rounded-lg overflow-hidden shadow-sm"
+            style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
           >
             <div
-              className="px-6 py-4 border-b-2"
-              style={{ borderColor: "#E5E7EB", backgroundColor: "#F9FAFB" }}
+              className="px-6 py-4 border-b"
+              style={{
+                borderColor: "rgba(139, 105, 73, 0.15)",
+                backgroundColor: "#F9FAFB",
+              }}
             >
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-md bg-[#F59E0B10]">
+                <div
+                  className="p-2 rounded-md bg-[#F59E0B15]"
+                  style={{ border: `1px solid rgba(139, 105, 73, 0.2)` }}
+                >
                   <AlertTriangle size={20} style={{ color: "#F59E0B" }} />
                 </div>
-                <h2 className="text-lg font-semibold text-[#111827]">
+                <h2 className="text-lg font-bold text-[#111827]">
                   Risks & Assumptions
                 </h2>
               </div>
@@ -1102,64 +1273,110 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
               {formErrors.risks && (
                 <p className="text-sm text-red-500 mb-4">{formErrors.risks}</p>
               )}
-              <div className="space-y-3">
+
+              <div className="space-y-4">
                 {risks.map((risk, index) => (
-                  <div key={index} className="flex items-center gap-3">
-                    <span className="text-sm text-[#6B7280] w-6 font-medium">
-                      {index + 1}.
-                    </span>
-                    <input
-                      type="text"
-                      value={risk}
-                      onChange={(e) => handleUpdateRisk(index, e.target.value)}
-                      className="flex-1 text-base p-3 rounded-md border-2 focus:outline-none focus:ring-2 bg-white"
-                      style={{ borderColor: "#D1D5DB", color: "#111827" }}
-                      placeholder="Describe a risk or assumption..."
-                    />
-                    {risks.length > 1 && (
-                      <button
-                        onClick={() => handleRemoveRisk(index)}
-                        className="p-1.5 rounded-md text-[#EF4444] hover:bg-red-50"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    )}
+                  <div
+                    key={index}
+                    className="flex flex-col md:flex-row md:items-center gap-3"
+                  >
+                    <div className="md:w-1/4">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-[#6B7280]">
+                          Risk {index + 1}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="md:w-3/4">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={risk}
+                          onChange={(e) =>
+                            handleUpdateRisk(index, e.target.value)
+                          }
+                          className="flex-1 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827]"
+                          style={{
+                            border: `1px solid rgba(139, 105, 73, 0.3)`,
+                          }}
+                          placeholder="Describe a risk or assumption..."
+                        />
+                        {risks.length > 1 && (
+                          <button
+                            onClick={() => handleRemoveRisk(index)}
+                            className="p-1.5 rounded-md text-[#EF4444] hover:bg-red-50 transition-colors"
+                            style={{
+                              border: `1px solid rgba(139, 105, 73, 0.2)`,
+                            }}
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 ))}
-                <button
-                  onClick={handleAddRisk}
-                  className="text-sm flex items-center gap-2 mt-3 text-[#993300] font-medium"
-                >
-                  <Plus size={16} /> Add Risk or Assumption
-                </button>
+
+                {/* Add Risk Button */}
+                <div className="flex flex-col md:flex-row md:items-start">
+                  <div className="md:w-1/4 mb-2 md:mb-0"></div>
+                  <div className="md:w-3/4">
+                    <button
+                      onClick={handleAddRisk}
+                      className="text-sm flex items-center gap-2 text-[#993300] font-semibold hover:underline"
+                    >
+                      <Plus size={16} /> Add Risk or Assumption
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* CSFs */}
+          {/* CSFs Section */}
           <div
-            className="bg-white rounded-lg border-2 overflow-hidden"
-            style={{ borderColor: "#D1D5DB" }}
+            className="bg-white rounded-lg overflow-hidden shadow-sm"
+            style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
           >
             <div
-              className="px-6 py-4 border-b-2"
-              style={{ borderColor: "#E5E7EB", backgroundColor: "#F9FAFB" }}
+              className="px-6 py-4 border-b"
+              style={{
+                borderColor: "rgba(139, 105, 73, 0.15)",
+                backgroundColor: "#F9FAFB",
+              }}
             >
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-md bg-[#99330010]">
+                <div
+                  className="p-2 rounded-md bg-[#99330015]"
+                  style={{ border: `1px solid rgba(139, 105, 73, 0.2)` }}
+                >
                   <TrendingUp size={20} style={{ color: "#993300" }} />
                 </div>
-                <h2 className="text-lg font-semibold text-[#111827]">
+                <h2 className="text-lg font-bold text-[#111827]">
                   Critical Success Factors
                 </h2>
               </div>
             </div>
             <div className="p-6">
               {formErrors.csfs && (
-                <p className="text-sm text-red-500 mb-4">{formErrors.csfs}</p>
+                <div
+                  className="p-3 mb-4 rounded-md bg-[#FEF3C7]"
+                  style={{ border: `1px solid rgba(245, 158, 11, 0.4)` }}
+                >
+                  <p className="text-sm text-[#F59E0B] font-medium">
+                    {formErrors.csfs}
+                  </p>
+                </div>
               )}
               {formErrors.weight && (
-                <p className="text-sm text-red-500 mb-4">{formErrors.weight}</p>
+                <div
+                  className="p-3 mb-4 rounded-md bg-[#FEE2E2]"
+                  style={{ border: `1px solid rgba(239, 68, 68, 0.4)` }}
+                >
+                  <p className="text-sm text-[#EF4444] font-medium">
+                    {formErrors.weight}
+                  </p>
+                </div>
               )}
               <CSFTable
                 successFactors={formData.successFactors}
@@ -1172,18 +1389,23 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
 
           {/* Action Buttons at Bottom */}
           <div
-            className="flex items-center justify-end gap-4 pt-4 border-t-2"
-            style={{ borderColor: "#E5E7EB" }}
+            className="flex items-center justify-end gap-4 pt-4 border-t"
+            style={{ borderColor: "rgba(139, 105, 73, 0.15)" }}
           >
             <button
               onClick={onCancel}
-              className="px-6 py-3 rounded-md text-base font-medium border-2 border-[#D1D5DB] text-[#4B5563] hover:bg-gray-50 transition-all"
+              className="px-6 py-3 rounded-md text-base font-semibold transition-all"
+              style={{
+                border: `1px solid rgba(139, 105, 73, 0.3)`,
+                color: "#4B5563",
+                backgroundColor: "white",
+              }}
             >
               Cancel
             </button>
             <button
               onClick={handleSubmit}
-              className="px-8 py-3 rounded-md text-base font-medium flex items-center gap-2 hover:shadow-md transition-all"
+              className="px-8 py-3 rounded-md text-base font-semibold flex items-center gap-2 hover:shadow-md transition-all"
               style={{
                 background: "linear-gradient(135deg, #993300, #CC4400)",
                 color: "white",

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { Shield, FileText, Plus } from "lucide-react";
+import { Shield, FileText, Plus, AlertCircle } from "lucide-react";
 import {
   UserRole,
   ProjectCharterState,
@@ -40,6 +40,15 @@ const ProjectCharter: React.FC = () => {
   const [editingVersion, setEditingVersion] = useState<CharterVersion | null>(
     null,
   );
+  const [showActiveCharterWarning, setShowActiveCharterWarning] =
+    useState(false);
+
+  // State for viewing specific version
+  const [viewingVersion, setViewingVersion] = useState<CharterVersion | null>(
+    null,
+  );
+  const [isViewingSpecificVersion, setIsViewingSpecificVersion] =
+    useState(false);
 
   // Determine mode from URL
   const pathname = window.location.pathname;
@@ -157,6 +166,18 @@ const ProjectCharter: React.FC = () => {
         isLoading: false,
         error: null,
       });
+
+      // Check if there's an active accepted version
+      const hasActiveAcceptedVersion = versions.some(
+        (v) =>
+          v.id === versionsRes.data.activeVersionId && v.status === "ACCEPTED",
+      );
+
+      if (!hasActiveAcceptedVersion && versions.length > 0) {
+        setShowActiveCharterWarning(true);
+      } else {
+        setShowActiveCharterWarning(false);
+      }
     } catch (err) {
       console.error("Failed to load charter", err);
       setState({
@@ -211,6 +232,69 @@ const ProjectCharter: React.FC = () => {
       console.error("Failed to load version for edit", err);
       navigate(`/projects/${projectId}/charter`);
     }
+  };
+
+  const loadVersionForView = async (versionId: string) => {
+    try {
+      setState((prev) => ({ ...prev, isLoading: true }));
+      const res = await getCharterVersionById(versionId);
+      const v = res.data.version;
+
+      const formatted: CharterVersion = {
+        id: v.id,
+        version: `v${v.versionNumber}`,
+        versionNumber: v.versionNumber,
+        status: v.validationStatus,
+        projectName: v.projectName || projectName,
+        projectType: v.projectType || "PRODUCT",
+        industry: v.industry || projectIndustry,
+        aim: v.aim || v.projectAim || "",
+        mission: v.mission || "",
+        vision: v.vision || "",
+        problemIdentified: v.problemIdentified || "",
+        stakeholders: v.stakeholders || [],
+        rolesAndResponsibilities: v.rolesAndResponsibilities || [],
+        timeline: v.timeline || {
+          startDate: v.projectstart || "",
+          endDate: v.projectend || "",
+          milestones: [],
+        },
+        successFactors: convertToNewCSFFormat(v.csfs || []),
+        csfs: v.csfs || [],
+        risksAndAssumptions: v.risksAndChallenges || "",
+        risksAndChallenges: v.risksAndChallenges || "",
+        approvalDate: v.approvalDate || "",
+        createdBy: v.createdBy || "",
+        createdAt: v.createdAt,
+        updatedAt: v.updatedAt || v.createdAt,
+        versionDate: new Date(v.createdAt).toLocaleDateString(),
+        validationFeedback: [],
+        projectstart: v.projectstart,
+        projectend: v.projectend,
+        projectAim: v.projectAim || v.aim || "",
+      };
+
+      setViewingVersion(formatted);
+      setIsViewingSpecificVersion(true);
+      setState((prev) => ({ ...prev, isLoading: false }));
+    } catch (err) {
+      console.error("Failed to load version for view", err);
+      setState((prev) => ({ ...prev, isLoading: false }));
+      alert("Failed to load the selected version");
+    }
+  };
+
+  const handleBackToActiveVersion = () => {
+    setIsViewingSpecificVersion(false);
+    setViewingVersion(null);
+  };
+
+  // Function to check if user can proceed with certain actions
+  const canProceedWithActiveCharter = (): boolean => {
+    const activeVersion = state.versions.find(
+      (v) => v.id === state.activeVersionId,
+    );
+    return !!(activeVersion && activeVersion.status === "ACCEPTED");
   };
 
   useEffect(() => {
@@ -276,6 +360,14 @@ const ProjectCharter: React.FC = () => {
   };
 
   const handleCreateNewVersion = () => {
+    // Check if there's an active accepted charter before creating new version
+    if (!canProceedWithActiveCharter() && state.versions.length > 0) {
+      alert(
+        "⚠️ You must have an ACCEPTED and ACTIVE charter version before creating a new version. Please accept a charter version and make it active first.",
+      );
+      return;
+    }
+
     const acceptedVersion = state.versions.find((v) => v.status === "ACCEPTED");
 
     if (!acceptedVersion && state.versions.length > 0) {
@@ -283,20 +375,26 @@ const ProjectCharter: React.FC = () => {
       return;
     }
 
-    // Navigate to create mode URL
     navigate(`/projects/${projectId}/charter/create`);
   };
 
   const handleEditDraft = () => {
     const draftVersion = state.versions.find((v) => v.status === "DRAFT");
     if (draftVersion) {
-      // Navigate to edit mode URL
       navigate(`/projects/${projectId}/charter/edit/${draftVersion.id}`);
     }
   };
 
-  const handleViewVersion = async (_versionId: string) => {
-    navigate(`/projects/${projectId}/charter`);
+  const handleViewVersion = (versionId: string) => {
+    // Check if the version is already in state
+    const version = state.versions.find((v) => v.id === versionId);
+    if (version) {
+      setViewingVersion(version);
+      setIsViewingSpecificVersion(true);
+    } else {
+      // Fetch from API if not in state
+      loadVersionForView(versionId);
+    }
   };
 
   const handleEditVersion = (versionId: string) => {
@@ -311,6 +409,12 @@ const ProjectCharter: React.FC = () => {
       setState((prev) => ({ ...prev, isLoading: true }));
       await acceptCharterVersion(versionId);
       await loadCharterData(projectId!);
+      // Reset viewing mode after accept
+      setIsViewingSpecificVersion(false);
+      setViewingVersion(null);
+
+      // Show success message
+      alert("✅ Charter version accepted successfully!");
     } catch (err) {
       console.error("Failed to accept version", err);
       alert("Failed to accept charter version");
@@ -323,6 +427,13 @@ const ProjectCharter: React.FC = () => {
     const version = state.versions.find((v) => v.id === versionId);
     if (version?.status === "ACCEPTED") {
       setState((prev) => ({ ...prev, activeVersionId: versionId }));
+      // If viewing a version, go back to active after making active
+      if (isViewingSpecificVersion) {
+        setIsViewingSpecificVersion(false);
+        setViewingVersion(null);
+      }
+      setShowActiveCharterWarning(false);
+      alert("✅ Active charter version updated successfully!");
     }
   };
 
@@ -333,6 +444,11 @@ const ProjectCharter: React.FC = () => {
         ...prev,
         versions: prev.versions.filter((v) => v.id !== versionId),
       }));
+      // If viewing the deleted version, go back to active
+      if (isViewingSpecificVersion && viewingVersion?.id === versionId) {
+        setIsViewingSpecificVersion(false);
+        setViewingVersion(null);
+      }
     }
   };
 
@@ -349,13 +465,10 @@ const ProjectCharter: React.FC = () => {
       };
 
       if (isEditMode && editingVersion) {
-        // Update existing draft version
         await updatecharterVersion(editingVersion.id, enrichedData);
       } else if (!state.activeVersionId) {
-        // First time creating charter
         await createProjectCharter(projectId, enrichedData);
       } else if (isCreateMode) {
-        // Creating new version from accepted version
         const acceptedVersion = state.versions.find(
           (v) => v.status === "ACCEPTED",
         );
@@ -376,7 +489,6 @@ const ProjectCharter: React.FC = () => {
       }
 
       await loadCharterData(projectId);
-      // After successful submit, navigate back to view mode
       navigate(`/projects/${projectId}/charter`);
     } catch (err) {
       console.error("Charter submission failed", err);
@@ -389,91 +501,103 @@ const ProjectCharter: React.FC = () => {
   };
 
   const handleCancelEdit = () => {
-    // Navigate back to view mode
     navigate(`/projects/${projectId}/charter`);
   };
 
+  // Determine which version to display
   const activeVersion = state.versions.find(
     (v) => v.id === state.activeVersionId,
   );
 
-  const safeDisplayVersion = activeVersion
+  const baseVersion = isViewingSpecificVersion ? viewingVersion : activeVersion;
+
+  const safeDisplayVersion = baseVersion
     ? {
-        ...activeVersion,
-        successFactors: activeVersion.successFactors || [],
-        stakeholders: activeVersion.stakeholders || [],
-        rolesAndResponsibilities: activeVersion.rolesAndResponsibilities || [],
-        validationFeedback: activeVersion.validationFeedback || [],
-        risksAndChallenges: activeVersion.risksAndChallenges || "",
-        projectAim: activeVersion.projectAim || activeVersion.aim || "",
-        aim: activeVersion.aim || "",
-        mission: activeVersion.mission || "",
-        vision: activeVersion.vision || "",
-        problemIdentified: activeVersion.problemIdentified || "",
-        projectName: activeVersion.projectName || projectName,
-        projectType: activeVersion.projectType || "PRODUCT",
-        industry: activeVersion.industry || projectIndustry,
-        timeline: activeVersion.timeline || {
-          startDate: activeVersion.projectstart || "",
-          endDate: activeVersion.projectend || "",
+        ...baseVersion,
+        successFactors: baseVersion.successFactors || [],
+        stakeholders: baseVersion.stakeholders || [],
+        rolesAndResponsibilities: baseVersion.rolesAndResponsibilities || [],
+        validationFeedback: baseVersion.validationFeedback || [],
+        risksAndChallenges: baseVersion.risksAndChallenges || "",
+        projectAim: baseVersion.projectAim || baseVersion.aim || "",
+        aim: baseVersion.aim || "",
+        mission: baseVersion.mission || "",
+        vision: baseVersion.vision || "",
+        problemIdentified: baseVersion.problemIdentified || "",
+        projectName: baseVersion.projectName || projectName,
+        projectType: baseVersion.projectType || "PRODUCT",
+        industry: baseVersion.industry || projectIndustry,
+        timeline: baseVersion.timeline || {
+          startDate: baseVersion.projectstart || "",
+          endDate: baseVersion.projectend || "",
           milestones: [],
         },
-        approvalDate: activeVersion.approvalDate || "",
-        version: activeVersion.version || "v1",
-        versionNumber: activeVersion.versionNumber || 1,
-        status: activeVersion.status || "DRAFT",
-        createdBy: activeVersion.createdBy || "",
-        createdAt: activeVersion.createdAt || new Date().toISOString(),
-        id: activeVersion.id,
-        updatedAt: activeVersion.updatedAt || new Date().toISOString(),
-        projectstart: activeVersion.projectstart,
-        projectend: activeVersion.projectend,
-        isActive: activeVersion.id === state.activeVersionId,
+        approvalDate: baseVersion.approvalDate || "",
+        version: baseVersion.version || "v1",
+        versionNumber: baseVersion.versionNumber || 1,
+        status: baseVersion.status || "DRAFT",
+        createdBy: baseVersion.createdBy || "",
+        createdAt: baseVersion.createdAt || new Date().toISOString(),
+        id: baseVersion.id,
+        updatedAt: baseVersion.updatedAt || new Date().toISOString(),
+        projectstart: baseVersion.projectstart,
+        projectend: baseVersion.projectend,
+        isActive: baseVersion.id === state.activeVersionId,
       }
     : null;
+
+  // Container styles to offset header and sidebar
+  const containerStyle = {
+    marginLeft: "30px", // Offset for sidebar
+    marginTop: "20px", // Offset for header (h-16 = 64px)
+    width: "full", // Adjust width to account for sidebar
+    minHeight: "full", // Full height minus header
+    backgroundColor: "#F8F9FA",
+  };
 
   // Show edit mode (when URL has /edit)
   if (isEditMode && editingVersion) {
     return (
-      <CharterEditMode
-        initialData={editingVersion}
-        userRole={userRole}
-        isCreatingNewVersion={false}
-        projectId={projectId}
-        onSubmit={handleSubmitCharter}
-        onCancel={handleCancelEdit}
-      />
+      <div style={containerStyle}>
+        <CharterEditMode
+          initialData={editingVersion}
+          userRole={userRole}
+          isCreatingNewVersion={false}
+          projectId={projectId}
+          onSubmit={handleSubmitCharter}
+          onCancel={handleCancelEdit}
+        />
+      </div>
     );
   }
 
   // Show create mode (when URL has /create)
   if (isCreateMode) {
     return (
-      <CharterEditMode
-        userRole={userRole}
-        isCreatingNewVersion={true}
-        projectId={projectId}
-        onSubmit={handleSubmitCharter}
-        onCancel={handleCancelEdit}
-      />
+      <div style={containerStyle}>
+        <CharterEditMode
+          userRole={userRole}
+          isCreatingNewVersion={true}
+          projectId={projectId}
+          onSubmit={handleSubmitCharter}
+          onCancel={handleCancelEdit}
+        />
+      </div>
     );
   }
 
   // Show loading state
   if (isLoading) {
     return (
-      <div
-        className="min-h-screen"
-        style={{ backgroundColor: "#F8F9FA", marginLeft: "80px" }}
-      >
-        <div className="flex items-center justify-center min-h-screen">
+      <div style={containerStyle}>
+        <div className="flex items-center justify-center min-h-[400px]">
           <div className="text-center">
             <div className="relative">
               <div
                 className="w-16 h-16 border-3 rounded-full animate-spin"
                 style={{
-                  borderColor: "rgba(59, 130, 246, 0.2)",
-                  borderTopColor: "#3B82F6",
+                  borderColor: "rgba(139, 105, 73, 0.2)",
+                  borderTopColor: "#993300",
                 }}
               />
             </div>
@@ -489,33 +613,40 @@ const ProjectCharter: React.FC = () => {
   // Show access denied for members
   if (userRole === "MEMBER") {
     return (
-      <div
-        className="min-h-screen"
-        style={{ backgroundColor: "#F8F9FA", marginLeft: "80px" }}
-      >
-        <div className="max-w-md mx-auto mt-16">
-          <div
-            className="bg-white rounded-2xl border p-8 text-center"
-            style={{ borderColor: "#E5E7EB" }}
-          >
-            <div className="w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center bg-red-50">
-              <Shield size={32} style={{ color: "#EF4444" }} />
+      <div style={containerStyle}>
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="max-w-md w-full">
+            <div
+              className="bg-white rounded-2xl border p-8 text-center"
+              style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
+            >
+              <div
+                className="w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center"
+                style={{ backgroundColor: "#FEE2E2" }}
+              >
+                <Shield size={32} style={{ color: "#EF4444" }} />
+              </div>
+              <h2
+                className="text-xl font-semibold mb-2"
+                style={{ color: "#111827" }}
+              >
+                Access Restricted
+              </h2>
+              <p className="text-sm mb-6" style={{ color: "#6B7280" }}>
+                Only project leaders and co-leaders can view the project
+                charter.
+              </p>
+              <button
+                onClick={handleBackToDashboard}
+                className="px-6 py-2 rounded-lg text-sm font-medium transition-all hover:shadow-md"
+                style={{
+                  background: "linear-gradient(135deg, #993300, #CC4400)",
+                  color: "white",
+                }}
+              >
+                Return to Dashboard
+              </button>
             </div>
-            <h2
-              className="text-xl font-semibold mb-2"
-              style={{ color: "#111827" }}
-            >
-              Access Restricted
-            </h2>
-            <p className="text-sm mb-6" style={{ color: "#6B7280" }}>
-              Only project leaders and co-leaders can view the project charter.
-            </p>
-            <button
-              onClick={handleBackToDashboard}
-              className="px-6 py-2 rounded-lg text-sm font-medium transition-all hover:shadow-md bg-blue-600 text-white"
-            >
-              Return to Dashboard
-            </button>
           </div>
         </div>
       </div>
@@ -526,37 +657,42 @@ const ProjectCharter: React.FC = () => {
   if (!safeDisplayVersion && !isLoading) {
     const isLeader = userRole === "LEADER" || userRole === "CO_LEADER";
     return (
-      <div
-        className="min-h-screen"
-        style={{ backgroundColor: "#F8F9FA", marginLeft: "80px" }}
-      >
-        <div className="max-w-2xl mx-auto mt-16">
-          <div className="bg-white rounded-lg border border-[#E5E7EB] p-12 text-center">
-            <div className="w-20 h-20 rounded-full mx-auto mb-6 flex items-center justify-center bg-[#993300] bg-opacity-10">
-              <FileText size={40} className="text-[#993300]" />
-            </div>
-            <h2 className="text-2xl font-semibold mb-3 text-[#111827]">
-              No Charter Found
-            </h2>
-            <p className="text-base mb-8 text-[#4B5563]">
-              This project doesn't have a charter yet. Create one to define
-              objectives and success factors.
-            </p>
-            {isLeader && (
-              <button
-                onClick={() =>
-                  navigate(`/projects/${projectId}/charter/create`)
-                }
-                className="px-8 py-3 rounded-md text-base font-medium flex items-center gap-2 mx-auto transition-all hover:shadow-lg"
-                style={{
-                  background: "linear-gradient(135deg, #993300, #CC4400)",
-                  color: "white",
-                }}
+      <div style={containerStyle}>
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="max-w-2xl w-full">
+            <div
+              className="bg-white rounded-lg p-12 text-center"
+              style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
+            >
+              <div className="w-20 h-20 rounded-full mx-auto mb-6 flex items-center justify-center bg-[#993300] bg-opacity-10">
+                <FileText size={40} className="text-[#993300]" />
+              </div>
+              <h2
+                className="text-2xl font-semibold mb-3"
+                style={{ color: "#111827" }}
               >
-                <Plus size={20} />
-                Create Project Charter
-              </button>
-            )}
+                No Charter Found
+              </h2>
+              <p className="text-base mb-8 text-[#4B5563]">
+                This project doesn't have a charter yet. Create one to define
+                objectives and success factors.
+              </p>
+              {isLeader && (
+                <button
+                  onClick={() =>
+                    navigate(`/projects/${projectId}/charter/create`)
+                  }
+                  className="px-8 py-3 rounded-md text-base font-medium flex items-center gap-2 mx-auto transition-all hover:shadow-lg"
+                  style={{
+                    background: "linear-gradient(135deg, #993300, #CC4400)",
+                    color: "white",
+                  }}
+                >
+                  <Plus size={20} />
+                  Create Project Charter
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -565,24 +701,51 @@ const ProjectCharter: React.FC = () => {
 
   // Show view mode
   return (
-    <div className="min-h-screen">
-      <div className="max-w-7xl mx-auto py-4">
-        <ProjectCharterView
-          projectId={projectId!}
-          projectName={projectName}
-          userRole={userRole}
-          state={state}
-          displayVersion={safeDisplayVersion}
-          onBackToDashboard={handleBackToDashboard}
-          onCreateNewVersion={handleCreateNewVersion}
-          onEditDraft={handleEditDraft}
-          onViewVersion={handleViewVersion}
-          onEditVersion={handleEditVersion}
-          onAcceptVersion={handleAcceptVersion}
-          onMakeActive={handleMakeActive}
-          onDeleteVersion={handleDeleteVersion}
-        />
-      </div>
+    <div style={containerStyle}>
+      {/* Active Charter Warning Banner */}
+      {showActiveCharterWarning && !isViewingSpecificVersion && (
+        <div
+          className="mb-4 p-4 rounded-lg flex items-start gap-3"
+          style={{
+            backgroundColor: "#FEF3C7",
+            border: `1px solid rgba(245, 158, 11, 0.4)`,
+          }}
+        >
+          <AlertCircle
+            size={20}
+            style={{ color: "#F59E0B" }}
+            className="flex-shrink-0 mt-0.5"
+          />
+          <div className="flex-1">
+            <p className="text-sm font-semibold" style={{ color: "#92400E" }}>
+              ⚠️ No Active Accepted Charter
+            </p>
+            <p className="text-sm mt-1" style={{ color: "#92400E" }}>
+              You don't have an ACCEPTED and ACTIVE charter version. Please
+              accept a charter version and make it active to proceed with
+              project operations.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <ProjectCharterView
+        projectId={projectId!}
+        projectName={projectName}
+        userRole={userRole}
+        state={state}
+        displayVersion={safeDisplayVersion}
+        isViewingSpecificVersion={isViewingSpecificVersion}
+        onBackToActiveVersion={handleBackToActiveVersion}
+        onBackToDashboard={handleBackToDashboard}
+        onCreateNewVersion={handleCreateNewVersion}
+        onEditDraft={handleEditDraft}
+        onViewVersion={handleViewVersion}
+        onEditVersion={handleEditVersion}
+        onAcceptVersion={handleAcceptVersion}
+        onMakeActive={handleMakeActive}
+        onDeleteVersion={handleDeleteVersion}
+      />
     </div>
   );
 };

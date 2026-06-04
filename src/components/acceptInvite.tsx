@@ -2,10 +2,18 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { validateInvite, acceptExternalInvite } from "@/services/pis.service";
 import {
-  validateInvite,
-  acceptExternalInvite,
-} from "@/services/pis.service";
+  CheckCircle,
+  XCircle,
+  Clock,
+  User,
+  Briefcase,
+  Mail,
+  Calendar,
+  MessageSquare,
+  Home,
+} from "lucide-react";
 
 interface InviteData {
   valid: boolean;
@@ -36,479 +44,514 @@ const MENTOR_ROLES = [
   "Technical Mentor",
 ];
 
+// Format date for display
+const formatDate = (dateString: string) => {
+  if (!dateString) return "Not specified";
+  const date = new Date(dateString);
+  return date.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+};
+
+// Check if invitation is expired
+const isInviteExpired = (expiresAt: string) => {
+  return new Date(expiresAt) < new Date();
+};
+
 function AcceptInvite() {
-
   const { token } = useParams<{ token: string }>();
-
   const navigate = useNavigate();
-
   const [loading, setLoading] = useState(true);
+  const [inviteData, setInviteData] = useState<InviteData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isAccepting, setIsAccepting] = useState(false);
 
-  const [inviteData, setInviteData] =
-    useState<InviteData | null>(null);
+  const isMentorRole = (role: string) => MENTOR_ROLES.includes(role);
 
-  const [error, setError] =
-    useState<string | null>(null);
-
-  const isMentorRole = (role: string) =>
-    MENTOR_ROLES.includes(role);
-
-  const getRedirectPath = (
-    role: string,
-    projectId: string
-  ) => {
-
+  const getRedirectPath = (role: string, projectId: string) => {
     if (isMentorRole(role)) {
       return `/mentor-dashboard?projectId=${projectId}`;
     }
-
     return `/projects/${projectId}`;
   };
+
   useEffect(() => {
-
-  console.log(
-    "ACCEPT INVITE MOUNTED"
-  );
-
-  return () => {
-    console.log(
-      "ACCEPT INVITE UNMOUNTED"
-    );
-  };
-
-}, []);
-useEffect(() => {
-
-  console.log(
-    "========== ACCEPT INVITE PAGE =========="
-  );
-
-  console.log(
-    "Token from URL:",
-    token
-  );
-
-}, []);
-  useEffect(() => {
-
     if (token) {
       checkInviteAndUser();
     } else {
       setError("Invalid invitation link");
       setLoading(false);
     }
-
   }, [token]);
 
   const checkInviteAndUser = async () => {
-
     try {
+      const response = await validateInvite(token!);
 
-      const response =
-        await validateInvite(token!);
-console.log(
-  "VALIDATE INVITE RESPONSE:",
-  response.data
-);
-
-console.log(
-  "Current Access Token:",
-  localStorage.getItem(
-    "accessToken"
-  )
-);
-
-console.log(
-  "Current Pending Invite:",
-  sessionStorage.getItem(
-    "pendingInvite"
-  )
-);
       if (!response.data.valid) {
-
-        setError(
-          response.data.message ||
-          "Invalid invitation"
-        );
-
+        setError(response.data.message || "Invalid invitation");
         setLoading(false);
-
         return;
       }
 
       setInviteData(response.data);
 
-      // ✅ CORRECT TOKEN KEY
-      const authToken =
-        localStorage.getItem("accessToken");
+      const authToken = localStorage.getItem("accessToken");
 
-      console.log(
-        "ACCESS TOKEN FOUND:",
-        authToken
-      );
-
-      // ==============================
-      // USER ALREADY LOGGED IN
-      // ==============================
-
-   if (authToken) {
-
-  setLoading(false);
-
-  return;
-}
-
-      // ==============================
-      // NOT LOGGED IN
-      // ==============================
+      if (authToken) {
+        setLoading(false);
+        return;
+      }
 
       sessionStorage.setItem(
         "pendingInvite",
         JSON.stringify({
           token,
           inviteData: response.data,
-        })
+        }),
       );
 
-  if (
-  response.data.invite.existingUser
-) {
-
-navigate("/login", {
-  replace: true,
-  state: {
-    from: `/accept-invite/${token}`,
-    inviteToken: token,
-    inviteData: response.data,
-    email: response.data.invite.email,
-  },
-});
-
-} else {
-
-  navigate("/register", {
-    replace: true,
-    state: {
-      inviteToken: token,
-      inviteData: response.data,
-    },
-  });
-
-}
-
+      if (response.data.invite.existingUser) {
+        navigate("/login", {
+          replace: true,
+          state: {
+            from: `/accept-invite/${token}`,
+            inviteToken: token,
+            inviteData: response.data,
+            email: response.data.invite.email,
+          },
+        });
+      } else {
+        navigate("/register", {
+          replace: true,
+          state: {
+            inviteToken: token,
+            inviteData: response.data,
+          },
+        });
+      }
     } catch (err: any) {
-
-      console.error(
-        "Verification error:",
-        err
-      );
-
-      setError(
-        err?.response?.data?.message ||
-        "Failed to verify invitation"
-      );
-
+      console.error("Verification error:", err);
+      setError(err?.response?.data?.message || "Failed to verify invitation");
       setLoading(false);
     }
   };
-const handleAcceptAndRedirect = async (
-  invite: InviteData
-) => {
 
-  try {
+  const handleAcceptAndRedirect = async () => {
+    try {
+      setIsAccepting(true);
+      const response = await acceptExternalInvite(token!);
+      sessionStorage.removeItem("pendingInvite");
 
-    console.log(
-      "=================================="
-    );
+      const projectId = response.data.project?.id;
+      const role = response.data.role?.role;
+      const redirectPath = getRedirectPath(role, projectId);
 
-    console.log(
-      "INVITE ACCEPT FLOW STARTED"
-    );
+      navigate(redirectPath, {
+        replace: true,
+        state: {
+          message: `Welcome! You've joined as ${role}`,
+        },
+      });
+    } catch (err: any) {
+      console.error("INVITE ACCEPT FAILED:", err);
+      setError(err?.response?.data?.message || "Failed to accept invitation");
+      setIsAccepting(false);
+    }
+  };
 
-    console.log(
-      "Token:",
-      token
-    );
-
-    console.log(
-      "Invite Data:",
-      invite
-    );
-
-    console.log(
-      "Access Token:",
-      localStorage.getItem(
-        "accessToken"
-      )
-    );
-
-    console.log(
-      "Pending Invite:",
-      sessionStorage.getItem(
-        "pendingInvite"
-      )
-    );
-
-    setLoading(true);
-
-    console.log(
-      "Calling acceptExternalInvite..."
-    );
-
-    const response =
-      await acceptExternalInvite(
-        token!
-      );
-
-    console.log(
-      "Accept API SUCCESS"
-    );
-
-    console.log(
-      "Accept API Response:",
-      response.data
-    );
-
-    sessionStorage.removeItem(
-      "pendingInvite"
-    );
-
-    console.log(
-      "Pending invite removed"
-    );
-
-    const projectId =
-      response.data.project?.id;
-
-    const role =
-      response.data.role?.role;
-
-    console.log(
-      "Project ID:",
-      projectId
-    );
-
-    console.log(
-      "Role:",
-      role
-    );
-
-    const redirectPath =
-      getRedirectPath(
-        role,
-        projectId
-      );
-
-    console.log(
-      "Redirect Path:",
-      redirectPath
-    );
-
-    console.log(
-      "Navigating now..."
-    );
-
-    navigate(redirectPath, {
-      replace: true,
-      state: {
-        message:
-          `Welcome! You've joined as ${role}`,
-      },
-    });
-
-  } catch (err: any) {
-
-    console.error(
-      "=================================="
-    );
-
-    console.error(
-      "INVITE ACCEPT FAILED"
-    );
-
-    console.error(
-      "Error Object:",
-      err
-    );
-
-    console.error(
-      "Response:",
-      err?.response
-    );
-
-    console.error(
-      "Response Data:",
-      err?.response?.data
-    );
-
-    console.error(
-      "Status:",
-      err?.response?.status
-    );
-
-    console.error(
-      "Message:",
-      err?.message
-    );
-
-    setError(
-      err?.response?.data?.message ||
-      "Failed to accept invitation"
-    );
-
-    setLoading(false);
-  }
-};
-  // ==============================
-  // LOADING
-  // ==============================
-
+  // Loading State
   if (loading) {
-
     return (
-      <div className="flex justify-center items-center min-h-screen">
+      <div
+        className="min-h-screen flex items-center justify-center"
+        style={{ backgroundColor: "#F8F9FA" }}
+      >
         <div className="text-center">
-
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto"></div>
-
-          <p className="mt-4 text-gray-600">
+          <div className="relative">
+            <div
+              className="w-16 h-16 rounded-full border-3 animate-spin mx-auto"
+              style={{
+                borderColor: "rgba(139, 105, 73, 0.2)",
+                borderTopColor: "#993300",
+              }}
+            />
+          </div>
+          <p className="mt-4 text-base" style={{ color: "#6B7280" }}>
             Verifying your invitation...
           </p>
-
         </div>
       </div>
     );
   }
 
-  // ==============================
-  // ERROR
-  // ==============================
-
+  // Error State
   if (error) {
-
     return (
-      <div className="max-w-md mx-auto mt-10 p-6 bg-red-50 rounded-lg shadow">
-
-        <h2 className="text-red-600 text-xl mb-2 font-semibold">
-          Error
-        </h2>
-
-        <p className="text-gray-700">
-          {error}
-        </p>
-
-        <button
-          onClick={() => navigate("/")}
-          className="mt-4 bg-gray-300 text-gray-700 px-4 py-2 rounded hover:bg-gray-400 transition"
+      <div
+        className="min-h-screen flex items-center justify-center p-4"
+        style={{ backgroundColor: "#F8F9FA" }}
+      >
+        <div
+          className="max-w-md w-full bg-white rounded-xl shadow-lg overflow-hidden"
+          style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
         >
-          Go to Home
-        </button>
-
+          <div className="p-6 text-center">
+            <div
+              className="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4"
+              style={{ backgroundColor: "#FEE2E2" }}
+            >
+              <XCircle size={40} style={{ color: "#EF4444" }} />
+            </div>
+            <h2 className="text-xl font-bold mb-2" style={{ color: "#111827" }}>
+              Invitation Error
+            </h2>
+            <p className="text-base mb-6" style={{ color: "#4B5563" }}>
+              {error}
+            </p>
+            <button
+              onClick={() => navigate("/")}
+              className="w-full px-6 py-3 rounded-lg text-base font-semibold flex items-center justify-center gap-2 transition-all hover:shadow-md"
+              style={{
+                background: "linear-gradient(135deg, #993300, #CC4400)",
+                color: "white",
+              }}
+            >
+              <Home size={18} />
+              Go to Home
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
 
-  // ==============================
-  // FALLBACK
-  // ==============================
-
+  // Fallback
   if (!inviteData) {
     return (
-      <div className="text-center p-8">
-        Loading...
+      <div
+        className="min-h-screen flex items-center justify-center"
+        style={{ backgroundColor: "#F8F9FA" }}
+      >
+        <p style={{ color: "#6B7280" }}>Loading...</p>
       </div>
     );
   }
 
-  // ==============================
-  // INVITE DISPLAY
-  // ==============================
+  const isExpired = isInviteExpired(inviteData.invite.expiresAt);
+  const roleType = isMentorRole(inviteData.invite.role) ? "mentor" : "member";
 
-  return (
-    <div className="max-w-md mx-auto mt-10 p-6 bg-white rounded-lg shadow">
-
-      <h2 className="text-2xl font-bold mb-4">
-        Project Invitation
-      </h2>
-
-      <div className="mb-6">
-
-        <div className="mb-3 inline-block">
-
-          <span
-            className={`text-sm font-semibold px-3 py-1 rounded-full ${
-              isMentorRole(inviteData.invite.role)
-                ? "bg-purple-100 text-purple-700"
-                : "bg-blue-100 text-blue-700"
-            }`}
-          >
-            {isMentorRole(
-              inviteData.invite.role
-            )
-              ? "🎓 Mentor Position"
-              : "👥 Team Member"}
-          </span>
-
-        </div>
-
-        <p className="text-gray-600">
-          You're invited to join:
-        </p>
-
-        <h3 className="text-xl font-semibold mt-1">
-          {inviteData.invite.project.title}
-        </h3>
-
-        <div className="mt-4 p-3 bg-gray-50 rounded-lg">
-
-          <p>
-            <strong>Role:</strong>{" "}
-            {inviteData.invite.role}
-          </p>
-
-          <p>
-            <strong>Invited by:</strong>{" "}
-            {inviteData.invite.inviter.name}
-          </p>
-
-        </div>
-
-        {inviteData.invite.message && (
-
-          <div className="mt-4 p-3 bg-gray-50 rounded-lg">
-
-            <p className="text-sm text-gray-600 italic">
-              "{inviteData.invite.message}"
+  // Expired Invitation State
+  if (isExpired) {
+    return (
+      <div
+        className="min-h-screen flex items-center justify-center p-4"
+        style={{ backgroundColor: "#F8F9FA" }}
+      >
+        <div
+          className="max-w-md w-full bg-white rounded-xl shadow-lg overflow-hidden"
+          style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
+        >
+          <div className="p-6 text-center">
+            <div
+              className="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4"
+              style={{ backgroundColor: "#FEF3C7" }}
+            >
+              <Clock size={40} style={{ color: "#F59E0B" }} />
+            </div>
+            <h2 className="text-xl font-bold mb-2" style={{ color: "#111827" }}>
+              Invitation Expired
+            </h2>
+            <p className="text-base mb-6" style={{ color: "#4B5563" }}>
+              This invitation expired on{" "}
+              {formatDate(inviteData.invite.expiresAt)}. Please contact the
+              project owner for a new invitation.
             </p>
+            <button
+              onClick={() => navigate("/")}
+              className="w-full px-6 py-3 rounded-lg text-base font-semibold flex items-center justify-center gap-2 transition-all hover:shadow-md"
+              style={{
+                background: "linear-gradient(135deg, #993300, #CC4400)",
+                color: "white",
+              }}
+            >
+              <Home size={18} />
+              Go to Home
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
+  // Main Invite Display
+  return (
+    <div
+      className="min-h-screen flex items-center justify-center p-4"
+      style={{ backgroundColor: "#F8F9FA" }}
+    >
+      <div
+        className="max-w-lg w-full bg-white rounded-xl shadow-lg overflow-hidden"
+        style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
+      >
+        {/* Header with gradient */}
+        <div
+          className="relative px-6 py-8 text-center"
+          style={{
+            background: "linear-gradient(135deg, #F9FAFB 0%, #FFFFFF 100%)",
+            borderBottom: `1px solid rgba(139, 105, 73, 0.15)`,
+          }}
+        >
+          <div
+            className="w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg"
+            style={{
+              background: "linear-gradient(135deg, #993300, #CC4400)",
+            }}
+          >
+            {roleType === "mentor" ? (
+              <Briefcase size={40} style={{ color: "white" }} />
+            ) : (
+              <User size={40} style={{ color: "white" }} />
+            )}
+          </div>
+          <h1 className="text-2xl font-bold" style={{ color: "#111827" }}>
+            Project Invitation
+          </h1>
+          <p className="text-sm mt-1" style={{ color: "#6B7280" }}>
+            You've been invited to join a project
+          </p>
+        </div>
+
+        {/* Content */}
+        <div className="p-6 space-y-5">
+          {/* Role Badge */}
+          <div className="flex justify-center">
+            <span
+              className="text-sm font-semibold px-4 py-1.5 rounded-full"
+              style={{
+                backgroundColor:
+                  roleType === "mentor" ? "#FEF3E8" : "#99330015",
+                color: roleType === "mentor" ? "#CC4400" : "#993300",
+                border: `1px solid ${roleType === "mentor" ? "rgba(204, 68, 0, 0.2)" : "rgba(139, 105, 73, 0.2)"}`,
+              }}
+            >
+              {roleType === "mentor" ? "🎓 Mentor Position" : "👥 Team Member"}
+            </span>
           </div>
 
-        )}
+          {/* Project Info */}
+          <div
+            className="p-4 rounded-lg"
+            style={{
+              backgroundColor: "#F9FAFB",
+              border: `1px solid rgba(139, 105, 73, 0.2)`,
+            }}
+          >
+            <p
+              className="text-sm font-medium mb-1"
+              style={{ color: "#6B7280" }}
+            >
+              Project
+            </p>
+            <p className="text-lg font-bold" style={{ color: "#111827" }}>
+              {inviteData.invite.project.title}
+            </p>
+          </div>
 
+          {/* Details Grid */}
+          <div className="space-y-3">
+            {/* Role */}
+            <div
+              className="flex items-start gap-3 p-3 rounded-lg"
+              style={{
+                backgroundColor: "#F9FAFB",
+                border: `1px solid rgba(139, 105, 73, 0.15)`,
+              }}
+            >
+              <div
+                className="p-2 rounded-lg"
+                style={{ backgroundColor: "#99330015" }}
+              >
+                <Briefcase size={18} style={{ color: "#993300" }} />
+              </div>
+              <div className="flex-1">
+                <p
+                  className="text-xs font-semibold uppercase mb-0.5"
+                  style={{ color: "#6B7280" }}
+                >
+                  Role
+                </p>
+                <p
+                  className="text-base font-semibold"
+                  style={{ color: "#111827" }}
+                >
+                  {inviteData.invite.role}
+                </p>
+              </div>
+            </div>
+
+            {/* Invited By */}
+            <div
+              className="flex items-start gap-3 p-3 rounded-lg"
+              style={{
+                backgroundColor: "#F9FAFB",
+                border: `1px solid rgba(139, 105, 73, 0.15)`,
+              }}
+            >
+              <div
+                className="p-2 rounded-lg"
+                style={{ backgroundColor: "#CC440015" }}
+              >
+                <User size={18} style={{ color: "#CC4400" }} />
+              </div>
+              <div className="flex-1">
+                <p
+                  className="text-xs font-semibold uppercase mb-0.5"
+                  style={{ color: "#6B7280" }}
+                >
+                  Invited By
+                </p>
+                <p
+                  className="text-base font-semibold"
+                  style={{ color: "#111827" }}
+                >
+                  {inviteData.invite.inviter.name}
+                </p>
+              </div>
+            </div>
+
+            {/* Email */}
+            <div
+              className="flex items-start gap-3 p-3 rounded-lg"
+              style={{
+                backgroundColor: "#F9FAFB",
+                border: `1px solid rgba(139, 105, 73, 0.15)`,
+              }}
+            >
+              <div
+                className="p-2 rounded-lg"
+                style={{ backgroundColor: "#10B98115" }}
+              >
+                <Mail size={18} style={{ color: "#10B981" }} />
+              </div>
+              <div className="flex-1">
+                <p
+                  className="text-xs font-semibold uppercase mb-0.5"
+                  style={{ color: "#6B7280" }}
+                >
+                  Email
+                </p>
+                <p className="text-base" style={{ color: "#4B5563" }}>
+                  {inviteData.invite.email}
+                </p>
+              </div>
+            </div>
+
+            {/* Expires At */}
+            <div
+              className="flex items-start gap-3 p-3 rounded-lg"
+              style={{
+                backgroundColor: "#F9FAFB",
+                border: `1px solid rgba(139, 105, 73, 0.15)`,
+              }}
+            >
+              <div
+                className="p-2 rounded-lg"
+                style={{ backgroundColor: "#F59E0B15" }}
+              >
+                <Calendar size={18} style={{ color: "#F59E0B" }} />
+              </div>
+              <div className="flex-1">
+                <p
+                  className="text-xs font-semibold uppercase mb-0.5"
+                  style={{ color: "#6B7280" }}
+                >
+                  Expires On
+                </p>
+                <p className="text-base" style={{ color: "#4B5563" }}>
+                  {formatDate(inviteData.invite.expiresAt)}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Personal Message */}
+          {inviteData.invite.message && (
+            <div
+              className="p-4 rounded-lg"
+              style={{
+                backgroundColor: "#F5F0E9",
+                border: `1px solid rgba(139, 105, 73, 0.2)`,
+              }}
+            >
+              <div className="flex items-center gap-2 mb-2">
+                <MessageSquare size={16} style={{ color: "#993300" }} />
+                <p
+                  className="text-sm font-semibold"
+                  style={{ color: "#4B5563" }}
+                >
+                  Personal Message
+                </p>
+              </div>
+              <p className="text-base italic" style={{ color: "#6B7280" }}>
+                "{inviteData.invite.message}"
+              </p>
+            </div>
+          )}
+
+          {/* Action Buttons */}
+          <div className="flex gap-3 pt-2">
+            <button
+              onClick={handleAcceptAndRedirect}
+              disabled={isAccepting}
+              className="flex-1 px-6 py-3 rounded-lg text-base font-semibold flex items-center justify-center gap-2 transition-all hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+              style={{
+                background: "linear-gradient(135deg, #993300, #CC4400)",
+                color: "white",
+              }}
+            >
+              {isAccepting ? (
+                <>
+                  <div
+                    className="w-5 h-5 rounded-full border-2 border-white border-t-transparent animate-spin"
+                    style={{
+                      borderColor: "white",
+                      borderTopColor: "transparent",
+                    }}
+                  />
+                  Accepting...
+                </>
+              ) : (
+                <>
+                  <CheckCircle size={18} />
+                  Accept Invitation
+                </>
+              )}
+            </button>
+
+            <button
+              onClick={() => navigate("/")}
+              className="flex-1 px-6 py-3 rounded-lg text-base font-semibold flex items-center justify-center gap-2 transition-all hover:bg-gray-50"
+              style={{
+                border: `1px solid rgba(139, 105, 73, 0.3)`,
+                color: "#4B5563",
+                backgroundColor: "white",
+              }}
+            >
+              <XCircle size={18} />
+              Decline
+            </button>
+          </div>
+
+          {/* Footer Note */}
+          <p className="text-xs text-center pt-2" style={{ color: "#9CA3AF" }}>
+            By accepting, you agree to join this project and collaborate with
+            the team.
+          </p>
+        </div>
       </div>
-
-      <div className="flex gap-3">
-
-        <button
-          onClick={() =>
-            handleAcceptAndRedirect(
-              inviteData
-            )
-          }
-          className="flex-1 bg-green-500 text-white py-2 rounded-lg hover:bg-green-600 transition font-semibold"
-        >
-          Accept Invitation
-        </button>
-
-        <button
-          onClick={() => navigate("/")}
-          className="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400 transition font-semibold"
-        >
-          Decline
-        </button>
-
-      </div>
-
     </div>
   );
 }

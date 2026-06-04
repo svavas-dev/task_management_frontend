@@ -1,4 +1,5 @@
-// src/components/RoutesProtection/publicOnlyRoute.tsx
+// @/components/RoutesProtection/publicOnlyRoute.tsx
+
 import React from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -31,11 +32,6 @@ const PublicOnlyRoute: React.FC<
       const { token } =
         JSON.parse(pendingInvite);
 
-      console.log(
-        "PUBLIC ROUTE -> ACCEPT INVITE",
-        token
-      );
-
       return (
         <Navigate
           to={`/accept-invite/${token}`}
@@ -43,10 +39,6 @@ const PublicOnlyRoute: React.FC<
         />
       );
     }
-
-    console.log(
-      "PUBLIC ROUTE -> DASHBOARD"
-    );
 
     return (
       <Navigate
