@@ -1,3 +1,5 @@
+// @/pages/User/MyProjects/constants/colours.ts
+
 export const colors = {
   primary: "rgb(139, 105, 73)",
   primaryLight: "rgb(168, 135, 105)",

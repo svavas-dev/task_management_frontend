@@ -1,3 +1,5 @@
+// @/pages/User/MyProjects/emptyState.tsx
+
 import React from "react";
 import { motion } from "framer-motion";
 import { LayoutGrid, Plus, LogIn } from "lucide-react";

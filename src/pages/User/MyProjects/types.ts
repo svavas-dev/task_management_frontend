@@ -1,3 +1,5 @@
+// @/pages/User/MyProjects/types.ts
+
 export interface Member {
   id: string;
   name: string;

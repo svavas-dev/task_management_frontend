@@ -1,3 +1,5 @@
+// @/pages/User/MyProjects/utils/memberHelpers.ts
+
 import { colors } from "@/pages/User/MyProjects/constants/colours";
 
 export const getInitials = (name: string) => {

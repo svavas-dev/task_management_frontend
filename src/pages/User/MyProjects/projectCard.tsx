@@ -1,3 +1,5 @@
+// @/pages/User/MyProjects/projectCard.tsx
+
 import React from "react";
 import { motion } from "framer-motion";
 import { Users as UsersIcon, ChevronRight, Crown, User } from "lucide-react";

@@ -1,3 +1,5 @@
+// @/pages/User/MyProjects/utils/categoryHelpers.ts
+
 import {
   Code,
   Cpu,
