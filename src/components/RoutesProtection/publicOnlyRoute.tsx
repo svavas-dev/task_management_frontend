@@ -9,17 +9,51 @@ interface PublicOnlyRouteProps {
   children: React.ReactNode;
 }
 
-const PublicOnlyRoute: React.FC<PublicOnlyRouteProps> = ({ children }) => {
+const PublicOnlyRoute: React.FC<
+  PublicOnlyRouteProps
+> = ({ children }) => {
+
   const auth = useAuth();
 
-  // Show loading spinner while checking authentication
   if (auth.isLoading) {
     return <LoadingSpinner />;
   }
 
-  // If user is already logged in, redirect to dashboard
   if (auth.isAuthenticated) {
-    return <Navigate to={routes.dashboard} replace />;
+
+    const pendingInvite =
+      sessionStorage.getItem(
+        "pendingInvite"
+      );
+
+    if (pendingInvite) {
+
+      const { token } =
+        JSON.parse(pendingInvite);
+
+      console.log(
+        "PUBLIC ROUTE -> ACCEPT INVITE",
+        token
+      );
+
+      return (
+        <Navigate
+          to={`/accept-invite/${token}`}
+          replace
+        />
+      );
+    }
+
+    console.log(
+      "PUBLIC ROUTE -> DASHBOARD"
+    );
+
+    return (
+      <Navigate
+        to={routes.dashboard}
+        replace
+      />
+    );
   }
 
   return <>{children}</>;

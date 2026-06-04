@@ -1,6 +1,6 @@
 // @/pages/User/Login/login.tsx
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -357,6 +357,17 @@ const GoogleLoginButton = ({
 
 // Main Login Component
 const Login: React.FC = () => {
+  useEffect(() => {
+  console.log(
+    "LOGIN PAGE UNMOUNTED"
+  );
+
+  return () => {
+    console.log(
+      "LOGIN COMPONENT DESTROYED"
+    );
+  };
+}, []);
   const navigate = useNavigate();
   const location = useLocation();
   const authContext = useAuth();
@@ -413,7 +424,7 @@ console.log(
 console.log(
   "location.state:",
   location.state
-);
+); 
       } catch (error) {
         setLoginError("LinkedIn login failed. Please try again.");
       } finally {
@@ -426,21 +437,94 @@ console.log(
   });
 
   // Helper function to handle post-login redirect
-  const handlePostLoginRedirect = (_token: string, _user: any) => {
-    // Check for pending invite
-    const pendingInvite = sessionStorage.getItem("pendingInvite");
+const handlePostLoginRedirect = (
+  _token: string,
+  _user: any
+) => {
 
-    if (pendingInvite) {
-      const { token: inviteToken } = JSON.parse(pendingInvite);
-      sessionStorage.removeItem("pendingInvite");
-      // Redirect back to accept invite
-      navigate(`/accept-invite/${inviteToken}`);
-    } else if (location.state?.from) {
-      navigate(location.state.from);
-    } else {
-      navigate(routes.dashboard, { replace: true });
+  console.log(
+    "========== HANDLE POST LOGIN =========="
+  );
+
+  const pendingInvite =
+    sessionStorage.getItem(
+      "pendingInvite"
+    );
+
+  console.log(
+    "pendingInvite:",
+    pendingInvite
+  );
+
+  console.log(
+    "location.state:",
+    location.state
+  );
+
+  if (pendingInvite) {
+
+    const { token: inviteToken } =
+      JSON.parse(pendingInvite);
+
+    console.log(
+      "✅ PENDING INVITE FOUND"
+    );
+
+    console.log(
+      "Invite Token:",
+      inviteToken
+    );
+
+    console.log(
+      "Redirecting to:",
+      `/accept-invite/${inviteToken}`
+    );
+
+    // IMPORTANT:
+    // DO NOT REMOVE pendingInvite HERE
+
+    navigate(
+      `/accept-invite/${inviteToken}`,
+      {
+        replace: true,
+      }
+    );
+
+    console.log(
+      "navigate('/accept-invite/...') called"
+    );
+
+    return;
+  }
+
+  if (location.state?.from) {
+
+    console.log(
+      "Redirecting to location.state.from:",
+      location.state.from
+    );
+
+    navigate(
+      location.state.from,
+      {
+        replace: true,
+      }
+    );
+
+    return;
+  }
+
+  console.log(
+    "Redirecting to dashboard"
+  );
+
+  navigate(
+    routes.dashboard,
+    {
+      replace: true,
     }
-  };
+  );
+};
 
   const validateLoginId = (id: string): boolean => {
     if (!id.trim()) {
@@ -499,6 +583,14 @@ console.log(
         }
 
         authContext.login(response.token, response.user);
+        console.log(
+  "TOKEN AFTER LOGIN:",
+  localStorage.getItem("accessToken")
+  
+);console.log(
+  "AUTH PROVIDER STORED TOKEN:",
+  localStorage.getItem("accessToken")
+);
 
         if (rememberMe) {
           localStorage.setItem("rememberMe", "true");

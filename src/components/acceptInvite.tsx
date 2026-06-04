@@ -64,7 +64,31 @@ function AcceptInvite() {
 
     return `/projects/${projectId}`;
   };
+  useEffect(() => {
 
+  console.log(
+    "ACCEPT INVITE MOUNTED"
+  );
+
+  return () => {
+    console.log(
+      "ACCEPT INVITE UNMOUNTED"
+    );
+  };
+
+}, []);
+useEffect(() => {
+
+  console.log(
+    "========== ACCEPT INVITE PAGE =========="
+  );
+
+  console.log(
+    "Token from URL:",
+    token
+  );
+
+}, []);
   useEffect(() => {
 
     if (token) {
