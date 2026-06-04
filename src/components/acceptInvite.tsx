@@ -82,7 +82,24 @@ function AcceptInvite() {
 
       const response =
         await validateInvite(token!);
+console.log(
+  "VALIDATE INVITE RESPONSE:",
+  response.data
+);
 
+console.log(
+  "Current Access Token:",
+  localStorage.getItem(
+    "accessToken"
+  )
+);
+
+console.log(
+  "Current Pending Invite:",
+  sessionStorage.getItem(
+    "pendingInvite"
+  )
+);
       if (!response.data.valid) {
 
         setError(
@@ -110,14 +127,12 @@ function AcceptInvite() {
       // USER ALREADY LOGGED IN
       // ==============================
 
-      if (authToken) {
+   if (authToken) {
 
-        await handleAcceptAndRedirect(
-          response.data
-        );
+  setLoading(false);
 
-        return;
-      }
+  return;
+}
 
       // ==============================
       // NOT LOGGED IN
@@ -131,15 +146,31 @@ function AcceptInvite() {
         })
       );
 
-      navigate("/register", {
-        replace: true,
-        state: {
-          from: `/accept-invite/${token}`,
-          inviteToken: token,
-          inviteData: response.data,
-          email: response.data.invite.email,
-        },
-      });
+  if (
+  response.data.invite.existingUser
+) {
+
+navigate("/login", {
+  replace: true,
+  state: {
+    from: `/accept-invite/${token}`,
+    inviteToken: token,
+    inviteData: response.data,
+    email: response.data.invite.email,
+  },
+});
+
+} else {
+
+  navigate("/register", {
+    replace: true,
+    state: {
+      inviteToken: token,
+      inviteData: response.data,
+    },
+  });
+
+}
 
     } catch (err: any) {
 
@@ -156,52 +187,154 @@ function AcceptInvite() {
       setLoading(false);
     }
   };
+const handleAcceptAndRedirect = async (
+  invite: InviteData
+) => {
 
-  const handleAcceptAndRedirect = async (
-    invite: InviteData
-  ) => {
+  try {
 
-    try {
+    console.log(
+      "=================================="
+    );
 
-      setLoading(true);
+    console.log(
+      "INVITE ACCEPT FLOW STARTED"
+    );
 
-      await acceptExternalInvite(token!);
+    console.log(
+      "Token:",
+      token
+    );
 
-      // clear invite cache
-      sessionStorage.removeItem(
+    console.log(
+      "Invite Data:",
+      invite
+    );
+
+    console.log(
+      "Access Token:",
+      localStorage.getItem(
+        "accessToken"
+      )
+    );
+
+    console.log(
+      "Pending Invite:",
+      sessionStorage.getItem(
         "pendingInvite"
+      )
+    );
+
+    setLoading(true);
+
+    console.log(
+      "Calling acceptExternalInvite..."
+    );
+
+    const response =
+      await acceptExternalInvite(
+        token!
       );
 
-      const redirectPath =
-        getRedirectPath(
-          invite.invite.role,
-          invite.invite.project.id
-        );
+    console.log(
+      "Accept API SUCCESS"
+    );
 
-      navigate(redirectPath, {
-        replace: true,
-        state: {
-          message:
-            `Welcome! You've joined as ${invite.invite.role}`,
-        },
-      });
+    console.log(
+      "Accept API Response:",
+      response.data
+    );
 
-    } catch (err: any) {
+    sessionStorage.removeItem(
+      "pendingInvite"
+    );
 
-      console.error(
-        "Accept error:",
-        err
+    console.log(
+      "Pending invite removed"
+    );
+
+    const projectId =
+      response.data.project?.id;
+
+    const role =
+      response.data.role?.role;
+
+    console.log(
+      "Project ID:",
+      projectId
+    );
+
+    console.log(
+      "Role:",
+      role
+    );
+
+    const redirectPath =
+      getRedirectPath(
+        role,
+        projectId
       );
 
-      setError(
-        err?.response?.data?.message ||
-        "Failed to accept invitation"
-      );
+    console.log(
+      "Redirect Path:",
+      redirectPath
+    );
 
-      setLoading(false);
-    }
-  };
+    console.log(
+      "Navigating now..."
+    );
 
+    navigate(redirectPath, {
+      replace: true,
+      state: {
+        message:
+          `Welcome! You've joined as ${role}`,
+      },
+    });
+
+  } catch (err: any) {
+
+    console.error(
+      "=================================="
+    );
+
+    console.error(
+      "INVITE ACCEPT FAILED"
+    );
+
+    console.error(
+      "Error Object:",
+      err
+    );
+
+    console.error(
+      "Response:",
+      err?.response
+    );
+
+    console.error(
+      "Response Data:",
+      err?.response?.data
+    );
+
+    console.error(
+      "Status:",
+      err?.response?.status
+    );
+
+    console.error(
+      "Message:",
+      err?.message
+    );
+
+    setError(
+      err?.response?.data?.message ||
+      "Failed to accept invitation"
+    );
+
+    setLoading(false);
+  }
+};
   // ==============================
   // LOADING
   // ==============================

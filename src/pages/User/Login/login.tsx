@@ -399,6 +399,21 @@ const Login: React.FC = () => {
 
         // Check for pending invite after login
         handlePostLoginRedirect(result.token, result.user);
+        console.log(
+  "LOGIN REDIRECT CHECK"
+);
+
+console.log(
+  "pendingInvite:",
+  sessionStorage.getItem(
+    "pendingInvite"
+  )
+);
+
+console.log(
+  "location.state:",
+  location.state
+);
       } catch (error) {
         setLoginError("LinkedIn login failed. Please try again.");
       } finally {
