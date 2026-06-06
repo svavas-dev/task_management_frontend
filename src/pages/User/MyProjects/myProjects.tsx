@@ -12,8 +12,6 @@ import {
   Loader2,
   ChevronRight,
   Users as UsersIcon,
-  Clock,
-  Target,
   Code,
   Cpu,
   Globe,
@@ -21,8 +19,6 @@ import {
   Layers,
   Workflow,
   FolderPlus,
-  TrendingUp,
-  Award,
   Crown,
   User,
 } from "lucide-react";
@@ -383,24 +379,11 @@ const MyProjects: React.FC = () => {
     new Set(projects.map((p) => p.projectCategory).filter(Boolean)),
   );
 
-  // Calculate average progress
-  const avgProgress =
-    projects.length > 0
-      ? Math.round(
-          Object.values(projectProgress).reduce((a, b) => a + b, 0) /
-            (Object.values(projectProgress).length || 1),
-        )
-      : 0;
+
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#FAF0E6] via-white to-[#F5DEB3] p-4 md:p-6">
-      {/* Background Effects */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/4 -right-20 w-96 h-96 bg-gradient-to-r from-[#8B4513]/5 to-[#D2691E]/5 rounded-full blur-3xl" />
-        <div className="absolute bottom-1/4 -left-20 w-96 h-96 bg-gradient-to-r from-[#228B22]/5 to-[#32CD32]/5 rounded-full blur-3xl" />
-      </div>
-
-      <div className="max-w-7xl mx-auto relative">
+    <div className="w-full">
+      <div className="max-w-7xl mx-auto relative px-3 pb-4">
         {/* Header */}
         <motion.div
           initial={{ y: -20, opacity: 0 }}
@@ -468,157 +451,15 @@ const MyProjects: React.FC = () => {
               </motion.button>
             </div>
           </div>
+        </motion.div>
 
-          {/* Stats Cards */}
-          <div className="grid grid-cols-4 gap-4 mt-6">
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 }}
-              className="p-4 rounded-xl"
-              style={{
-                backgroundColor: colors.surface,
-                border: `1px solid ${colors.border}`,
-              }}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className="p-2 rounded-lg"
-                  style={{ backgroundColor: `${colors.primary}10` }}
-                >
-                  <LayoutGrid
-                    className="w-4 h-4"
-                    style={{ color: colors.primary }}
-                  />
-                </div>
-                <div>
-                  <p className="text-xs" style={{ color: colors.textTertiary }}>
-                    Total Projects
-                  </p>
-                  <p
-                    className="text-xl font-semibold"
-                    style={{ color: colors.textPrimary }}
-                  >
-                    {projects.length}
-                  </p>
-                </div>
-              </div>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.15 }}
-              className="p-4 rounded-xl"
-              style={{
-                backgroundColor: colors.surface,
-                border: `1px solid ${colors.border}`,
-              }}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className="p-2 rounded-lg"
-                  style={{ backgroundColor: `${colors.success}10` }}
-                >
-                  <Target
-                    className="w-4 h-4"
-                    style={{ color: colors.success }}
-                  />
-                </div>
-                <div>
-                  <p className="text-xs" style={{ color: colors.textTertiary }}>
-                    Active
-                  </p>
-                  <p
-                    className="text-xl font-semibold"
-                    style={{ color: colors.textPrimary }}
-                  >
-                    {
-                      projects.filter((p) => {
-                        const progress =
-                          projectProgress[p.id] ?? p.progress ?? 0;
-                        return progress > 0 && progress < 100;
-                      }).length
-                    }
-                  </p>
-                </div>
-              </div>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-              className="p-4 rounded-xl"
-              style={{
-                backgroundColor: colors.surface,
-                border: `1px solid ${colors.border}`,
-              }}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className="p-2 rounded-lg"
-                  style={{ backgroundColor: `${colors.warning}10` }}
-                >
-                  <Clock
-                    className="w-4 h-4"
-                    style={{ color: colors.warning }}
-                  />
-                </div>
-                <div>
-                  <p className="text-xs" style={{ color: colors.textTertiary }}>
-                    Categories
-                  </p>
-                  <p
-                    className="text-xl font-semibold"
-                    style={{ color: colors.textPrimary }}
-                  >
-                    {categories.length}
-                  </p>
-                </div>
-              </div>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.25 }}
-              className="p-4 rounded-xl"
-              style={{
-                backgroundColor: colors.surface,
-                border: `1px solid ${colors.border}`,
-              }}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className="p-2 rounded-lg"
-                  style={{ backgroundColor: `${colors.primary}10` }}
-                >
-                  <UsersIcon
-                    className="w-4 h-4"
-                    style={{ color: colors.primary }}
-                  />
-                </div>
-                <div>
-                  <p className="text-xs" style={{ color: colors.textTertiary }}>
-                    Team Members
-                  </p>
-                  <p
-                    className="text-xl font-semibold"
-                    style={{ color: colors.textPrimary }}
-                  >
-                    {Object.values(projectMembers).reduce(
-                      (sum, members) => sum + members.length,
-                      0,
-                    )}
-                  </p>
-                </div>
-              </div>
-            </motion.div>
-          </div>
-
-          {/* Search and Filters */}
-          <div className="flex items-center gap-3 mt-4">
+        {/* Search and Filters */}
+        <motion.div
+          initial={{ y: -10, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.1 }}
+          className="flex items-center gap-3"
+        >
             <div className="flex-1 relative">
               <Search
                 className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4"
@@ -694,7 +535,6 @@ const MyProjects: React.FC = () => {
                 Clear
               </motion.button>
             )}
-          </div>
         </motion.div>
 
         {/* Projects Grid */}
@@ -1138,62 +978,6 @@ const MyProjects: React.FC = () => {
           )}
         </motion.div>
 
-        {/* Quick Stats Footer */}
-        {filteredProjects.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.4 }}
-            className="flex items-center gap-6 pt-4 text-sm"
-            style={{ color: colors.textTertiary }}
-          >
-            <div className="flex items-center gap-2">
-              <TrendingUp
-                className="w-4 h-4"
-                style={{ color: colors.primary }}
-              />
-              <span>
-                Avg. progress:{" "}
-                <span
-                  className="font-semibold"
-                  style={{ color: colors.textPrimary }}
-                >
-                  {avgProgress}%
-                </span>
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Award className="w-4 h-4" style={{ color: colors.warning }} />
-              <span>
-                Completion rate:{" "}
-                <span
-                  className="font-semibold"
-                  style={{ color: colors.textPrimary }}
-                >
-                  {Math.round(
-                    (Object.values(projectProgress).filter((p) => p === 100)
-                      .length /
-                      (Object.values(projectProgress).length || 1)) *
-                      100,
-                  )}
-                  %
-                </span>
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4" style={{ color: colors.secondary }} />
-              <span>
-                Last active:{" "}
-                <span
-                  className="font-semibold"
-                  style={{ color: colors.textPrimary }}
-                >
-                  Today
-                </span>
-              </span>
-            </div>
-          </motion.div>
-        )}
       </div>
 
       {/* Modals */}

@@ -145,20 +145,8 @@ const TimelineSection: React.FC<{ timeline?: any }> = ({ timeline }) => {
   };
   const duration = getDuration();
   return (
-    <div
-      className="rounded-lg p-4"
-      style={{
-        backgroundColor: "#F9FAFB",
-        border: `1px solid rgba(139, 105, 73, 0.25)`,
-      }}
-    >
-      <div className="flex items-center gap-2 mb-3">
-        <Calendar size={16} style={{ color: "#993300" }} />
-        <h3 className="text-sm font-semibold text-[#111827]">
-          Project Timeline
-        </h3>
-      </div>
-      <div className="grid grid-cols-2 gap-4 mb-3">
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-4">
         <div>
           <p className="text-xs font-medium mb-1 text-[#6B7280]">Start Date</p>
           <p className="text-sm font-semibold text-[#111827]">
@@ -193,14 +181,13 @@ const TimelineSection: React.FC<{ timeline?: any }> = ({ timeline }) => {
 };
 
 // ========== CSF Item Component ==========
-const CSFItem: React.FC<{ csf: any; index: number }> = ({ csf, index }) => {
+const CSFItem: React.FC<{ csf: any; index: number; isLast?: boolean }> = ({ csf, index, isLast }) => {
   const isWeightHighlight = csf.weight >= 30;
   return (
     <div
-      className="rounded-lg p-5 hover:shadow-md transition-all"
+      className="py-5 transition-all"
       style={{
-        backgroundColor: "#FFFFFF",
-        border: `1px solid rgba(139, 105, 73, 0.25)`,
+        borderBottom: isLast ? "none" : "1px solid rgba(139, 105, 73, 0.15)",
       }}
     >
       <div className="flex flex-col md:flex-row gap-4">
@@ -294,14 +281,13 @@ const CSFItem: React.FC<{ csf: any; index: number }> = ({ csf, index }) => {
 };
 
 // ========== Stakeholder Card Component ==========
-const StakeholderCard: React.FC<{ role: any }> = ({ role }) => {
+const StakeholderCard: React.FC<{ role: any; isLast?: boolean }> = ({ role, isLast }) => {
   const [expanded, setExpanded] = React.useState(false);
   return (
     <div
-      className="rounded-lg p-4 transition-all hover:shadow-md"
+      className="py-4 transition-all"
       style={{
-        backgroundColor: "#FFFFFF",
-        border: `1px solid rgba(139, 105, 73, 0.25)`,
+        borderBottom: isLast ? "none" : "1px solid rgba(139, 105, 73, 0.15)",
       }}
     >
       <div className="flex items-start justify-between">
@@ -327,13 +313,13 @@ const StakeholderCard: React.FC<{ role: any }> = ({ role }) => {
         </div>
         <button
           onClick={() => setExpanded(!expanded)}
-          className="p-1.5 rounded hover:bg-gray-100"
+          className="p-1.5 rounded hover:bg-gray-100 mt-1"
         >
           {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
         </button>
       </div>
       {expanded && (
-        <div className="mt-4 space-y-4">
+        <div className="mt-4 pl-[52px] space-y-4">
           {role.responsibilities?.length > 0 && (
             <div>
               <div className="flex items-center gap-2 mb-2">
@@ -408,7 +394,7 @@ const ActionButtonsBar: React.FC<{
 
   return (
     <div
-      className="bg-white rounded-lg p-4 sticky top-4 z-10 shadow-md"
+      className="bg-white rounded-lg p-4 shadow-md"
       style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -838,9 +824,13 @@ const CharterContent: React.FC<{ charter: CharterVersion }> = ({ charter }) => {
         </div>
         <div className="p-5">
           {charter.rolesAndResponsibilities?.length > 0 ? (
-            <div className="space-y-3">
-              {charter.rolesAndResponsibilities.map((role) => (
-                <StakeholderCard key={role.id} role={role} />
+            <div className="space-y-1">
+              {charter.rolesAndResponsibilities.map((role, idx) => (
+                <StakeholderCard
+                  key={role.id}
+                  role={role}
+                  isLast={idx === charter.rolesAndResponsibilities.length - 1}
+                />
               ))}
             </div>
           ) : (
@@ -940,9 +930,14 @@ const CharterContent: React.FC<{ charter: CharterVersion }> = ({ charter }) => {
             </div>
           </div>
         </div>
-        <div className="p-5 space-y-4">
+        <div className="p-5 space-y-2">
           {(charter.successFactors || []).map((csf, index) => (
-            <CSFItem key={csf.id} csf={csf} index={index} />
+            <CSFItem
+              key={csf.id}
+              csf={csf}
+              index={index}
+              isLast={index === (charter.successFactors || []).length - 1}
+            />
           ))}
           {(charter.successFactors || []).length === 0 && (
             <div
@@ -1008,9 +1003,9 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
   };
 
   return (
-    <div className="w-full bg-[#F8F9FA]">
+    <div className="w-full">
       {isLeader && (
-        <div className="sticky top-0 z-20 pb-4 bg-[#F8F9FA]">
+        <div className="sticky top-0 z-20 pb-3 bg-white">
           <ActionButtonsBar
             charter={displayVersion}
             userRole={userRole}
@@ -1087,8 +1082,6 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
                     "CSF weights must total 100%",
                     "DRAFT versions can be edited/deleted",
                     "Create new versions from ACCEPTED ones",
-                    "Define roles and responsibilities for project success",
-                    "Mission & vision help align team objectives",
                     "⚠️ IMPORTANT: You must have an ACCEPTED and ACTIVE charter version to proceed with project operations",
                     "After accepting a version, click 'Set Active' to make it the active charter",
                   ].map((item, i) => (

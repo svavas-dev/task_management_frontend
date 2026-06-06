@@ -15,8 +15,6 @@ interface ProjectCharterViewProps {
   userRole: UserRole;
   state: ProjectCharterState;
   displayVersion: CharterVersion | null;
-  isViewingSpecificVersion?: boolean;
-  onBackToActiveVersion?: () => void;
   onBackToDashboard: () => void;
   onCreateNewVersion: () => void;
   onEditDraft: () => void;
@@ -33,8 +31,6 @@ export const ProjectCharterView: React.FC<ProjectCharterViewProps> = ({
   userRole,
   state,
   displayVersion,
-  isViewingSpecificVersion = false,
-  onBackToActiveVersion,
   onBackToDashboard,
   onCreateNewVersion,
   onEditDraft,
@@ -82,24 +78,6 @@ export const ProjectCharterView: React.FC<ProjectCharterViewProps> = ({
   // Show view mode with charter
   return (
     <>
-      {/* Back button when viewing a specific version */}
-      {isViewingSpecificVersion && onBackToActiveVersion && (
-        <div className="mb-4">
-          <button
-            onClick={onBackToActiveVersion}
-            className="px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all hover:shadow-md"
-            style={{
-              border: `1px solid rgba(139, 105, 73, 0.3)`,
-              color: "#4B5563",
-              backgroundColor: "white",
-            }}
-          >
-            <ArrowLeft size={16} />
-            Back to Active Version
-          </button>
-        </div>
-      )}
-
       <CharterViewMode
         projectId={projectId}
         projectName={projectName}

@@ -42,7 +42,13 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
   const categoryColor = getCategoryColor(project.projectCategory);
   const categoryGradient = getCategoryGradient(project.projectCategory);
   const displayMembers = members.slice(0, 3);
-  const isTeamMember = role === "MEMBER";
+  const isTeamMember = role.toUpperCase() === "MEMBER";
+
+  const radius = 20;
+  const circumference = 2 * Math.PI * radius;
+  const progressValue = isLoadingProgress ? 0 : progress;
+  const strokeDashoffset =
+    circumference - (progressValue / 100) * circumference;
 
   return (
     <motion.div
@@ -141,7 +147,7 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
         </div>
 
         {/* Title & Team */}
-        <div className="mb-4">
+        <div className="mb-5">
           <h3
             className="text-lg font-bold mb-1.5 line-clamp-1 group-hover:translate-x-0.5 transition-transform"
             style={{ color: colors.textPrimary }}
@@ -169,33 +175,72 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
           </div>
         </div>
 
-        {/* Progress Section */}
-        <div className="mb-4">
-          <div className="flex items-center justify-between mb-1.5">
+        {/* Progress & Status Section */}
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-3">
+            <div className="relative w-12 h-12 flex-shrink-0">
+              <svg className="w-12 h-12 transform -rotate-90">
+                <circle
+                  cx="24"
+                  cy="24"
+                  r={radius}
+                  stroke={`${categoryColor}15`}
+                  strokeWidth="3.5"
+                  fill="none"
+                />
+                {!isLoadingProgress && progress > 0 && (
+                  <motion.circle
+                    cx="24"
+                    cy="24"
+                    r={radius}
+                    stroke={categoryColor}
+                    strokeWidth="3.5"
+                    fill="none"
+                    strokeLinecap="round"
+                    initial={{ strokeDashoffset: circumference }}
+                    animate={{ strokeDashoffset }}
+                    transition={{ duration: 0.8 }}
+                    style={{
+                      strokeDasharray: circumference,
+                      strokeDashoffset: strokeDashoffset,
+                    }}
+                  />
+                )}
+              </svg>
+              <div className="absolute inset-0 flex items-center justify-center">
+                <span
+                  className="text-[11px] font-bold"
+                  style={{ color: colors.textPrimary }}
+                >
+                  {isLoadingProgress ? "..." : `${Math.round(progress)}%`}
+                </span>
+              </div>
+            </div>
             <span
-              className="text-xs font-medium"
+              className="text-sm font-medium"
               style={{ color: colors.textTertiary }}
             >
-              Overall Progress
-            </span>
-            <span
-              className="text-sm font-bold"
-              style={{ color: colors.primary }}
-            >
-              {isLoadingProgress ? "..." : `${Math.round(progress)}%`}
+              Complete
             </span>
           </div>
-          <div
-            className="h-2 rounded-full overflow-hidden"
-            style={{ backgroundColor: `${colors.primary}10` }}
-          >
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: isLoadingProgress ? 0 : `${progress}%` }}
-              transition={{ duration: 1, delay: 0.2 + index * 0.1 }}
-              className="h-full rounded-full"
-              style={{ background: categoryGradient }}
-            />
+
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <div
+                className="w-2 h-2 rounded-full animate-pulse"
+                style={{ backgroundColor: colors.success }}
+              />
+              <div
+                className="absolute -inset-1 rounded-full animate-ping opacity-20"
+                style={{ backgroundColor: colors.success }}
+              />
+            </div>
+            <span
+              className="text-sm font-medium"
+              style={{ color: colors.success }}
+            >
+              Active
+            </span>
           </div>
         </div>
 
@@ -205,56 +250,42 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
           style={{ borderTop: `1px solid ${colors.divider}` }}
         >
           {/* Members section - hidden for MEMBER */}
-          {!isTeamMember && (
-            <div className="flex items-center gap-1.5">
-              <div className="flex -space-x-2">
+          {!isTeamMember ? (
+            <div className="flex items-center gap-2">
+              <div className="flex -space-x-1.5">
                 {isLoadingMembers ? (
-                  <div className="flex -space-x-2">
-                    {[1, 2, 3].map((_, i) => (
+                  <>
+                    {[1, 2].map((_, i) => (
                       <div
                         key={i}
-                        className="w-6 h-6 rounded-full border-2 animate-pulse"
+                        className="w-7 h-7 rounded-full border-2 animate-pulse"
                         style={{
                           backgroundColor: `${colors.primary}20`,
                           borderColor: colors.surface,
                         }}
                       />
                     ))}
-                  </div>
+                  </>
                 ) : (
                   <>
-                    {displayMembers.length > 0 ? (
-                      displayMembers.map((member, i) => (
-                        <div
-                          key={member.id || i}
-                          className="w-6 h-6 rounded-full border-2 flex items-center justify-center text-[9px] font-bold"
-                          style={{
-                            backgroundColor: getAvatarColor(member.name, i),
-                            borderColor: colors.surface,
-                            color: "white",
-                            zIndex: 3 - i,
-                          }}
-                          title={`${member.name}${member.role ? ` (${member.role})` : ""}`}
-                        >
-                          {getInitials(member.name)}
-                        </div>
-                      ))
-                    ) : (
+                    {displayMembers.map((member, i) => (
                       <div
-                        className="w-6 h-6 rounded-full border-2 flex items-center justify-center text-[9px] font-medium"
+                        key={member.id || i}
+                        className="w-7 h-7 rounded-full border-2 flex items-center justify-center text-[10px] font-bold"
                         style={{
-                          backgroundColor: colors.surface,
-                          borderColor: colors.border,
-                          color: colors.textTertiary,
+                          backgroundColor: getAvatarColor(member.name, i),
+                          borderColor: colors.surface,
+                          color: "white",
                         }}
+                        title={member.name}
                       >
-                        0
+                        {getInitials(member.name)}
                       </div>
-                    )}
+                    ))}
 
                     {!isLoadingMembers && members.length > 3 && (
                       <div
-                        className="w-6 h-6 rounded-full border-2 flex items-center justify-center text-[9px] font-medium"
+                        className="w-7 h-7 rounded-full border-2 flex items-center justify-center text-[10px] font-medium"
                         style={{
                           backgroundColor: colors.surface,
                           borderColor: colors.border,
@@ -267,45 +298,28 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
                   </>
                 )}
               </div>
-              <span className="text-xs" style={{ color: colors.textSecondary }}>
+              <span
+                className="text-xs"
+                style={{ color: colors.textSecondary }}
+              >
                 {isLoadingMembers
                   ? "..."
-                  : `${members.length} member${members.length !== 1 ? "s" : ""}`}
+                  : `${members.length} ${members.length === 1 ? "member" : "members"}`}
               </span>
             </div>
+          ) : (
+            <div />
           )}
 
-          {/* Status - always shown */}
-          <div
-            className={`flex items-center gap-1.5 ${isTeamMember ? "ml-auto" : ""}`}
+          {/* Details / View Project Button */}
+          <motion.div
+            className="text-sm font-medium flex items-center gap-1 group-hover:translate-x-1 transition-transform cursor-pointer"
+            style={{ color: colors.primary }}
           >
-            <div className="relative">
-              <div
-                className="w-2 h-2 rounded-full animate-pulse"
-                style={{ backgroundColor: colors.success }}
-              />
-              <div
-                className="absolute -inset-1 rounded-full animate-ping opacity-20"
-                style={{ backgroundColor: colors.success }}
-              />
-            </div>
-            <span
-              className="text-xs font-medium"
-              style={{ color: colors.success }}
-            >
-              Active
-            </span>
-          </div>
+            {isTeamMember ? "View Project" : "Details"}
+            <ChevronRight className="w-4 h-4" />
+          </motion.div>
         </div>
-
-        {/* Hover indicator */}
-        <motion.div
-          initial={{ opacity: 0, x: -10 }}
-          whileHover={{ opacity: 1, x: 0 }}
-          className="absolute bottom-4 right-4"
-        >
-          <ChevronRight className="w-5 h-5" style={{ color: colors.primary }} />
-        </motion.div>
       </div>
     </motion.div>
   );

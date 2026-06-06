@@ -1,21 +1,9 @@
 // @/pages/User/Dashboard/projectsSection.tsx
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import {
-  Code,
-  Cpu,
-  Globe,
-  Server,
-  Layers,
-  Workflow,
-  FolderPlus,
-  ChevronRight,
-  Users as UsersIcon,
-  Crown,
-  User,
-  ArrowRight,
-} from "lucide-react";
+import { FolderPlus, ChevronRight, ArrowRight } from "lucide-react";
 import { ProjectsSectionProps } from "@/pages/User/Dashboard/types";
+import ProjectCard from "@/pages/User/MyProjects/projectCard";
 import { routes } from "@/config/routes";
 import { getProjectProgress } from "@/services/tms.service";
 import { getallprojectmembers } from "@/services/pis.service";
@@ -53,92 +41,6 @@ const colors = {
     "linear-gradient(to right, rgba(251, 247, 242, 0.9), rgba(245, 240, 233, 0.7))",
 };
 
-const getCategoryIcon = (category: string) => {
-  switch (category) {
-    case "Software":
-      return Code;
-    case "Hardware":
-      return Cpu;
-    case "IoT":
-      return Globe;
-    case "Hardware+Iot":
-      return Server;
-    case "Software+IoT":
-      return Layers;
-    case "Hardware+Software+Iot":
-      return Workflow;
-    default:
-      return FolderPlus;
-  }
-};
-
-const getCategoryColor = (category: string) => {
-  switch (category) {
-    case "Software":
-      return colors.primary;
-    case "Hardware":
-      return colors.primaryLight;
-    case "IoT":
-      return colors.success;
-    case "Hardware+Iot":
-      return colors.accentWarm;
-    case "Software+IoT":
-      return colors.primaryDark;
-    case "Hardware+Software+Iot":
-      return colors.secondary;
-    default:
-      return colors.tertiary;
-  }
-};
-
-const getCategoryGradient = (category: string) => {
-  switch (category) {
-    case "Software":
-      return "linear-gradient(135deg, rgb(139, 105, 73), rgb(168, 135, 105))";
-    case "Hardware":
-      return "linear-gradient(135deg, rgb(168, 135, 105), rgb(181, 153, 127))";
-    case "IoT":
-      return "linear-gradient(135deg, rgb(135, 157, 115), rgb(156, 141, 124))";
-    case "Hardware+Iot":
-      return "linear-gradient(135deg, rgb(206, 158, 106), rgb(181, 153, 127))";
-    case "Software+IoT":
-      return "linear-gradient(135deg, rgb(109, 84, 60), rgb(139, 105, 73))";
-    case "Hardware+Software+Iot":
-      return "linear-gradient(135deg, rgb(181, 153, 127), rgb(156, 141, 124))";
-    default:
-      return "linear-gradient(135deg, rgb(198, 175, 154), rgb(181, 153, 127))";
-  }
-};
-
-const getInitials = (name: string) => {
-  return name
-    .split(" ")
-    .map((word) => word[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
-};
-
-const getAvatarColor = (name: string, index: number) => {
-  const colors_array = [
-    colors.primary,
-    colors.secondary,
-    colors.tertiary,
-    colors.accentWarm,
-    colors.success,
-    colors.primaryDark,
-  ];
-
-  if (index !== undefined) {
-    return colors_array[index % colors_array.length];
-  }
-
-  const hash = name
-    .split("")
-    .reduce((acc, char) => acc + char.charCodeAt(0), 0);
-  return colors_array[hash % colors_array.length];
-};
-
 interface Member {
   id: string;
   name: string;
@@ -162,7 +64,7 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
   const [loading, setLoading] = useState<
     Record<string, { progress: boolean; members: boolean; role: boolean }>
   >({});
-  const [hoveredProject, setHoveredProject] = useState<string | null>(null);
+
 
   const currentUserId = localStorage.getItem("userId") || "current-user";
 
@@ -334,295 +236,26 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
       {/* Project Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {displayProjects.map((project, index) => {
-          const CategoryIcon = getCategoryIcon(project.projectCategory);
-          const categoryGradient = getCategoryGradient(project.projectCategory);
-          const categoryColor = getCategoryColor(project.projectCategory);
           const progress = projectProgress[project.id] ?? project.progress ?? 0;
           const members = projectMembers[project.id] || [];
           const role = userRole[project.id] || "Member";
           const isLoadingProgress = loading[project.id]?.progress;
           const isLoadingMembers = loading[project.id]?.members;
           const isLoadingRole = loading[project.id]?.role;
-          const isHovered = hoveredProject === project.id;
-          const isTeamMember = role === "MEMBER";
-          const displayMembers = members.slice(0, 3);
-
-          const radius = 22;
-          const circumference = 2 * Math.PI * radius;
-          const progressValue = isLoadingProgress ? 0 : progress;
-          const strokeDashoffset =
-            circumference - (progressValue / 100) * circumference;
 
           return (
-            <motion.div
+            <ProjectCard
               key={project.id || index}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.05, duration: 0.3 }}
-              onHoverStart={() => setHoveredProject(project.id)}
-              onHoverEnd={() => setHoveredProject(null)}
+              project={project}
+              index={index}
+              progress={progress}
+              members={members}
+              role={role}
+              isLoadingProgress={isLoadingProgress}
+              isLoadingMembers={isLoadingMembers}
+              isLoadingRole={isLoadingRole}
               onClick={() => onProjectClick(project)}
-              className="group relative cursor-pointer"
-            >
-              <div
-                className="relative rounded-xl overflow-hidden transition-all duration-300"
-                style={{
-                  backgroundColor: colors.surface,
-                  boxShadow: isHovered
-                    ? `0 8px 20px ${colors.shadowStrong}`
-                    : `0 2px 8px ${colors.shadow}`,
-                  transform: isHovered ? "translateY(-2px)" : "translateY(0)",
-                }}
-              >
-                <div className="p-5">
-                  {/* Row 1: Icon + Category + Role */}
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="relative">
-                      <div
-                        className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
-                        style={{
-                          background: categoryGradient,
-                        }}
-                      >
-                        <CategoryIcon className="w-5 h-5 text-white" />
-                      </div>
-
-                      {!isLoadingRole && (
-                        <div
-                          className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center"
-                          style={{
-                            backgroundColor: colors.surface,
-                            border: `1px solid ${colors.surface}`,
-                          }}
-                        >
-                          {role.toLowerCase() === "leader" ? (
-                            <Crown
-                              className="w-2.5 h-2.5"
-                              style={{ color: colors.warning }}
-                            />
-                          ) : (
-                            <User
-                              className="w-2.5 h-2.5"
-                              style={{ color: colors.textSecondary }}
-                            />
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    <div
-                      className="px-2.5 py-1 rounded-md text-xs font-semibold uppercase tracking-wide"
-                      style={{
-                        backgroundColor: `${categoryColor}15`,
-                        color: categoryColor,
-                      }}
-                    >
-                      {project.projectCategory?.split("+")[0] || "Project"}
-                    </div>
-
-                    <div
-                      className="px-2.5 py-1 rounded-md text-xs font-medium ml-auto"
-                      style={{
-                        backgroundColor:
-                          role.toLowerCase() === "leader"
-                            ? `${colors.warning}15`
-                            : `${colors.textSecondary}10`,
-                        color:
-                          role.toLowerCase() === "leader"
-                            ? colors.warning
-                            : colors.textSecondary,
-                      }}
-                    >
-                      {isLoadingRole ? "..." : role}
-                    </div>
-                  </div>
-
-                  {/* Row 2: Title & Team */}
-                  <div className="mb-4">
-                    <h3
-                      className="text-base font-bold mb-1.5 line-clamp-1"
-                      style={{ color: colors.textPrimary }}
-                    >
-                      {project.projectTitle || "Untitled Project"}
-                    </h3>
-                    <div className="flex items-center gap-2">
-                      <UsersIcon
-                        className="w-4 h-4 flex-shrink-0"
-                        style={{ color: colors.primary }}
-                      />
-                      <span
-                        className="text-sm truncate"
-                        style={{ color: colors.textSecondary }}
-                      >
-                        {String(
-                          project.Teamname ||
-                            project.teamName ||
-                            "Unassigned Team",
-                        )}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Row 3: Progress & Status */}
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-3">
-                      <div className="relative w-12 h-12">
-                        <svg className="w-12 h-12 transform -rotate-90">
-                          <circle
-                            cx="24"
-                            cy="24"
-                            r={radius}
-                            stroke={`${categoryColor}15`}
-                            strokeWidth="3.5"
-                            fill="none"
-                          />
-                          {!isLoadingProgress && progress > 0 && (
-                            <motion.circle
-                              cx="24"
-                              cy="24"
-                              r={radius}
-                              stroke={categoryColor}
-                              strokeWidth="3.5"
-                              fill="none"
-                              strokeLinecap="round"
-                              initial={{ strokeDashoffset: circumference }}
-                              animate={{ strokeDashoffset }}
-                              transition={{ duration: 0.8 }}
-                              style={{
-                                strokeDasharray: circumference,
-                                strokeDashoffset: circumference,
-                              }}
-                            />
-                          )}
-                        </svg>
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <span
-                            className="text-sm font-semibold"
-                            style={{ color: colors.textPrimary }}
-                          >
-                            {isLoadingProgress
-                              ? "..."
-                              : `${Math.round(progress)}%`}
-                          </span>
-                        </div>
-                      </div>
-                      <span
-                        className="text-sm"
-                        style={{ color: colors.textTertiary }}
-                      >
-                        Complete
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <div
-                        className="w-2 h-2 rounded-full animate-pulse"
-                        style={{ backgroundColor: colors.success }}
-                      />
-                      <span
-                        className="text-sm font-medium"
-                        style={{ color: colors.success }}
-                      >
-                        Active
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Row 4: Members or Footer */}
-                  {!isTeamMember && members.length > 0 ? (
-                    <div
-                      className="pt-3"
-                      style={{ borderTop: `1px solid ${colors.divider}` }}
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2.5">
-                          <div className="flex -space-x-1.5">
-                            {isLoadingMembers ? (
-                              <>
-                                {[1, 2].map((_, i) => (
-                                  <div
-                                    key={i}
-                                    className="w-7 h-7 rounded-full border-2 animate-pulse"
-                                    style={{
-                                      backgroundColor: `${colors.primary}20`,
-                                      borderColor: colors.surface,
-                                    }}
-                                  />
-                                ))}
-                              </>
-                            ) : (
-                              <>
-                                {displayMembers.map((member, i) => (
-                                  <div
-                                    key={member.id || i}
-                                    className="w-7 h-7 rounded-full border-2 flex items-center justify-center text-xs font-bold"
-                                    style={{
-                                      backgroundColor: getAvatarColor(
-                                        member.name,
-                                        i,
-                                      ),
-                                      borderColor: colors.surface,
-                                      color: "white",
-                                    }}
-                                    title={member.name}
-                                  >
-                                    {getInitials(member.name)}
-                                  </div>
-                                ))}
-
-                                {!isLoadingMembers && members.length > 3 && (
-                                  <div
-                                    className="w-7 h-7 rounded-full border-2 flex items-center justify-center text-xs font-medium"
-                                    style={{
-                                      backgroundColor: colors.surface,
-                                      borderColor: colors.border,
-                                      color: colors.textSecondary,
-                                    }}
-                                  >
-                                    +{members.length - 3}
-                                  </div>
-                                )}
-                              </>
-                            )}
-                          </div>
-                          <span
-                            className="text-sm"
-                            style={{ color: colors.textSecondary }}
-                          >
-                            {isLoadingMembers
-                              ? "..."
-                              : `${members.length} ${members.length === 1 ? "member" : "members"}`}
-                          </span>
-                        </div>
-
-                        <motion.div
-                          animate={{ x: isHovered ? 2 : 0 }}
-                          className="text-sm font-medium flex items-center gap-1.5"
-                          style={{ color: colors.primary }}
-                        >
-                          Details
-                          <ChevronRight className="w-4 h-4" />
-                        </motion.div>
-                      </div>
-                    </div>
-                  ) : isTeamMember ? (
-                    <div
-                      className="pt-3"
-                      style={{ borderTop: `1px solid ${colors.divider}` }}
-                    >
-                      <motion.div
-                        animate={{ x: isHovered ? 2 : 0 }}
-                        className="text-sm font-medium flex items-center justify-end gap-1.5"
-                        style={{ color: colors.primary }}
-                      >
-                        View Project
-                        <ChevronRight className="w-4 h-4" />
-                      </motion.div>
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-            </motion.div>
+            />
           );
         })}
 

@@ -548,11 +548,9 @@ const ProjectCharter: React.FC = () => {
 
   // Container styles to offset header and sidebar
   const containerStyle = {
-    marginLeft: "30px", // Offset for sidebar
-    marginTop: "20px", // Offset for header (h-16 = 64px)
-    width: "full", // Adjust width to account for sidebar
-    minHeight: "full", // Full height minus header
-    backgroundColor: "#F8F9FA",
+    width: "100%",
+    minHeight: "100%",
+    backgroundColor: "transparent",
   };
 
   // Show edit mode (when URL has /edit)
@@ -735,8 +733,6 @@ const ProjectCharter: React.FC = () => {
         userRole={userRole}
         state={state}
         displayVersion={safeDisplayVersion}
-        isViewingSpecificVersion={isViewingSpecificVersion}
-        onBackToActiveVersion={handleBackToActiveVersion}
         onBackToDashboard={handleBackToDashboard}
         onCreateNewVersion={handleCreateNewVersion}
         onEditDraft={handleEditDraft}

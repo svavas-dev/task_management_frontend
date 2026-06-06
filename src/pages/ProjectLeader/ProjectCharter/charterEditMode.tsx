@@ -693,7 +693,7 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
 
   if (!isLeader) {
     return (
-      <div className="w-full bg-[#F8F9FA]">
+      <div className="w-full">
         <div
           className="bg-white rounded-lg p-12 text-center shadow-sm"
           style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
@@ -727,7 +727,7 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
   }
 
   return (
-    <div className="w-full bg-[#F8F9FA]">
+    <div className="w-full">
       <div className="w-full px-6 py-6">
         <div className="space-y-6">
           {/* Validation Summary */}
