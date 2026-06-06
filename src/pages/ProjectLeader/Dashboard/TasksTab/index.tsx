@@ -52,11 +52,15 @@ interface TasksTabProps {
   onOpenCreateModal?: () => void;
   showTaskModal?: boolean;
   onCloseCreateModal?: () => void;
+  initialOpenTaskId?: string | null;
+  onInitialTaskOpened?: () => void;
 }
 
 const TasksTab: React.FC<TasksTabProps> = ({ 
   showTaskModal: externalShowTaskModal,
-  onCloseCreateModal 
+  onCloseCreateModal,
+  initialOpenTaskId,
+  onInitialTaskOpened,
 }) => {
   // Get project ID from route params
   const { projectId } = useParams<{ projectId: string }>();
@@ -479,6 +483,16 @@ const fetchAllData = useCallback(async () => {
       toast.error("Unable to load project data. Please check the URL.");
     }
   }, [projectId, fetchAllData]);
+
+  // Auto-open task details modal when initialOpenTaskId is provided (from Overview tab)
+  useEffect(() => {
+    if (initialOpenTaskId && !loading.tasks && !loading.members) {
+      handleTaskClick(initialOpenTaskId);
+      if (onInitialTaskOpened) {
+        onInitialTaskOpened();
+      }
+    }
+  }, [initialOpenTaskId, loading.tasks, loading.members]);
 
   useEffect(() => {
     if (newTask.startDate && newTask.deadline) {

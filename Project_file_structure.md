@@ -1,7 +1,6 @@
 # File Tree: task_management_frontend
 
-**Generated:** 5/11/2026, 3:23:26 PM
-**Root Path:** `d:\VS_Code\Sthitih_Final_React\task_management_frontend`
+**Generated:** 6/6/2026, 12:29:32 PM
 
 ├── 📁 public
 │ ├── ⚙️ manifest.json
@@ -197,11 +196,12 @@
 │ │ │ │ ├── 📄 shareDocumentModal.tsx
 │ │ │ │ ├── 📄 types.ts
 │ │ │ │ └── 📄 uploadModal.tsx
-│ │ │ ├── 📄 collaborationTab.tsx
-│ │ │ ├── 📄 dashboardTab.tsx
+│ │ │ ├── 📁 TasksTab
+│ │ │ │ ├── 📄 taskDetailsModal.tsx
+│ │ │ │ └── 📄 tasksTab.tsx
 │ │ │ ├── 📄 index.tsx
 │ │ │ ├── 📄 projectMemberDashboard.tsx
-│ │ │ ├── 📄 tasksTab.tsx
+│ │ │ ├── 📄 teamsTab.tsx
 │ │ │ └── 📄 types.ts
 │ │ ├── 📁 SprintManager
 │ │ │ ├── 📁 hooks

@@ -96,6 +96,7 @@ const DashboardIndex: React.FC = () => {
   const [hasActiveCharter, setHasActiveCharter] = useState<boolean>(false);
   const [charterLoading, setCharterLoading] = useState<boolean>(true);
   const [showTaskModal, setShowTaskModal] = useState<boolean>(false);
+  const [initialOpenTaskId, setInitialOpenTaskId] = useState<string | null>(null);
 
   const fetchProjectName = useCallback(async () => {
     if (!projectId) return;
@@ -223,16 +224,26 @@ const DashboardIndex: React.FC = () => {
     setShowTaskModal(true);
   };
 
+  // Handle review task from overview tab - switches to tasks tab and opens the task details modal
+  const handleReviewTask = (taskId: string) => {
+    if (taskId) {
+      setInitialOpenTaskId(taskId);
+    }
+    setActiveTab("tasks");
+  };
+
   const getActiveComponent = () => {
     switch (activeTab) {
       case "overview":
-        return <OverviewTab projectName="" />;
+        return <OverviewTab projectName="" onReviewTask={handleReviewTask} />;
       case "tasks":
         return (
           <TasksTab
             onOpenCreateModal={() => setShowTaskModal(true)}
             showTaskModal={showTaskModal}
             onCloseCreateModal={() => setShowTaskModal(false)}
+            initialOpenTaskId={initialOpenTaskId}
+            onInitialTaskOpened={() => setInitialOpenTaskId(null)}
           />
         );
       case "resources":
