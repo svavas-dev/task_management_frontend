@@ -33,12 +33,12 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         
         {/* Main Content - Higher than sidebar but lower than dropdowns */}
         <div 
-          className="flex-1 min-h-screen w-full pt-12 z-20"
+          className="flex-1 min-h-screen w-full pt-16 z-20"
           style={{
-            marginLeft: 50,
+            marginLeft: sidebarWidth,
           }}
         >
-          <main className="p-4 lg:p-6">
+          <main className="p-2">
             <div className="max-w-[2500px] mx-auto">
               {children}
             </div>

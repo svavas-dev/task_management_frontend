@@ -426,20 +426,28 @@ const Sidebar: React.FC = () => {
   return (
     <>
       <aside
-        className="fixed inset-y-0 left-0 z-50 w-20 shadow-xl overflow-visible"
+        className="fixed inset-y-0 left-0 z-30 w-20 overflow-visible"
         style={{
           backgroundColor: colors.background,
-          borderRight: `1px solid ${colors.border}`,
         }}
       >
         <div className="flex flex-col h-full overflow-visible">
-          {/* Logo */}
-          <div className="flex items-center justify-center h-16">
+          {/* Right border only below the header height (64px) */}
+          <div 
+            className="absolute right-0 bottom-0 w-px"
+            style={{ 
+              top: "64px",
+              backgroundColor: colors.border
+            }}
+          />
+
+          {/* Logo - Sit at the top-left intersection corner (h-16) */}
+          <div className="flex items-center justify-center h-16 flex-shrink-0">
             <div className="relative">
               <div
                 className="w-10 h-10 rounded-xl flex items-center justify-center shadow-lg"
                 style={{
-                  background: colors.gradientPrimary,
+                  background: "linear-gradient(135deg, rgb(153, 51, 0), rgb(204, 68, 0))",
                 }}
               >
                 <Sparkles className="w-5 h-5 text-amber-50" />
@@ -447,7 +455,7 @@ const Sidebar: React.FC = () => {
               <div
                 className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center"
                 style={{
-                  background: colors.gradientSecondary,
+                  background: "linear-gradient(135deg, rgb(204, 68, 0), rgb(206, 158, 106))",
                 }}
               >
                 <Sparkles className="w-2 h-2 text-white" />
@@ -477,14 +485,14 @@ const Sidebar: React.FC = () => {
                         color: colors.textPrimary,
                         backgroundColor:
                           showProjectsDropdown || isActive
-                            ? colors.activeHighlight
+                            ? "rgba(153, 51, 0, 0.08)"
                             : "transparent",
                       }}
                     >
                       <Icon
                         className="w-5 h-5"
                         style={{
-                          color: isActive ? colors.primaryDark : colors.primary,
+                          color: isActive ? "rgb(153, 51, 0)" : colors.primary,
                         }}
                       />
                     </button>
@@ -523,9 +531,9 @@ const Sidebar: React.FC = () => {
                       const active = linkActive || isActive;
                       return {
                         backgroundColor: active
-                          ? colors.activeHighlight
+                          ? "rgba(153, 51, 0, 0.08)"
                           : "transparent",
-                        color: active ? colors.primaryDark : colors.textPrimary,
+                        color: active ? "rgb(153, 51, 0)" : colors.textPrimary,
                       };
                     }}
                   >
@@ -579,7 +587,7 @@ const Sidebar: React.FC = () => {
                     transition={{ duration: 0.3 }}
                     className="absolute inset-0 rounded-full"
                     style={{
-                      background: `radial-gradient(circle, ${colors.success}40, transparent 70%)`,
+                      background: `radial-gradient(circle, rgba(153, 51, 0, 0.4), transparent 70%)`,
                       zIndex: -1,
                     }}
                   />
@@ -625,7 +633,7 @@ const Sidebar: React.FC = () => {
                     transition={{ duration: 0.3 }}
                     className="absolute inset-0 rounded-full"
                     style={{
-                      background: `radial-gradient(circle, ${colors.success}40, transparent 70%)`,
+                      background: `radial-gradient(circle, rgba(153, 51, 0, 0.4), transparent 70%)`,
                       zIndex: -1,
                     }}
                   />
@@ -667,7 +675,7 @@ const Sidebar: React.FC = () => {
                   <div
                     className="w-10 h-10 rounded-xl flex items-center justify-center font-medium shadow-lg"
                     style={{
-                      background: colors.gradientPrimary,
+                      background: "linear-gradient(135deg, rgb(153, 51, 0), rgb(204, 68, 0))",
                       color: "rgb(255, 253, 245)",
                     }}
                   >

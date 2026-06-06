@@ -115,13 +115,12 @@ const Header: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-40 h-20"> {/* Increased height to accommodate breadcrumb */}
+    <header className="sticky top-0 z-40 h-16">
       <div
         className="h-full px-5"
         style={{
           background: colors.background,
           borderBottom: `1px solid ${colors.border}`,
-          boxShadow: `0 2px 12px ${colors.shadow}`,
         }}
       >
         <div className="flex items-center justify-between h-full">
@@ -154,7 +153,7 @@ const Header: React.FC = () => {
               className="relative p-2 rounded-xl transition-all duration-200 group"
               style={{
                 backgroundColor: "transparent",
-                color: colors.primary,
+                color: "rgb(153, 51, 0)",
               }}
               title="My Calendar"
             >
@@ -167,7 +166,7 @@ const Header: React.FC = () => {
                 className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 px-2 py-1 rounded text-xs whitespace-nowrap pointer-events-none"
                 style={{
                   backgroundColor: colors.surface,
-                  color: colors.textPrimary,
+                  color: "rgb(153, 51, 0)",
                   border: `1px solid ${colors.border}`,
                 }}
               >
@@ -201,10 +200,10 @@ const Header: React.FC = () => {
                   className="flex items-center pl-2 pr-3 py-1.5 rounded-xl cursor-pointer transition-all"
                   style={{
                     backgroundColor: showEvents
-                      ? colors.greenHighlight
+                      ? "rgba(153, 51, 0, 0.08)"
                       : "transparent",
                     border: showEvents
-                      ? `1px solid ${colors.success}30`
+                      ? `1px solid rgba(153, 51, 0, 0.2)`
                       : "none",
                   }}
                 >
@@ -219,7 +218,7 @@ const Header: React.FC = () => {
                       className="text-xs flex items-center"
                       style={{
                         color: showEvents
-                          ? colors.success
+                          ? "rgb(153, 51, 0)"
                           : colors.textSecondary,
                       }}
                     >

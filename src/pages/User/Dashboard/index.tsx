@@ -144,11 +144,7 @@ const Dashboard: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen p-4 md:p-6">
-      <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/4 -right-20 w-96 h-96 bg-gradient-to-r from-[#8B4513]/5 to-[#D2691E]/5 rounded-full blur-3xl" />
-        <div className="absolute bottom-1/4 -left-20 w-96 h-96 bg-gradient-to-r from-[#228B22]/5 to-[#32CD32]/5 rounded-full blur-3xl" />
-      </div>
+    <div className="min-h-screen p-2 md:p-3">
 
       <div className="max-w-7xl mx-auto relative">
         {/* Projects Section - Compact Horizontal Cards */}

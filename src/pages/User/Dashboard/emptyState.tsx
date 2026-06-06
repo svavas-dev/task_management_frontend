@@ -109,38 +109,6 @@ const EmptyState: React.FC<EmptyStateProps> = ({
 
   return (
     <div className="min-h-screen flex items-center justify-center p-6">
-      {/* Decorative Background Elements */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        {/* Warm gradient orbs */}
-        <motion.div
-          variants={floatVariants}
-          initial="initial"
-          animate="animate"
-          className="absolute top-1/4 -left-20 w-80 h-80 rounded-full"
-          style={{
-            background: `radial-gradient(circle, ${colors.primary}08, transparent 70%)`,
-          }}
-        />
-        <motion.div
-          variants={floatVariants}
-          initial="initial"
-          animate="animate"
-          custom={1}
-          className="absolute bottom-1/4 -right-20 w-96 h-96 rounded-full"
-          style={{
-            background: `radial-gradient(circle, ${colors.success}08, transparent 70%)`,
-          }}
-        />
-
-        {/* Subtle pattern overlay */}
-        <div
-          className="absolute inset-0 opacity-20"
-          style={{
-            backgroundImage: `radial-gradient(${colors.primary}20 1px, transparent 1px)`,
-            backgroundSize: "32px 32px",
-          }}
-        />
-      </div>
 
       <div className="max-w-5xl w-full relative">
         {/* Welcome Header with Charm */}

@@ -393,7 +393,7 @@ const DashboardIndex: React.FC = () => {
       <motion.div
         initial={{ y: -20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        className="px-8 pt-8 pb-4"
+        className="px-3 pt-3 pb-2"
       >
         <div className="flex items-center justify-between">
           {/* Tab Switchers - Updated Colors */}
@@ -492,7 +492,7 @@ const DashboardIndex: React.FC = () => {
       </motion.div>
 
       {/* Main Content Area */}
-      <div className="px-8 pb-8">
+      <div className="px-3 pb-4">
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
@@ -503,7 +503,7 @@ const DashboardIndex: React.FC = () => {
               duration: 0.3,
               ease: [0.4, 0, 0.2, 1],
             }}
-            className="mt-6"
+            className="mt-3"
           >
             {getActiveComponent()}
           </motion.div>
