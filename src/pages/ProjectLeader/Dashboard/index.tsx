@@ -43,8 +43,8 @@ const DashboardIndex: React.FC = () => {
     tertiary: "rgb(198, 175, 154)", // Soft beige
 
     // Background colors
-    background: "rgb(245, 240, 233)", // Warm cream background
-    surface: "rgb(255, 253, 250)", // Almost white surface
+    background: "#F9FAFB", // Warm cream background
+    surface: "#FFFFFF", // Almost white surface
     cardBg: "rgb(251, 247, 242)", // Slightly tinted card background
 
     // Text colors - All from the brown family

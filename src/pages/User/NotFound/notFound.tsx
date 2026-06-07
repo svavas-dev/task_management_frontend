@@ -4,16 +4,19 @@ import { Link } from 'react-router-dom';
 
 const NotFound: React.FC = () => {
   return (
-    <div className="flex flex-col items-center justify-center h-96">
-      <div className="text-center">
-        <h1 className="text-9xl font-bold text-gray-200">404</h1>
-        <h2 className="text-2xl font-semibold text-gray-900 mt-4">Page Not Found</h2>
-        <p className="text-gray-600 mt-2">
+    <div className="px-3 pt-3 pb-4 flex flex-col items-center justify-center min-h-[60vh] text-center">
+      <div className="max-w-md">
+        <h1 className="text-9xl font-bold" style={{ color: "rgb(198, 175, 154)" }}>404</h1>
+        <h2 className="text-2xl font-semibold mt-4" style={{ color: "rgb(79, 60, 42)" }}>Page Not Found</h2>
+        <p className="mt-2 text-sm" style={{ color: "rgb(124, 94, 66)" }}>
           The page you are looking for doesn't exist or has been moved.
         </p>
         <Link
           to="/user-dashboard"
-          className="inline-flex items-center mt-6 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+          className="inline-flex items-center mt-6 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 text-white shadow-sm hover:opacity-90"
+          style={{
+            background: "linear-gradient(135deg, #993300, #CC4400)",
+          }}
         >
           <Home className="w-4 h-4 mr-2" />
           Back to Dashboard

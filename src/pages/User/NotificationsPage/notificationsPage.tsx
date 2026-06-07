@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Filter,
   Pin,
@@ -15,6 +16,7 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
+  User,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { formatDistanceToNow, format } from "date-fns";
@@ -31,20 +33,20 @@ const colors = {
   primaryDark: "#662200",
   primaryBg: "rgba(153, 51, 0, 0.08)",
 
-  surface: "#FFFFFF",
   background: "#F9FAFB",
-  border: "#E5E7EB",
-  divider: "#F3F4F6",
+  surface: "#FFFFFF",
+  border: "rgba(153, 51, 0, 0.15)",
+  divider: "rgba(153, 51, 0, 0.08)",
 
-  textPrimary: "#111827",
-  textSecondary: "#4B5563",
-  textTertiary: "#6B7280",
-  textDisabled: "#9CA3AF",
+  textPrimary: "rgb(79, 60, 42)",
+  textSecondary: "rgb(124, 94, 66)",
+  textTertiary: "rgb(156, 133, 109)",
+  textDisabled: "rgb(198, 175, 154)",
 
-  success: "#10B981",
-  warning: "#F59E0B",
-  danger: "#EF4444",
-  info: "#3B82F6",
+  success: "rgb(135, 157, 115)",
+  warning: "rgb(204, 160, 85)",
+  danger: "rgb(200, 130, 120)",
+  info: "rgb(138, 158, 188)",
 
   gradientPrimary: "linear-gradient(135deg, #993300, #CC4400)",
 };
@@ -92,16 +94,74 @@ interface FilterOptions {
   dateRange: DateRange;
 }
 
-const NotificationIcon: React.FC<{ type: NotificationType }> = () => (
-  <div
-    className="w-10 h-10 rounded-xl flex items-center justify-center"
-    style={{ background: colors.primaryBg, color: colors.primary }}
-  >
-    <UserPlus className="w-5 h-5" />
-  </div>
-);
+const getStoredNotificationStatus = (id: string | number) => {
+  try {
+    const storeStr = localStorage.getItem("notifications_status_store");
+    if (storeStr) {
+      const store = JSON.parse(storeStr);
+      if (store[id]) {
+        return store[id];
+      }
+    }
+  } catch (e) {
+    console.error(e);
+  }
+  return null;
+};
+
+const updateStoredNotificationStatus = (id: string | number, updates: Partial<{ read: boolean, pinned: boolean }>) => {
+  try {
+    const storeStr = localStorage.getItem("notifications_status_store") || "{}";
+    const store = JSON.parse(storeStr);
+    store[id] = {
+      ...(store[id] || { read: false, pinned: false }),
+      ...updates
+    };
+    localStorage.setItem("notifications_status_store", JSON.stringify(store));
+  } catch (e) {
+    console.error(e);
+  }
+};
+
+const updateMultipleStoredStatuses = (ids: string[], updates: Partial<{ read: boolean, pinned: boolean }>) => {
+  try {
+    const storeStr = localStorage.getItem("notifications_status_store") || "{}";
+    const store = JSON.parse(storeStr);
+    ids.forEach(id => {
+      store[id] = {
+        ...(store[id] || { read: false, pinned: false }),
+        ...updates
+      };
+    });
+    localStorage.setItem("notifications_status_store", JSON.stringify(store));
+  } catch (e) {
+    console.error(e);
+  }
+};
+
+const NotificationIcon: React.FC<{ type: string }> = ({ type }) => {
+  if (type === "profile_warning") {
+    return (
+      <div
+        className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+        style={{ background: "rgba(245, 158, 11, 0.1)", color: "#F59E0B" }}
+      >
+        <User className="w-5 h-5" />
+      </div>
+    );
+  }
+  return (
+    <div
+      className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+      style={{ background: colors.primaryBg, color: colors.primary }}
+    >
+      <UserPlus className="w-5 h-5" />
+    </div>
+  );
+};
 
 const NotificationsPage: React.FC = () => {
+  const navigate = useNavigate();
   const [notifications, setNotifications] = useState<
     ProjectInviteNotification[]
   >([]);
@@ -148,27 +208,30 @@ const NotificationsPage: React.FC = () => {
       const response = await getReceivedProjectInvites();
       const invites = response.data?.invites || [];
       const inviteNotifications: ProjectInviteNotification[] = invites.map(
-        (invite: any) => ({
-          id: invite.id,
-          type: "project_invite",
-          title: "Project Invitation",
-          message: `${invite.invitedBy?.name || "Someone"} invited you to join "${invite.projectName}"`,
-          inviteId: invite.id,
-          projectId: invite.projectId,
-          projectName: invite.projectName,
-          invitedBy: {
-            id: invite.invitedBy?.id || "unknown",
-            name: invite.invitedBy?.name || "Unknown",
-            email: invite.invitedBy?.email || "",
-          },
-          status: {
-            read: false,
-            pinned: false,
-            archived: false,
-            starred: false,
-          },
-          timestamps: { created: invite.createdAt, expires: invite.expiresAt },
-        }),
+        (invite: any) => {
+          const stored = getStoredNotificationStatus(invite.id) || { read: false, pinned: false };
+          return {
+            id: invite.id,
+            type: "project_invite",
+            title: "Project Invitation",
+            message: `${invite.invitedBy?.name || "Someone"} invited you to join "${invite.projectName}"`,
+            inviteId: invite.id,
+            projectId: invite.projectId,
+            projectName: invite.projectName,
+            invitedBy: {
+              id: invite.invitedBy?.id || "unknown",
+              name: invite.invitedBy?.name || "Unknown",
+              email: invite.invitedBy?.email || "",
+            },
+            status: {
+              read: stored.read,
+              pinned: stored.pinned,
+              archived: false,
+              starred: false,
+            },
+            timestamps: { created: invite.createdAt, expires: invite.expiresAt },
+          };
+        },
       );
       setNotifications(inviteNotifications);
     } catch (error) {
@@ -207,6 +270,10 @@ const NotificationsPage: React.FC = () => {
   const handleNotificationClick = async (
     notification: ProjectInviteNotification,
   ) => {
+    if (notification.id === "profile_completion_warning") {
+      navigate("/profile");
+      return;
+    }
     setSelectedInvite(notification);
     setModalLoading(true);
     setShowModal(true);
@@ -282,6 +349,51 @@ const NotificationsPage: React.FC = () => {
         : new Date(a.timestamps.created).getTime() -
           new Date(b.timestamps.created).getTime(),
     );
+
+    const showProfileWarning = localStorage.getItem("profileCompleteStatus") === "incomplete";
+    if (showProfileWarning) {
+      const profileWarningNotification: ProjectInviteNotification = {
+        id: "profile_completion_warning",
+        type: "profile_warning" as any,
+        title: "Complete Your Profile",
+        message: "Please complete your profile details to access all platform features.",
+        inviteId: "",
+        projectId: "",
+        projectName: "System",
+        invitedBy: { id: "system", name: "System", email: "system@sthitih.com" },
+        status: {
+          read: false,
+          pinned: true,
+          archived: false,
+          starred: false,
+        },
+        timestamps: { created: new Date().toISOString() },
+      };
+
+      let shouldInclude = true;
+      if (activeTab === "unread" && profileWarningNotification.status.read) {
+        shouldInclude = false;
+      }
+      if (activeTab === "pinned" && !profileWarningNotification.status.pinned) {
+        shouldInclude = false;
+      }
+      if (filters.readStatus === "read" && !profileWarningNotification.status.read) {
+        shouldInclude = false;
+      }
+      if (filters.readStatus === "unread" && profileWarningNotification.status.read) {
+        shouldInclude = false;
+      }
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        shouldInclude =
+          profileWarningNotification.title.toLowerCase().includes(q) ||
+          profileWarningNotification.message.toLowerCase().includes(q);
+      }
+      if (shouldInclude) {
+        filtered.unshift(profileWarningNotification);
+      }
+    }
+
     return filtered;
   }, [notifications, activeTab, searchQuery, filters, sortBy]);
 
@@ -362,6 +474,7 @@ const NotificationsPage: React.FC = () => {
       currentPage: Math.max(1, Math.min(page, prev.totalPages)),
     }));
   const handleBulkMarkRead = () => {
+    updateMultipleStoredStatuses(selectedNotifications, { read: true });
     setNotifications((prev) =>
       prev.map((n) =>
         selectedNotifications.includes(n.id)
@@ -373,6 +486,7 @@ const NotificationsPage: React.FC = () => {
     setBulkActionMode(false);
   };
   const handleBulkMarkUnread = () => {
+    updateMultipleStoredStatuses(selectedNotifications, { read: false });
     setNotifications((prev) =>
       prev.map((n) =>
         selectedNotifications.includes(n.id)
@@ -384,6 +498,7 @@ const NotificationsPage: React.FC = () => {
     setBulkActionMode(false);
   };
   const handleBulkPin = () => {
+    updateMultipleStoredStatuses(selectedNotifications, { pinned: true });
     setNotifications((prev) =>
       prev.map((n) =>
         selectedNotifications.includes(n.id)
@@ -412,20 +527,26 @@ const NotificationsPage: React.FC = () => {
     setSelectedNotifications([]);
     setBulkActionMode(false);
   };
-  const handleMarkRead = (id: string, read: boolean) =>
+  const handleMarkRead = (id: string, read: boolean) => {
+    updateStoredNotificationStatus(id, { read });
     setNotifications((prev) =>
       prev.map((n) =>
         n.id === id ? { ...n, status: { ...n.status, read } } : n,
       ),
     );
-  const handleTogglePin = (id: string) =>
+  };
+  const handleTogglePin = (id: string) => {
     setNotifications((prev) =>
-      prev.map((n) =>
-        n.id === id
-          ? { ...n, status: { ...n.status, pinned: !n.status.pinned } }
-          : n,
-      ),
+      prev.map((n) => {
+        if (n.id === id) {
+          const newPinned = !n.status.pinned;
+          updateStoredNotificationStatus(id, { pinned: newPinned });
+          return { ...n, status: { ...n.status, pinned: newPinned } };
+        }
+        return n;
+      }),
     );
+  };
   const handleArchive = (id: string) =>
     setNotifications((prev) =>
       prev.map((n) =>
@@ -434,12 +555,13 @@ const NotificationsPage: React.FC = () => {
     );
   const handleDelete = (id: string) =>
     setNotifications((prev) => prev.filter((n) => n.id !== id));
-  const unreadCount = notifications.filter((n) => !n.status.read).length;
-  const pinnedCount = notifications.filter((n) => n.status.pinned).length;
+  const showProfileWarning = localStorage.getItem("profileCompleteStatus") === "incomplete";
+  const unreadCount = notifications.filter((n) => !n.status.read).length + (showProfileWarning ? 1 : 0);
+  const pinnedCount = notifications.filter((n) => n.status.pinned).length + (showProfileWarning ? 1 : 0);
 
   return (
-    <div style={{ backgroundColor: colors.background, minHeight: "100vh" }}>
-      <div style={{ maxWidth: "1400px", margin: "0 auto", padding: "24px" }}>
+    <div className="w-full min-h-screen" style={{ backgroundColor: colors.background }}>
+      <div className="px-3 pt-3 pb-4">
         {/* Action Bar with "Notifications" text on left */}
         <div
           style={{
@@ -993,7 +1115,7 @@ const NotificationsPage: React.FC = () => {
                           onClick={() => handleNotificationClick(notification)}
                           style={{
                             backgroundColor: colors.surface,
-                            border: `1px solid ${notification.status.pinned ? colors.primary : colors.border}`,
+                            border: `1px solid ${notification.id === "profile_completion_warning" ? "#F59E0B" : (notification.status.pinned ? colors.primary : colors.border)}`,
                             borderRadius: "12px",
                             padding: viewMode === "compact" ? "12px" : "16px",
                             cursor: "pointer",
@@ -1001,7 +1123,7 @@ const NotificationsPage: React.FC = () => {
                           }}
                         >
                           <div style={{ display: "flex", gap: "12px" }}>
-                            {bulkActionMode && (
+                            {bulkActionMode && notification.id !== "profile_completion_warning" && (
                               <input
                                 type="checkbox"
                                 checked={selectedNotifications.includes(
@@ -1137,7 +1259,7 @@ const NotificationsPage: React.FC = () => {
                                 </div>
                               )}
                             </div>
-                            {!bulkActionMode && (
+                            {!bulkActionMode && notification.id !== "profile_completion_warning" && (
                               <div style={{ display: "flex", gap: "4px" }}>
                                 <button
                                   onClick={(e) => {

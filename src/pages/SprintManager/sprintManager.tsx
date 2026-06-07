@@ -74,8 +74,8 @@ const colors = {
   tertiary: "rgb(198, 175, 154)",
 
   // Background colors
-  background: "rgb(245, 240, 233)",
-  surface: "rgb(255, 253, 250)",
+  background: "#F9FAFB",
+  surface: "#FFFFFF",
   cardBg: "rgb(251, 247, 242)",
 
   // Text colors

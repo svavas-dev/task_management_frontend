@@ -9,6 +9,8 @@ import {
   Clock,
   CheckCircle,
   XCircle,
+  User,
+  Pin,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { NotificationsProps, Notification } from "@/components/Header/types";
@@ -16,18 +18,22 @@ import { routes } from "@/config/routes";
 import { getReceivedProjectInvites } from "@/services/pis.service";
 
 // Extended notification type for project invites
-interface ProjectInviteNotification extends Omit<Notification, "type"> {
+interface ProjectInviteNotification extends Omit<Notification, "type" | "id"> {
+  id: string | number;
   type:
     | Notification["type"]
     | "project_invite_pending"
     | "project_invite_accepted"
-    | "project_invite_rejected";
+    | "project_invite_rejected"
+    | "profile_warning";
   inviteId: string;
   projectId: string;
   projectName: string;
   invitedByName: string;
   status?: string; // PENDING, ACCEPTED, REJECTED
   response?: string;
+  pinned?: boolean;
+  createdAt?: string;
 }
 
 // Event type colors
@@ -42,7 +48,24 @@ const getEventTypeColors = (
   progress: colors.success,
   meeting: colors.warning,
   document: colors.secondary,
+  profile_warning: colors.warning || "#F59E0B",
 });
+
+// Local storage helpers for shared notification statuses
+const getStoredNotificationStatus = (id: string | number) => {
+  try {
+    const storeStr = localStorage.getItem("notifications_status_store");
+    if (storeStr) {
+      const store = JSON.parse(storeStr);
+      if (store[id]) {
+        return store[id];
+      }
+    }
+  } catch (e) {
+    console.error(e);
+  }
+  return null;
+};
 
 const Notifications: React.FC<NotificationsProps> = ({
   showNotifications,
@@ -90,12 +113,18 @@ const Notifications: React.FC<NotificationsProps> = ({
             notificationType = "project_invite_rejected";
           }
 
+          // Fetch stored status
+          const stored = getStoredNotificationStatus(invite.id) || { read: false, pinned: false };
+          const isRead = isResponded ? true : stored.read;
+
           return {
             id: invite.id,
             title: title,
             description: description,
             time: formatTimeAgo(invite.updatedAt || invite.createdAt),
-            read: isResponded ? true : false, // Mark responded invites as read
+            createdAt: invite.updatedAt || invite.createdAt,
+            read: isRead,
+            pinned: stored.pinned,
             type: notificationType as any, // Cast to any to avoid type conflict
             inviteId: invite.id,
             projectId: invite.projectId,
@@ -109,12 +138,32 @@ const Notifications: React.FC<NotificationsProps> = ({
 
       // Sort by most recent first
       inviteNotifications.sort((a, b) => {
-        const dateA = new Date(a.time);
-        const dateB = new Date(b.time);
-        return dateB.getTime() - dateA.getTime();
+        const timeA = new Date(a.createdAt || "").getTime();
+        const timeB = new Date(b.createdAt || "").getTime();
+        return timeB - timeA;
       });
 
-      setNotifications(inviteNotifications);
+      // Keep only the top latest pinned notification as pinned (if there are multiple)
+      let foundPinned = false;
+      const processedNotifications = inviteNotifications.map((n) => {
+        if (n.pinned && !foundPinned) {
+          foundPinned = true;
+          return { ...n, pinned: true };
+        }
+        return { ...n, pinned: false };
+      });
+
+      // Sort again putting the single pinned one (if any) at the very top
+      processedNotifications.sort((a, b) => {
+        if (a.pinned && !b.pinned) return -1;
+        if (!a.pinned && b.pinned) return 1;
+
+        const timeA = new Date(a.createdAt || "").getTime();
+        const timeB = new Date(b.createdAt || "").getTime();
+        return timeB - timeA;
+      });
+
+      setNotifications(processedNotifications);
     } catch (error) {
       console.error("Failed to load project invites:", error);
       setNotifications([]);
@@ -148,12 +197,30 @@ const Notifications: React.FC<NotificationsProps> = ({
     return () => clearInterval(interval);
   }, []);
 
+  const showProfileWarning = localStorage.getItem("profileCompleteStatus") === "incomplete";
+
   // Count only PENDING invites as unread
   const unreadCount = notifications.filter(
     (n) => n.type === "project_invite_pending" && !n.read,
-  ).length;
+  ).length + (showProfileWarning ? 1 : 0);
 
   const eventTypeColors = getEventTypeColors(colors);
+
+  const displayNotifications: ProjectInviteNotification[] = [...notifications];
+  if (showProfileWarning) {
+    displayNotifications.unshift({
+      id: "profile_completion_warning",
+      title: "Complete Your Profile",
+      description: "Please complete your profile details to access all platform features.",
+      time: "Pinned",
+      read: false,
+      type: "profile_warning" as any,
+      inviteId: "",
+      projectId: "",
+      projectName: "System",
+      invitedByName: "System",
+    });
+  }
 
   // Handle view all notifications click
   const handleViewAllClick = () => {
@@ -163,10 +230,14 @@ const Notifications: React.FC<NotificationsProps> = ({
 
   // Handle individual notification click
   const handleNotificationClick = (
-    _notification: ProjectInviteNotification,
+    notification: ProjectInviteNotification,
   ) => {
     setShowNotifications(false);
-    navigate(routes.notifications);
+    if (notification.id === "profile_completion_warning") {
+      navigate(routes.profile);
+    } else {
+      navigate(routes.notifications);
+    }
   };
 
   // Handle button click
@@ -188,6 +259,8 @@ const Notifications: React.FC<NotificationsProps> = ({
         return <CheckCircle className="w-4 h-4" />;
       case "project_invite_rejected":
         return <XCircle className="w-4 h-4" />;
+      case "profile_warning":
+        return <User className="w-4 h-4" />;
       default:
         return <Bell className="w-4 h-4" />;
     }
@@ -305,7 +378,7 @@ const Notifications: React.FC<NotificationsProps> = ({
                     </div>
                   </div>
                 ))
-              ) : notifications.length === 0 ? (
+              ) : displayNotifications.length === 0 ? (
                 // Empty state
                 <div className="px-4 py-8 text-center">
                   <Bell
@@ -318,20 +391,20 @@ const Notifications: React.FC<NotificationsProps> = ({
                 </div>
               ) : (
                 // Show only top 3 most recent notifications (including responded ones)
-                notifications.slice(0, 3).map((notification) => (
+                displayNotifications.slice(0, 3).map((notification) => (
                   <div
                     key={notification.id}
                     onClick={() => handleNotificationClick(notification)}
                     className={`px-4 py-3.5 transition-all duration-200 border-l-3 hover:bg-opacity-30 cursor-pointer ${
-                      notification.read ? "opacity-80" : ""
+                      notification.read && !notification.pinned ? "opacity-80" : ""
                     }`}
                     style={{
-                      borderLeftColor: notification.read
-                        ? "transparent"
-                        : eventTypeColors[notification.type],
-                      backgroundColor: !notification.read
-                        ? `${colors.primary}05`
-                        : "transparent",
+                      borderLeftColor: notification.pinned
+                        ? colors.primary
+                        : (notification.read ? "transparent" : eventTypeColors[notification.type]),
+                      backgroundColor: notification.pinned
+                        ? `${colors.primary}08`
+                        : (!notification.read ? `${colors.primary}05` : "transparent"),
                     }}
                   >
                     <div className="flex items-start gap-3">
@@ -349,12 +422,15 @@ const Notifications: React.FC<NotificationsProps> = ({
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-2 mb-1">
                           <h4
-                            className="text-sm font-semibold truncate pr-2"
+                            className="text-sm font-semibold truncate pr-2 flex items-center gap-1.5"
                             style={{ color: colors.textPrimary }}
                           >
                             {notification.title}
+                            {notification.pinned && (
+                              <Pin className="w-3 h-3 text-[#993300]" />
+                            )}
                           </h4>
-                          {!notification.read && (
+                          {!notification.read && !notification.pinned && (
                             <div
                               className="w-2 h-2 rounded-full flex-shrink-0 mt-1"
                               style={{ backgroundColor: colors.success }}

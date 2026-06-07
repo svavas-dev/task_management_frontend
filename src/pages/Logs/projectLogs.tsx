@@ -130,8 +130,8 @@ interface ActionConfig {
 const colors = {
   primary: "rgb(139, 105, 73)",
   primaryLight: "rgb(168, 135, 105)",
-  background: "rgb(245, 240, 233)",
-  surface: "rgb(255, 253, 250)",
+  background: "#F9FAFB",
+  surface: "#FFFFFF",
   cardBg: "rgb(251, 247, 242)",
   textPrimary: "rgb(79, 60, 42)",
   textSecondary: "rgb(124, 94, 66)",
@@ -480,9 +480,7 @@ const formatDate = (dateString?: string): string => {
 
   return (
     <div className="min-h-screen w-full" style={{ backgroundColor: colors.background }}>
-      {/* Main Content - Full width */}
-      <div className="w-full px-4 sm:px-6 lg:px-8 py-6">
-        <div className="max-w-7xl mx-auto">
+      <div className="px-3 pt-3 pb-4">
           {/* Header */}
           <div className="mb-6">
             <div className="flex items-center justify-between">
@@ -1005,7 +1003,6 @@ const formatDate = (dateString?: string): string => {
               </div>
             </div>
           )}
-        </div>
       </div>
     </div>
   );

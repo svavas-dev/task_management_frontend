@@ -1,6 +1,11 @@
 // @/pages/User/Dashboard/index.tsx
 import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
+import { User as UserIcon, X } from "lucide-react";
+import { toast } from "react-hot-toast";
+import { motion } from "framer-motion";
+import { routes } from "@/config/routes";
+import { getMyProfile } from "@/services/auth.service";
 import EmptyState from "@/pages/User/Dashboard/emptyState";
 import LoadingState from "@/pages/User/Dashboard/loadingState";
 import ProjectsSection from "@/pages/User/Dashboard/projectsSection";
@@ -29,6 +34,10 @@ const Dashboard: React.FC = () => {
   const [selectedProject] = useState<DashboardProject | JoinRequest | null>(null);
   const [selectedProjectType] = useState<"myProject" | "joinRequest">("myProject");
   const [showProjectDetails, setShowProjectDetails] = useState(false);
+
+  // Profile completion status
+  const [isProfileComplete, setIsProfileComplete] = useState<boolean>(true);
+  const [showProfileBanner, setShowProfileBanner] = useState<boolean>(true);
 
   const handleProjectClick = useCallback(
     (project: DashboardProject) => {
@@ -77,10 +86,36 @@ const Dashboard: React.FC = () => {
       try {
         setIsLoading(true);
 
-        const [projectsRes, tasksRes] = await Promise.all([
+        const [projectsRes, tasksRes, profileRes] = await Promise.all([
           getMyProjects(),
           getMypersonalTasks(),
+          getMyProfile().catch(() => null),
         ]);
+
+        // ============ PROFILE CHECK ============
+        const isComplete = !!(
+          profileRes &&
+          profileRes.Firstname &&
+          profileRes.lastname &&
+          profileRes.username &&
+          profileRes.country &&
+          profileRes.institute &&
+          profileRes.course
+        );
+        setIsProfileComplete(isComplete);
+        localStorage.setItem("profileCompleteStatus", isComplete ? "complete" : "incomplete");
+
+        if (!isComplete) {
+          const lastAlert = localStorage.getItem("lastProfileAlertToastTime");
+          const now = Date.now();
+          if (!lastAlert || (now - Number(lastAlert) > 24 * 60 * 60 * 1000)) {
+            toast.error("Action Required: Please complete your profile to enable all features.", {
+              id: "profile-completion-toast",
+              duration: 6000,
+            });
+            localStorage.setItem("lastProfileAlertToastTime", String(now));
+          }
+        }
 
         // ============ PROJECTS ============
         const projectData: DashboardProject[] = projectsRes.data.data || [];
@@ -144,9 +179,58 @@ const Dashboard: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen p-2 md:p-3">
+    <div className="min-h-screen">
+      <div className="px-3 pt-3 pb-4 relative">
+        {/* Profile Completion Banner */}
+        {showProfileBanner && !isProfileComplete && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest(".dismiss-btn")) {
+                return;
+              }
+              navigate(routes.profile);
+            }}
+            className="mb-6 p-4 rounded-xl flex items-center justify-between shadow-md relative overflow-hidden cursor-pointer"
+            style={{
+              background: "linear-gradient(135deg, #993300, #CC4400)",
+              color: "white",
+              border: "1px solid rgba(153, 51, 0, 0.2)"
+            }}
+          >
+            <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full blur-2xl pointer-events-none" />
+            
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-white/10 flex-shrink-0">
+                <UserIcon className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <h4 className="font-semibold text-sm">Complete Your Profile</h4>
+                <p className="text-xs text-white/90 mt-0.5">
+                  Please complete your profile to enable full access to all platform features.
+                </p>
+              </div>
+            </div>
 
-      <div className="max-w-7xl mx-auto relative">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => navigate(routes.profile)}
+                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-white text-[#993300] hover:bg-white/90 transition-colors shadow-sm"
+              >
+                Go to Profile
+              </button>
+              <button
+                onClick={() => setShowProfileBanner(false)}
+                className="p-1.5 rounded-lg hover:bg-white/10 transition-colors dismiss-btn"
+                title="Dismiss"
+              >
+                <X className="w-4 h-4 text-white" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+
         {/* Projects Section - Compact Horizontal Cards */}
         <div className="mb-8">
           <ProjectsSection

@@ -88,7 +88,7 @@ const MyProjects: React.FC = () => {
   });
 
   return (
-    <div className="w-full px-6 py-6 md:px-8 md:py-8">
+    <div className="w-full px-3 pt-3 pb-4">
       <div className="relative">
         <ProjectHeader
           onJoinClick={() => setShowJoinModal(true)}

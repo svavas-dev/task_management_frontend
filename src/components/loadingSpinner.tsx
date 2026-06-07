@@ -4,8 +4,8 @@ import { LayoutGrid } from "lucide-react";
 
 const colors = {
   primary: "rgb(139, 105, 73)",
-  background: "rgb(245, 240, 233)",
-  surface: "rgb(255, 253, 250)",
+  background: "#F9FAFB",
+  surface: "#FFFFFF",
   success: "rgb(135, 157, 115)",
   successLight: "rgb(155, 177, 135)",
 };

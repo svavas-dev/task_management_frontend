@@ -33,8 +33,8 @@ const colors = {
   primaryDark: "rgb(109, 84, 60)",
   secondary: "rgb(181, 153, 127)",
   tertiary: "rgb(198, 175, 154)",
-  background: "rgb(245, 240, 233)",
-  surface: "rgb(255, 253, 250)",
+  background: "#F9FAFB",
+  surface: "#FFFFFF",
   cardBg: "rgb(251, 247, 242)",
   textPrimary: "rgb(79, 60, 42)",
   textSecondary: "rgb(124, 94, 66)",
@@ -299,14 +299,14 @@ const Settings: React.FC = () => {
   ] as const;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#FAF0E6] via-white to-[#F5DEB3] p-4 md:p-6">
+    <div className="px-3 pt-3 pb-4 relative min-h-screen bg-[#F9FAFB]">
       {/* Background Effects */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-1/4 -right-20 w-96 h-96 bg-gradient-to-r from-[#8B4513]/5 to-[#D2691E]/5 rounded-full blur-3xl" />
         <div className="absolute bottom-1/4 -left-20 w-96 h-96 bg-gradient-to-r from-[#228B22]/5 to-[#32CD32]/5 rounded-full blur-3xl" />
       </div>
 
-      <div className="max-w-7xl mx-auto relative">
+      <div className="relative">
         {/* Header */}
         <motion.div
           initial={{ y: -20, opacity: 0 }}

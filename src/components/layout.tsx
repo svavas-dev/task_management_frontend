@@ -11,7 +11,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   const sidebarWidth = 80;
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-[#F9FAFB]">
       <div className="flex min-h-screen">
         {/* Sidebar - Lower z-index */}
         <div 

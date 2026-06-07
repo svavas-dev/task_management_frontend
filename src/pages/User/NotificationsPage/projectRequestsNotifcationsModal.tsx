@@ -21,8 +21,8 @@ import { ProjectInviteNotification, ProjectDetails } from "@/pages/User/Notifica
 const colors = {
   primary: "rgb(139, 105, 73)",
   primaryDark: "rgb(109, 84, 60)",
-  background: "rgb(245, 240, 233)",
-  surface: "rgb(255, 253, 250)",
+  background: "#F9FAFB",
+  surface: "#FFFFFF",
   textPrimary: "rgb(79, 60, 42)",
   textSecondary: "rgb(124, 94, 66)",
   textTertiary: "rgb(156, 133, 109)",
