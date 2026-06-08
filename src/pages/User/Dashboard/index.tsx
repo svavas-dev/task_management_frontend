@@ -81,89 +81,90 @@ const Dashboard: React.FC = () => {
     }
   }, []);
 
-  useEffect(() => {
-    const fetchDashboardData = async () => {
-      try {
-        setIsLoading(true);
+  const fetchDashboardData = useCallback(async (showLoading = true) => {
+    try {
+      if (showLoading) setIsLoading(true);
 
-        const [projectsRes, tasksRes, profileRes] = await Promise.all([
-          getMyProjects(),
-          getMypersonalTasks(),
-          getMyProfile().catch(() => null),
-        ]);
+      const [projectsRes, tasksRes, profileRes] = await Promise.all([
+        getMyProjects(),
+        getMypersonalTasks(),
+        getMyProfile().catch(() => null),
+      ]);
 
-        // ============ PROFILE CHECK ============
-        const isComplete = !!(
-          profileRes &&
-          profileRes.Firstname &&
-          profileRes.lastname &&
-          profileRes.username &&
-          profileRes.country &&
-          profileRes.institute &&
-          profileRes.course
-        );
-        setIsProfileComplete(isComplete);
-        localStorage.setItem("profileCompleteStatus", isComplete ? "complete" : "incomplete");
+      // ============ PROFILE CHECK ============
+      const isComplete = !!(
+        profileRes &&
+        profileRes.Firstname &&
+        profileRes.lastname &&
+        profileRes.username &&
+        profileRes.country &&
+        profileRes.institute &&
+        profileRes.course
+      );
+      setIsProfileComplete(isComplete);
+      localStorage.setItem("profileCompleteStatus", isComplete ? "complete" : "incomplete");
 
-        if (!isComplete) {
-          const lastAlert = localStorage.getItem("lastProfileAlertToastTime");
-          const now = Date.now();
-          if (!lastAlert || (now - Number(lastAlert) > 24 * 60 * 60 * 1000)) {
-            toast.error("Action Required: Please complete your profile to enable all features.", {
-              id: "profile-completion-toast",
-              duration: 6000,
-            });
-            localStorage.setItem("lastProfileAlertToastTime", String(now));
-          }
+      if (!isComplete) {
+        const lastAlert = localStorage.getItem("lastProfileAlertToastTime");
+        const now = Date.now();
+        if (!lastAlert || (now - Number(lastAlert) > 24 * 60 * 60 * 1000)) {
+          toast.error("Action Required: Please complete your profile to enable all features.", {
+            id: "profile-completion-toast",
+            duration: 6000,
+          });
+          localStorage.setItem("lastProfileAlertToastTime", String(now));
         }
-
-        // ============ PROJECTS ============
-        const projectData: DashboardProject[] = projectsRes.data.data || [];
-        const normalizedProjects = projectData.map((project) => ({
-          ...project,
-          memberCount:
-            typeof project.memberCount === "number" ? project.memberCount : 1,
-          progress: Math.floor(Math.random() * 100) + 1,
-        }));
-
-        setProjects(normalizedProjects);
-        setUserHasProjects(normalizedProjects.length > 0);
-
-        // ============ TASKS ============
-        const apiTasks: ApiTask[] = tasksRes.data.data || [];
-        const formattedTasks: Task[] = apiTasks.map((task) => ({
-          id: task.id,
-          title: task.title,
-          description: task.description || "",
-          expectedOutcome: Array.isArray(task.expectedOutcome)
-            ? task.expectedOutcome
-            : [],
-          status: (task.status?.toLowerCase() as Task["status"]) || "assigned",
-          priority:
-            (task.priority?.toLowerCase() as Task["priority"]) || "medium",
-          assignee: "You",
-          assigneeIds: [task.assigneeIds],
-          startDate: task.startDate,
-          deadline: task.deadline,
-          duration: task.duration || 0,
-          csfId: task.csfId || "",
-          createdAt: task.createdAt,
-          tags: task.tags || [],
-        }));
-
-        setTasks(formattedTasks);
-      } catch (err) {
-        console.error("Failed to fetch dashboard data", err);
-        setTasks([]);
-        setProjects([]);
-        setUserHasProjects(false);
-      } finally {
-        setIsLoading(false);
       }
-    };
 
-    fetchDashboardData();
+      // ============ PROJECTS ============
+      const projectData: DashboardProject[] = projectsRes.data.data || [];
+      const normalizedProjects = projectData.map((project) => ({
+        ...project,
+        memberCount:
+          typeof project.memberCount === "number" ? project.memberCount : 1,
+        progress: Math.floor(Math.random() * 100) + 1,
+      }));
+
+      setProjects(normalizedProjects);
+      setUserHasProjects(normalizedProjects.length > 0);
+
+      // ============ TASKS ============
+      const apiTasks: ApiTask[] = tasksRes.data.data || [];
+      const formattedTasks: Task[] = apiTasks.map((task) => ({
+        ...task,
+        id: task.id,
+        title: task.title,
+        description: task.description || "",
+        expectedOutcome: Array.isArray(task.expectedOutcome)
+          ? task.expectedOutcome
+          : [],
+        status: (task.status?.toLowerCase() as Task["status"]) || "assigned",
+        priority:
+          (task.priority?.toLowerCase() as Task["priority"]) || "medium",
+        assignee: "You",
+        assigneeIds: [task.assigneeIds],
+        startDate: task.startDate,
+        deadline: task.deadline,
+        duration: task.duration || 0,
+        csfId: task.csfId || "",
+        createdAt: task.createdAt,
+        tags: task.tags || [],
+      }));
+
+      setTasks(formattedTasks);
+    } catch (err) {
+      console.error("Failed to fetch dashboard data", err);
+      setTasks([]);
+      setProjects([]);
+      setUserHasProjects(false);
+    } finally {
+      if (showLoading) setIsLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchDashboardData(true);
+  }, [fetchDashboardData]);
 
   if (isLoading) {
     return <LoadingState />;
@@ -242,7 +243,7 @@ const Dashboard: React.FC = () => {
         </div>
 
         {/* TaskStats Component - Rendered as is */}
-        <TaskStats tasks={tasks} />
+        <TaskStats tasks={tasks} onRefreshTasks={fetchDashboardData} />
       </div>
 
       {/* Project Details Modal */}

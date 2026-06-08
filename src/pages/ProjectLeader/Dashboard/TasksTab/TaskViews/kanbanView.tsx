@@ -7,14 +7,14 @@ import {
   Target,
   PlayCircle,
   Eye,
-  Award,
   ChevronRight,
   TrendingUp,
   TrendingDown,
   AlertCircle,
   AlertTriangle,
   CheckCircle,
-  Calendar
+  Calendar,
+  RefreshCw
 } from "lucide-react";
 import { Task } from "@/pages/ProjectLeader/Dashboard/TasksTab/types";
 
@@ -64,7 +64,7 @@ const KanbanView: React.FC<KanbanViewProps> = ({
     "accepted": true,
     "in-progress": true,
     "under-review": true,
-    "completed": true
+    "negotiation": true
   });
 
   const columnRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -78,7 +78,7 @@ const KanbanView: React.FC<KanbanViewProps> = ({
     accepted: "#D4A373",        // Warm brown - acknowledged
     "in-progress": "#D4A373",   // Soft amber - active/energetic but earthy
     "under-review": "#B5835A",  // Terracotta - careful/attention
-    completed: "#D4A373"        // Sage green - finished/success
+    negotiation: "#B5835A"      // Terracotta - matching review/attention
   };
 
   const statusConfig = {
@@ -118,14 +118,14 @@ const KanbanView: React.FC<KanbanViewProps> = ({
       iconColor: statusColors["under-review"],
       urgency: "high" as const
     },
-    "completed": { 
-      title: "Done", 
-      subtitle: "Finished & delivered",
-      color: statusColors.completed,
-      bgColor: `${statusColors.completed}12`,
-      icon: <Award size={16} />,
-      iconColor: statusColors.completed,
-      urgency: "completed" as const
+    "negotiation": { 
+      title: "Negotiation", 
+      subtitle: "Scope/Deadline negotiation",
+      color: statusColors.negotiation,
+      bgColor: `${statusColors.negotiation}12`,
+      icon: <RefreshCw size={16} />,
+      iconColor: statusColors.negotiation,
+      urgency: "medium" as const
     },
   };
 
@@ -206,7 +206,7 @@ const KanbanView: React.FC<KanbanViewProps> = ({
   };
 
   const filteredTasks = tasks.filter(task => 
-    ["assigned", "accepted", "in-progress", "under-review", "completed"].includes(task.status)
+    ["assigned", "accepted", "in-progress", "under-review", "negotiation"].includes(task.status)
   );
 
   const TaskCard = ({ task }: { task: Task }) => {

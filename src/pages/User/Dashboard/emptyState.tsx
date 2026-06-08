@@ -69,18 +69,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
   // Add state for join project (needed by JoinProjectModal)
   const [isJoining, setIsJoining] = useState(false);
 
-  // Floating animation variants
-  const floatVariants = {
-    initial: { y: 0 },
-    animate: {
-      y: [-8, 8, -8],
-      transition: {
-        duration: 6,
-        repeat: Infinity,
-        ease: [0.25, 0.1, 0.25, 1] as const,
-      },
-    },
-  };
+
 
   // This function just passes the submit to the modal's internal handler
   // The actual API call is inside the modal

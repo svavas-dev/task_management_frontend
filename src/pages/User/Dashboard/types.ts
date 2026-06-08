@@ -163,6 +163,7 @@ export interface InvitationsSectionProps {
 
 export interface TaskStatsProps {
   tasks: Task[];
+  onRefreshTasks?: () => Promise<void>;
 }
 
 export interface KanbanViewProps {

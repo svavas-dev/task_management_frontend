@@ -1,6 +1,6 @@
 // @/pages/ProjectMember/Dashboard/tasksTab.tsx
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import ReactDOM from "react-dom";
 import {
@@ -50,7 +50,7 @@ const colors = {
   info: "#3B82F6",
   surface: "#FFFFFF",
   background: "#F9FAFB",
-  border: "#E5E7EB",
+  border: "#D1D5DB",
   borderDark: "#D1D5DB",
   textPrimary: "#111827",
   textSecondary: "#6B7280",
@@ -150,6 +150,7 @@ interface TasksTabProps {
     assigneeName?: string;
     progress?: number;
   }>;
+  projectMembers?: any[];
 }
 
 const TasksTab: React.FC<TasksTabProps> = (props) => {
@@ -196,12 +197,24 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
     areAllSubtasksCompleted,
     isTaskBlocked,
     getBlockReason,
+    taskDropdownList = [],
+    projectMembers = [],
   } = props;
 
   const [showFilters, setShowFilters] = useState(false);
   const [selectedTaskForModal, setSelectedTaskForModal] = useState<Task | null>(
     null,
   );
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && activeModal) {
+        onCloseModal();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [activeModal, onCloseModal]);
 
   const handleOpenTaskModal = (task: Task) => {
     setSelectedTaskForModal(task);
@@ -284,8 +297,24 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
     const rootSubtasks = subtasks.filter(
       (st) => !st.parentTaskId || st.parentTaskId === task.id,
     );
+    const displaySubtasks = rootSubtasks.length > 0
+      ? rootSubtasks
+      : (task.status === "ASSIGNED" && task.expectedOutcome
+          ? task.expectedOutcome.map((outcome, index) => ({
+              id: `virtual-${index}`,
+              title: outcome,
+              status: "PENDING" as const,
+              isExpectedOutcome: true,
+              description: `Derived from outcome of parent task: ${task.title}`,
+              estimatedHours: 0,
+              taskId: task.id,
+              parentTaskId: task.id,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString()
+            }))
+          : []);
     const allSubtasksSubmitted = areAllSubtasksCompleted(task);
-    const totalSubtasks = subtasks.length;
+    const totalSubtasks = displaySubtasks.length;
     const progress = task.progress || 0;
     const isBlocked = isTaskBlocked(task);
     const priorityBadge = getPriorityBadge(task.priority);
@@ -618,9 +647,9 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                   )}
                 </div>
 
-                {rootSubtasks.length > 0 ? (
+                {displaySubtasks.length > 0 ? (
                   <div className="space-y-3">
-                    {rootSubtasks.map((subtask) => (
+                    {displaySubtasks.map((subtask, index) => (
                       <div
                         key={subtask.id}
                         className="bg-white rounded-lg p-3 border border-gray-200"
@@ -628,22 +657,16 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <div
-                              className={`p-1.5 rounded-lg ${subtask.status === "SUBMITTED" ? "bg-green-100" : subtask.status === "COMPLETED" ? "bg-orange-100" : "bg-gray-100"}`}
+                              className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${subtask.status === "SUBMITTED" ? "bg-green-100 text-green-700" : subtask.status === "COMPLETED" ? "bg-orange-100 text-orange-700" : "bg-gray-100 text-gray-500"}`}
                             >
-                              {subtask.status === "SUBMITTED" && (
-                                <ArrowUpCircle
-                                  size={14}
-                                  className="text-green-600"
-                                />
-                              )}
-                              {subtask.status === "COMPLETED" && (
-                                <Check size={14} className="text-orange-600" />
-                              )}
-                              {subtask.status === "IN_PROGRESS" && (
-                                <Loader2
-                                  size={14}
-                                  className="animate-spin text-orange-600"
-                                />
+                              {subtask.status === "SUBMITTED" ? (
+                                <ArrowUpCircle size={12} className="text-green-600" />
+                              ) : subtask.status === "COMPLETED" ? (
+                                <Check size={12} className="text-orange-600" />
+                              ) : subtask.status === "IN_PROGRESS" ? (
+                                <Loader2 size={12} className="animate-spin text-orange-600" />
+                              ) : (
+                                index + 1
                               )}
                             </div>
                             <span className="text-sm font-medium text-gray-900">
@@ -729,9 +752,9 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
   ];
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="w-full">
       {/* Header Section */}
-      <div className="bg-white border-b border-gray-200">
+      <div className="bg-white border-b border-gray-300">
         <div className="px-6 py-6">
           <div className="mb-6">
             <h1 className="text-2xl font-bold text-gray-900">My Tasks</h1>
@@ -745,7 +768,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
             {statCards.map((stat, idx) => (
               <div
                 key={idx}
-                className="rounded-xl p-4 border border-gray-200 bg-white shadow-sm"
+                className="rounded-xl p-4 border border-gray-300 bg-white shadow-sm"
               >
                 <div className="flex items-center justify-between">
                   <div>
@@ -777,12 +800,12 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                 placeholder="Search tasks by title or description..."
                 value={searchQuery}
                 onChange={(e) => onSetSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 text-sm rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                className="w-full pl-9 pr-4 py-2 text-sm rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
               />
             </div>
             <button
               onClick={() => setShowFilters(!showFilters)}
-              className="px-4 py-2 text-sm rounded-lg border border-gray-200 bg-white hover:bg-gray-50 transition-all flex items-center gap-2"
+              className="px-4 py-2 text-sm rounded-lg border border-gray-300 bg-white hover:bg-gray-50 transition-all flex items-center gap-2"
             >
               <Filter size={14} />
               Filters
@@ -896,6 +919,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
           getAvailableActions={getAvailableActions}
           areAllSubtasksCompleted={areAllSubtasksCompleted}
           colors={colors}
+          projectMembers={projectMembers}
         />,
         document.body,
       )}
@@ -1021,16 +1045,16 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
 
           {/* Block/Negotiate Modal */}
           {activeModal === "blockNegotiate" && blockNegotiateData && (
-            <div
-              className="fixed inset-0 flex items-center justify-center z-[10000]"
-              onClick={onCloseModal}
-            >
-              <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
+            <div className="fixed inset-0 flex items-center justify-center z-[10000]">
               <div
-                className="relative bg-white rounded-xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto"
+                className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+                onClick={onCloseModal}
+              />
+              <div
+                className="relative bg-white rounded-xl shadow-xl w-full max-w-md max-h-[90vh] flex flex-col z-10"
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="sticky top-0 px-5 py-4 border-b border-gray-200 bg-white flex items-center justify-between">
+                <div className="sticky top-0 px-5 py-4 border-b border-gray-200 bg-white flex items-center justify-between z-20">
                   <h3 className="font-semibold text-gray-900 flex items-center gap-2">
                     {blockNegotiateData.action === "REJECT_TASK" && (
                       <>
@@ -1057,7 +1081,8 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                     ✕
                   </button>
                 </div>
-                <div className="p-5 space-y-4">
+
+                <div className="p-5 space-y-4 overflow-y-auto flex-1">
                   {(blockNegotiateData.action === "NEGOTIATE" ||
                     blockNegotiateData.action === "REJECT_TASK") && (
                     <>
@@ -1077,7 +1102,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                               reason: e.target.value,
                             }))
                           }
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
                         />
                       </div>
                       <div>
@@ -1093,7 +1118,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                             }))
                           }
                           rows={4}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
                         />
                       </div>
                       {blockNegotiateData.action === "NEGOTIATE" && (
@@ -1114,17 +1139,263 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                                 suggestedDeadline: e.target.value,
                               }))
                             }
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
                           />
                         </div>
                       )}
                     </>
                   )}
+
+                  {blockNegotiateData.action === "RAISE_BLOCKER" && (
+                    <>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Blocker Type *
+                        </label>
+                        <select
+                          value={blockNegotiateData.blockerType || ""}
+                          onChange={(e) =>
+                            onSetBlockNegotiateData((prev) => ({
+                              ...prev,
+                              blockerType: e.target.value,
+                              blockedByTaskId: undefined,
+                              missingRequirements: undefined,
+                              externalDependencyName: undefined,
+                              externalDependencyEta: undefined,
+                              reason: "",
+                              details: "",
+                            }))
+                          }
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                        >
+                          <option value="">-- Select Blocker Type --</option>
+                          <option value="DEPENDENCY_TASK">Dependency Task</option>
+                          <option value="REQUIREMENTS_MISSING">Requirements Missing</option>
+                          <option value="EXTERNAL_DEPENDENCY">External Vendor Dependency</option>
+                          <option value="OTHER">Other / Custom</option>
+                        </select>
+                      </div>
+
+                      {blockNegotiateData.blockerType === "DEPENDENCY_TASK" && (
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Select Blocking Task *
+                          </label>
+                          <select
+                            value={blockNegotiateData.blockedByTaskId || ""}
+                            onChange={(e) =>
+                              onSetBlockNegotiateData((prev) => ({
+                                ...prev,
+                                blockedByTaskId: e.target.value,
+                              }))
+                            }
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                          >
+                            <option value="">-- Select Task --</option>
+                            {taskDropdownList
+                              .filter((t) => t.id !== selectedTask?.id)
+                              .map((t) => (
+                                <option key={t.id} value={t.id}>
+                                  {t.title} {t.assigneeName ? `(${t.assigneeName})` : ""}
+                                </option>
+                              ))}
+                          </select>
+                        </div>
+                      )}
+
+                      {blockNegotiateData.blockerType === "REQUIREMENTS_MISSING" && (
+                        <div className="space-y-2">
+                          <div className="flex justify-between items-center">
+                            <label className="block text-sm font-medium text-gray-700">
+                              Missing Requirements *
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const currentReqs = blockNegotiateData.missingRequirements || [""];
+                                onSetBlockNegotiateData((prev) => ({
+                                  ...prev,
+                                  missingRequirements: [...currentReqs, ""],
+                                }));
+                              }}
+                              className="text-xs text-orange-600 hover:underline"
+                            >
+                              + Add Requirement
+                            </button>
+                          </div>
+                          {(blockNegotiateData.missingRequirements || [""]).map((req, idx) => (
+                            <div key={idx} className="flex items-center gap-2">
+                              <input
+                                type="text"
+                                value={req}
+                                onChange={(e) => {
+                                  const currentReqs = [...(blockNegotiateData.missingRequirements || [""])];
+                                  currentReqs[idx] = e.target.value;
+                                  onSetBlockNegotiateData((prev) => ({
+                                    ...prev,
+                                    missingRequirements: currentReqs,
+                                  }));
+                                }}
+                                placeholder={`Requirement #${idx + 1}`}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                              />
+                              {(blockNegotiateData.missingRequirements || [""]).length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const currentReqs = (blockNegotiateData.missingRequirements || [""]).filter(
+                                      (_, i) => i !== idx
+                                    );
+                                    onSetBlockNegotiateData((prev) => ({
+                                      ...prev,
+                                      missingRequirements: currentReqs,
+                                    }));
+                                  }}
+                                  className="text-red-500 hover:text-red-700 text-sm p-1"
+                                >
+                                  ✕
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {blockNegotiateData.blockerType === "EXTERNAL_DEPENDENCY" && (
+                        <div className="space-y-3">
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              External Dependency Name *
+                            </label>
+                            <input
+                              type="text"
+                              value={blockNegotiateData.externalDependencyName || ""}
+                              onChange={(e) =>
+                                onSetBlockNegotiateData((prev) => ({
+                                  ...prev,
+                                  externalDependencyName: e.target.value,
+                                }))
+                              }
+                              placeholder="e.g. AWS credentials, Payment API gateway"
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              Expected ETA
+                            </label>
+                            <input
+                              type="date"
+                              value={
+                                blockNegotiateData.externalDependencyEta
+                                  ? blockNegotiateData.externalDependencyEta.split("T")[0]
+                                  : ""
+                              }
+                              onChange={(e) =>
+                                onSetBlockNegotiateData((prev) => ({
+                                  ...prev,
+                                  externalDependencyEta: e.target.value,
+                                }))
+                              }
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {blockNegotiateData.blockerType === "OTHER" && (
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Blocker Title / Reason *
+                          </label>
+                          <input
+                            type="text"
+                            value={blockNegotiateData.reason || ""}
+                            onChange={(e) =>
+                              onSetBlockNegotiateData((prev) => ({
+                                ...prev,
+                                reason: e.target.value,
+                              }))
+                            }
+                            placeholder="Brief title of the block"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                          />
+                        </div>
+                      )}
+
+                      {blockNegotiateData.blockerType && (
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Detailed Explanation *
+                          </label>
+                          <textarea
+                            value={blockNegotiateData.details || ""}
+                            onChange={(e) =>
+                              onSetBlockNegotiateData((prev) => ({
+                                ...prev,
+                                details: e.target.value,
+                              }))
+                            }
+                            rows={4}
+                            placeholder="Explain the block details, impact, and steps needed to resolve it."
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                          />
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {/* Document Upload section */}
+                  {((blockNegotiateData.action !== "RAISE_BLOCKER") || blockNegotiateData.blockerType) && (
+                    <div className="pt-2">
+                      <div className="flex items-center justify-between mb-2">
+                        <label className="text-sm font-medium text-gray-700 font-medium">
+                          Supporting Documents
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="text-xs text-orange-600 hover:text-orange-700 font-semibold"
+                        >
+                          + Add File
+                        </button>
+                      </div>
+                      <input
+                        type="file"
+                        ref={fileInputRef}
+                        multiple
+                        onChange={(e) => onFileUpload(e, false)}
+                        className="hidden"
+                      />
+                      {blockNegotiateData.attachments && blockNegotiateData.attachments.length > 0 && (
+                        <div className="space-y-2 mt-2 max-h-32 overflow-y-auto">
+                          {blockNegotiateData.attachments.map((file, i) => (
+                            <div
+                              key={i}
+                              className="flex items-center justify-between p-2 bg-gray-50 rounded border border-gray-150"
+                            >
+                              <span className="text-xs text-gray-700 truncate max-w-[80%]">
+                                {file.name}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => onRemoveAttachment(i, false)}
+                                className="text-red-500 hover:text-red-700 text-xs p-1"
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
-                <div className="sticky bottom-0 px-5 py-4 border-t border-gray-200 bg-white flex justify-end gap-2">
+
+                <div className="sticky bottom-0 px-5 py-4 border-t border-gray-200 bg-white flex justify-end gap-2 z-20">
                   <button
                     onClick={onCloseModal}
-                    className="px-4 py-2 text-sm rounded-lg border border-gray-200"
+                    className="px-4 py-2 text-sm rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors"
                   >
                     Cancel
                   </button>
@@ -1133,7 +1404,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                       onBlockNegotiateSubmit(blockNegotiateData.action)
                     }
                     disabled={isSubmitting}
-                    className="px-4 py-2 text-sm rounded-lg text-white"
+                    className="px-4 py-2 text-sm rounded-lg text-white font-medium shadow-sm transition-all hover:shadow-md"
                     style={{
                       backgroundColor:
                         blockNegotiateData.action === "REJECT_TASK"

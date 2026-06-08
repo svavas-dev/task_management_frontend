@@ -560,7 +560,7 @@ const NotificationsPage: React.FC = () => {
   const pinnedCount = notifications.filter((n) => n.status.pinned).length + (showProfileWarning ? 1 : 0);
 
   return (
-    <div className="w-full min-h-screen" style={{ backgroundColor: colors.background }}>
+    <div className="w-full" style={{ backgroundColor: colors.background }}>
       <div className="px-3 pt-3 pb-4">
         {/* Action Bar with "Notifications" text on left */}
         <div

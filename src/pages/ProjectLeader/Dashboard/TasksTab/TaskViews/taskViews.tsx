@@ -42,7 +42,7 @@ const TaskViews: React.FC<TaskViewsProps> = React.memo(({
   onEditTask, 
   onRestartTask, 
 }) => {
-  const kanbanStatuses = ["assigned", "accepted", "in-progress", "under-review", "completed"];
+  const kanbanStatuses = ["assigned", "accepted", "in-progress", "under-review", "negotiation"];
   const kanbanTasks = tasks.filter(task => kanbanStatuses.includes(task.status));
 
   const renderView = () => {
@@ -84,6 +84,7 @@ const TaskViews: React.FC<TaskViewsProps> = React.memo(({
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
           <StatusTabViews
             tasks={tasks}
+            handleTaskClick={handleTaskClick}
             getPriorityColor={getPriorityColor}
             onEditTask={onEditTask}
             onRestartTask={onRestartTask}

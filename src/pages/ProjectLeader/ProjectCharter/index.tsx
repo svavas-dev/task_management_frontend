@@ -284,10 +284,7 @@ const ProjectCharter: React.FC = () => {
     }
   };
 
-  const handleBackToActiveVersion = () => {
-    setIsViewingSpecificVersion(false);
-    setViewingVersion(null);
-  };
+
 
   // Function to check if user can proceed with certain actions
   const canProceedWithActiveCharter = (): boolean => {

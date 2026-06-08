@@ -4,10 +4,8 @@ import React from "react";
 import { motion } from "framer-motion";
 import {
   LayoutGrid,
-  Search,
   Plus,
   LogIn,
-  X,
 } from "lucide-react";
 import { colors } from "@/pages/User/MyProjects/constants/colours";
 

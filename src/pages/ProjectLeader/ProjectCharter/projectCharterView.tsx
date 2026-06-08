@@ -1,7 +1,7 @@
 // @/pages/ProjectLeader/ProjectCharter/projectCharterView.tsx
 
 import React from "react";
-import { FileText, Plus, ArrowLeft } from "lucide-react";
+import { FileText, Plus } from "lucide-react";
 import {
   CharterVersion,
   UserRole,

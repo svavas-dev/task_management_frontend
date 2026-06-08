@@ -41,6 +41,7 @@ interface TaskDetailModalProps {
   getAvailableActions: (status: Task["status"]) => TaskAction[];
   areAllSubtasksCompleted: (task: Task) => boolean;
   colors: any;
+  projectMembers?: any[];
 }
 
 const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
@@ -58,13 +59,76 @@ const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
   getStatusColor,
   areAllSubtasksCompleted,
   colors,
+  projectMembers = [],
 }) => {
   if (!isOpen || !task) return null;
 
   const isBlocked = isTaskBlocked(task);
   const blockReason = getBlockReason(task);
   const allSubtasksCompleted = areAllSubtasksCompleted(task);
-  const totalSubtasks = (task as any).subtasks?.length || 0;
+  const getAssigneeDisplay = () => {
+    // Try to find the team leader or owner first
+    const leaderMember = projectMembers?.find((m: any) => {
+      const roleStr = String(m.role || m.designation || "").toLowerCase();
+      return roleStr.includes("leader") || roleStr.includes("owner");
+    });
+
+    if (leaderMember) {
+      const name = leaderMember.name || leaderMember.fullName || `${leaderMember.firstName || ''} ${leaderMember.lastName || ''}`.trim();
+      const role = leaderMember.role || leaderMember.designation || "Project Leader";
+      return `${name} (${role})`;
+    }
+
+    if (!task.assigneeIds || task.assigneeIds.length === 0) {
+      return "Not assigned";
+    }
+
+    const assignees = task.assigneeIds.map(id => {
+      const member = projectMembers?.find(
+        (m: any) => (m.id || m.userId || "").toLowerCase() === id.toLowerCase()
+      );
+      if (member) {
+        const name = member.name || member.fullName || `${member.firstName || ''} ${member.lastName || ''}`.trim();
+        const role = member.role || member.designation || "Team Member";
+        return `${name} (${role})`;
+      }
+
+      // Fallback: is it the logged-in user?
+      try {
+        const storedUser = localStorage.getItem("user");
+        if (storedUser) {
+          const u = JSON.parse(storedUser);
+          if ((u.id || u.userId || "").toLowerCase() === id.toLowerCase()) {
+            return `${u.name || "Me"} (${u.role || "Team Member"})`;
+          }
+        }
+      } catch (e) {
+        console.error(e);
+      }
+
+      return id; // fallback to ID
+    }).filter(Boolean);
+
+    if (assignees.length > 0) {
+      return assignees.join(", ");
+    }
+
+    return "Not assigned";
+  };
+
+  const subtasksToRender = (task as any).subtasks && (task as any).subtasks.length > 0
+    ? (task as any).subtasks
+    : (task.status === "ASSIGNED" && task.expectedOutcome
+        ? task.expectedOutcome.map((outcome: string, index: number) => ({
+            id: `virtual-${index}`,
+            title: outcome,
+            status: "PENDING",
+            isExpectedOutcome: true,
+            description: `Derived from outcome of parent task: ${task.title}`
+          }))
+        : []);
+
+  const totalSubtasks = subtasksToRender.length;
   const progress = task.progress || 0;
 
   const getPriorityBadge = () => {
@@ -296,7 +360,7 @@ const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
               <div className="flex items-center gap-2 text-gray-500 text-xs mb-1">
                 <User size={12} /> Assignee
               </div>
-              <p className="font-medium text-gray-900">{ task.assigneeIds || "Not assigned"}</p>
+              <p className="font-medium text-gray-900">{getAssigneeDisplay()}</p>
             </div>
           </div>
 
@@ -312,19 +376,25 @@ const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
           </div>
 
           {/* Subtasks */}
-          {(task as any).subtasks && (task as any).subtasks.length > 0 && (
+          {subtasksToRender.length > 0 && (
             <div>
               <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
                 <ListTodo size={14} /> Subtasks ({totalSubtasks})
               </h3>
               <div className="space-y-2">
-                {(task as any).subtasks.map((subtask: SubTask) => (
+                {subtasksToRender.map((subtask: SubTask, index: number) => (
                   <div key={subtask.id} className="flex items-center justify-between p-3 rounded-lg border border-gray-200">
                     <div className="flex items-center gap-2">
-                      <div className={`p-1.5 rounded-lg ${subtask.status === "SUBMITTED" ? "bg-green-100" : subtask.status === "COMPLETED" ? "bg-orange-100" : "bg-gray-100"}`}>
-                        {subtask.status === "SUBMITTED" && <ArrowUpCircle size={12} className="text-green-600" />}
-                        {subtask.status === "COMPLETED" && <Check size={12} className="text-orange-600" />}
-                        {subtask.status === "IN_PROGRESS" && <Loader2 size={12} className="animate-spin text-orange-600" />}
+                      <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${subtask.status === "SUBMITTED" ? "bg-green-100 text-green-700" : subtask.status === "COMPLETED" ? "bg-orange-100 text-orange-700" : "bg-gray-100 text-gray-500"}`}>
+                        {subtask.status === "SUBMITTED" ? (
+                          <ArrowUpCircle size={12} className="text-green-600" />
+                        ) : subtask.status === "COMPLETED" ? (
+                          <Check size={12} className="text-orange-600" />
+                        ) : subtask.status === "IN_PROGRESS" ? (
+                          <Loader2 size={12} className="animate-spin text-orange-600" />
+                        ) : (
+                          index + 1
+                        )}
                       </div>
                       <span className="text-sm text-gray-700">{subtask.title}</span>
                     </div>

@@ -479,7 +479,7 @@ const formatDate = (dateString?: string): string => {
   };
 
   return (
-    <div className="min-h-screen w-full" style={{ backgroundColor: colors.background }}>
+    <div className="w-full" style={{ backgroundColor: colors.background }}>
       <div className="px-3 pt-3 pb-4">
           {/* Header */}
           <div className="mb-6">

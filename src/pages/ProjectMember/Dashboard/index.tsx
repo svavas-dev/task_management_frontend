@@ -40,6 +40,7 @@ import {
 import TasksTab from "@/pages/ProjectMember/Dashboard/TasksTab/tasksTab";
 import DocumentsTab from "@/pages/ProjectMember/Dashboard/DocumentsVault/index";
 import TeamTab from "@/pages/ProjectMember/Dashboard/teamsTab";
+import { getProjectTeamMembers } from "@/services/pis.service";
 
 // White background theme with brand colors
 const colors = {
@@ -50,10 +51,10 @@ const colors = {
 
   // Surface & Background
   surface: "#FFFFFF",
-  background: "#FFFFFF",
+  background: "#F9FAFB",
 
   // Border Colors
-  border: "#E5E7EB",
+  border: "#D1D5DB",
   borderDark: "#D1D5DB",
   borderFocus: "#993300",
 
@@ -164,6 +165,7 @@ const TeamMemberDashboard: React.FC = () => {
   );
 
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [projectMembers, setProjectMembers] = useState<any[]>([]);
   const [taskDropdownList, setTaskDropdownList] = useState<TaskDropdownItem[]>(
     [],
   );
@@ -323,6 +325,19 @@ const TeamMemberDashboard: React.FC = () => {
       }
     };
   }, [projectId, fetchMyTasks]);
+
+  useEffect(() => {
+    if (!projectId) return;
+    const fetchMembers = async () => {
+      try {
+        const response = await getProjectTeamMembers(projectId);
+        setProjectMembers(response.data?.data || []);
+      } catch (error) {
+        console.error("Failed to fetch project members:", error);
+      }
+    };
+    fetchMembers();
+  }, [projectId]);
 
   useEffect(() => {
     if (projectId && activeModal === "blockNegotiate") {
@@ -1091,6 +1106,7 @@ const TeamMemberDashboard: React.FC = () => {
             isTaskBlocked={isTaskBlocked}
             getBlockReason={getBlockReason}
             taskDropdownList={taskDropdownList}
+            projectMembers={projectMembers}
           />
         );
       case "documents":
@@ -1112,7 +1128,7 @@ const TeamMemberDashboard: React.FC = () => {
         initial={{ y: 10, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ delay: 0.1 }}
-        className="px-8 pt-8 pb-2"
+        className="px-3 pt-3 pb-2"
       >
         <div
           className="flex items-center gap-1 p-1.5 rounded-2xl max-w-fit"
@@ -1150,7 +1166,7 @@ const TeamMemberDashboard: React.FC = () => {
       </motion.div>
 
       {/* Main Content - Restored original padding/margins */}
-      <div className="px-8 pb-8">
+      <div className="px-3 pb-4">
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
@@ -1161,7 +1177,7 @@ const TeamMemberDashboard: React.FC = () => {
               duration: 0.3,
               ease: [0.4, 0, 0.2, 1],
             }}
-            className="mt-6"
+            className="mt-2"
           >
             {getTabContent()}
           </motion.div>

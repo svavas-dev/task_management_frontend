@@ -1134,7 +1134,7 @@ const fetchAllData = useCallback(async () => {
       case "blocker-pending":
         return colors.warning;
       case "negotiation":
-        return colors.info;
+        return colors.primary;
       case "rejected":
         return colors.danger;
       case "missed":
