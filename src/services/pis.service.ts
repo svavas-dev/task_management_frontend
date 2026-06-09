@@ -9,13 +9,18 @@ import { pisClient } from "./pisclient";
 export const registerProject = (payload: any) => {
   return pisClient.post(`/projreg/register`, payload);
 };
- 
+
 export const getNicCodes = () => {
   return pisClient.get('/projreg/nic');
 };
 
-export const getMyProjects = () => {
-  return pisClient.get(`/projreg/myprojects`);
+export const getMyProjects = async () => {
+  try {
+    return await pisClient.get(`/projreg/myprojects`);
+  } catch (error) {
+    console.error("Failed to fetch my projects:", error);
+    return { data: { data: [] } };
+  }
 };
 
 export const getProjectById = (projectId: string) => {
@@ -35,7 +40,7 @@ export const getProjectInfoCard = async (projectId: string) => {
 export const getProjectmeta = async (projectId: string) => {
   try {
     const res = await pisClient.get(`/projreg/project/${projectId}/meta`);
-    return res.data; 
+    return res.data;
   } catch (error) {
     console.error("Failed to fetch project title and industry:", error);
     return null;
@@ -60,7 +65,7 @@ export const sendProjectRequest = (payload: {
 };
 
 export const getMyProjectRequests = () => {
-  return pisClient.get(`/requests/myrequests`);
+  return pisClient.get(`/requests/requests/myrequests`);
 };
 
 export const respondToProjectRequest = (payload: {
