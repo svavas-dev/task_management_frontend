@@ -62,7 +62,6 @@ export const getBlockersummary = (projectId: string) => {
 
 export const getMemberPerformance = (projectId: string, userId: string) => {
   const url = `/tasks/kpi/project/${projectId}/users/${userId}/performance`;
-  console.log("🚀 FINAL URL:", url);
   return tmsClient.get(url);
 };
 /**
@@ -522,4 +521,42 @@ export const getFullProjectAnalytics = (
   return tmsClient.get(
     `/analytics/${projectId}/dashboard`
   );
+};
+
+export const downloadTaskAttachment = async (
+  taskId: string,
+  fileId: string
+) => {
+  try {
+    const response = await tmsClient.get(
+      `/tasks/${taskId}/attachments/${fileId}/download`,
+      {
+        responseType: "blob",
+      }
+    );
+
+    return response;
+  } catch (error) {
+    console.error("Failed to download attachment:", error);
+    throw error;
+  }
+};
+
+export const downloadSubmission = async (
+  taskId: string,
+  submissionId: string
+) => {
+  try {
+    const response = await tmsClient.get(
+      `/tasks/${taskId}/submissions/${submissionId}/download`,
+      {
+        responseType: "blob",
+      }
+    );
+
+    return response;
+  } catch (error) {
+    console.error("Failed to download submission:", error);
+    throw error;
+  }
 };
