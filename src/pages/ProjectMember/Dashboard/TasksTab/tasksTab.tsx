@@ -208,6 +208,22 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
   );
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
+  // Sorting and Grouping State (persisted via localStorage)
+  const [sortBy, setSortBy] = useState<string>(
+    () => localStorage.getItem("memberTasksSortBy") || "updatedAt"
+  );
+  const [groupBy, setGroupBy] = useState<string>(
+    () => localStorage.getItem("memberTasksGroupBy") || "none"
+  );
+
+  useEffect(() => {
+    localStorage.setItem("memberTasksSortBy", sortBy);
+  }, [sortBy]);
+
+  useEffect(() => {
+    localStorage.setItem("memberTasksGroupBy", groupBy);
+  }, [groupBy]);
+
   useEffect(() => {
     if (!activeModal) {
       setFormErrors({});
@@ -292,6 +308,9 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
   };
 
   const filteredTasks = tasks.filter((task) => {
+    // Exclude subtasks from main task list
+    if (task.parentTaskId || task.level > 0) return false;
+
     if (currentTaskFilter !== "all") {
       if (currentTaskFilter === "blocked" && !isTaskBlocked(task)) return false;
       if (currentTaskFilter !== "blocked" && task.status !== currentTaskFilter)
@@ -305,6 +324,119 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
       return false;
     return true;
   });
+
+  const getPriorityWeight = (priority: Task["priority"]) => {
+    switch (priority) {
+      case "HIGH":
+        return 3;
+      case "MEDIUM":
+        return 2;
+      case "LOW":
+        return 1;
+      default:
+        return 0;
+    }
+  };
+
+  const sortedTasks = [...filteredTasks].sort((a, b) => {
+    if (sortBy === "updatedAt") {
+      // Latest modified first (default)
+      return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+    }
+    if (sortBy === "updatedAtAsc") {
+      // Oldest modified first
+      return new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime();
+    }
+    if (sortBy === "deadline") {
+      // Soonest deadline first
+      const dateA = a.deadline ? new Date(a.deadline).getTime() : Infinity;
+      const dateB = b.deadline ? new Date(b.deadline).getTime() : Infinity;
+      return dateA - dateB;
+    }
+    if (sortBy === "priority") {
+      // High to Low priority
+      return getPriorityWeight(b.priority) - getPriorityWeight(a.priority);
+    }
+    if (sortBy === "status") {
+      return a.status.localeCompare(b.status);
+    }
+    if (sortBy === "title") {
+      return a.title.localeCompare(b.title);
+    }
+    return 0;
+  });
+
+  const getGroupedTasks = () => {
+    if (groupBy === "none") {
+      return { "All Tasks": sortedTasks };
+    }
+
+    const groups: Record<string, Task[]> = {};
+
+    sortedTasks.forEach((task) => {
+      let key = "";
+      if (groupBy === "status") {
+        key = task.status;
+      } else if (groupBy === "priority") {
+        key = task.priority;
+      }
+
+      if (!groups[key]) {
+        groups[key] = [];
+      }
+      groups[key].push(task);
+    });
+
+    return groups;
+  };
+
+  const getGroupHeadersOrdered = (groupKeys: string[]) => {
+    if (groupBy === "status") {
+      const statusOrder = [
+        "ASSIGNED",
+        "ACCEPTED",
+        "IN_PROGRESS",
+        "BLOCKED",
+        "BLOCKER_PENDING_APPROVAL",
+        "NEGOTIATION",
+        "REJECTED",
+        "SUBMITTED",
+        "READY_FOR_REVIEW",
+        "UNDER_REVIEW",
+        "COMPLETED",
+        "MISSED",
+        "FAILED",
+      ];
+      return [...groupKeys].sort((a, b) => statusOrder.indexOf(a) - statusOrder.indexOf(b));
+    }
+    if (groupBy === "priority") {
+      const priorityOrder = ["HIGH", "MEDIUM", "LOW"];
+      return [...groupKeys].sort((a, b) => priorityOrder.indexOf(a) - priorityOrder.indexOf(b));
+    }
+    return groupKeys;
+  };
+
+  const renderGroupHeader = (groupName: string, count: number) => {
+    let title = groupName.replace(/_/g, " ");
+
+    if (groupBy === "status") {
+      title = `${title}`;
+    } else if (groupBy === "priority") {
+      title = `${title} Priority`;
+    }
+
+    return (
+      <div className="flex items-center gap-3 pt-6 pb-2 first:pt-0">
+        <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+          {title}
+        </h3>
+        <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-gray-200 text-gray-800">
+          {count}
+        </span>
+        <div className="flex-1 h-px bg-gray-200" />
+      </div>
+    );
+  };
 
   const getSubtasks = React.useCallback((task: Task): SubTask[] => {
     if (!task) return [];
@@ -861,8 +993,8 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
           </div>
 
           {/* Filters Bar */}
-          <div className="flex items-center gap-3">
-            <div className="flex-1 relative">
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex-1 relative min-w-[200px]">
               <Search
                 size={16}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
@@ -875,9 +1007,41 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                 className="w-full pl-9 pr-4 py-2 text-sm rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
               />
             </div>
+
+            {/* Sort Select */}
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Sort By:</span>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="px-3 py-1.5 text-sm rounded-lg border border-gray-300 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 cursor-pointer text-gray-700"
+              >
+                <option value="updatedAt">Last Modified (Newest)</option>
+                <option value="updatedAtAsc">Last Modified (Oldest)</option>
+                <option value="deadline">Deadline (Soonest)</option>
+                <option value="priority">Priority (High to Low)</option>
+                <option value="status">Status (A-Z)</option>
+                <option value="title">Title (A-Z)</option>
+              </select>
+            </div>
+
+            {/* Group Select */}
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Group By:</span>
+              <select
+                value={groupBy}
+                onChange={(e) => setGroupBy(e.target.value)}
+                className="px-3 py-1.5 text-sm rounded-lg border border-gray-300 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 cursor-pointer text-gray-700"
+              >
+                <option value="none">No Grouping</option>
+                <option value="status">Status</option>
+                <option value="priority">Priority</option>
+              </select>
+            </div>
+
             <button
               onClick={() => setShowFilters(!showFilters)}
-              className="px-4 py-2 text-sm rounded-lg border border-gray-300 bg-white hover:bg-gray-50 transition-all flex items-center gap-2"
+              className="px-4 py-2 text-sm rounded-lg border border-gray-300 bg-white hover:bg-gray-50 transition-all flex items-center gap-2 text-gray-700 font-medium"
             >
               <Filter size={14} />
               Filters
@@ -906,6 +1070,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                     "IN_PROGRESS",
                     "BLOCKED",
                     "NEGOTIATION",
+                    "REJECTED",
                     "COMPLETED",
                   ].map((filter) => (
                     <button
@@ -966,8 +1131,19 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
             </button>
           </div>
         ) : (
-          <div className="space-y-4">
-            {filteredTasks.map((task) => renderTaskCard(task))}
+          <div className="space-y-6">
+            {getGroupHeadersOrdered(Object.keys(getGroupedTasks())).map((groupKey) => {
+              const groupTasks = getGroupedTasks()[groupKey] || [];
+              if (groupTasks.length === 0) return null;
+              return (
+                <div key={groupKey} className="space-y-4">
+                  {groupBy !== "none" && renderGroupHeader(groupKey, groupTasks.length)}
+                  <div className="space-y-4">
+                    {groupTasks.map((task) => renderTaskCard(task))}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

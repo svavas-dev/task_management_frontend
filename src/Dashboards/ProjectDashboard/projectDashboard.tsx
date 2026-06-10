@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { getProjectById } from '@/services/pis.service';
+import { getProjectById, getProjectCharterVersions } from '@/services/pis.service';
+import { toast } from 'react-hot-toast';
 
 import ProjectLeaderDashboard from '@/pages/ProjectLeader/Dashboard/index';
 import ProjectMemberDashboard from '@/pages/ProjectMember/Dashboard/index';
@@ -36,9 +37,36 @@ const ProjectDashboard: React.FC = () => {
 
         const res = await getProjectById(projectId);
         const { role } = res.data;
+        const normalizedRole = role?.projectRole?.toLowerCase();
+        setUserRole(normalizedRole);
 
-        // API sends role in uppercase
-        setUserRole(role?.projectRole?.toLowerCase());
+        // Fetch charter versions directly to get both status and activeVersionId
+        let hasActive = false;
+        try {
+          const versionsRes = await getProjectCharterVersions(projectId);
+          const versions = versionsRes.data?.versions || [];
+          const activeVersionId = versionsRes.data?.activeVersionId;
+          
+          hasActive = versions.some(
+            (v: any) => v.id === activeVersionId && v.validationStatus === "ACCEPTED"
+          );
+
+          if (!hasActive) {
+            if (normalizedRole === 'leader' || normalizedRole === 'co_leader') {
+              // Redirect directly to the project charter page (using replace: true to allow back to dashboard)
+              navigate(`/projects/${projectId}/charter`, { replace: true });
+              return;
+            } else {
+              toast.error("This project does not have an active charter yet. Please contact the project leader.");
+              navigate('/user-dashboard', { replace: true });
+              return;
+            }
+          }
+        } catch (charterErr) {
+          console.error("Failed to check active charter via versions list:", charterErr);
+          navigate('/user-dashboard', { replace: true });
+          return;
+        }
 
       } catch (err: unknown) {
         const error = err as { response?: { status: number } };

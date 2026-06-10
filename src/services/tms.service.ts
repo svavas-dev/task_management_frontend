@@ -77,6 +77,44 @@ export const performTaskAction = (
   action: string,
   payload?: any
 ) => {
+  // Harmonize payload field names to be fully compatible with backend schema expectations
+  if (payload && typeof payload === "object") {
+    // 1. blockerType <-> blockType
+    if (payload.blockerType && !payload.blockType) {
+      payload.blockType = payload.blockerType;
+    } else if (payload.blockType && !payload.blockerType) {
+      payload.blockerType = payload.blockType;
+    }
+
+    // 2. missingRequirements <-> missingRequirementsList
+    if (payload.missingRequirements && !payload.missingRequirementsList) {
+      payload.missingRequirementsList = payload.missingRequirements;
+    } else if (payload.missingRequirementsList && !payload.missingRequirements) {
+      payload.missingRequirements = payload.missingRequirementsList;
+    }
+
+    // 3. proposedDeadline <-> suggestedDeadline
+    if (payload.proposedDeadline && !payload.suggestedDeadline) {
+      payload.suggestedDeadline = payload.proposedDeadline;
+    } else if (payload.suggestedDeadline && !payload.proposedDeadline) {
+      payload.proposedDeadline = payload.suggestedDeadline;
+    }
+
+    // 4. reason <-> blockReason
+    if (payload.reason && !payload.blockReason) {
+      payload.blockReason = payload.reason;
+    } else if (payload.blockReason && !payload.reason) {
+      payload.reason = payload.blockReason;
+    }
+
+    // 5. details <-> blockDetails
+    if (payload.details && !payload.blockDetails) {
+      payload.blockDetails = payload.details;
+    } else if (payload.blockDetails && !payload.details) {
+      payload.details = payload.blockDetails;
+    }
+  }
+
   // 🔥 If submitting work, use FormData
   if (action === "SUBMIT_WORK") {
     const formData = new FormData();
@@ -105,16 +143,15 @@ export const performTaskAction = (
     // Append payload fields both flat and stringified to be fully compatible with any backend parser setup
     const payloadCopy = { ...payload };
     delete payloadCopy.attachments;
+    delete payloadCopy.action; // Prevent duplicate action field in FormData which turns it into an array
 
     formData.append("payload", JSON.stringify(payloadCopy));
 
     Object.keys(payloadCopy).forEach((key) => {
       if (payloadCopy[key] !== undefined && payloadCopy[key] !== null) {
-        if (typeof payloadCopy[key] === "object") {
-          formData.append(key, JSON.stringify(payloadCopy[key]));
-        } else {
-          formData.append(key, String(payloadCopy[key]));
-        }
+        const val = typeof payloadCopy[key] === "object" ? JSON.stringify(payloadCopy[key]) : String(payloadCopy[key]);
+        formData.append(key, val);
+        formData.append(`payload[${key}]`, val); // Support nested bracket notation
       }
     });
 
@@ -130,10 +167,13 @@ export const performTaskAction = (
   }
 
   // Normal actions
+  const cleanPayload = { ...payload };
+  delete cleanPayload.action;
+
   return tmsClient.post(`/tasks/${taskId}/action`, { 
     action, 
-    payload, 
-    ...(payload || {}) 
+    payload: cleanPayload, 
+    ...(cleanPayload || {}) 
   });
 };
 

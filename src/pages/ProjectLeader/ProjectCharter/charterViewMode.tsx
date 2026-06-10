@@ -376,6 +376,7 @@ const ActionButtonsBar: React.FC<{
   onCreateNewVersion: () => void;
   onAcceptVersion?: () => void;
   onGoToDashboard?: () => void;
+  isCharterActive?: boolean;
 }> = ({
   charter,
   userRole,
@@ -383,6 +384,7 @@ const ActionButtonsBar: React.FC<{
   onCreateNewVersion,
   onAcceptVersion,
   onGoToDashboard,
+  isCharterActive = false,
 }) => {
   const isLeader = userRole === "LEADER" || userRole === "CO_LEADER";
   const isEditable =
@@ -441,18 +443,31 @@ const ActionButtonsBar: React.FC<{
             Create New Version
           </button>
           {onGoToDashboard && (
-            <button
-              onClick={onGoToDashboard}
-              className="px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 hover:shadow-md transition-all"
-              style={{
-                border: `1px solid rgba(139, 105, 73, 0.4)`,
-                color: "#4B5563",
-                backgroundColor: "white",
-              }}
-            >
-              <LayoutDashboard size={16} />
-              Go to Dashboard
-            </button>
+            <div className="relative group">
+              <button
+                disabled={!isCharterActive}
+                onClick={onGoToDashboard}
+                className={`px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all ${
+                  isCharterActive
+                    ? "hover:shadow-md cursor-pointer text-[#4B5563] border-[rgba(139, 105, 73, 0.4)] bg-white"
+                    : "opacity-50 cursor-not-allowed text-gray-400 border-gray-200 bg-gray-50"
+                }`}
+                style={{
+                  border: "1px solid",
+                }}
+              >
+                <LayoutDashboard size={16} />
+                Go to Dashboard
+              </button>
+              
+              {!isCharterActive && (
+                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-[9999] shadow-xl border border-gray-700">
+                  Please mark a charter version as active
+                  {/* Tooltip Arrow */}
+                  <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900" />
+                </div>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -1013,6 +1028,9 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
             onCreateNewVersion={onCreateNewVersion}
             onAcceptVersion={handleAcceptCurrentVersion}
             onGoToDashboard={onGoToDashboard}
+            isCharterActive={state.versions.some(
+              (v) => v.id === state.activeVersionId && v.status === "ACCEPTED"
+            )}
           />
         </div>
       )}

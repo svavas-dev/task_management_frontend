@@ -66,6 +66,8 @@ interface PendingBlocker {
   externalDependencyEta?: string;
   missingRequirements?: string[];
   rawBlockerType?: string;
+  priority?: string;
+  deadline?: string;
 }
 
 interface ActiveBlocker {
@@ -81,6 +83,8 @@ interface ActiveBlocker {
   externalDependencyEta?: string;
   missingRequirements?: string[];
   status: "BLOCKED";
+  priority?: string;
+  deadline?: string;
 }
 
 interface ExtendedTask extends Task {
@@ -297,6 +301,8 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
         externalDependencyEta: task.externalDependencyEta,
         missingRequirements: task.missingRequirements || [],
         rawBlockerType: task.blockerType || "OTHER",
+        priority: task.priority,
+        deadline: task.deadline,
       }));
       
       const active: ActiveBlocker[] = activeData.map((task: any) => ({
@@ -312,6 +318,8 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
         externalDependencyEta: task.externalDependencyEta,
         missingRequirements: task.missingRequirements || [],
         status: "BLOCKED",
+        priority: task.priority,
+        deadline: task.deadline,
       }));
       
       setPendingRequests(pending);

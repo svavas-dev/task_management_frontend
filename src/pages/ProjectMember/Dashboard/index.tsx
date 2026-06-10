@@ -359,20 +359,23 @@ const TeamMemberDashboard: React.FC = () => {
   }, [activeTab]);
 
   // ========== Derived State ==========
-  const completedTasks = tasks.filter(
+  // Filter out subtasks from dashboard statistics and main lists
+  const rootTasks = tasks.filter((task) => !task.parentTaskId && task.level === 0);
+
+  const completedTasks = rootTasks.filter(
     (task) => task.status === "COMPLETED",
   ).length;
-  const acceptedTasks = tasks.filter(
+  const acceptedTasks = rootTasks.filter(
     (task) => task.status === "ACCEPTED",
   ).length;
-  const inProgressTasks = tasks.filter(
+  const inProgressTasks = rootTasks.filter(
     (task) => task.status === "IN_PROGRESS",
   ).length;
-  const underReviewTasks = tasks.filter(
+  const underReviewTasks = rootTasks.filter(
     (task) => ["UNDER_REVIEW", "READY_FOR_REVIEW", "SUBMITTED"].includes(task.status),
   ).length;
 
-  const filteredTasks = tasks.filter((task) => {
+  const filteredTasks = rootTasks.filter((task) => {
     const status = String(task.status).toUpperCase();
     const filter = String(currentTaskFilter).toUpperCase();
 
@@ -994,6 +997,7 @@ const TeamMemberDashboard: React.FC = () => {
 
     if (action === "RAISE_BLOCKER") {
       payload.blockerType = blockNegotiateData.blockerType;
+      payload.blockType = blockNegotiateData.blockerType;
 
       switch (blockNegotiateData.blockerType) {
         case "DEPENDENCY_TASK":

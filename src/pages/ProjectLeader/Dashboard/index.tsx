@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   getProjectById,
-  getActiveProjectCharter,
+  getProjectCharterVersions,
 } from "@/services/pis.service";
 import OverviewTab from "@/pages/ProjectLeader/Dashboard/overviewTab";
 import TasksTab from "@/pages/ProjectLeader/Dashboard/TasksTab/index";
@@ -16,7 +16,6 @@ import { useParams, useSearchParams, useNavigate } from "react-router-dom";
 import {
   Users,
   FileText,
-  ArrowRight,
   Target,
   TrendingUp,
   Settings,
@@ -120,47 +119,27 @@ const DashboardIndex: React.FC = () => {
     setCharterLoading(true);
 
     try {
-      const response = await getActiveProjectCharter(projectId);
+      const versionsRes = await getProjectCharterVersions(projectId);
+      const versions = versionsRes.data?.versions || [];
+      const activeVersionId = versionsRes.data?.activeVersionId;
+      
+      const isCharterValid = versions.some(
+        (v: any) => v.id === activeVersionId && v.validationStatus === "ACCEPTED"
+      );
 
-      if (response.data && typeof response.data === "object") {
-        const charterData =
-          response.data.charter || response.data.data || response.data;
+      setHasActiveCharter(isCharterValid);
 
-        if (charterData && typeof charterData === "object") {
-          const isCharterValid =
-            (Object.keys(charterData).length > 0 && charterData.id) ||
-            charterData.projectId ||
-            charterData.charterTitle ||
-            charterData.status ||
-            (Array.isArray(charterData) && charterData.length > 0);
-
-          setHasActiveCharter(isCharterValid);
-        } else {
-          setHasActiveCharter(false);
-        }
-      } else {
-        setHasActiveCharter(false);
+      if (!isCharterValid) {
+        navigate(`/projects/${projectId}/charter`, { replace: true });
       }
     } catch (error: unknown) {
       console.error("Error in charter check:", error);
-
-      const axiosError = error as { response?: { status: number } };
-      if (axiosError.response) {
-        if (
-          axiosError.response.status === 404 ||
-          axiosError.response.status === 204
-        ) {
-          setHasActiveCharter(false);
-        } else {
-          setHasActiveCharter(false);
-        }
-      } else {
-        setHasActiveCharter(false);
-      }
+      setHasActiveCharter(false);
+      navigate("/user-dashboard", { replace: true });
     } finally {
       setCharterLoading(false);
     }
-  }, [projectId]);
+  }, [projectId, navigate]);
 
   useEffect(() => {
     if (projectId) {
@@ -209,12 +188,6 @@ const DashboardIndex: React.FC = () => {
 
   const handleTabChange = (tabId: string) => {
     setActiveTab(tabId);
-  };
-
-  const handleCreateCharterClick = () => {
-    if (projectId) {
-      navigate(`/projects/${projectId}/charter`);
-    }
   };
 
   const handleNewTaskClick = () => {
@@ -289,100 +262,26 @@ const DashboardIndex: React.FC = () => {
   if (!hasActiveCharter) {
     return (
       <div
-        className="min-h-screen flex items-center justify-center p-6"
+        className="min-h-screen flex items-center justify-center p-8"
         style={{ backgroundColor: colors.background }}
       >
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="max-w-md w-full"
-        >
-          <div
-            className="rounded-2xl p-8 text-center"
+        <div className="text-center">
+          <motion.div
+            animate={{ rotate: 360 }}
+            transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
+            className="w-12 h-12 mx-auto mb-4 rounded-full border-2 border-t-transparent"
             style={{
-              backgroundColor: colors.surface,
-              border: `1px solid ${colors.border}`,
-              boxShadow: `0 20px 60px ${colors.shadow}`,
+              borderColor: `${colors.primary}40`,
+              borderTopColor: colors.primary,
             }}
+          />
+          <p
+            className="text-sm font-medium"
+            style={{ color: colors.textSecondary }}
           >
-            <motion.div
-              animate={{ y: [0, -5, 0] }}
-              transition={{ repeat: Infinity, duration: 3 }}
-              className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-6"
-              style={{
-                backgroundColor: `${colors.primary}10`,
-              }}
-            >
-              <FileText size={24} style={{ color: colors.primary }} />
-            </motion.div>
-            <h1
-              className="text-xl font-semibold mb-3"
-              style={{ color: colors.textPrimary }}
-            >
-              Project Charter Required
-            </h1>
-            <p
-              className="text-sm mb-6 leading-relaxed"
-              style={{ color: colors.textSecondary }}
-            >
-              Create a comprehensive project charter to establish scope,
-              objectives, and team structure before proceeding.
-            </p>
-
-            <div className="flex items-center justify-center gap-3 mb-8">
-              {["Objectives", "Scope", "Team"].map((item, index) => (
-                <motion.div
-                  key={index}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: index * 0.1 }}
-                  className="px-3 py-2 rounded-lg"
-                  style={{
-                    backgroundColor: colors.tertiary,
-                    border: `1px solid ${colors.border}`,
-                  }}
-                >
-                  <div
-                    className="text-xs font-medium"
-                    style={{ color: colors.textPrimary }}
-                  >
-                    {item}
-                  </div>
-                </motion.div>
-              ))}
-            </div>
-
-            <div className="space-y-3">
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={handleCreateCharterClick}
-                className="w-full px-5 py-3 rounded-xl text-sm font-medium flex items-center justify-center gap-2 transition-all"
-                style={{
-                  background: colors.gradientPrimary,
-                  color: "white",
-                  boxShadow: `0 4px 20px ${colors.primary}30`,
-                }}
-              >
-                <FileText size={16} />
-                Create Project Charter
-                <ArrowRight size={16} />
-              </motion.button>
-
-              <button
-                onClick={checkActiveCharter}
-                className="w-full px-5 py-3 rounded-xl text-sm transition-colors"
-                style={{
-                  backgroundColor: colors.surface,
-                  border: `1px solid ${colors.border}`,
-                  color: colors.textSecondary,
-                }}
-              >
-                Refresh Status
-              </button>
-            </div>
-          </div>
-        </motion.div>
+            Redirecting...
+          </p>
+        </div>
       </div>
     );
   }
