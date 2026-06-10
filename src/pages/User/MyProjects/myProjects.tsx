@@ -32,6 +32,7 @@ import { getProjectProgress } from "@/services/tms.service";
 import { DashboardProject } from "@/pages/User/Dashboard/types";
 import CreateProjectModal from "@/pages/User/Dashboard/CreateProjectModal/createProjectModal";
 import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/joinProjectModal";
+import { toast } from "react-hot-toast";
 
 // Elegant brown color palette
 const colors = {
@@ -368,7 +369,7 @@ const MyProjects: React.FC = () => {
       await fetchProjects();
     } catch (err) {
       console.error(err);
-      alert("Failed to create project");
+      toast.error("Failed to create project");
     } finally {
       setIsCreating(false);
     }

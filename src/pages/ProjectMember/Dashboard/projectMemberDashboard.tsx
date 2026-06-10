@@ -44,6 +44,7 @@ import {
   Grid,
   List} from 'lucide-react';
 import { getMyTasks, performTaskAction } from "@/services/tms.service";
+import { toast } from "react-hot-toast";
 import { useParams } from "react-router-dom";
 
 // ========== Type Definitions (Matched with Backend) ==========
@@ -615,7 +616,7 @@ const TeamMemberDashboard: React.FC = () => {
 
   const handleSubmitWork = async () => {
     if (!selectedTask || !submissionData.workDescription.trim()) {
-      alert('Please provide a work description');
+      toast.error('Please provide a work description');
       return;
     }
 
@@ -625,7 +626,7 @@ const TeamMemberDashboard: React.FC = () => {
 
   const handleBlockNegotiateSubmit = async (action: 'RAISE_BLOCKER' | 'NEGOTIATE' | 'REJECT_TASK') => {
     if (!selectedTask || !blockNegotiateData.reason.trim() || !blockNegotiateData.details.trim()) {
-      alert('Please provide reason and details');
+      toast.error('Please provide reason and details');
       return;
     }
 

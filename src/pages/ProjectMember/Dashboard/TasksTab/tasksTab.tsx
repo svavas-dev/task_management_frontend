@@ -68,9 +68,9 @@ const colors = {
 interface TasksTabProps {
   tasks: Task[];
   completedTasks: number;
-  pendingTasks: number;
-  atRiskTasks: number;
-  blockedTasks: number;
+  acceptedTasks: number;
+  inProgressTasks: number;
+  underReviewTasks: number;
   currentTaskFilter: string;
   searchQuery: string;
   isLoading: boolean;
@@ -157,8 +157,9 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
   const {
     tasks = [],
     completedTasks = 0,
-    pendingTasks = 0,
-    blockedTasks = 0,
+    acceptedTasks = 0,
+    inProgressTasks = 0,
+    underReviewTasks = 0,
     currentTaskFilter = "all",
     searchQuery = "",
     isLoading = false,
@@ -205,6 +206,13 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
   const [selectedTaskForModal, setSelectedTaskForModal] = useState<Task | null>(
     null,
   );
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!activeModal) {
+      setFormErrors({});
+    }
+  }, [activeModal, activeModal]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -215,6 +223,63 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [activeModal, onCloseModal]);
+
+  const validateBlockNegotiate = (): boolean => {
+    const errors: Record<string, string> = {};
+    const { action, blockerType, blockedByTaskId, missingRequirements, externalDependencyName, reason, details, suggestedDeadline } = blockNegotiateData || {};
+
+    if (action === "RAISE_BLOCKER") {
+      if (!blockerType) {
+        errors.blockerType = "Please select a blocker type";
+      } else {
+        switch (blockerType) {
+          case "DEPENDENCY_TASK":
+            if (!blockedByTaskId) {
+              errors.blockedByTaskId = "Please select a blocking task";
+            }
+            break;
+          case "REQUIREMENTS_MISSING":
+            if (!missingRequirements?.length || missingRequirements.every((r) => !r?.trim())) {
+              errors.missingRequirements = "Please add at least one missing requirement";
+            }
+            break;
+          case "EXTERNAL_DEPENDENCY":
+            if (!externalDependencyName?.trim()) {
+              errors.externalDependencyName = "Please enter the external dependency name";
+            }
+            break;
+          case "OTHER":
+            if (!reason?.trim() || reason.trim().length < 5) {
+              errors.reason = "Please provide a reason (min 5 characters)";
+            }
+            if (!details?.trim() || details.trim().length < 10) {
+              errors.details = "Please provide detailed explanation (min 10 characters)";
+            }
+            break;
+        }
+      }
+    } else if (action === "NEGOTIATE") {
+      if (!reason?.trim() || reason.trim().length < 5) {
+        errors.reason = "Please provide a negotiation reason (min 5 characters)";
+      }
+      if (!details?.trim() || details.trim().length < 10) {
+        errors.details = "Please provide detailed explanation (min 10 characters)";
+      }
+      if (!suggestedDeadline) {
+        errors.suggestedDeadline = "Please provide a suggested deadline for negotiation";
+      }
+    } else if (action === "REJECT_TASK") {
+      if (!reason?.trim() || reason.trim().length < 5) {
+        errors.reason = "Please provide a rejection reason (min 5 characters)";
+      }
+      if (!details?.trim() || details.trim().length < 10) {
+        errors.details = "Please provide detailed explanation (min 10 characters)";
+      }
+    }
+
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
 
   const handleOpenTaskModal = (task: Task) => {
     setSelectedTaskForModal(task);
@@ -635,6 +700,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
               exit={{ opacity: 0, height: 0 }}
               className="border-t bg-gray-50"
               style={{ borderColor: colors.border }}
+              onClick={(e) => e.stopPropagation()}
             >
               <div className="p-5">
                 <div className="flex items-center gap-2 mb-4">
@@ -719,7 +785,6 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
     );
   };
 
-  // Stats Cards
   const statCards = [
     {
       label: "Total Tasks",
@@ -729,11 +794,25 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
       bg: "#FFF7ED",
     },
     {
+      label: "Accepted Tasks",
+      value: acceptedTasks,
+      icon: <CheckSquare size={18} />,
+      color: colors.info,
+      bg: "#DBEAFE",
+    },
+    {
       label: "In Progress",
-      value: pendingTasks,
+      value: inProgressTasks,
       icon: <Clock size={18} />,
       color: colors.warning,
       bg: "#FEF3C7",
+    },
+    {
+      label: "Under Review",
+      value: underReviewTasks,
+      icon: <Clock size={18} />,
+      color: "#8B5CF6",
+      bg: "#F3E8FF",
     },
     {
       label: "Completed",
@@ -741,13 +820,6 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
       icon: <Check size={18} />,
       color: colors.success,
       bg: "#D1FAE5",
-    },
-    {
-      label: "Blocked",
-      value: blockedTasks,
-      icon: <ShieldAlert size={18} />,
-      color: colors.danger,
-      bg: "#FEE2E2",
     },
   ];
 
@@ -764,7 +836,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
           </div>
 
           {/* Stats Grid */}
-          <div className="grid grid-cols-4 gap-4 mb-6">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
             {statCards.map((stat, idx) => (
               <div
                 key={idx}
@@ -911,6 +983,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
           onOpenBlockModal={onOpenBlockModal}
           onMarkTaskAsDone={onMarkTaskAsDone}
           onCancelNegotiation={onCancelNegotiation}
+          onOpenSubtaskSubmissionModal={onOpenSubtaskSubmissionModal}
           isTaskBlocked={isTaskBlocked}
           getBlockReason={getBlockReason}
           getStatusIcon={getStatusIcon}
@@ -1083,6 +1156,20 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                 </div>
 
                 <div className="p-5 space-y-4 overflow-y-auto flex-1">
+                  {Object.keys(formErrors).length > 0 && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-start gap-2 mb-2 animate-in fade-in"
+                    >
+                      <AlertCircle size={14} className="mt-0.5 flex-shrink-0" />
+                      <div>
+                        <p className="font-semibold">Submission Blocked</p>
+                        <p className="mt-0.5">Please check and correct the highlighted fields below.</p>
+                      </div>
+                    </motion.div>
+                  )}
+
                   {(blockNegotiateData.action === "NEGOTIATE" ||
                     blockNegotiateData.action === "REJECT_TASK") && (
                     <>
@@ -1096,14 +1183,20 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                         <input
                           type="text"
                           value={blockNegotiateData.reason || ""}
-                          onChange={(e) =>
+                          onChange={(e) => {
                             onSetBlockNegotiateData((prev) => ({
                               ...prev,
                               reason: e.target.value,
-                            }))
-                          }
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                            }));
+                            if (formErrors.reason) {
+                              setFormErrors((prev) => ({ ...prev, reason: "" }));
+                            }
+                          }}
+                          className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 ${formErrors.reason ? "border-red-500 ring-2 ring-red-500/20" : "border-gray-300"}`}
                         />
+                        {formErrors.reason && (
+                          <p className="text-xs text-red-500 mt-1">{formErrors.reason}</p>
+                        )}
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -1111,20 +1204,26 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                         </label>
                         <textarea
                           value={blockNegotiateData.details || ""}
-                          onChange={(e) =>
+                          onChange={(e) => {
                             onSetBlockNegotiateData((prev) => ({
                               ...prev,
                               details: e.target.value,
-                            }))
-                          }
+                            }));
+                            if (formErrors.details) {
+                              setFormErrors((prev) => ({ ...prev, details: "" }));
+                            }
+                          }}
                           rows={4}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                          className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 ${formErrors.details ? "border-red-500 ring-2 ring-red-500/20" : "border-gray-300"}`}
                         />
+                        {formErrors.details && (
+                          <p className="text-xs text-red-500 mt-1">{formErrors.details}</p>
+                        )}
                       </div>
                       {blockNegotiateData.action === "NEGOTIATE" && (
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-1">
-                            Suggested Deadline
+                            Suggested Deadline *
                           </label>
                           <input
                             type="date"
@@ -1133,14 +1232,20 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                                 "T",
                               )[0] || ""
                             }
-                            onChange={(e) =>
+                            onChange={(e) => {
                               onSetBlockNegotiateData((prev) => ({
                                 ...prev,
                                 suggestedDeadline: e.target.value,
-                              }))
-                            }
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                              }));
+                              if (formErrors.suggestedDeadline) {
+                                setFormErrors((prev) => ({ ...prev, suggestedDeadline: "" }));
+                              }
+                            }}
+                            className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 ${formErrors.suggestedDeadline ? "border-red-500 ring-2 ring-red-500/20" : "border-gray-300"}`}
                           />
+                          {formErrors.suggestedDeadline && (
+                            <p className="text-xs text-red-500 mt-1">{formErrors.suggestedDeadline}</p>
+                          )}
                         </div>
                       )}
                     </>
@@ -1154,7 +1259,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                         </label>
                         <select
                           value={blockNegotiateData.blockerType || ""}
-                          onChange={(e) =>
+                          onChange={(e) => {
                             onSetBlockNegotiateData((prev) => ({
                               ...prev,
                               blockerType: e.target.value,
@@ -1164,9 +1269,12 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                               externalDependencyEta: undefined,
                               reason: "",
                               details: "",
-                            }))
-                          }
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                            }));
+                            if (formErrors.blockerType) {
+                              setFormErrors((prev) => ({ ...prev, blockerType: "" }));
+                            }
+                          }}
+                          className={`w-full px-3 py-2 border rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 ${formErrors.blockerType ? "border-red-500 ring-2 ring-red-500/20" : "border-gray-300"}`}
                         >
                           <option value="">-- Select Blocker Type --</option>
                           <option value="DEPENDENCY_TASK">Dependency Task</option>
@@ -1174,6 +1282,9 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                           <option value="EXTERNAL_DEPENDENCY">External Vendor Dependency</option>
                           <option value="OTHER">Other / Custom</option>
                         </select>
+                        {formErrors.blockerType && (
+                          <p className="text-xs text-red-500 mt-1">{formErrors.blockerType}</p>
+                        )}
                       </div>
 
                       {blockNegotiateData.blockerType === "DEPENDENCY_TASK" && (
@@ -1183,13 +1294,16 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                           </label>
                           <select
                             value={blockNegotiateData.blockedByTaskId || ""}
-                            onChange={(e) =>
+                            onChange={(e) => {
                               onSetBlockNegotiateData((prev) => ({
                                 ...prev,
                                 blockedByTaskId: e.target.value,
-                              }))
-                            }
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                              }));
+                              if (formErrors.blockedByTaskId) {
+                                setFormErrors((prev) => ({ ...prev, blockedByTaskId: "" }));
+                              }
+                            }}
+                            className={`w-full px-3 py-2 border rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 ${formErrors.blockedByTaskId ? "border-red-500 ring-2 ring-red-500/20" : "border-gray-300"}`}
                           >
                             <option value="">-- Select Task --</option>
                             {taskDropdownList
@@ -1200,6 +1314,9 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                                 </option>
                               ))}
                           </select>
+                          {formErrors.blockedByTaskId && (
+                            <p className="text-xs text-red-500 mt-1">{formErrors.blockedByTaskId}</p>
+                          )}
                         </div>
                       )}
 
@@ -1235,9 +1352,12 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                                     ...prev,
                                     missingRequirements: currentReqs,
                                   }));
+                                  if (formErrors.missingRequirements) {
+                                    setFormErrors((prev) => ({ ...prev, missingRequirements: "" }));
+                                  }
                                 }}
                                 placeholder={`Requirement #${idx + 1}`}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                                className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 ${formErrors.missingRequirements ? "border-red-500 ring-2 ring-red-500/20" : "border-gray-300"}`}
                               />
                               {(blockNegotiateData.missingRequirements || [""]).length > 1 && (
                                 <button
@@ -1258,6 +1378,9 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                               )}
                             </div>
                           ))}
+                          {formErrors.missingRequirements && (
+                            <p className="text-xs text-red-500 mt-1">{formErrors.missingRequirements}</p>
+                          )}
                         </div>
                       )}
 
@@ -1270,15 +1393,21 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                             <input
                               type="text"
                               value={blockNegotiateData.externalDependencyName || ""}
-                              onChange={(e) =>
+                              onChange={(e) => {
                                 onSetBlockNegotiateData((prev) => ({
                                   ...prev,
                                   externalDependencyName: e.target.value,
-                                }))
-                              }
+                                }));
+                                if (formErrors.externalDependencyName) {
+                                  setFormErrors((prev) => ({ ...prev, externalDependencyName: "" }));
+                                }
+                              }}
                               placeholder="e.g. AWS credentials, Payment API gateway"
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                              className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 ${formErrors.externalDependencyName ? "border-red-500 ring-2 ring-red-500/20" : "border-gray-300"}`}
                             />
+                            {formErrors.externalDependencyName && (
+                              <p className="text-xs text-red-500 mt-1">{formErrors.externalDependencyName}</p>
+                            )}
                           </div>
                           <div>
                             <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -1311,15 +1440,21 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                           <input
                             type="text"
                             value={blockNegotiateData.reason || ""}
-                            onChange={(e) =>
+                            onChange={(e) => {
                               onSetBlockNegotiateData((prev) => ({
                                 ...prev,
                                 reason: e.target.value,
-                              }))
-                            }
+                              }));
+                              if (formErrors.reason) {
+                                setFormErrors((prev) => ({ ...prev, reason: "" }));
+                              }
+                            }}
                             placeholder="Brief title of the block"
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                            className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 ${formErrors.reason ? "border-red-500 ring-2 ring-red-500/20" : "border-gray-300"}`}
                           />
+                          {formErrors.reason && (
+                            <p className="text-xs text-red-500 mt-1">{formErrors.reason}</p>
+                          )}
                         </div>
                       )}
 
@@ -1330,16 +1465,22 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                           </label>
                           <textarea
                             value={blockNegotiateData.details || ""}
-                            onChange={(e) =>
+                            onChange={(e) => {
                               onSetBlockNegotiateData((prev) => ({
                                 ...prev,
                                 details: e.target.value,
-                              }))
-                            }
+                              }));
+                              if (formErrors.details) {
+                                setFormErrors((prev) => ({ ...prev, details: "" }));
+                              }
+                            }}
                             rows={4}
                             placeholder="Explain the block details, impact, and steps needed to resolve it."
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                            className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 ${formErrors.details ? "border-red-500 ring-2 ring-red-500/20" : "border-gray-300"}`}
                           />
+                          {formErrors.details && (
+                            <p className="text-xs text-red-500 mt-1">{formErrors.details}</p>
+                          )}
                         </div>
                       )}
                     </>
@@ -1400,9 +1541,11 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                     Cancel
                   </button>
                   <button
-                    onClick={() =>
-                      onBlockNegotiateSubmit(blockNegotiateData.action)
-                    }
+                    onClick={() => {
+                      if (validateBlockNegotiate()) {
+                        onBlockNegotiateSubmit(blockNegotiateData.action);
+                      }
+                    }}
                     disabled={isSubmitting}
                     className="px-4 py-2 text-sm rounded-lg text-white font-medium shadow-sm transition-all hover:shadow-md"
                     style={{

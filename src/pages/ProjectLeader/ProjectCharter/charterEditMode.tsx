@@ -1,6 +1,7 @@
 // @/pages/ProjectLeader/ProjectCharter/charterEditMode.tsx
 
 import React, { useState, useEffect, useCallback } from "react";
+import { toast } from "react-hot-toast";
 import {
   X,
   Plus,
@@ -89,7 +90,7 @@ const CSFTable: React.FC<{
         updated[index].deadline &&
         new Date(value) > new Date(updated[index].deadline)
       ) {
-        alert("Start date cannot be after deadline.");
+        toast.error("Start date cannot be after deadline.");
         updated[index][field] = "";
         setCsfs(updated);
         return;
@@ -101,7 +102,7 @@ const CSFTable: React.FC<{
         updated[index].startDate &&
         new Date(value) < new Date(updated[index].startDate)
       ) {
-        alert("Deadline cannot be before start date.");
+        toast.error("Deadline cannot be before start date.");
         updated[index][field] = "";
         setCsfs(updated);
         return;
@@ -452,7 +453,7 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
       formData.timeline.endDate &&
       new Date(value) > new Date(formData.timeline.endDate)
     ) {
-      alert("Start date cannot be after end date.");
+      toast.error("Start date cannot be after end date.");
       return;
     }
     setFormData((prev) => ({
@@ -467,7 +468,7 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
       formData.timeline.startDate &&
       new Date(value) < new Date(formData.timeline.startDate)
     ) {
-      alert("End date cannot be before start date.");
+      toast.error("End date cannot be before start date.");
       return;
     }
     setFormData((prev) => ({
@@ -660,7 +661,7 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
 
   const handleSubmit = () => {
     if (!validateForm()) {
-      alert("Please fix the validation errors before submitting.");
+      toast.error("Please fix the validation errors before submitting.");
       return;
     }
 

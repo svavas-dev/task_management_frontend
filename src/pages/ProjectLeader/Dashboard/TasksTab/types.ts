@@ -93,7 +93,7 @@ export interface TaskDetails {
   description: string;
   expectedOutcome: string;
   priority: "low" | "medium" | "high" | "critical";
-  status: "not-started" | "in-progress" | "completed" | "blocked";
+  status: "not-started" | "in-progress" | "completed" | "blocked" | "negotiation";
   assignee: string;
   assigneeRole: string;
   assigneeIds?: string[];

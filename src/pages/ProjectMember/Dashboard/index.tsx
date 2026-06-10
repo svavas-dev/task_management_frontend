@@ -15,6 +15,7 @@ import {
   XCircle,
   Users,
 } from "lucide-react";
+import { toast } from "react-hot-toast";
 import {
   getMyTasks,
   performTaskAction,
@@ -361,13 +362,14 @@ const TeamMemberDashboard: React.FC = () => {
   const completedTasks = tasks.filter(
     (task) => task.status === "COMPLETED",
   ).length;
-  const pendingTasks = tasks.filter(
-    (task) => !["COMPLETED", "MISSED", "FAILED"].includes(task.status),
+  const acceptedTasks = tasks.filter(
+    (task) => task.status === "ACCEPTED",
   ).length;
-  const atRiskTasks = tasks.filter((task) => task.isAtRisk).length;
-  const blockedTasks = tasks.filter(
-    (task) =>
-      task.status === "BLOCKED" || task.status === "BLOCKER_PENDING_APPROVAL",
+  const inProgressTasks = tasks.filter(
+    (task) => task.status === "IN_PROGRESS",
+  ).length;
+  const underReviewTasks = tasks.filter(
+    (task) => ["UNDER_REVIEW", "READY_FOR_REVIEW", "SUBMITTED"].includes(task.status),
   ).length;
 
   const filteredTasks = tasks.filter((task) => {
@@ -877,7 +879,7 @@ const TeamMemberDashboard: React.FC = () => {
       !selectedSubTask ||
       !submissionData.workDescription.trim()
     ) {
-      alert("Please provide a work description");
+      toast.error("Please provide a work description");
       return;
     }
 
@@ -906,14 +908,14 @@ const TeamMemberDashboard: React.FC = () => {
 
     if (action === "RAISE_BLOCKER") {
       if (!blockNegotiateData.blockerType) {
-        alert("Please select a blocker type");
+        toast.error("Please select a blocker type");
         return;
       }
 
       switch (blockNegotiateData.blockerType) {
         case "DEPENDENCY_TASK":
           if (!blockNegotiateData.blockedByTaskId) {
-            alert("Please select a blocking task");
+            toast.error("Please select a blocking task");
             return;
           }
           break;
@@ -922,13 +924,13 @@ const TeamMemberDashboard: React.FC = () => {
             !blockNegotiateData.missingRequirements?.length ||
             blockNegotiateData.missingRequirements.every((r) => !r?.trim())
           ) {
-            alert("Please add at least one missing requirement");
+            toast.error("Please add at least one missing requirement");
             return;
           }
           break;
         case "EXTERNAL_DEPENDENCY":
           if (!blockNegotiateData.externalDependencyName?.trim()) {
-            alert("Please enter the external dependency name");
+            toast.error("Please enter the external dependency name");
             return;
           }
           break;
@@ -937,19 +939,19 @@ const TeamMemberDashboard: React.FC = () => {
             !blockNegotiateData.reason?.trim() ||
             blockNegotiateData.reason.length < 5
           ) {
-            alert("Please provide a reason (min 5 characters)");
+            toast.error("Please provide a reason (min 5 characters)");
             return;
           }
           if (
             !blockNegotiateData.details?.trim() ||
             blockNegotiateData.details.length < 10
           ) {
-            alert("Please provide detailed explanation (min 10 characters)");
+            toast.error("Please provide detailed explanation (min 10 characters)");
             return;
           }
           break;
         default:
-          alert("Invalid blocker type");
+          toast.error("Invalid blocker type");
           return;
       }
     } else if (action === "NEGOTIATE") {
@@ -957,18 +959,18 @@ const TeamMemberDashboard: React.FC = () => {
         !blockNegotiateData.reason?.trim() ||
         blockNegotiateData.reason.length < 5
       ) {
-        alert("Please provide a negotiation reason (min 5 characters)");
+        toast.error("Please provide a negotiation reason (min 5 characters)");
         return;
       }
       if (
         !blockNegotiateData.details?.trim() ||
         blockNegotiateData.details.length < 10
       ) {
-        alert("Please provide detailed explanation (min 10 characters)");
+        toast.error("Please provide detailed explanation (min 10 characters)");
         return;
       }
       if (!blockNegotiateData.suggestedDeadline) {
-        alert("Please provide a suggested deadline for negotiation");
+        toast.error("Please provide a suggested deadline for negotiation");
         return;
       }
     } else if (action === "REJECT_TASK") {
@@ -976,14 +978,14 @@ const TeamMemberDashboard: React.FC = () => {
         !blockNegotiateData.reason?.trim() ||
         blockNegotiateData.reason.length < 5
       ) {
-        alert("Please provide a rejection reason (min 5 characters)");
+        toast.error("Please provide a rejection reason (min 5 characters)");
         return;
       }
       if (
         !blockNegotiateData.details?.trim() ||
         blockNegotiateData.details.length < 10
       ) {
-        alert("Please provide detailed explanation (min 10 characters)");
+        toast.error("Please provide detailed explanation (min 10 characters)");
         return;
       }
     }
@@ -1059,9 +1061,9 @@ const TeamMemberDashboard: React.FC = () => {
           <TasksTab
             tasks={filteredTasks}
             completedTasks={completedTasks}
-            pendingTasks={pendingTasks}
-            atRiskTasks={atRiskTasks}
-            blockedTasks={blockedTasks}
+            acceptedTasks={acceptedTasks}
+            inProgressTasks={inProgressTasks}
+            underReviewTasks={underReviewTasks}
             currentTaskFilter={currentTaskFilter}
             searchQuery={searchQuery}
             isLoading={isLoading}

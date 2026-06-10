@@ -1,8 +1,10 @@
 // @/pages/ProjectLeader/ProjectCharter/index.tsx
 
 import React, { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { useParams, useNavigate } from "react-router-dom";
 import { Shield, FileText, Plus, AlertCircle } from "lucide-react";
+import { toast } from "react-hot-toast";
 import {
   UserRole,
   ProjectCharterState,
@@ -42,6 +44,15 @@ const ProjectCharter: React.FC = () => {
   );
   const [showActiveCharterWarning, setShowActiveCharterWarning] =
     useState(false);
+  const [warningModal, setWarningModal] = useState<{
+    isOpen: boolean;
+    title: string;
+    description: string;
+  }>({
+    isOpen: false,
+    title: "",
+    description: "",
+  });
 
   // State for viewing specific version
   const [viewingVersion, setViewingVersion] = useState<CharterVersion | null>(
@@ -280,7 +291,7 @@ const ProjectCharter: React.FC = () => {
     } catch (err) {
       console.error("Failed to load version for view", err);
       setState((prev) => ({ ...prev, isLoading: false }));
-      alert("Failed to load the selected version");
+      toast.error("Failed to load the selected version");
     }
   };
 
@@ -359,16 +370,22 @@ const ProjectCharter: React.FC = () => {
   const handleCreateNewVersion = () => {
     // Check if there's an active accepted charter before creating new version
     if (!canProceedWithActiveCharter() && state.versions.length > 0) {
-      alert(
-        "⚠️ You must have an ACCEPTED and ACTIVE charter version before creating a new version. Please accept a charter version and make it active first.",
-      );
+      setWarningModal({
+        isOpen: true,
+        title: "Active Version Required",
+        description: "You must have an ACCEPTED and ACTIVE charter version before creating a new version. Please accept a charter version and make it active first.",
+      });
       return;
     }
 
     const acceptedVersion = state.versions.find((v) => v.status === "ACCEPTED");
 
     if (!acceptedVersion && state.versions.length > 0) {
-      alert("You must accept a version before creating a new one.");
+      setWarningModal({
+        isOpen: true,
+        title: "Accepted Version Required",
+        description: "You must accept a version before creating a new one.",
+      });
       return;
     }
 
@@ -411,10 +428,10 @@ const ProjectCharter: React.FC = () => {
       setViewingVersion(null);
 
       // Show success message
-      alert("✅ Charter version accepted successfully!");
+      toast.success("Charter version accepted successfully!");
     } catch (err) {
       console.error("Failed to accept version", err);
-      alert("Failed to accept charter version");
+      toast.error("Failed to accept charter version");
     } finally {
       setState((prev) => ({ ...prev, isLoading: false }));
     }
@@ -430,7 +447,7 @@ const ProjectCharter: React.FC = () => {
         setViewingVersion(null);
       }
       setShowActiveCharterWarning(false);
-      alert("✅ Active charter version updated successfully!");
+      toast.success("Active charter version updated successfully!");
     }
   };
 
@@ -471,7 +488,7 @@ const ProjectCharter: React.FC = () => {
         );
 
         if (!acceptedVersion && state.versions.length > 0) {
-          alert("You must accept a version before creating a new one.");
+          toast.error("You must accept a version before creating a new one.");
           navigate(`/projects/${projectId}/charter`);
           return;
         }
@@ -739,6 +756,44 @@ const ProjectCharter: React.FC = () => {
         onMakeActive={handleMakeActive}
         onDeleteVersion={handleDeleteVersion}
       />
+
+      {/* Warning Modal */}
+      <AnimatePresence>
+        {warningModal.isOpen && (
+          <div className="fixed inset-0 flex items-center justify-center z-[9999] p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setWarningModal(prev => ({ ...prev, isOpen: false }))}
+              className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              transition={{ type: "spring", damping: 25, stiffness: 300 }}
+              className="relative bg-white rounded-2xl border border-gray-300 shadow-2xl p-6 max-w-md w-full overflow-hidden text-center z-10"
+            >
+              <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center mx-auto mb-4 text-amber-600">
+                <span className="text-2xl font-bold">⚠️</span>
+              </div>
+              <h3 className="text-lg font-bold text-gray-900 mb-2">
+                {warningModal.title}
+              </h3>
+              <p className="text-sm text-gray-600 mb-6 leading-relaxed">
+                {warningModal.description}
+              </p>
+              <button
+                onClick={() => setWarningModal(prev => ({ ...prev, isOpen: false }))}
+                className="w-full px-4 py-2 bg-gradient-to-r from-[#993300] to-[#CC4400] text-white rounded-xl text-sm font-semibold hover:shadow-lg transition-all"
+              >
+                Ok, Got it
+              </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

@@ -220,7 +220,6 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
         const response = await getProjectProgress(projectId);
 
         if (response?.data) {
-          console.log("Project Progress Data:", response.data);
           setProjectProgress(response.data);
         }
       } catch (err) {

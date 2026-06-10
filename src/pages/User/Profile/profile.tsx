@@ -72,7 +72,6 @@ const ProfilePage: React.FC = () => {
       setError("");
 
       const data = await getMyProfile();
-      console.log("PROFILE API RETURNS:", data);
 
       if (!data) {
         setIsEditing(true);

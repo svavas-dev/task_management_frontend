@@ -8,7 +8,6 @@ import {
   Check,
   Clock,
   Calendar,
-  User,
   Flag,
   AlertCircle,
   Shield,
@@ -33,6 +32,7 @@ interface TaskDetailModalProps {
   onOpenBlockModal: (task: Task) => void;
   onMarkTaskAsDone: (taskId: string) => Promise<void>;
   onCancelNegotiation: (taskId: string) => Promise<void>;
+  onOpenSubtaskSubmissionModal: (task: Task, subtask: SubTask) => void;
   isTaskBlocked: (task: Task) => boolean;
   getBlockReason: (task: Task) => string | null;
   getStatusIcon: (status: Task["status"]) => React.ReactNode;
@@ -53,68 +53,20 @@ const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
   onOpenBlockModal,
   onMarkTaskAsDone,
   onCancelNegotiation,
+  onOpenSubtaskSubmissionModal,
   isTaskBlocked,
   getBlockReason,
   getStatusIcon,
   getStatusColor,
   areAllSubtasksCompleted,
   colors,
-  projectMembers = [],
 }) => {
   if (!isOpen || !task) return null;
 
   const isBlocked = isTaskBlocked(task);
   const blockReason = getBlockReason(task);
   const allSubtasksCompleted = areAllSubtasksCompleted(task);
-  const getAssigneeDisplay = () => {
-    // Try to find the team leader or owner first
-    const leaderMember = projectMembers?.find((m: any) => {
-      const roleStr = String(m.role || m.designation || "").toLowerCase();
-      return roleStr.includes("leader") || roleStr.includes("owner");
-    });
 
-    if (leaderMember) {
-      const name = leaderMember.name || leaderMember.fullName || `${leaderMember.firstName || ''} ${leaderMember.lastName || ''}`.trim();
-      const role = leaderMember.role || leaderMember.designation || "Project Leader";
-      return `${name} (${role})`;
-    }
-
-    if (!task.assigneeIds || task.assigneeIds.length === 0) {
-      return "Not assigned";
-    }
-
-    const assignees = task.assigneeIds.map(id => {
-      const member = projectMembers?.find(
-        (m: any) => (m.id || m.userId || "").toLowerCase() === id.toLowerCase()
-      );
-      if (member) {
-        const name = member.name || member.fullName || `${member.firstName || ''} ${member.lastName || ''}`.trim();
-        const role = member.role || member.designation || "Team Member";
-        return `${name} (${role})`;
-      }
-
-      // Fallback: is it the logged-in user?
-      try {
-        const storedUser = localStorage.getItem("user");
-        if (storedUser) {
-          const u = JSON.parse(storedUser);
-          if ((u.id || u.userId || "").toLowerCase() === id.toLowerCase()) {
-            return `${u.name || "Me"} (${u.role || "Team Member"})`;
-          }
-        }
-      } catch (e) {
-        console.error(e);
-      }
-
-      return id; // fallback to ID
-    }).filter(Boolean);
-
-    if (assignees.length > 0) {
-      return assignees.join(", ");
-    }
-
-    return "Not assigned";
-  };
 
   const subtasksToRender = (task as any).subtasks && (task as any).subtasks.length > 0
     ? (task as any).subtasks
@@ -149,7 +101,10 @@ const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
       buttons.push(
         <button
           key="accept"
-          onClick={() => onTaskAction(task.id, "ACCEPT_TASK")}
+          onClick={async () => {
+            await onTaskAction(task.id, "ACCEPT_TASK");
+            onClose();
+          }}
           className="flex-1 px-4 py-2.5 rounded-lg font-medium transition-all hover:shadow-md flex items-center justify-center gap-2"
           style={{ backgroundColor: colors.success, color: "white" }}
         >
@@ -178,7 +133,10 @@ const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
       buttons.push(
         <button
           key="start"
-          onClick={() => onTaskAction(task.id, "START_WORK")}
+          onClick={async () => {
+            await onTaskAction(task.id, "START_WORK");
+            onClose();
+          }}
           className="flex-1 px-4 py-2.5 rounded-lg font-medium transition-all hover:shadow-md flex items-center justify-center gap-2"
           style={{ backgroundColor: colors.primary, color: "white" }}
         >
@@ -208,7 +166,10 @@ const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
         buttons.push(
           <button
             key="done"
-            onClick={() => onMarkTaskAsDone(task.id)}
+            onClick={async () => {
+              await onMarkTaskAsDone(task.id);
+              onClose();
+            }}
             className="flex-1 px-4 py-2.5 rounded-lg font-medium transition-all hover:shadow-md flex items-center justify-center gap-2"
             style={{ backgroundColor: colors.primary, color: "white" }}
           >
@@ -347,7 +308,7 @@ const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
           )}
 
           {/* Details Grid */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4">
             <div className="p-3 rounded-lg bg-gray-50">
               <div className="flex items-center gap-2 text-gray-500 text-xs mb-1">
                 <Calendar size={12} /> Deadline
@@ -355,12 +316,6 @@ const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
               <p className="font-medium text-gray-900">
                 {task.deadline ? new Date(task.deadline).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : "Not set"}
               </p>
-            </div>
-            <div className="p-3 rounded-lg bg-gray-50">
-              <div className="flex items-center gap-2 text-gray-500 text-xs mb-1">
-                <User size={12} /> Assignee
-              </div>
-              <p className="font-medium text-gray-900">{getAssigneeDisplay()}</p>
             </div>
           </div>
 
@@ -401,7 +356,7 @@ const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                     {subtask.status === "IN_PROGRESS" && task.status === "IN_PROGRESS" && !isBlocked && (
                       <button
                         className="text-xs px-2 py-1 rounded bg-green-600 text-white"
-                        onClick={() => {/* Handle subtask submission */}}
+                        onClick={() => onOpenSubtaskSubmissionModal(task, subtask)}
                       >
                         Submit
                       </button>

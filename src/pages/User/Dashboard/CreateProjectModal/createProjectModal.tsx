@@ -26,6 +26,7 @@ import { registerProject, getNicCodes } from "@/services/pis.service";
 import { useAuth } from "@/hooks/useAuth";
 import { CreateProjectModalProps } from "@/pages/User/Dashboard/types";
 import SuccessNotification from "@/pages/User/Dashboard/successNotification";
+import { toast } from "react-hot-toast";
 
 // Enhanced color theme
 const colors = {
@@ -834,7 +835,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
       
     } catch (err) {
       console.error(err);
-      alert("Failed to create project");
+      toast.error("Failed to create project");
     } finally {
       setIsCreating(false);
     }

@@ -120,7 +120,38 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
   isUpdating,
   colors,
 }) => {
-  const [editedTask, setEditedTask] = useState<Task>({ ...task });
+  const [editedTask, setEditedTask] = useState<Task>(() => {
+    let outcomeArray: string[] = [];
+    if (task) {
+      const rawOutcome = task.expectedOutcome as any;
+      if (Array.isArray(rawOutcome)) {
+        outcomeArray = rawOutcome.map((o: any) => typeof o === 'string' ? o : String(o));
+      } else if (typeof rawOutcome === "string") {
+        outcomeArray = rawOutcome
+          .split(",")
+          .map((s: string) => s.trim())
+          .filter(Boolean);
+      } else if (rawOutcome) {
+        try {
+          const str = String(rawOutcome);
+          if (str.startsWith('[') && str.endsWith(']')) {
+            const parsed = JSON.parse(str);
+            if (Array.isArray(parsed)) {
+              outcomeArray = parsed.map((o: any) => String(o));
+            }
+          } else {
+            outcomeArray = str.split(',').map((s: string) => s.trim()).filter(Boolean);
+          }
+        } catch {
+          outcomeArray = [String(rawOutcome)];
+        }
+      }
+    }
+    return {
+      ...task,
+      expectedOutcome: outcomeArray
+    };
+  });
   const [newOutcome, setNewOutcome] = useState("");
   const [updateSuccess, setUpdateSuccess] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
@@ -878,7 +909,7 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                     )}
 
                     {/* List of added outcomes */}
-                    {editedTask.expectedOutcome &&
+                    {Array.isArray(editedTask.expectedOutcome) &&
                     editedTask.expectedOutcome.length > 0 ? (
                       <div className="space-y-2">
                         {editedTask.expectedOutcome.map((outcome, index) => (

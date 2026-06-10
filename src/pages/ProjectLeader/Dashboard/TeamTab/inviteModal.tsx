@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { sendInvite, getprojectroles } from "@/services/pis.service";
 import { searchUsers as searchUsersApi } from "@/services/auth.service";
+import { toast } from "react-hot-toast";
 import debounce from "lodash/debounce";
 import {
   SearchUser,
@@ -102,6 +103,8 @@ export const InviteModal: React.FC<InviteModalProps> = ({
   const [availableRoles, setAvailableRoles] = useState<RoleOption[]>([]);
   const [isLoadingRoles, setIsLoadingRoles] = useState(false);
   const [rolesError, setRolesError] = useState<string | null>(null);
+  const [roleError, setRoleError] = useState<string | null>(null);
+  const [userError, setUserError] = useState<string | null>(null);
 
   const modalContentRef = useRef<HTMLDivElement>(null);
 
@@ -260,20 +263,46 @@ export const InviteModal: React.FC<InviteModalProps> = ({
     setSearchQuery("");
     setSearchResults([]);
     setSearchError(null);
+    setUserError(null);
     setInviteType("username");
   };
 
   const handleSendInvite = async () => {
-    setInviteSending(true);
+    setRoleError(null);
+    setUserError(null);
     setEmailError(null);
 
-    try {
-      if (!selectedRole) {
-        alert("Please select a role for the invitation");
-        setInviteSending(false);
-        return;
-      }
+    let hasError = false;
 
+    if (!selectedRole) {
+      setRoleError("Please select a role for the invitation");
+      hasError = true;
+    }
+
+    if (inviteType === "username") {
+      if (!selectedUser) {
+        setUserError("Please select a user to invite");
+        hasError = true;
+      }
+    } else {
+      if (!emailInput.trim()) {
+        setEmailError("Please enter an email address");
+        hasError = true;
+      } else {
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(emailInput.trim())) {
+          setEmailError("Please enter a valid email address");
+          hasError = true;
+        }
+      }
+    }
+
+    if (hasError) {
+      return;
+    }
+
+    setInviteSending(true);
+    try {
       const payload: any = {
         projectId,
         role: selectedRole,
@@ -281,34 +310,18 @@ export const InviteModal: React.FC<InviteModalProps> = ({
       };
 
       if (inviteType === "username") {
-        if (!selectedUser) {
-          alert("Please select a user to invite");
-          setInviteSending(false);
-          return;
-        }
-        payload.username = selectedUser.username;
+        payload.username = selectedUser!.username;
       } else {
-        if (!emailInput.trim()) {
-          setEmailError("Please enter an email address");
-          setInviteSending(false);
-          return;
-        }
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(emailInput.trim())) {
-          setEmailError("Please enter a valid email address");
-          setInviteSending(false);
-          return;
-        }
         payload.email = emailInput.trim();
       }
 
       const response = await sendInvite(payload);
       if (response.status === 201 || response.status === 200) {
-        alert(`✨ Invitation sent successfully!`);
+        toast.success("Invitation sent successfully!");
         handleClose();
       }
     } catch (error) {
-      alert(handleApiError(error, "Failed to send invitation"));
+      toast.error(handleApiError(error, "Failed to send invitation"));
     } finally {
       setInviteSending(false);
     }
@@ -323,6 +336,8 @@ export const InviteModal: React.FC<InviteModalProps> = ({
     setSearchError(null);
     setEmailInput("");
     setEmailError(null);
+    setRoleError(null);
+    setUserError(null);
     setSelectedRole("");
     setRoleType("TEAM");
     setInviteType("username");
@@ -407,6 +422,7 @@ export const InviteModal: React.FC<InviteModalProps> = ({
                       onClick={() => {
                         setRoleType("TEAM");
                         setSelectedRole("");
+                        setRoleError(null);
                       }}
                       className={`p-4 rounded-xl text-left transition-all duration-200 ${roleType === "TEAM" ? "ring-2" : "hover:shadow-md"}`}
                       style={{
@@ -448,6 +464,7 @@ export const InviteModal: React.FC<InviteModalProps> = ({
                       onClick={() => {
                         setRoleType("MENTOR");
                         setSelectedRole("");
+                        setRoleError(null);
                       }}
                       className={`p-4 rounded-xl text-left transition-all duration-200 ${roleType === "MENTOR" ? "ring-2" : "hover:shadow-md"}`}
                       style={{
@@ -565,7 +582,10 @@ export const InviteModal: React.FC<InviteModalProps> = ({
                       {currentRoles.map((role) => (
                         <button
                           key={role.value}
-                          onClick={() => setSelectedRole(role.value)}
+                          onClick={() => {
+                            setSelectedRole(role.value);
+                            setRoleError(null);
+                          }}
                           className="w-full p-3 rounded-xl text-left transition-all duration-200 flex items-center justify-between group"
                           style={{
                             background:
@@ -609,6 +629,9 @@ export const InviteModal: React.FC<InviteModalProps> = ({
                       ))}
                     </div>
                   )}
+                  {roleError && (
+                    <p className="text-xs text-red-500 mt-2 font-medium">{roleError}</p>
+                  )}
                 </div>
               </div>
 
@@ -629,6 +652,8 @@ export const InviteModal: React.FC<InviteModalProps> = ({
                         setSelectedUser(null);
                         setSearchQuery("");
                         setSearchResults([]);
+                        setUserError(null);
+                        setEmailError(null);
                       }}
                       className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 ${inviteType === "username" ? "shadow-md" : ""}`}
                       style={{
@@ -651,6 +676,8 @@ export const InviteModal: React.FC<InviteModalProps> = ({
                         setSelectedUser(null);
                         setSearchQuery("");
                         setSearchResults([]);
+                        setUserError(null);
+                        setEmailError(null);
                       }}
                       className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 ${inviteType === "email" ? "shadow-md" : ""}`}
                       style={{
@@ -685,15 +712,18 @@ export const InviteModal: React.FC<InviteModalProps> = ({
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
                           placeholder="Search by username..."
-                          className="w-full pl-10 pr-4 py-3 rounded-xl text-sm outline-none transition-all duration-200 focus:ring-2 focus:ring-[#993300]"
+                          className={`w-full pl-10 pr-4 py-3 rounded-xl text-sm outline-none transition-all duration-200 focus:ring-2 focus:ring-[#993300] ${userError ? "border-red-500" : ""}`}
                           style={{
                             backgroundColor: modalColors.background,
                             color: modalColors.textPrimary,
-                            border: `1px solid ${modalColors.border}`,
+                            border: `1px solid ${userError ? modalColors.danger : modalColors.border}`,
                           }}
                           autoFocus
                         />
                       </div>
+                      {userError && (
+                        <p className="text-xs text-red-500 font-medium">{userError}</p>
+                      )}
                       {isSearching && (
                         <div className="text-center py-6">
                           <div
@@ -921,13 +951,7 @@ export const InviteModal: React.FC<InviteModalProps> = ({
             </button>
             <button
               onClick={handleSendInvite}
-              disabled={
-                inviteSending ||
-                (inviteType === "username" && !selectedUser) ||
-                (inviteType === "email" && !emailInput.trim()) ||
-                !selectedRole ||
-                currentRoles.length === 0
-              }
+              disabled={inviteSending}
               className="px-6 py-2.5 rounded-xl text-sm font-semibold text-white transition-all duration-200 flex items-center gap-2 shadow-lg hover:shadow-xl disabled:opacity-50"
               style={{ background: modalColors.gradientPrimary }}
             >

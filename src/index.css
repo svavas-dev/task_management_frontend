@@ -510,9 +510,8 @@
 }
 
 /* 6. Fix for any hr or border elements that might be invisible */
-hr,
-[class*="border-"] {
-  border-color: transparent !important;
+hr {
+  border-color: var(--divider) !important;
 }
 
 /* 7. Add a background mask between stacked cards */

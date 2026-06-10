@@ -18,6 +18,7 @@ import {
   BarChart3,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { toast } from "react-hot-toast";
 import { routes } from "@/config/routes";
 import { getMyProjects, registerProject } from "@/services/pis.service";
 import { useAuth } from "@/hooks/useAuth";
@@ -401,15 +402,14 @@ const Sidebar: React.FC = () => {
         projectCategory,
       };
 
-      const response = await registerProject(payload);
-      console.log("Project created:", response);
+      await registerProject(payload);
 
       setShowCreateModal(false);
       setTeamName("");
       setProjectTitle("");
       setProjectCategory("");
 
-      alert(`Project "${projectTitle}" created successfully!`);
+      toast.success(`Project "${projectTitle}" created successfully!`);
 
       const projectsRes = await getMyProjects();
       const fetchedProjects = projectsRes.data.data || [];
@@ -417,7 +417,7 @@ const Sidebar: React.FC = () => {
       await refreshUserProjectsCount();
     } catch (err) {
       console.error(err);
-      alert("Failed to create project");
+      toast.error("Failed to create project");
     } finally {
       setIsCreating(false);
     }

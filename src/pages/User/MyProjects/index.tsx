@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Loader2 } from "lucide-react";
+import { toast } from "react-hot-toast";
 import { getMyProjects, registerProject } from "@/services/pis.service";
 import { DashboardProject } from "@/pages/User/Dashboard/types";
 import CreateProjectModal from "@/pages/User/Dashboard/CreateProjectModal/createProjectModal";
@@ -70,7 +71,7 @@ const MyProjects: React.FC = () => {
       await fetchProjects();
     } catch (err) {
       console.error(err);
-      alert("Failed to create project");
+      toast.error("Failed to create project");
     } finally {
       setIsCreating(false);
     }

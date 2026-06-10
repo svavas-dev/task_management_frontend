@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import ReactDOM from "react-dom";
 import { motion } from "framer-motion";
+import { toast } from "react-hot-toast";
 import {
   XCircle,
   Play,
@@ -415,7 +416,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
       if (onRefreshTasks) await onRefreshTasks();
     } catch (error) { 
       console.error("Failed to approve blocker:", error);
-      alert("Failed to approve blocker. Please try again.");
+      toast.error("Failed to approve blocker. Please try again.");
     } finally { 
       setIsUpdating(false); 
     }
@@ -423,7 +424,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
 
   const handleRejectBlocker = async (taskId: string) => {
     if (!rejectReason.trim()) { 
-      alert("Please provide a reason for rejection"); 
+      toast.error("Please provide a reason for rejection"); 
       return; 
     }
     setIsUpdating(true);
@@ -436,7 +437,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
       if (onRefreshTasks) await onRefreshTasks();
     } catch (error) { 
       console.error("Failed to reject blocker:", error);
-      alert("Failed to reject blocker. Please try again.");
+      toast.error("Failed to reject blocker. Please try again.");
     } finally { 
       setIsUpdating(false); 
     }
@@ -444,7 +445,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
 
   const handleResolveBlocker = async (taskId: string) => {
     if (!resolveComments.trim()) {
-      alert("Please provide resolution comments");
+      toast.error("Please provide resolution comments");
       return;
     }
     setIsUpdating(true);
@@ -462,7 +463,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
       if (onRefreshTasks) await onRefreshTasks();
     } catch (error) { 
       console.error("Failed to resolve blocker:", error);
-      alert("Failed to resolve blocker. Please try again.");
+      toast.error("Failed to resolve blocker. Please try again.");
     } finally { 
       setIsUpdating(false); 
     }
@@ -1078,7 +1079,8 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
           onClose={() => { setShowNegotiationModal(false); setSelectedTask(null); }}
           onEdit={() => { setShowNegotiationModal(false); setShowEditModal(true); }}
           colors={colors}
-          negotiation={{ id: "", actionType: "", performedBy: "", metadata: undefined, createdAt: "" }}
+          projectId={projectId}
+          projectMembers={projectMembers}
         />
       )}
 
@@ -1088,6 +1090,8 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
           onClose={() => { setShowDeniedModal(false); setSelectedTask(null); }}
           onEdit={() => { setShowDeniedModal(false); setShowEditModal(true); }}
           colors={colors}
+          projectMembers={projectMembers}
+          projectId={projectId}
         />
       )}
 

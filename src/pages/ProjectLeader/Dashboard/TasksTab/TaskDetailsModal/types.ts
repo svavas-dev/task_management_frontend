@@ -2,7 +2,7 @@
 
 import { TaskDetails, LoadingState, ErrorState } from "@/pages/ProjectLeader/Dashboard/TasksTab/types";
 
-export type TaskState = "ASSIGNED" | "TO_DO" | "IN_PROGRESS" | "UNDER_REVIEW" | "COMPLETED";
+export type TaskState = "ASSIGNED" | "TO_DO" | "IN_PROGRESS" | "UNDER_REVIEW" | "COMPLETED" | "NEGOTIATION";
 export type TabType = "overview" | "submissions";
 
 // ============ SUBTASK TYPES ============
@@ -114,6 +114,7 @@ export interface SubmissionApiItem {
 
 export interface Submission {
   id: string;
+  subtaskId?: string;
   versionNumber: number;
   description: string;
   submittedAt: string;
@@ -295,6 +296,7 @@ export interface OverviewContentProps {
   onMarkComplete: () => void;
   onAcceptWork: () => void;
   duration: number;
+  resolveMemberName?: (userId?: string) => string;
 }
 
 // ============ MODAL HEADER PROPS ============

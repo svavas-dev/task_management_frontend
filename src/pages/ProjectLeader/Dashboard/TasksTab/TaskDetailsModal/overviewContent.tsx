@@ -6,32 +6,31 @@ import {
   Target,
   User,
   RefreshCw,
-  ThumbsUp,
 } from "lucide-react";
 import { TaskDetails } from "@/pages/ProjectLeader/Dashboard/TasksTab/types";
 import { TaskState, Subtask } from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskDetailsModal/types.ts";
 
 interface OverviewContentProps {
   task: TaskDetails;
-  taskState: TaskState;
+  taskState?: TaskState;
   colors: Record<string, string>;
   subtasks: Subtask[];
   expectedOutcomes: string[];
   isLoadingSubtasks: boolean;
-  onMarkComplete: () => void;
-  onAcceptWork: () => void;
+  onMarkComplete?: () => void;
+  onAcceptWork?: () => void;
   duration: number;
+  resolveMemberName?: (userId?: string) => string;
 }
 
 const OverviewContent: React.FC<OverviewContentProps> = ({
   task,
-  taskState,
   colors,
   subtasks,
   expectedOutcomes,
   isLoadingSubtasks,
-  onAcceptWork,
   duration,
+  resolveMemberName,
 }) => {
   // Helper to safely render CSF
   const renderCSF = () => {
@@ -46,11 +45,18 @@ const OverviewContent: React.FC<OverviewContentProps> = ({
   // Helper to render assignee safely
   const renderAssignee = () => {
     if (!task.assignee) return 'Unassigned';
-    if (typeof task.assignee === 'string') return task.assignee;
-    if (typeof task.assignee === 'object' && task.assignee !== null) {
-      return (task.assignee as { name?: string }).name || 'Unassigned';
+    
+    let rawAssignee = 'Unassigned';
+    if (typeof task.assignee === 'string') {
+      rawAssignee = task.assignee;
+    } else if (typeof task.assignee === 'object' && task.assignee !== null) {
+      rawAssignee = (task.assignee as { name?: string }).name || (task.assignee as { id?: string }).id || 'Unassigned';
     }
-    return 'Unassigned';
+
+    if (resolveMemberName) {
+      return resolveMemberName(rawAssignee);
+    }
+    return rawAssignee;
   };
 
   // Helper to get assignee initials
@@ -127,7 +133,7 @@ const OverviewContent: React.FC<OverviewContentProps> = ({
                         {subtask.title}
                       </p>
                       <p className="text-xs" style={{ color: colors.textTertiary }}>
-                        Status: {subtask.status.replace('-', ' ')} • Assignee: {subtask.assignee}
+                        Status: {subtask.status.replace('-', ' ')} • Assignee: {resolveMemberName ? resolveMemberName(subtask.assignee) : subtask.assignee}
                       </p>
                     </div>
                   </div>
@@ -232,20 +238,6 @@ const OverviewContent: React.FC<OverviewContentProps> = ({
           </div>
         </div>
       </div>
-
-      {/* Status-Specific Actions - Only COMPLETED status shows accept button */}
-      {taskState === "COMPLETED" && (
-        <div className="mt-6">
-          <button
-            onClick={onAcceptWork}
-            className="w-full py-2.5 rounded-lg font-medium flex items-center justify-center gap-2"
-            style={{ backgroundColor: colors.success, color: "white" }}
-          >
-            <ThumbsUp size={16} />
-            Accept & Close Task
-          </button>
-        </div>
-      )}
     </div>
   );
 };

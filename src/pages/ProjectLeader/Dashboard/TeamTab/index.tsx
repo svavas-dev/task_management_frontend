@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
+import { toast } from "react-hot-toast";
 import { getMemberPerformanceUrl } from "@/config/routes";
 import {
   getReceivedProjectRequests,
@@ -272,71 +273,71 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
         (request: ApiJoinRequest) => {
           console.log("REQUEST OBJECT:", request);
           console.log("REQUEST NAME:", request.senderId);
-        const profile = request.senderProfile || request.profile || {};
+          const profile = request.senderProfile || request.profile || {};
 
-const skillsArray = Array.isArray(profile.skills)
-  ? profile.skills
-  : typeof profile.skills === "string"
-    ? [profile.skills]
-    : [];
+          const skillsArray = Array.isArray(profile.skills)
+            ? profile.skills
+            : typeof profile.skills === "string"
+              ? [profile.skills]
+              : [];
 
           const rawRole = request.role || profile.role || "Team Member";
           const formattedRole = formatRoleDisplay(rawRole);
 
-       return {
-  id:
-    request.id ||
-    request.requestId ||
-    `req-${Date.now()}-${Math.random()}`,
+          return {
+            id:
+              request.id ||
+              request.requestId ||
+              `req-${Date.now()}-${Math.random()}`,
 
-  name:
-    request.senderId ||
-    profile.fullName ||
-    "Unknown User",
+            name:
+              request.senderId ||
+              profile.fullName ||
+              "Unknown User",
 
-  email: profile.email || request.email || "",
+            email: profile.email || request.email || "",
 
-  role: formattedRole,
+            role: formattedRole,
 
-  skills: skillsArray,
+            skills: skillsArray,
 
-  requestedAt: request.createdAt
-    ? new Date(request.createdAt).toISOString().split("T")[0]
-    : new Date().toISOString().split("T")[0],
+            requestedAt: request.createdAt
+              ? new Date(request.createdAt).toISOString().split("T")[0]
+              : new Date().toISOString().split("T")[0],
 
-  status: "pending" as JoinRequestStatus,
+            status: "pending" as JoinRequestStatus,
 
-  avatarColor: generateAvatarColor(
-    request.senderId || profile.fullName || ""
-  ),
+            avatarColor: generateAvatarColor(
+              request.senderId || profile.fullName || ""
+            ),
 
-  phone: profile.phone || "",
+            phone: profile.phone || "",
 
-  location:
-    [
-      profile.city,
-      profile.state,
-      profile.country,
-    ]
-      .filter(Boolean)
-      .join(", "),
+            location:
+              [
+                profile.city,
+                profile.state,
+                profile.country,
+              ]
+                .filter(Boolean)
+                .join(", "),
 
-  experience: profile.experience || "",
+            experience: profile.experience || "",
 
-  education: profile.education || "",
+            education: profile.education || "",
 
-  bio: profile.bio || "",
+            bio: profile.bio || "",
 
-  portfolio: profile.portfolio || "",
+            portfolio: profile.portfolio || "",
 
-  github: profile.github || "",
+            github: profile.github || "",
 
-  linkedin: profile.linkedin || "",
+            linkedin: profile.linkedin || "",
 
-  projectId: request.projectId || projectId,
+            projectId: request.projectId || projectId,
 
-  userId: request.senderId || request.senderId,
-};
+            userId: request.senderId || request.senderId,
+          };
         },
       );
 
@@ -425,10 +426,10 @@ const skillsArray = Array.isArray(profile.skills)
     try {
       // Determine category based on role (same logic as backend)
       const mentorshipRoles = ["Industry Mentor", "Functional Mentor"];
-      const category = mentorshipRoles.includes(role) 
-        ? "MENTORSHIP_AND_ADVISORY" 
+      const category = mentorshipRoles.includes(role)
+        ? "MENTORSHIP_AND_ADVISORY"
         : "TEAM";
-      
+
       const payload = {
         requestId,
         action: "ACCEPTED" as const,
@@ -445,7 +446,7 @@ const skillsArray = Array.isArray(profile.skills)
       setSelectedRequest(null);
     } catch (error) {
       console.error("Error accepting request:", error);
-      alert(handleApiError(error, "Failed to accept request"));
+      toast.error(handleApiError(error, "Failed to accept request"));
     } finally {
       setIsRespondingToRequest(false);
     }
@@ -464,7 +465,7 @@ const skillsArray = Array.isArray(profile.skills)
       setShowRequestModal(false);
       setSelectedRequest(null);
     } catch (error) {
-      alert(handleApiError(error, "Failed to reject request"));
+      toast.error(handleApiError(error, "Failed to reject request"));
     } finally {
       setIsRespondingToRequest(false);
     }
@@ -506,10 +507,10 @@ const skillsArray = Array.isArray(profile.skills)
       <div className="space-y-4">
         {teamMembers.map((member) => {
           const department = departments.find(d => d.members.some(m => m.id === member.id));
-          const workloadColor = 
+          const workloadColor =
             member.workload.status === "overloaded" ? colors.danger :
-            member.workload.status === "at-limit" ? colors.warning :
-            colors.success;
+              member.workload.status === "at-limit" ? colors.warning :
+                colors.success;
 
           return (
             <div
@@ -533,7 +534,7 @@ const skillsArray = Array.isArray(profile.skills)
                     >
                       {member.name.charAt(0).toUpperCase()}
                     </div>
-                    
+
                     {/* Member Info */}
                     <div>
                       <h3 className="font-semibold text-base" style={{ color: colors.textPrimary }}>
@@ -555,7 +556,7 @@ const skillsArray = Array.isArray(profile.skills)
                       </div>
                     </div>
                   </div>
-                  
+
                   {/* Workload Percentage */}
                   <div className="text-right">
                     <p className="text-xs" style={{ color: colors.textTertiary }}>Workload</p>
@@ -679,7 +680,7 @@ const skillsArray = Array.isArray(profile.skills)
             onAccept={handleAcceptRequest}
             onReject={handleRejectRequest}
             isResponding={isRespondingToRequest}
-               projectId={projectId}
+            projectId={projectId}
           />
         )}
       </AnimatePresence>

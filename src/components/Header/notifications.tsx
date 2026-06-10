@@ -15,7 +15,11 @@ import {
 import { useNavigate } from "react-router-dom";
 import { NotificationsProps, Notification } from "@/components/Header/types";
 import { routes } from "@/config/routes";
-import { getReceivedProjectInvites } from "@/services/pis.service";
+import {
+  getReceivedProjectInvites,
+  getMyProjectRequests,
+  getReceivedProjectRequests,
+} from "@/services/pis.service";
 
 // Extended notification type for project invites
 interface ProjectInviteNotification extends Omit<Notification, "type" | "id"> {
@@ -25,6 +29,12 @@ interface ProjectInviteNotification extends Omit<Notification, "type" | "id"> {
     | "project_invite_pending"
     | "project_invite_accepted"
     | "project_invite_rejected"
+    | "join_request_sent_pending"
+    | "join_request_sent_accepted"
+    | "join_request_sent_rejected"
+    | "leader_request_received_pending"
+    | "leader_request_received_accepted"
+    | "leader_request_received_rejected"
     | "profile_warning";
   inviteId: string;
   projectId: string;
@@ -43,6 +53,12 @@ const getEventTypeColors = (
   project_invite_pending: colors.primary,
   project_invite_accepted: colors.success,
   project_invite_rejected: colors.danger,
+  join_request_sent_pending: colors.warning || "#F59E0B",
+  join_request_sent_accepted: colors.success,
+  join_request_sent_rejected: colors.danger,
+  leader_request_received_pending: colors.primary,
+  leader_request_received_accepted: colors.success,
+  leader_request_received_rejected: colors.danger,
   task: colors.primary,
   feedback: colors.info,
   progress: colors.success,
@@ -80,17 +96,24 @@ const Notifications: React.FC<NotificationsProps> = ({
   >([]);
   const [loading, setLoading] = useState(false);
 
-  // Load project invites from API
+  // Load project invites and requests from APIs
   const loadProjectInvites = async () => {
     setLoading(true);
     try {
-      const response = await getReceivedProjectInvites();
-      const invites = response.data?.invites || [];
+      const [invitesRes, myRequestsRes, receivedRequestsRes] = await Promise.all([
+        getReceivedProjectInvites().catch(() => ({ data: { invites: [] } })),
+        getMyProjectRequests().catch(() => ({ data: { requests: [], data: [] } })),
+        getReceivedProjectRequests().catch(() => ({ data: { requests: [], data: [] } })),
+      ]);
 
-      // Transform invites to notification format - show ALL invites (not just pending)
+      const invites = (invitesRes.data?.invites || invitesRes.data?.data || [])
+        .filter((invite: any) => invite && invite.projectId && invite.projectName && invite.invitedBy && (invite.invitedBy.name || invite.invitedBy.email));
+      const myRequests = myRequestsRes.data?.requests || myRequestsRes.data?.data || myRequestsRes.data || [];
+      const receivedRequests = receivedRequestsRes.data?.requests || receivedRequestsRes.data?.data || receivedRequestsRes.data || [];
+
+      // 1. Transform invites (invitations received by the user to join a project)
       const inviteNotifications: ProjectInviteNotification[] = invites.map(
         (invite: any) => {
-          // Determine if this invite has been responded to
           const isResponded =
             invite.status === "ACCEPTED" || invite.status === "REJECTED";
           const isAccepted = invite.status === "ACCEPTED";
@@ -113,7 +136,6 @@ const Notifications: React.FC<NotificationsProps> = ({
             notificationType = "project_invite_rejected";
           }
 
-          // Fetch stored status
           const stored = getStoredNotificationStatus(invite.id) || { read: false, pinned: false };
           const isRead = isResponded ? true : stored.read;
 
@@ -125,7 +147,7 @@ const Notifications: React.FC<NotificationsProps> = ({
             createdAt: invite.updatedAt || invite.createdAt,
             read: isRead,
             pinned: stored.pinned,
-            type: notificationType as any, // Cast to any to avoid type conflict
+            type: notificationType as any,
             inviteId: invite.id,
             projectId: invite.projectId,
             projectName: invite.projectName,
@@ -136,8 +158,106 @@ const Notifications: React.FC<NotificationsProps> = ({
         },
       );
 
+      // 2. Transform myRequests (requests sent by the user to join other projects)
+      const myRequestsNotifications: ProjectInviteNotification[] = (Array.isArray(myRequests) ? myRequests : []).map(
+        (req: any) => {
+          const status = String(req.status || "PENDING").toUpperCase();
+          const isAccepted = status === "ACCEPTED";
+          const isRejected = status === "REJECTED" || status === "DECLINED";
+          const isPending = !isAccepted && !isRejected;
+
+          let title = "Join Request Pending";
+          let description = `Your request to join project "${req.projectName || req.projectTitle || "Project"}" is pending review`;
+          let notificationType = "join_request_sent_pending";
+
+          if (isAccepted) {
+            title = "Join Request Accepted";
+            description = `Your request to join project "${req.projectName || req.projectTitle || "Project"}" has been accepted`;
+            notificationType = "join_request_sent_accepted";
+          } else if (isRejected) {
+            title = "Join Request Rejected";
+            description = `Your request to join project "${req.projectName || req.projectTitle || "Project"}" has been rejected`;
+            notificationType = "join_request_sent_rejected";
+          }
+
+          const stored = getStoredNotificationStatus(req.id || req.requestId) || { read: false, pinned: false };
+          const isRead = !isPending ? true : stored.read;
+
+          return {
+            id: req.id || req.requestId,
+            title: title,
+            description: description,
+            time: formatTimeAgo(req.updatedAt || req.createdAt || new Date().toISOString()),
+            createdAt: req.updatedAt || req.createdAt || new Date().toISOString(),
+            read: isRead,
+            pinned: stored.pinned,
+            type: notificationType as any,
+            inviteId: "",
+            projectId: req.projectId,
+            projectName: req.projectName || req.projectTitle || "Project",
+            invitedByName: "",
+            status: req.status,
+            response: req.status,
+          };
+        },
+      );
+
+      // 3. Transform receivedRequests (requests received by leader from other users)
+      const receivedRequestsNotifications: ProjectInviteNotification[] = (Array.isArray(receivedRequests) ? receivedRequests : []).map(
+        (req: any) => {
+          const status = String(req.status || "PENDING").toUpperCase();
+          const isAccepted = status === "ACCEPTED";
+          const isRejected = status === "REJECTED" || status === "DECLINED";
+          const isPending = !isAccepted && !isRejected;
+
+          const senderName = req.senderName || req.senderProfile?.fullName || req.profile?.fullName || "A user";
+          const projName = req.projectName || req.projectTitle || "Project";
+
+          let title = "Join Request Received";
+          let description = `${senderName} requested to join your project "${projName}"`;
+          let notificationType = "leader_request_received_pending";
+
+          if (isAccepted) {
+            title = "Join Request Accepted by You";
+            description = `You accepted ${senderName}'s request to join project "${projName}"`;
+            notificationType = "leader_request_received_accepted";
+          } else if (isRejected) {
+            title = "Join Request Declined by You";
+            description = `You declined ${senderName}'s request to join project "${projName}"`;
+            notificationType = "leader_request_received_rejected";
+          }
+
+          const stored = getStoredNotificationStatus(req.id || req.requestId) || { read: false, pinned: false };
+          const isRead = !isPending ? true : stored.read;
+
+          return {
+            id: req.id || req.requestId,
+            title: title,
+            description: description,
+            time: formatTimeAgo(req.updatedAt || req.createdAt || new Date().toISOString()),
+            createdAt: req.updatedAt || req.createdAt || new Date().toISOString(),
+            read: isRead,
+            pinned: stored.pinned,
+            type: notificationType as any,
+            inviteId: "",
+            projectId: req.projectId,
+            projectName: projName,
+            invitedByName: senderName,
+            status: req.status,
+            response: req.status,
+          };
+        },
+      );
+
+      // Combine all notifications
+      const combinedNotifications = [
+        ...inviteNotifications,
+        ...myRequestsNotifications,
+        ...receivedRequestsNotifications,
+      ];
+
       // Sort by most recent first
-      inviteNotifications.sort((a, b) => {
+      combinedNotifications.sort((a, b) => {
         const timeA = new Date(a.createdAt || "").getTime();
         const timeB = new Date(b.createdAt || "").getTime();
         return timeB - timeA;
@@ -145,7 +265,7 @@ const Notifications: React.FC<NotificationsProps> = ({
 
       // Keep only the top latest pinned notification as pinned (if there are multiple)
       let foundPinned = false;
-      const processedNotifications = inviteNotifications.map((n) => {
+      const processedNotifications = combinedNotifications.map((n) => {
         if (n.pinned && !foundPinned) {
           foundPinned = true;
           return { ...n, pinned: true };
@@ -165,7 +285,7 @@ const Notifications: React.FC<NotificationsProps> = ({
 
       setNotifications(processedNotifications);
     } catch (error) {
-      console.error("Failed to load project invites:", error);
+      console.error("Failed to load project notifications:", error);
       setNotifications([]);
     } finally {
       setLoading(false);
@@ -199,9 +319,12 @@ const Notifications: React.FC<NotificationsProps> = ({
 
   const showProfileWarning = localStorage.getItem("profileCompleteStatus") === "incomplete";
 
-  // Count only PENDING invites as unread
+  // Count pending received invites and leader requests as unread
   const unreadCount = notifications.filter(
-    (n) => n.type === "project_invite_pending" && !n.read,
+    (n) =>
+      (n.type === "project_invite_pending" ||
+        n.type === "leader_request_received_pending") &&
+      !n.read,
   ).length + (showProfileWarning ? 1 : 0);
 
   const eventTypeColors = getEventTypeColors(colors);
@@ -254,10 +377,16 @@ const Notifications: React.FC<NotificationsProps> = ({
   const getNotificationIcon = (type: string) => {
     switch (type) {
       case "project_invite_pending":
+      case "join_request_sent_pending":
+      case "leader_request_received_pending":
         return <UserPlus className="w-4 h-4" />;
       case "project_invite_accepted":
+      case "join_request_sent_accepted":
+      case "leader_request_received_accepted":
         return <CheckCircle className="w-4 h-4" />;
       case "project_invite_rejected":
+      case "join_request_sent_rejected":
+      case "leader_request_received_rejected":
         return <XCircle className="w-4 h-4" />;
       case "profile_warning":
         return <User className="w-4 h-4" />;

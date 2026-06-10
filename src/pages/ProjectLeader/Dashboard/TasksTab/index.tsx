@@ -27,6 +27,7 @@ import TaskViews from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskViews/taskVi
 import TaskCreateModal from "@/pages/ProjectLeader/Dashboard/TasksTab/taskCreateModal";
 import TaskDetailsModal from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskDetailsModal/index";
 import TaskEditModal from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskViews/taskEditModal";
+import NegotiationDetailsModal from "@/pages/ProjectLeader/Dashboard/TasksTab/negotiationDetailsModal";
 
 // Interfaces
 import {
@@ -111,6 +112,8 @@ const TasksTab: React.FC<TasksTabProps> = ({
   const [internalShowTaskModal, setInternalShowTaskModal] = useState<boolean>(false);
   const [showTaskDetailsModal, setShowTaskDetailsModal] = useState<boolean>(false);
   const [selectedTaskDetails, setSelectedTaskDetails] = useState<TaskDetails | null>(null);
+  const [showNegotiationModal, setShowNegotiationModal] = useState<boolean>(false);
+  const [selectedNegotiationTask, setSelectedNegotiationTask] = useState<any | null>(null);
   
   // State for Edit Modal
   const [showEditModal, setShowEditModal] = useState<boolean>(false);
@@ -630,6 +633,7 @@ const fetchAllData = useCallback(async () => {
       UNDER_REVIEW: "blocked",
       COMPLETED: "completed",
       BLOCKED: "blocked",
+      NEGOTIATION: "negotiation",
     };
     return statusMap[backendStatus] || "not-started";
   };
@@ -840,8 +844,13 @@ const fetchAllData = useCallback(async () => {
           blockReason: taskData.blockReason as string,
         };
 
-        setSelectedTaskDetails(taskDetails);
-        setShowTaskDetailsModal(true);
+        if (backendStatus === "NEGOTIATION") {
+          setSelectedNegotiationTask(taskDetails);
+          setShowNegotiationModal(true);
+        } else {
+          setSelectedTaskDetails(taskDetails);
+          setShowTaskDetailsModal(true);
+        }
       }
     } catch (error: unknown) {
       console.error("Failed to fetch task details:", error);
@@ -854,8 +863,13 @@ const fetchAllData = useCallback(async () => {
       const task = tasks.find((t) => t.id === taskId);
       if (task) {
         const fallbackDetails = createFallbackDetails(task);
-        setSelectedTaskDetails(fallbackDetails);
-        setShowTaskDetailsModal(true);
+        if (task.status === "negotiation") {
+          setSelectedNegotiationTask(fallbackDetails);
+          setShowNegotiationModal(true);
+        } else {
+          setSelectedTaskDetails(fallbackDetails);
+          setShowTaskDetailsModal(true);
+        }
       }
     } finally {
       setLoading((prev) => ({ ...prev, taskDetails: false }));
@@ -1393,6 +1407,27 @@ const fetchAllData = useCallback(async () => {
             getStatusColor={getTaskDetailsStatusColor}
             onTaskAction={handleTaskAction}
             colors={colors}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Negotiation Details Modal */}
+      <AnimatePresence>
+        {showNegotiationModal && selectedNegotiationTask && (
+          <NegotiationDetailsModal
+            task={selectedNegotiationTask}
+            onClose={() => {
+              setShowNegotiationModal(false);
+              setSelectedNegotiationTask(null);
+            }}
+            onEdit={() => {
+              setShowNegotiationModal(false);
+              setEditingTask(selectedNegotiationTask);
+              setShowEditModal(true);
+            }}
+            colors={colors}
+            projectId={projectId}
+            projectMembers={projectMembers}
           />
         )}
       </AnimatePresence>

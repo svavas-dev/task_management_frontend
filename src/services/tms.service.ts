@@ -97,8 +97,44 @@ export const performTaskAction = (
     });
   }
 
+  // If payload contains attachments, use FormData
+  if (payload && payload.attachments && payload.attachments.length > 0) {
+    const formData = new FormData();
+    formData.append("action", action);
+
+    // Append payload fields both flat and stringified to be fully compatible with any backend parser setup
+    const payloadCopy = { ...payload };
+    delete payloadCopy.attachments;
+
+    formData.append("payload", JSON.stringify(payloadCopy));
+
+    Object.keys(payloadCopy).forEach((key) => {
+      if (payloadCopy[key] !== undefined && payloadCopy[key] !== null) {
+        if (typeof payloadCopy[key] === "object") {
+          formData.append(key, JSON.stringify(payloadCopy[key]));
+        } else {
+          formData.append(key, String(payloadCopy[key]));
+        }
+      }
+    });
+
+    payload.attachments.forEach((file: File) => {
+      formData.append("attachments", file);
+    });
+
+    return tmsClient.post(`/tasks/${taskId}/action`, formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    });
+  }
+
   // Normal actions
-  return tmsClient.post(`/tasks/${taskId}/action`, { action, payload });
+  return tmsClient.post(`/tasks/${taskId}/action`, { 
+    action, 
+    payload, 
+    ...(payload || {}) 
+  });
 };
 
 export const uploadTaskAttachment = (taskId: string, file: File) => {

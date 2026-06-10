@@ -9,6 +9,7 @@ import {
 import ReactDOM from "react-dom";
 import { registerProject } from "@/services/pis.service";
 import { useAuth } from "@/hooks/useAuth";
+import { toast } from "react-hot-toast";
 import { CreateProjectModalProps } from "@/pages/User/Dashboard/types";
 import SuccessNotification from "@/pages/User/Dashboard/successNotification";
 import { PhaseCard } from "@/pages/User/Dashboard/CreateProjectModal/projectPhaseCard";
@@ -184,7 +185,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
       
     } catch (err) {
       console.error("Failed to create project:", err);
-      alert("Failed to create project");
+      toast.error("Failed to create project");
     } finally {
       setIsCreating(false);
     }

@@ -23,6 +23,9 @@ import { formatDistanceToNow, format } from "date-fns";
 import {
   getReceivedProjectInvites,
   respondToProjectInvite,
+  getMyProjectRequests,
+  getReceivedProjectRequests,
+  respondToProjectRequest,
 } from "@/services/pis.service";
 import { ProjectRequestsNotificationsModal } from "@/pages/User/NotificationsPage/projectRequestsNotifcationsModal";
 
@@ -51,7 +54,18 @@ const colors = {
   gradientPrimary: "linear-gradient(135deg, #993300, #CC4400)",
 };
 
-type NotificationType = "project_invite";
+type NotificationType =
+  | "project_invite"
+  | "project_invite_pending"
+  | "project_invite_accepted"
+  | "project_invite_rejected"
+  | "join_request_sent_pending"
+  | "join_request_sent_accepted"
+  | "join_request_sent_rejected"
+  | "leader_request_received_pending"
+  | "leader_request_received_accepted"
+  | "leader_request_received_rejected"
+  | "profile_warning";
 type ReadStatus = "all" | "read" | "unread";
 type DateRange = "all" | "today" | "week" | "month";
 type SortBy = "newest" | "oldest";
@@ -87,6 +101,8 @@ export interface ProjectInviteNotification {
     starred: boolean;
   };
   timestamps: { created: string; expires?: string };
+  apiStatus?: string;
+  senderName?: string;
 }
 
 interface FilterOptions {
@@ -205,8 +221,18 @@ const NotificationsPage: React.FC = () => {
   const loadProjectInvites = async (): Promise<void> => {
     setLoading(true);
     try {
-      const response = await getReceivedProjectInvites();
-      const invites = response.data?.invites || [];
+      const [invitesRes, myRequestsRes, receivedRequestsRes] = await Promise.all([
+        getReceivedProjectInvites().catch(() => ({ data: { invites: [] } })),
+        getMyProjectRequests().catch(() => ({ data: { requests: [], data: [] } })),
+        getReceivedProjectRequests().catch(() => ({ data: { requests: [], data: [] } })),
+      ]);
+
+      const invites = (invitesRes.data?.invites || invitesRes.data?.data || [])
+        .filter((invite: any) => invite && invite.projectId && invite.projectName && invite.invitedBy && (invite.invitedBy.name || invite.invitedBy.email));
+      const myRequests = myRequestsRes.data?.requests || myRequestsRes.data?.data || myRequestsRes.data || [];
+      const receivedRequests = receivedRequestsRes.data?.requests || receivedRequestsRes.data?.data || receivedRequestsRes.data || [];
+
+      // 1. Transform invites (invitations received by the user to join a project)
       const inviteNotifications: ProjectInviteNotification[] = invites.map(
         (invite: any) => {
           const stored = getStoredNotificationStatus(invite.id) || { read: false, pinned: false };
@@ -230,12 +256,125 @@ const NotificationsPage: React.FC = () => {
               starred: false,
             },
             timestamps: { created: invite.createdAt, expires: invite.expiresAt },
+            apiStatus: invite.status,
           };
         },
       );
-      setNotifications(inviteNotifications);
+
+      // 2. Transform myRequests (requests sent by the user to join other projects)
+      const myRequestsNotifications: ProjectInviteNotification[] = (Array.isArray(myRequests) ? myRequests : []).map(
+        (req: any) => {
+          const status = String(req.status || "PENDING").toUpperCase();
+          const isAccepted = status === "ACCEPTED";
+          const isRejected = status === "REJECTED" || status === "DECLINED";
+          const isPending = !isAccepted && !isRejected;
+
+          let title = "Join Request Pending";
+          let message = `Your request to join project "${req.projectName || req.projectTitle || "Project"}" is pending review`;
+          let type = "join_request_sent_pending";
+
+          if (isAccepted) {
+            title = "Join Request Accepted";
+            message = `Your request to join project "${req.projectName || req.projectTitle || "Project"}" has been accepted`;
+            type = "join_request_sent_accepted";
+          } else if (isRejected) {
+            title = "Join Request Rejected";
+            message = `Your request to join project "${req.projectName || req.projectTitle || "Project"}" has been rejected`;
+            type = "join_request_sent_rejected";
+          }
+
+          const stored = getStoredNotificationStatus(req.id || req.requestId) || { read: false, pinned: false };
+          const isRead = !isPending ? true : stored.read;
+
+          return {
+            id: req.id || req.requestId,
+            type: type as any,
+            title: title,
+            message: message,
+            inviteId: "",
+            projectId: req.projectId,
+            projectName: req.projectName || req.projectTitle || "Project",
+            invitedBy: {
+              id: "unknown",
+              name: "Project Owner",
+              email: "",
+            },
+            status: {
+              read: isRead,
+              pinned: stored.pinned,
+              archived: false,
+              starred: false,
+            },
+            timestamps: { created: req.updatedAt || req.createdAt || new Date().toISOString() },
+            apiStatus: req.status,
+          };
+        },
+      );
+
+      // 3. Transform receivedRequests (requests received by leader from other users)
+      const receivedRequestsNotifications: ProjectInviteNotification[] = (Array.isArray(receivedRequests) ? receivedRequests : []).map(
+        (req: any) => {
+          const status = String(req.status || "PENDING").toUpperCase();
+          const isAccepted = status === "ACCEPTED";
+          const isRejected = status === "REJECTED" || status === "DECLINED";
+          const isPending = !isAccepted && !isRejected;
+
+          const senderName = req.senderName || req.senderProfile?.fullName || req.profile?.fullName || "A user";
+          const senderEmail = req.senderEmail || req.senderProfile?.email || req.profile?.email || "";
+          const projName = req.projectName || req.projectTitle || "Project";
+
+          let title = "Join Request Received";
+          let message = `${senderName} requested to join your project "${projName}"`;
+          let type = "leader_request_received_pending";
+
+          if (isAccepted) {
+            title = "Join Request Accepted by You";
+            message = `You accepted ${senderName}'s request to join project "${projName}"`;
+            type = "leader_request_received_accepted";
+          } else if (isRejected) {
+            title = "Join Request Declined by You";
+            message = `You declined ${senderName}'s request to join project "${projName}"`;
+            type = "leader_request_received_rejected";
+          }
+
+          const stored = getStoredNotificationStatus(req.id || req.requestId) || { read: false, pinned: false };
+          const isRead = !isPending ? true : stored.read;
+
+          return {
+            id: req.id || req.requestId,
+            type: type as any,
+            title: title,
+            message: message,
+            inviteId: "",
+            projectId: req.projectId,
+            projectName: projName,
+            invitedBy: {
+              id: req.senderId || "unknown",
+              name: senderName,
+              email: senderEmail,
+            },
+            status: {
+              read: isRead,
+              pinned: stored.pinned,
+              archived: false,
+              starred: false,
+            },
+            timestamps: { created: req.updatedAt || req.createdAt || new Date().toISOString() },
+            apiStatus: req.status,
+            senderName: senderName,
+          };
+        },
+      );
+
+      const allNotifications = [
+        ...inviteNotifications,
+        ...myRequestsNotifications,
+        ...receivedRequestsNotifications,
+      ];
+
+      setNotifications(allNotifications);
     } catch (error) {
-      console.error("Failed to load invites:", error);
+      console.error("Failed to load invites and requests:", error);
     } finally {
       setLoading(false);
     }
@@ -294,10 +433,17 @@ const NotificationsPage: React.FC = () => {
   const handleRespondToInvite = async (action: "ACCEPTED" | "REJECTED") => {
     if (!selectedInvite) return;
     try {
-      await respondToProjectInvite({
-        inviteId: selectedInvite.inviteId,
-        action,
-      });
+      if (selectedInvite.type?.startsWith("leader_request")) {
+        await respondToProjectRequest({
+          requestId: selectedInvite.id,
+          action,
+        });
+      } else {
+        await respondToProjectInvite({
+          inviteId: selectedInvite.inviteId,
+          action,
+        });
+      }
       setNotifications((prev) =>
         prev.filter((n) => n.id !== selectedInvite.id),
       );
@@ -305,7 +451,7 @@ const NotificationsPage: React.FC = () => {
       setSelectedInvite(null);
       setProjectDetails(null);
     } catch (error) {
-      console.error(`Failed to ${action.toLowerCase()} invite:`, error);
+      console.error(`Failed to respond to invite/request:`, error);
     }
   };
 
