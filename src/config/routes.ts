@@ -12,6 +12,9 @@ export const routes = {
   forgotPassword: "/forgot-password",
   mentorLogin: "/mentor-login",
   mentorDashboard: "/mentor-dashboard",
+  industryMentorDashboard: "/industry-mentor-dashboard",
+  technicalMentorDashboard: "/technical-mentor-dashboard",
+  advisorDashboard: "/advisor-dashboard",
   mentorOverview: "/mentor-dashboard/overview",
   mentorProfile: "/mentor-dashboard/profile",
   mentorCommunication: "/mentor-dashboard/communication",
@@ -152,4 +155,27 @@ export const formRoutes = {
   formCreate: () => routes.formCreate,
   formEditLegacy: (formId: string) => buildRoute(routes.formEdit, { formId }),
   formShareLegacy: (formId: string) => buildRoute(routes.formShare, { formId }),
+};
+
+/**
+ * Resolves the user dashboard route based on their role
+ */
+export const getDashboardRouteByRole = (role: string | null, category?: string | null): string => {
+  if (!role) return "/user-dashboard";
+  const normalizedRole = role.toLowerCase().trim();
+  const normalizedCategory = category?.toUpperCase().trim() || "";
+  
+  if (normalizedCategory === "MENTORSHIP_AND_ADVISORY" || normalizedRole.includes("mentor") || normalizedRole.includes("advisor")) {
+    if (normalizedRole === "functional mentor") {
+      return "/mentor-dashboard";
+    } else if (normalizedRole === "industry mentor") {
+      return "/industry-mentor-dashboard";
+    } else if (normalizedRole === "technical mentor") {
+      return "/technical-mentor-dashboard";
+    } else if (normalizedRole === "advisor") {
+      return "/advisor-dashboard";
+    }
+  }
+  
+  return "/user-dashboard";
 };

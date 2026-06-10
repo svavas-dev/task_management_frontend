@@ -1,7 +1,10 @@
+// @/Dashboards/ProjectDashboard/projectDashboard.tsx
+
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getProjectById, getProjectCharterVersions } from '@/services/pis.service';
 import { toast } from 'react-hot-toast';
+import { getDashboardRouteByRole } from '@/config/routes';
 
 import ProjectLeaderDashboard from '@/pages/ProjectLeader/Dashboard/index';
 import ProjectMemberDashboard from '@/pages/ProjectMember/Dashboard/index';
@@ -37,7 +40,16 @@ const ProjectDashboard: React.FC = () => {
 
         const res = await getProjectById(projectId);
         const { role } = res.data;
-        const normalizedRole = role?.projectRole?.toLowerCase();
+        
+        let normalizedRole = 'member';
+        const projectCategory = role?.category?.toUpperCase().trim();
+        const projectRole = role?.projectRole?.toLowerCase().trim();
+        
+        if (projectCategory === "MENTORSHIP_AND_ADVISORY" || role?.role?.toLowerCase().includes("mentor") || role?.role?.toLowerCase().includes("advisor")) {
+          normalizedRole = 'mentor';
+        } else if (projectRole === 'leader' || projectRole === 'co_leader') {
+          normalizedRole = projectRole;
+        }
         setUserRole(normalizedRole);
 
         // Fetch charter versions directly to get both status and activeVersionId
@@ -58,13 +70,15 @@ const ProjectDashboard: React.FC = () => {
               return;
             } else {
               toast.error("This project does not have an active charter yet. Please contact the project leader.");
-              navigate('/user-dashboard', { replace: true });
+              const dest = getDashboardRouteByRole(role?.role, role?.category);
+              navigate(dest, { replace: true });
               return;
             }
           }
         } catch (charterErr) {
           console.error("Failed to check active charter via versions list:", charterErr);
-          navigate('/user-dashboard', { replace: true });
+          const dest = getDashboardRouteByRole(role?.role, role?.category);
+          navigate(dest, { replace: true });
           return;
         }
 

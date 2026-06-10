@@ -1,21 +1,21 @@
-// src/components/mentorLayout.tsx
+// @/components/mentorAdvisorLayout.tsx
 import React, { ReactNode } from 'react';
-import MentorSidebar from '@/components/sidebar/mentorSidebar';
-import Header from '@/components/Header/index';
+import MentorAdvisorSidebar from '@/components/sidebar/mentorAdvisorSidebar';
+import MentorAdvisorHeader from '@/components/Header/mentorAdvisorHeader';
 
-interface MentorLayoutProps {
+interface MentorAdvisorLayoutProps {
   children: ReactNode;
 }
 
-const MentorLayout: React.FC<MentorLayoutProps> = ({ children }) => {
+const MentorAdvisorLayout: React.FC<MentorAdvisorLayoutProps> = ({ children }) => {
   const sidebarWidth = 80;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#FFF9F0] to-[#FEF8EB] overflow-x-hidden">
+    <div className="min-h-screen bg-gradient-to-br from-[#FFF9F0] to-[#FEF8EB] overflow-x-hidden font-sans">
       <div className="flex min-h-screen">
-        {/* Mentor Sidebar */}
+        {/* Mentor Advisor Sidebar */}
         <div className="fixed h-screen z-50 w-20">
-          <MentorSidebar />
+          <MentorAdvisorSidebar />
         </div>
         
         {/* Header */}
@@ -23,7 +23,7 @@ const MentorLayout: React.FC<MentorLayoutProps> = ({ children }) => {
           className="fixed top-0 left-0 right-0 z-40 h-20"
           style={{ marginLeft: sidebarWidth }}
         >
-          <Header />
+          <MentorAdvisorHeader />
         </div>
         
         {/* Main Content Area */}
@@ -40,4 +40,4 @@ const MentorLayout: React.FC<MentorLayoutProps> = ({ children }) => {
   );
 };
 
-export default MentorLayout;
+export default MentorAdvisorLayout;

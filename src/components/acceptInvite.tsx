@@ -3,6 +3,8 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { validateInvite, acceptExternalInvite } from "@/services/pis.service";
+import { getMyProfile } from "@/services/auth.service";
+import MentorAdvisorProfileCompletion from "@/components/MentorAdvisorProfile/mentorAdvisorProfileCompletion";
 import {
   CheckCircle,
   XCircle,
@@ -42,6 +44,7 @@ const MENTOR_ROLES = [
   "Industry Mentor",
   "Functional Mentor",
   "Technical Mentor",
+  "Advisor",
 ];
 
 // Format date for display
@@ -67,12 +70,23 @@ function AcceptInvite() {
   const [inviteData, setInviteData] = useState<InviteData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isAccepting, setIsAccepting] = useState(false);
+  const [isProfileComplete, setIsProfileComplete] = useState<boolean>(true);
 
-  const isMentorRole = (role: string) => MENTOR_ROLES.includes(role);
+  const isMentorRole = (role: string) => 
+    MENTOR_ROLES.includes(role) || 
+    role.toLowerCase().includes("mentor") || 
+    role.toLowerCase().includes("advisor");
 
   const getRedirectPath = (role: string, projectId: string) => {
-    if (isMentorRole(role)) {
+    const normalizedRole = role.toLowerCase().trim();
+    if (normalizedRole === "functional mentor") {
       return `/mentor-dashboard?projectId=${projectId}`;
+    } else if (normalizedRole === "industry mentor") {
+      return `/industry-mentor-dashboard?projectId=${projectId}`;
+    } else if (normalizedRole === "technical mentor") {
+      return `/technical-mentor-dashboard?projectId=${projectId}`;
+    } else if (normalizedRole === "advisor") {
+      return `/advisor-dashboard?projectId=${projectId}`;
     }
     return `/projects/${projectId}`;
   };
@@ -101,10 +115,40 @@ function AcceptInvite() {
       const authToken = localStorage.getItem("accessToken");
 
       if (authToken) {
+        // Logged-in user: check profile completeness if they are a mentor/advisor
+        const inviteRole = response.data.invite.role || "";
+        const inviteCategory = response.data.invite.category || "";
+        const isMentorOrAdvisor = 
+          inviteCategory.toUpperCase().trim() === "MENTORSHIP_AND_ADVISORY" || 
+          isMentorRole(inviteRole);
+
+        if (isMentorOrAdvisor) {
+          try {
+            const profile = await getMyProfile();
+            const isComplete = !!(
+              profile &&
+              profile.Firstname &&
+              profile.lastname &&
+              profile.country &&
+              profile.pincode &&
+              profile.gender &&
+              profile.institute && // represents organization
+              profile.course // represents position
+            );
+            setIsProfileComplete(isComplete);
+          } catch (profileErr) {
+            console.error("Failed to check profile completeness, assuming incomplete:", profileErr);
+            setIsProfileComplete(false);
+          }
+        } else {
+          setIsProfileComplete(true);
+        }
+        
         setLoading(false);
         return;
       }
 
+      // Unauthenticated user: store invitation state and redirect to sign up or log in
       sessionStorage.setItem(
         "pendingInvite",
         JSON.stringify({
@@ -282,6 +326,21 @@ function AcceptInvite() {
             </button>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  // Intercept flow if the profile is incomplete
+  if (!isProfileComplete) {
+    return (
+      <div
+        className="min-h-screen flex items-center justify-center p-4"
+        style={{ backgroundColor: "#F8F9FA" }}
+      >
+        <MentorAdvisorProfileCompletion
+          userEmail={inviteData.invite.email}
+          onComplete={() => setIsProfileComplete(true)}
+        />
       </div>
     );
   }
@@ -557,3 +616,4 @@ function AcceptInvite() {
 }
 
 export default AcceptInvite;
+

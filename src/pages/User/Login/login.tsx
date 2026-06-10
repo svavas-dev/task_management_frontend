@@ -13,7 +13,7 @@ import {
   Zap,
   Fingerprint,
 } from "lucide-react";
-import { routes } from "@/config/routes";
+import { getDashboardRouteByRole } from "@/config/routes";
 import {
   requestOTP,
   verifyOTP,
@@ -438,7 +438,8 @@ const Login: React.FC = () => {
       return;
     }
 
-    navigate(routes.dashboard, {
+    const dest = getDashboardRouteByRole(_user?.role || null, _user?.category || null);
+    navigate(dest, {
       replace: true,
     });
   };

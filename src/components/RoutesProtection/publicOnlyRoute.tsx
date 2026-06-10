@@ -3,7 +3,7 @@
 import React from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
-import { routes } from "@/config/routes";
+import { getDashboardRouteByRole } from "@/config/routes";
 import LoadingSpinner from "@/components/loadingSpinner";
 
 interface PublicOnlyRouteProps {
@@ -42,7 +42,7 @@ const PublicOnlyRoute: React.FC<
 
     return (
       <Navigate
-        to={routes.dashboard}
+        to={getDashboardRouteByRole(auth.user?.role || null, auth.user?.category || null)}
         replace
       />
     );

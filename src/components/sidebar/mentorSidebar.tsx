@@ -1,4 +1,4 @@
-// src/components/sidebar/mentorSidebar.tsx
+// @/components/sidebar/mentorSidebar.tsx
 import React, { useState, useRef, useEffect } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {

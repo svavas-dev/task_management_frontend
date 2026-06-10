@@ -4,6 +4,7 @@ export interface User {
   email: string;
   name: string | null;
   role: string | null;
+  category?: string | null;
 }
 
 // Define a type for the user data from API
@@ -15,6 +16,7 @@ export interface UserDataFromAPI {
   name?: string;
   username?: string;
   role?: string | null;
+  category?: string | null;
 }
 
 export interface AuthContextType {

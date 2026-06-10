@@ -15,6 +15,7 @@ import {
   ProjectType,
   CriticalSuccessFactor,
   KRA,
+  ProjectMentor,
 } from "@/pages/ProjectLeader/ProjectCharter/types";
 import { ProjectCharterView } from "@/pages/ProjectLeader/ProjectCharter/projectCharterView";
 import { CharterEditMode } from "@/pages/ProjectLeader/ProjectCharter/charterEditMode";
@@ -27,6 +28,9 @@ import {
   getCharterVersionById,
   acceptCharterVersion,
   getProjectmeta,
+  getallprojectmembers,
+  submitCharterVersionForReview,
+  submitCharterReviewDecision,
 } from "@/services/pis.service";
 
 const ProjectCharter: React.FC = () => {
@@ -44,6 +48,7 @@ const ProjectCharter: React.FC = () => {
   );
   const [showActiveCharterWarning, setShowActiveCharterWarning] =
     useState(false);
+  const [projectMentors, setProjectMentors] = useState<ProjectMentor[]>([]);
   const [warningModal, setWarningModal] = useState<{
     isOpen: boolean;
     title: string;
@@ -305,6 +310,18 @@ const ProjectCharter: React.FC = () => {
     return !!(activeVersion && activeVersion.status === "ACCEPTED");
   };
 
+  // Helper to check if a role is a mentor/advisor role
+  const isMentorRole = (role: string): boolean => {
+    const r = role.toLowerCase();
+    return (
+      r.includes("mentor") ||
+      r.includes("advisor") ||
+      r === "functional mentor" ||
+      r === "technical mentor" ||
+      r === "industry mentor"
+    );
+  };
+
   useEffect(() => {
     if (!projectId) {
       navigate("/projects");
@@ -344,7 +361,27 @@ const ProjectCharter: React.FC = () => {
 
         if (normalizedRole === "leader") setUserRole("LEADER");
         else if (normalizedRole === "co_leader") setUserRole("CO_LEADER");
+        else if (isMentorRole(normalizedRole)) setUserRole("MENTOR");
         else setUserRole("MEMBER");
+
+        // Fetch project members and extract mentors
+        try {
+          const members = await getallprojectmembers(projectId);
+          const mentors: ProjectMentor[] = (members || [])
+            .filter((m: any) => isMentorRole(m.role || ""))
+            .map((m: any) => ({
+              id: m.id || m.userId,
+              userId: m.userId || m.id,
+              name: m.name || m.username || m.email || "Unknown",
+              email: m.email || "",
+              role: m.role || "Mentor",
+              category: m.category || "MENTORSHIP_AND_ADVISORY",
+            }));
+          setProjectMentors(mentors);
+        } catch (mentorErr) {
+          console.error("Failed to fetch project mentors", mentorErr);
+          setProjectMentors([]);
+        }
 
         await loadCharterData(projectId);
 
@@ -418,20 +455,85 @@ const ProjectCharter: React.FC = () => {
     }
   };
 
+  /**
+   * Accept a charter version.
+   * If no mentors exist: submit first (to set SUBMITTED status), then accept.
+   * If mentors exist but status is SUBMITTED (mentor approved): just accept.
+   */
   const handleAcceptVersion = async (versionId: string) => {
     try {
       setState((prev) => ({ ...prev, isLoading: true }));
+
+      const version = state.versions.find((v) => v.id === versionId);
+
+      // For projects WITHOUT mentors, auto-submit then accept
+      if (projectMentors.length === 0 && version?.status === "DRAFT") {
+        await submitCharterVersionForReview(versionId, {});
+      }
+
       await acceptCharterVersion(versionId);
       await loadCharterData(projectId!);
       // Reset viewing mode after accept
       setIsViewingSpecificVersion(false);
       setViewingVersion(null);
 
-      // Show success message
-      toast.success("Charter version accepted successfully!");
+      toast.success("Charter version accepted and activated successfully!");
     } catch (err) {
       console.error("Failed to accept version", err);
       toast.error("Failed to accept charter version");
+    } finally {
+      setState((prev) => ({ ...prev, isLoading: false }));
+    }
+  };
+
+  /**
+   * Send charter version to a mentor for review.
+   * This submits the charter (DRAFT -> SUBMITTED) and assigns a reviewer.
+   */
+  const handleSendToReview = async (versionId: string, mentorId: string) => {
+    try {
+      setState((prev) => ({ ...prev, isLoading: true }));
+      await submitCharterVersionForReview(versionId, { mentorId });
+      await loadCharterData(projectId!);
+      toast.success("Charter sent to mentor for review!");
+    } catch (err) {
+      console.error("Failed to send for review", err);
+      toast.error("Failed to send charter for review");
+    } finally {
+      setState((prev) => ({ ...prev, isLoading: false }));
+    }
+  };
+
+  /**
+   * Mentor submits their review decision.
+   * APPROVED: charter gets accepted + activated.
+   * FEEDBACK: charter goes to NEEDS_REVISION with comments.
+   */
+  const handleReviewDecision = async (
+    versionId: string,
+    decision: "APPROVED" | "FEEDBACK",
+    comments?: string,
+  ) => {
+    try {
+      setState((prev) => ({ ...prev, isLoading: true }));
+
+      if (decision === "APPROVED") {
+        // Mentor approves: accept the charter version
+        await acceptCharterVersion(versionId);
+        await loadCharterData(projectId!);
+        toast.success("Charter approved and activated!");
+      } else {
+        // Mentor requests revision
+        await submitCharterReviewDecision(versionId, { decision, comments });
+        await loadCharterData(projectId!);
+        toast.success("Feedback submitted. Leader will revise the charter.");
+      }
+
+      setIsViewingSpecificVersion(false);
+      setViewingVersion(null);
+    } catch (err) {
+      console.error("Failed to submit review decision", err);
+      toast.error("Failed to submit review decision");
     } finally {
       setState((prev) => ({ ...prev, isLoading: false }));
     }
@@ -622,7 +724,7 @@ const ProjectCharter: React.FC = () => {
     );
   }
 
-  // Show access denied for members
+  // Show access denied for members (but allow MENTORs through)
   if (userRole === "MEMBER") {
     return (
       <div style={containerStyle}>
@@ -645,7 +747,7 @@ const ProjectCharter: React.FC = () => {
                 Access Restricted
               </h2>
               <p className="text-sm mb-6" style={{ color: "#6B7280" }}>
-                Only project leaders and co-leaders can view the project
+                Only project leaders, co-leaders and mentors can view the project
                 charter.
               </p>
               <button
@@ -826,6 +928,9 @@ const ProjectCharter: React.FC = () => {
         onAcceptVersion={handleAcceptVersion}
         onMakeActive={handleMakeActive}
         onDeleteVersion={handleDeleteVersion}
+        projectMentors={projectMentors}
+        onSendToReview={handleSendToReview}
+        onReviewDecision={handleReviewDecision}
       />
 
       {/* Warning Modal */}

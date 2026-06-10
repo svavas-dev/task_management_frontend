@@ -1,4 +1,4 @@
-// src/pages/FunctionalMentor/Advisory/directives.tsx
+// src/pages/Advisor/directives.tsx
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Send, Clock, BookOpen, AlertOctagon, MoreVertical, Plus } from 'lucide-react';

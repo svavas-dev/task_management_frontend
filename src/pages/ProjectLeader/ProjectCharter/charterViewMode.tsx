@@ -35,6 +35,7 @@ import {
   CharterVersion,
   UserRole,
   ProjectCharterState,
+  ProjectMentor,
   getProjectTypeLabel,
 } from "./types";
 import { VersionHistory } from "@/pages/ProjectLeader/ProjectCharter/versionHistory";
@@ -377,6 +378,8 @@ const ActionButtonsBar: React.FC<{
   onAcceptVersion?: () => void;
   onGoToDashboard?: () => void;
   isCharterActive?: boolean;
+  projectMentors?: ProjectMentor[];
+  onSendToReview?: (mentorId: string) => void;
 }> = ({
   charter,
   userRole,
@@ -385,90 +388,340 @@ const ActionButtonsBar: React.FC<{
   onAcceptVersion,
   onGoToDashboard,
   isCharterActive = false,
+  projectMentors = [],
+  onSendToReview,
 }) => {
   const isLeader = userRole === "LEADER" || userRole === "CO_LEADER";
   const isEditable =
     charter.status === "DRAFT" || charter.status === "NEEDS_REVISION";
-  const isAcceptable =
-    charter.status === "SUBMITTED" || charter.status === "DRAFT";
+  const hasMentors = projectMentors.length > 0;
+  const [showMentorModal, setShowMentorModal] = React.useState(false);
+
+  // Can accept directly only if no mentors, or if already submitted
+  const canDirectAccept = !hasMentors && (charter.status === "SUBMITTED" || charter.status === "DRAFT");
+  // Can send to review only if has mentors and charter is DRAFT/NEEDS_REVISION
+  const canSendToReview = hasMentors && isEditable;
+  // Show submitted state
+  const isSubmittedForReview = charter.status === "SUBMITTED" && hasMentors;
 
   if (!isLeader) return null;
 
   return (
-    <div
-      className="bg-white rounded-lg p-4 shadow-md"
-      style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Shield size={18} style={{ color: "#993300" }} />
-          <span className="text-sm font-medium text-[#4B5563]">
-            Charter Actions
-          </span>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          {isEditable && (
-            <button
-              onClick={onEdit}
-              className="px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 hover:shadow-md transition-all"
-              style={{
-                background: "linear-gradient(135deg, #993300, #CC4400)",
-                color: "white",
-              }}
-            >
-              <PenLine size={16} />
-              Edit Charter
-            </button>
-          )}
-          {isAcceptable && onAcceptVersion && (
-            <button
-              onClick={onAcceptVersion}
-              className="px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 hover:shadow-md transition-all"
-              style={{ backgroundColor: "#10B981", color: "white" }}
-            >
-              <CheckCircle size={16} />
-              Accept Charter
-            </button>
-          )}
-          <button
-            onClick={onCreateNewVersion}
-            className="px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 hover:shadow-md transition-all"
-            style={{
-              border: `1px solid rgba(139, 105, 73, 0.4)`,
-              color: "#993300",
-              backgroundColor: "white",
-            }}
-          >
-            <Copy size={16} />
-            Create New Version
-          </button>
-          {onGoToDashboard && (
-            <div className="relative group">
+    <>
+      <div
+        className="bg-white rounded-lg p-4 shadow-md"
+        style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Shield size={18} style={{ color: "#993300" }} />
+            <span className="text-sm font-medium text-[#4B5563]">
+              Charter Actions
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {isEditable && (
               <button
-                disabled={!isCharterActive}
-                onClick={onGoToDashboard}
-                className={`px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all ${
-                  isCharterActive
-                    ? "hover:shadow-md cursor-pointer text-[#4B5563] border-[rgba(139, 105, 73, 0.4)] bg-white"
-                    : "opacity-50 cursor-not-allowed text-gray-400 border-gray-200 bg-gray-50"
-                }`}
+                onClick={onEdit}
+                className="px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 hover:shadow-md transition-all"
                 style={{
-                  border: "1px solid",
+                  background: "linear-gradient(135deg, #993300, #CC4400)",
+                  color: "white",
                 }}
               >
-                <LayoutDashboard size={16} />
-                Go to Dashboard
+                <PenLine size={16} />
+                Edit Charter
               </button>
-              
-              {!isCharterActive && (
-                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-[9999] shadow-xl border border-gray-700">
-                  Please mark a charter version as active
-                  {/* Tooltip Arrow */}
-                  <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900" />
-                </div>
+            )}
+
+            {/* Send to Review (when mentors exist) */}
+            {canSendToReview && onSendToReview && (
+              <button
+                onClick={() => setShowMentorModal(true)}
+                className="px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 hover:shadow-md transition-all"
+                style={{
+                  background: "linear-gradient(135deg, #0369A1, #0284C7)",
+                  color: "white",
+                }}
+              >
+                <EyeIcon size={16} />
+                Send to Review
+              </button>
+            )}
+
+            {/* Submitted badge */}
+            {isSubmittedForReview && (
+              <div
+                className="px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2"
+                style={{ backgroundColor: "#DBEAFE", color: "#1D4ED8" }}
+              >
+                <Clock size={16} />
+                Awaiting Mentor Review
+              </div>
+            )}
+
+            {/* Direct Accept (when no mentors) */}
+            {canDirectAccept && onAcceptVersion && (
+              <button
+                onClick={onAcceptVersion}
+                className="px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 hover:shadow-md transition-all"
+                style={{ backgroundColor: "#10B981", color: "white" }}
+              >
+                <CheckCircle size={16} />
+                Accept & Activate
+              </button>
+            )}
+
+            <button
+              onClick={onCreateNewVersion}
+              className="px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 hover:shadow-md transition-all"
+              style={{
+                border: `1px solid rgba(139, 105, 73, 0.4)`,
+                color: "#993300",
+                backgroundColor: "white",
+              }}
+            >
+              <Copy size={16} />
+              Create New Version
+            </button>
+            {onGoToDashboard && (
+              <div className="relative group">
+                <button
+                  disabled={!isCharterActive}
+                  onClick={onGoToDashboard}
+                  className={`px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all ${
+                    isCharterActive
+                      ? "hover:shadow-md cursor-pointer text-[#4B5563] border-[rgba(139, 105, 73, 0.4)] bg-white"
+                      : "opacity-50 cursor-not-allowed text-gray-400 border-gray-200 bg-gray-50"
+                  }`}
+                  style={{
+                    border: "1px solid",
+                  }}
+                >
+                  <LayoutDashboard size={16} />
+                  Go to Dashboard
+                </button>
+                
+                {!isCharterActive && (
+                  <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-[9999] shadow-xl border border-gray-700">
+                    Please mark a charter version as active
+                    <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900" />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Mentor Selection Modal */}
+      {showMentorModal && (
+        <MentorSelectionModal
+          mentors={projectMentors}
+          onSelect={(mentorId) => {
+            setShowMentorModal(false);
+            onSendToReview?.(mentorId);
+          }}
+          onClose={() => setShowMentorModal(false)}
+        />
+      )}
+    </>
+  );
+};
+
+// ========== Mentor Selection Modal ==========
+const MentorSelectionModal: React.FC<{
+  mentors: ProjectMentor[];
+  onSelect: (mentorId: string) => void;
+  onClose: () => void;
+}> = ({ mentors, onSelect, onClose }) => {
+  const [selectedMentorId, setSelectedMentorId] = React.useState<string | null>(null);
+
+  return (
+    <div className="fixed inset-0 flex items-center justify-center z-[9999] p-4">
+      <div
+        onClick={onClose}
+        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+      />
+      <div className="relative bg-white rounded-2xl border border-gray-200 shadow-2xl p-6 max-w-md w-full z-10">
+        <div className="flex items-center gap-3 mb-5">
+          <div
+            className="w-10 h-10 rounded-xl flex items-center justify-center"
+            style={{ background: "linear-gradient(135deg, #0369A1, #0284C7)" }}
+          >
+            <Users size={20} style={{ color: "white" }} />
+          </div>
+          <div>
+            <h3 className="text-lg font-bold text-gray-900">Select Reviewer</h3>
+            <p className="text-xs text-gray-500">Choose a mentor to review this charter</p>
+          </div>
+        </div>
+
+        <div className="space-y-2 max-h-[300px] overflow-y-auto mb-5">
+          {mentors.map((mentor) => (
+            <button
+              key={mentor.id}
+              onClick={() => setSelectedMentorId(mentor.id)}
+              className={`w-full p-3 rounded-xl border text-left transition-all flex items-center gap-3 ${
+                selectedMentorId === mentor.id
+                  ? "border-blue-500 bg-blue-50 shadow-sm"
+                  : "border-gray-200 hover:border-gray-300 hover:bg-gray-50"
+              }`}
+            >
+              <div
+                className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-bold"
+                style={{
+                  backgroundColor: selectedMentorId === mentor.id ? "#DBEAFE" : "#F3F4F6",
+                  color: selectedMentorId === mentor.id ? "#1D4ED8" : "#6B7280",
+                }}
+              >
+                {mentor.name.charAt(0).toUpperCase()}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-gray-900 truncate">{mentor.name}</p>
+                <p className="text-xs text-gray-500 truncate">{mentor.role}</p>
+              </div>
+              {selectedMentorId === mentor.id && (
+                <CheckCircle size={18} style={{ color: "#1D4ED8" }} />
               )}
-            </div>
-          )}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex gap-3">
+          <button
+            onClick={onClose}
+            className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-all"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={() => selectedMentorId && onSelect(selectedMentorId)}
+            disabled={!selectedMentorId}
+            className={`flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold text-white transition-all ${
+              selectedMentorId
+                ? "bg-gradient-to-r from-[#0369A1] to-[#0284C7] hover:shadow-lg"
+                : "bg-gray-300 cursor-not-allowed"
+            }`}
+          >
+            Send for Review
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ========== Mentor Review Bar ==========
+const MentorReviewBar: React.FC<{
+  charter: CharterVersion;
+  onApprove: () => void;
+  onRequestRevision: () => void;
+}> = ({ charter, onApprove, onRequestRevision }) => {
+  if (charter.status !== "SUBMITTED") return null;
+
+  return (
+    <div
+      className="bg-white rounded-lg p-4 shadow-md mb-4"
+      style={{ border: "1px solid rgba(3, 105, 161, 0.3)" }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div
+            className="w-10 h-10 rounded-xl flex items-center justify-center"
+            style={{ background: "linear-gradient(135deg, #F59E0B, #D97706)" }}
+          >
+            <AlertCircle size={20} style={{ color: "white" }} />
+          </div>
+          <div>
+            <p className="text-sm font-bold text-gray-900">Review Required</p>
+            <p className="text-xs text-gray-500">This charter version is awaiting your approval</p>
+          </div>
+        </div>
+        <div className="flex gap-3">
+          <button
+            onClick={onRequestRevision}
+            className="px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 hover:shadow-md transition-all"
+            style={{
+              border: "1px solid #F59E0B",
+              color: "#92400E",
+              backgroundColor: "#FFFBEB",
+            }}
+          >
+            <RotateCcw size={16} />
+            Request Revision
+          </button>
+          <button
+            onClick={onApprove}
+            className="px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 hover:shadow-md transition-all text-white"
+            style={{ backgroundColor: "#10B981" }}
+          >
+            <CheckCircle size={16} />
+            Approve & Activate
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ========== Feedback Comments Modal ==========
+const FeedbackModal: React.FC<{
+  onSubmit: (comments: string) => void;
+  onClose: () => void;
+}> = ({ onSubmit, onClose }) => {
+  const [comments, setComments] = React.useState("");
+
+  return (
+    <div className="fixed inset-0 flex items-center justify-center z-[9999] p-4">
+      <div
+        onClick={onClose}
+        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+      />
+      <div className="relative bg-white rounded-2xl border border-gray-200 shadow-2xl p-6 max-w-md w-full z-10">
+        <div className="flex items-center gap-3 mb-5">
+          <div
+            className="w-10 h-10 rounded-xl flex items-center justify-center"
+            style={{ background: "linear-gradient(135deg, #F59E0B, #D97706)" }}
+          >
+            <AlertTriangle size={20} style={{ color: "white" }} />
+          </div>
+          <div>
+            <h3 className="text-lg font-bold text-gray-900">Request Revision</h3>
+            <p className="text-xs text-gray-500">Provide feedback for the project leader</p>
+          </div>
+        </div>
+
+        <textarea
+          value={comments}
+          onChange={(e) => setComments(e.target.value)}
+          placeholder="Describe what needs to be revised or improved..."
+          className="w-full p-3 rounded-xl border border-gray-200 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-400 transition-all"
+          rows={5}
+        />
+
+        <div className="flex gap-3 mt-4">
+          <button
+            onClick={onClose}
+            className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-all"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={() => {
+              if (comments.trim()) {
+                onSubmit(comments.trim());
+              }
+            }}
+            disabled={!comments.trim()}
+            className={`flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold text-white transition-all ${
+              comments.trim()
+                ? "bg-gradient-to-r from-amber-500 to-amber-600 hover:shadow-lg"
+                : "bg-gray-300 cursor-not-allowed"
+            }`}
+          >
+            Submit Feedback
+          </button>
         </div>
       </div>
     </div>
@@ -990,6 +1243,9 @@ interface CharterViewModeProps {
   onMakeActive: (versionId: string) => void;
   onDeleteVersion: (versionId: string) => void;
   onGoToDashboard?: () => void;
+  projectMentors?: ProjectMentor[];
+  onSendToReview?: (versionId: string, mentorId: string) => void;
+  onReviewDecision?: (versionId: string, decision: 'APPROVED' | 'FEEDBACK', comments?: string) => void;
 }
 
 export const CharterViewMode: React.FC<CharterViewModeProps> = ({
@@ -1004,8 +1260,13 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
   onMakeActive,
   onDeleteVersion,
   onGoToDashboard,
+  projectMentors = [],
+  onSendToReview,
+  onReviewDecision,
 }) => {
   const isLeader = userRole === "LEADER" || userRole === "CO_LEADER";
+  const isMentor = userRole === "MENTOR";
+  const [showFeedbackModal, setShowFeedbackModal] = React.useState(false);
 
   const handleAcceptCurrentVersion = () => {
     if (
@@ -1017,8 +1278,28 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
     }
   };
 
+  const handleSendToReviewForVersion = (mentorId: string) => {
+    if (displayVersion && onSendToReview) {
+      onSendToReview(displayVersion.id, mentorId);
+    }
+  };
+
+  const handleMentorApprove = () => {
+    if (displayVersion && onReviewDecision) {
+      onReviewDecision(displayVersion.id, "APPROVED");
+    }
+  };
+
+  const handleMentorFeedback = (comments: string) => {
+    if (displayVersion && onReviewDecision) {
+      onReviewDecision(displayVersion.id, "FEEDBACK", comments);
+      setShowFeedbackModal(false);
+    }
+  };
+
   return (
     <div className="w-full">
+      {/* Leader action bar */}
       {isLeader && (
         <div className="sticky top-0 z-20 pb-3 bg-white">
           <ActionButtonsBar
@@ -1031,7 +1312,44 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
             isCharterActive={state.versions.some(
               (v) => v.id === state.activeVersionId && v.status === "ACCEPTED"
             )}
+            projectMentors={projectMentors}
+            onSendToReview={handleSendToReviewForVersion}
           />
+        </div>
+      )}
+
+      {/* Mentor review bar */}
+      {isMentor && displayVersion.status === "SUBMITTED" && (
+        <div className="sticky top-0 z-20 pb-3 bg-white">
+          <MentorReviewBar
+            charter={displayVersion}
+            onApprove={handleMentorApprove}
+            onRequestRevision={() => setShowFeedbackModal(true)}
+          />
+        </div>
+      )}
+
+      {/* Validation feedback display */}
+      {displayVersion.validationFeedback && displayVersion.validationFeedback.length > 0 && (
+        <div
+          className="mb-4 p-4 rounded-lg"
+          style={{
+            backgroundColor: "#FFFBEB",
+            border: "1px solid rgba(245, 158, 11, 0.3)",
+          }}
+        >
+          <div className="flex items-center gap-2 mb-2">
+            <AlertTriangle size={16} style={{ color: "#F59E0B" }} />
+            <span className="text-sm font-semibold text-amber-800">Review Feedback</span>
+          </div>
+          <ul className="space-y-1">
+            {displayVersion.validationFeedback.map((fb, i) => (
+              <li key={i} className="text-sm text-amber-700 flex items-start gap-2">
+                <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0" />
+                {fb}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -1100,8 +1418,15 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
                     "CSF weights must total 100%",
                     "DRAFT versions can be edited/deleted",
                     "Create new versions from ACCEPTED ones",
-                    "⚠️ IMPORTANT: You must have an ACCEPTED and ACTIVE charter version to proceed with project operations",
-                    "After accepting a version, click 'Set Active' to make it the active charter",
+                    ...(projectMentors.length > 0
+                      ? [
+                          "🔄 Mentors must approve charter versions before activation",
+                          "Use 'Send to Review' to submit charter for mentor approval",
+                        ]
+                      : [
+                          "⚠️ IMPORTANT: You must have an ACCEPTED and ACTIVE charter version to proceed with project operations",
+                          "After accepting a version, click 'Set Active' to make it the active charter",
+                        ]),
                   ].map((item, i) => (
                     <li
                       key={i}
@@ -1117,6 +1442,14 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Feedback Modal */}
+      {showFeedbackModal && (
+        <FeedbackModal
+          onSubmit={handleMentorFeedback}
+          onClose={() => setShowFeedbackModal(false)}
+        />
+      )}
     </div>
   );
 };

@@ -1,4 +1,4 @@
-// src/components/RoutesProtection/protectedRoute.tsx
+// @/components/RoutesProtection/protectedRoute.tsx
 import React, { useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -34,9 +34,14 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
       // 4. User has exactly one project
       // 5. Current path is the dashboard
       // 6. We're not already redirecting or checking
+      const isMentorOrAdvisor = 
+        !!auth.user?.role?.toLowerCase().includes("mentor") || 
+        !!auth.user?.role?.toLowerCase().includes("advisor") || 
+        auth.user?.category?.toUpperCase() === "MENTORSHIP_AND_ADVISORY";
       if (
         auth.isAuthenticated && 
         !auth.isLoading && 
+        !isMentorOrAdvisor &&
         auth.userProjectsCount === 1 && 
         location.pathname === routes.dashboard &&
         !isRedirecting &&

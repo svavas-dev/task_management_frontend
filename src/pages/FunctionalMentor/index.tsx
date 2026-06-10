@@ -1,4 +1,4 @@
-// src/pages/FunctionalMentor/index.tsx
+// @/pages/FunctionalMentor/index.tsx
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ProfileCompletion from './Dashboard/OnboardingFlow/ProfileCompletion';

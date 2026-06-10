@@ -1,7 +1,16 @@
 // ==================== TYPE EXPORTS ====================
 export type CharterStatus = 'DRAFT' | 'SUBMITTED' | 'NEEDS_REVISION' | 'REJECTED' | 'ACCEPTED' | 'ARCHIVED';
-export type UserRole = 'LEADER' | 'CO_LEADER' | 'MEMBER';
+export type UserRole = 'LEADER' | 'CO_LEADER' | 'MEMBER' | 'MENTOR';
 export type ProjectType = 'PRODUCT' | 'SERVICE' | 'RESEARCH_INNOVATION';
+
+export interface ProjectMentor {
+  id: string;
+  userId: string;
+  name: string;
+  email: string;
+  role: string;
+  category: string;
+}
 
 // ==================== INTERFACE EXPORTS ====================
 

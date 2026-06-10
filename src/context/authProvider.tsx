@@ -145,6 +145,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
         role:
           userData.role || null,
+
+        category:
+          userData.category || null,
       };
 
       localStorage.setItem(

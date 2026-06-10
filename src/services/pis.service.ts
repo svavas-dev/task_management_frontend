@@ -163,6 +163,31 @@ export const acceptCharterVersion = (versionId: string) => {
   return pisClient.post(`/charter/version/${versionId}/accept`, {});
 };
 
+/**
+ * Submit a charter version for review (sets status to SUBMITTED)
+ * POST /api/charter/version/:versionId/submit
+ * @param mentorId - optional, the mentor to assign for review
+ */
+export const submitCharterVersionForReview = (
+  versionId: string,
+  payload: { mentorId?: string }
+) => {
+  return pisClient.post(`/charter/version/${versionId}/submit`, payload);
+};
+
+/**
+ * Submit a mentor's review decision on a charter version
+ * POST /api/charter/version/:versionId/review
+ * @param decision - 'APPROVED' or 'FEEDBACK'
+ * @param comments - optional review comments
+ */
+export const submitCharterReviewDecision = (
+  versionId: string,
+  payload: { decision: 'APPROVED' | 'FEEDBACK'; comments?: string }
+) => {
+  return pisClient.post(`/charter/version/${versionId}/review`, payload);
+};
+
 export const createNewCharterVersion = (baseVersionId: string) => {
   return pisClient.post(`/charter/version/${baseVersionId}/new`);
 };

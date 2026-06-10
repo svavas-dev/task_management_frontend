@@ -1,4 +1,4 @@
-// src/pages/FunctionalMentor/Advisory/mentorAdvisory.tsx
+// @/pages/Advisor/mentorAdvisory.tsx
 import React from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
@@ -81,7 +81,7 @@ const MentorAdvisory: React.FC = () => {
             value="14" 
             icon={FileSearch} 
             color="#3B82F6" 
-            description="Verify structural integrity and perform NIC tagging for incoming project architectures."
+            description="Verify architectural integrity and perform NIC tagging for incoming project architectures."
             href={routes.mentorDesignReview}
          />
          <AdvisoryCard 

@@ -1,4 +1,4 @@
-// src/pages/FunctionalMentor/types.ts
+// @/pages/FunctionalMentor/types.ts
 
 import { LucideIcon } from 'lucide-react';
 

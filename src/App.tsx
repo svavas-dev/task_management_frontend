@@ -16,17 +16,22 @@ import PublicOnlyRoute from "@/components/RoutesProtection/publicOnlyRoute";
 // Auth Pages
 import Login from "@/pages/User/Login/login";
 import Signup from "@/pages/User/Signup/signup";
-import MentorLogin from "@/pages/FunctionalMentor/Login/mentorLogin";
 import MentorDashboardContent from "@/pages/FunctionalMentor/Dashboard/index";
+import IndustryMentorDashboard from "@/pages/IndustryMentor/Dashboard/index";
+import TechnicalMentorDashboard from "@/pages/TechnicalMentor/Dashboard/index";
 import MentorSettings from "@/pages/FunctionalMentor/Dashboard/Settings/mentorSettings";
 import MentorNotifications from "@/pages/FunctionalMentor/Dashboard/Notifications/mentorNotifications";
 import MentorAnalytics from "@/pages/FunctionalMentor/Dashboard/Analytics/mentorAnalytics";
 import MentorGovernance from "@/pages/FunctionalMentor/Dashboard/Governance/mentorGovernance";
 import MentorProfilePage from "@/pages/FunctionalMentor/Profile/mentorProfilePage";
-import MentorAdvisory from "@/pages/FunctionalMentor/Advisory/mentorAdvisory";
-import DesignReview from "@/pages/FunctionalMentor/Advisory/designReview";
-import MentorDirectives from "@/pages/FunctionalMentor/Advisory/directives";
-import MentorLayout from "@/components/mentorLayout";
+import MentorAdvisory from "@/pages/Advisor/mentorAdvisory";
+import DesignReview from "@/pages/Advisor/designReview";
+import MentorDirectives from "@/pages/Advisor/directives";
+import AdvisorDashboard from "@/pages/Advisor/Dashboard/index";
+import MentorAdvisorLayout from "@/components/mentorAdvisorLayout";
+import TechnicalMentorProfilePage from "@/pages/TechnicalMentor/Profile/technicalMentorProfilePage";
+import IndustryMentorProfilePage from "@/pages/IndustryMentor/Profile/industryMentorProfilePage";
+import AdvisorProfilePage from "@/pages/Advisor/Profile/advisorProfilePage";
 
 // Invite Component
 import AcceptInvite from "@/components/acceptInvite";
@@ -135,11 +140,7 @@ function App() {
 
             <Route
               path={routes.mentorLogin}
-              element={
-                <PublicOnlyRoute>
-                  <MentorLogin />
-                </PublicOnlyRoute>
-              }
+              element={<Navigate to={routes.login} replace />}
             />
 
             {/* Public Respondent View (No Auth Required) */}
@@ -154,9 +155,39 @@ function App() {
               path={routes.mentorDashboard}
               element={
                 <ProtectedRoute>
-                  <MentorLayout>
+                  <MentorAdvisorLayout>
                     <MentorDashboardContent />
-                  </MentorLayout>
+                  </MentorAdvisorLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path={routes.industryMentorDashboard}
+              element={
+                <ProtectedRoute>
+                  <MentorAdvisorLayout>
+                    <IndustryMentorDashboard />
+                  </MentorAdvisorLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path={routes.technicalMentorDashboard}
+              element={
+                <ProtectedRoute>
+                  <MentorAdvisorLayout>
+                    <TechnicalMentorDashboard />
+                  </MentorAdvisorLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path={routes.advisorDashboard}
+              element={
+                <ProtectedRoute>
+                  <MentorAdvisorLayout>
+                    <AdvisorDashboard />
+                  </MentorAdvisorLayout>
                 </ProtectedRoute>
               }
             />
@@ -164,9 +195,39 @@ function App() {
               path={routes.mentorProfile}
               element={
                 <ProtectedRoute>
-                  <MentorLayout>
+                  <MentorAdvisorLayout>
                     <MentorProfilePage />
-                  </MentorLayout>
+                  </MentorAdvisorLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/technical-mentor-dashboard/profile"
+              element={
+                <ProtectedRoute>
+                  <MentorAdvisorLayout>
+                    <TechnicalMentorProfilePage />
+                  </MentorAdvisorLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/industry-mentor-dashboard/profile"
+              element={
+                <ProtectedRoute>
+                  <MentorAdvisorLayout>
+                    <IndustryMentorProfilePage />
+                  </MentorAdvisorLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/advisor-dashboard/profile"
+              element={
+                <ProtectedRoute>
+                  <MentorAdvisorLayout>
+                    <AdvisorProfilePage />
+                  </MentorAdvisorLayout>
                 </ProtectedRoute>
               }
             />
@@ -174,9 +235,9 @@ function App() {
               path={routes.mentorGovernance}
               element={
                 <ProtectedRoute>
-                  <MentorLayout>
+                  <MentorAdvisorLayout>
                     <MentorGovernance />
-                  </MentorLayout>
+                  </MentorAdvisorLayout>
                 </ProtectedRoute>
               }
             />
@@ -184,9 +245,9 @@ function App() {
               path={routes.mentorSettings}
               element={
                 <ProtectedRoute>
-                  <MentorLayout>
+                  <MentorAdvisorLayout>
                     <MentorSettings />
-                  </MentorLayout>
+                  </MentorAdvisorLayout>
                 </ProtectedRoute>
               }
             />
@@ -194,9 +255,9 @@ function App() {
               path={routes.mentorNotifications}
               element={
                 <ProtectedRoute>
-                  <MentorLayout>
+                  <MentorAdvisorLayout>
                     <MentorNotifications />
-                  </MentorLayout>
+                  </MentorAdvisorLayout>
                 </ProtectedRoute>
               }
             />
@@ -204,9 +265,9 @@ function App() {
               path={routes.mentorAdvisory}
               element={
                 <ProtectedRoute>
-                  <MentorLayout>
+                  <MentorAdvisorLayout>
                     <MentorAdvisory />
-                  </MentorLayout>
+                  </MentorAdvisorLayout>
                 </ProtectedRoute>
               }
             />
@@ -214,9 +275,9 @@ function App() {
               path={routes.mentorDesignReview}
               element={
                 <ProtectedRoute>
-                  <MentorLayout>
+                  <MentorAdvisorLayout>
                     <DesignReview />
-                  </MentorLayout>
+                  </MentorAdvisorLayout>
                 </ProtectedRoute>
               }
             />
@@ -224,9 +285,9 @@ function App() {
               path={routes.mentorDirectives}
               element={
                 <ProtectedRoute>
-                  <MentorLayout>
+                  <MentorAdvisorLayout>
                     <MentorDirectives />
-                  </MentorLayout>
+                  </MentorAdvisorLayout>
                 </ProtectedRoute>
               }
             />
@@ -234,9 +295,9 @@ function App() {
               path={routes.mentorDashboard + "/analytics"}
               element={
                 <ProtectedRoute>
-                  <MentorLayout>
+                  <MentorAdvisorLayout>
                     <MentorAnalytics />
-                  </MentorLayout>
+                  </MentorAdvisorLayout>
                 </ProtectedRoute>
               }
             />

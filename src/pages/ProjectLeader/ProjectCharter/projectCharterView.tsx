@@ -7,6 +7,7 @@ import {
   CharterVersion,
   UserRole,
   ProjectCharterState,
+  ProjectMentor,
 } from "@/pages/ProjectLeader/ProjectCharter/types";
 import { CharterViewMode } from "@/pages/ProjectLeader/ProjectCharter/charterViewMode";
 
@@ -24,6 +25,9 @@ interface ProjectCharterViewProps {
   onAcceptVersion: (versionId: string) => void;
   onMakeActive: (versionId: string) => void;
   onDeleteVersion: (versionId: string) => void;
+  projectMentors?: ProjectMentor[];
+  onSendToReview?: (versionId: string, mentorId: string) => void;
+  onReviewDecision?: (versionId: string, decision: 'APPROVED' | 'FEEDBACK', comments?: string) => void;
 }
 
 export const ProjectCharterView: React.FC<ProjectCharterViewProps> = ({
@@ -40,6 +44,9 @@ export const ProjectCharterView: React.FC<ProjectCharterViewProps> = ({
   onAcceptVersion,
   onMakeActive,
   onDeleteVersion,
+  projectMentors = [],
+  onSendToReview,
+  onReviewDecision,
 }) => {
   const isLeader = userRole === "LEADER" || userRole === "CO_LEADER";
 
@@ -172,6 +179,9 @@ export const ProjectCharterView: React.FC<ProjectCharterViewProps> = ({
         onMakeActive={onMakeActive}
         onDeleteVersion={onDeleteVersion}
         onGoToDashboard={onBackToDashboard}
+        projectMentors={projectMentors}
+        onSendToReview={onSendToReview}
+        onReviewDecision={onReviewDecision}
       />
     </>
   );

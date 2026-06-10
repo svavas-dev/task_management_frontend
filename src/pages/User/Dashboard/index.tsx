@@ -4,7 +4,8 @@ import { useNavigate } from "react-router-dom";
 import { User as UserIcon, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { motion } from "framer-motion";
-import { routes } from "@/config/routes";
+import { routes, getDashboardRouteByRole } from "@/config/routes";
+import { useAuth } from "@/hooks/useAuth";
 import { getMyProfile } from "@/services/auth.service";
 import EmptyState from "@/pages/User/Dashboard/emptyState";
 import LoadingState from "@/pages/User/Dashboard/loadingState";
@@ -24,6 +25,17 @@ import {
 
 const Dashboard: React.FC = () => {
   const navigate = useNavigate();
+  const auth = useAuth();
+
+  useEffect(() => {
+    if (auth.user?.role) {
+      const dest = getDashboardRouteByRole(auth.user.role, auth.user.category);
+      if (dest !== "/user-dashboard") {
+        navigate(dest, { replace: true });
+      }
+    }
+  }, [auth.user, navigate]);
+
   const [isLoading, setIsLoading] = useState(true);
   const [userHasProjects, setUserHasProjects] = useState(false);
   const [showJoinModal, setShowJoinModal] = useState(false);
