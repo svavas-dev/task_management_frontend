@@ -5,16 +5,16 @@ import { colors } from "./constants";
 import { WorkloadStatus } from "./types";
 
 export const generateAvatarColor = (name: string): string => {
-  if (!name) return colors.primary;
+  if (!name) return "#00CC99";
   const colorValues = [
-    colors.primary,
-    colors.primaryLight,
-    colors.primaryDark,
-    colors.accentWarm,
-    colors.accentCool,
-    colors.success,
-    colors.warning,
-    colors.danger,
+    "#00CC99", // Neon Mint Green
+    "#9933FF", // Bright Orchid Purple
+    "#2ECC71", // Vibrant Emerald Green
+    "#8E44AD", // Plum/Royal Purple
+    "#10B981", // Jade/Mint Green
+    "#A78BFA", // Soft Lavender/Orchid
+    "#059669", // Matte Forest Green
+    "#7C3AED", // Matte Royal Violet
   ];
   let hash = 0;
   for (let i = 0; i < name.length; i++) {
@@ -45,17 +45,17 @@ export const formatRoleDisplay = (role: string | undefined): string => {
 export const getWorkloadColor = (status: WorkloadStatus): string => {
   switch (status) {
     case "available":
-      return colors.success;
+      return "#00CC99"; // Neon Mint green
     case "manageable":
-      return colors.success;
+      return "#2ECC71"; // Vibrant Emerald green
     case "near-limit":
-      return colors.warning;
+      return "#A78BFA"; // Orchid/Lavender purple
     case "at-limit":
-      return colors.warning;
+      return "#A78BFA"; // Orchid/Lavender purple
     case "overloaded":
-      return colors.danger;
+      return "#9933FF"; // Vibrant purple
     default:
-      return colors.textTertiary;
+      return "#9933FF";
   }
 };
 

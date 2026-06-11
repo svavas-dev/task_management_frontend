@@ -222,7 +222,7 @@ const Header: React.FC = () => {
                           : colors.textSecondary,
                       }}
                     >
-                      {format(new Date(), "EEEE, MMMM do")}
+                      {format(new Date(), "dd-MM-yyyy")}
                     </span>
                   </div>
                 </motion.div>

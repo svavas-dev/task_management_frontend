@@ -371,7 +371,7 @@ const TodaysEventsDropdown: React.FC<{
                   className="text-xs"
                   style={{ color: colors.textSecondary }}
                 >
-                  {format(calendarDate, 'EEEE, MMMM d, yyyy')}
+                  {format(calendarDate, 'dd-MM-yyyy')}
                 </p>
               </div>
             </div>
@@ -604,7 +604,7 @@ const Header: React.FC = () => {
                         : colors.textSecondary,
                     }}
                   >
-                    {format(new Date(), "EEEE, MMMM do")}
+                    {format(new Date(), "dd-MM-yyyy")}
                   </span>
                 </div>
               </motion.div>

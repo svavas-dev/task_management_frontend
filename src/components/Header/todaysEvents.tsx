@@ -87,7 +87,7 @@ const TodaysEvents: React.FC<TodaysEventsProps> = ({
                   className="text-xs"
                   style={{ color: colors.textSecondary }}
                 >
-                  {format(calendarDate, 'EEEE, MMMM d, yyyy')}
+                  {format(calendarDate, 'dd-MM-yyyy')}
                 </p>
               </div>
             </div>

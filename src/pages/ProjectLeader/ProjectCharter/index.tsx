@@ -33,6 +33,184 @@ import {
   submitCharterReviewDecision,
 } from "@/services/pis.service";
 
+// Helper to normalize CSFs
+const convertToNewCSFFormat = (
+  legacyCSFs: any[],
+): CriticalSuccessFactor[] => {
+  if (!legacyCSFs || !Array.isArray(legacyCSFs)) return [];
+
+  return legacyCSFs.map((csf: any) => ({
+    id: csf.id || `csf-${Date.now()}-${Math.random()}`,
+    csf: csf.objective || csf.csf || "",
+    kras: csf.kras || [],
+    weight: Number(csf.weight) || 0,
+    trl: Number(csf.projectedTRL) || Number(csf.trl) || 1,
+    startDate: csf.startDate || "",
+    deadline: csf.endDate || csf.deadline || "",
+    budget: Number(csf.projectedBudget) || Number(csf.budget) || 0,
+  }));
+};
+
+// Helper to format charter version from backend
+const formatCharterVersion = (
+  v: any,
+  projectName: string,
+  projectIndustry: string,
+): CharterVersion => {
+  return {
+    id: v.id,
+    version: `v${v.versionNumber}`,
+    versionNumber: v.versionNumber,
+    status: v.validationStatus || "DRAFT",
+    projectName: v.projectName || projectName,
+    projectType: v.projectType || "PRODUCT",
+    industry: v.industry || projectIndustry,
+    aim: v.aim || v.projectAim || "",
+    mission: v.mission || "",
+    vision: v.vision || "",
+    problemIdentified: v.problemIdentified || "",
+    stakeholders: v.stakeholders || [],
+    rolesAndResponsibilities: v.rolesAndResponsibilities || [],
+    timeline: v.timeline || {
+      startDate: v.projectstart || "",
+      endDate: v.projectend || "",
+      milestones: [],
+    },
+    successFactors: convertToNewCSFFormat(v.csfs || []),
+    csfs: v.csfs || [],
+    risksAndAssumptions: v.risksAndChallenges || "",
+    risksAndChallenges: v.risksAndChallenges || "",
+    approvalDate: v.approvalDate || "",
+    createdBy: v.createdBy || "",
+    createdAt: v.createdAt,
+    updatedAt: v.updatedAt || v.createdAt,
+    versionDate: new Date(v.createdAt).toLocaleDateString(),
+    validationFeedback: [],
+    projectstart: v.projectstart,
+    projectend: v.projectend,
+    projectAim: v.projectAim || v.aim || "",
+  };
+};
+
+// Sub-component: LoadingSpinner
+interface LoadingSpinnerProps {
+  containerStyle: React.CSSProperties;
+}
+
+const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({ containerStyle }) => (
+  <div style={containerStyle}>
+    <div className="flex items-center justify-center min-h-[400px]">
+      <div className="text-center">
+        <div className="relative">
+          <div
+            className="w-16 h-16 border-3 rounded-full animate-spin"
+            style={{
+              borderColor: "rgba(139, 105, 73, 0.2)",
+              borderTopColor: "#993300",
+            }}
+          />
+        </div>
+        <p className="mt-4 text-sm" style={{ color: "#6B7280" }}>
+          Loading charter...
+        </p>
+      </div>
+    </div>
+  </div>
+);
+
+// Sub-component: AccessRestricted
+interface AccessRestrictedProps {
+  containerStyle: React.CSSProperties;
+  onBack: () => void;
+}
+
+const AccessRestricted: React.FC<AccessRestrictedProps> = ({ containerStyle, onBack }) => (
+  <div style={containerStyle}>
+    <div className="flex items-center justify-center min-h-[400px]">
+      <div className="max-w-md w-full">
+        <div
+          className="bg-white rounded-2xl border p-8 text-center"
+          style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
+        >
+          <div
+            className="w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center"
+            style={{ backgroundColor: "#FEE2E2" }}
+          >
+            <Shield size={32} style={{ color: "#EF4444" }} />
+          </div>
+          <h2
+            className="text-xl font-semibold mb-2"
+            style={{ color: "#111827" }}
+          >
+            Access Restricted
+          </h2>
+          <p className="text-sm mb-6" style={{ color: "#6B7280" }}>
+            Only project leaders, co-leaders and mentors can view the project
+            charter.
+          </p>
+          <button
+            onClick={onBack}
+            className="px-6 py-2 rounded-lg text-sm font-medium transition-all hover:shadow-md"
+            style={{
+              background: "linear-gradient(135deg, #993300, #CC4400)",
+              color: "white",
+            }}
+          >
+            Return to Dashboard
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+);
+
+// Sub-component: WarningModal
+interface WarningModalProps {
+  isOpen: boolean;
+  title: string;
+  description: string;
+  onClose: () => void;
+}
+
+const WarningModal: React.FC<WarningModalProps> = ({ isOpen, title, description, onClose }) => (
+  <AnimatePresence>
+    {isOpen && (
+      <div className="fixed inset-0 flex items-center justify-center z-[9999] p-4">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={onClose}
+          className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+        />
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95, y: 20 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.95, y: 20 }}
+          transition={{ type: "spring", damping: 25, stiffness: 300 }}
+          className="relative bg-white rounded-2xl border border-gray-300 shadow-2xl p-6 max-w-md w-full overflow-hidden text-center z-10"
+        >
+          <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center mx-auto mb-4 text-amber-600">
+            <span className="text-2xl font-bold">⚠️</span>
+          </div>
+          <h3 className="text-lg font-bold text-gray-900 mb-2">
+            {title}
+          </h3>
+          <p className="text-sm text-gray-600 mb-6 leading-relaxed">
+            {description}
+          </p>
+          <button
+            onClick={onClose}
+            className="w-full px-4 py-2 bg-gradient-to-r from-[#993300] to-[#CC4400] text-white rounded-xl text-sm font-semibold hover:shadow-lg transition-all"
+          >
+            Ok, Got it
+          </button>
+        </motion.div>
+      </div>
+    )}
+  </AnimatePresence>
+);
+
 const ProjectCharter: React.FC = () => {
   const { projectId, versionId } = useParams<{
     projectId: string;
@@ -77,23 +255,6 @@ const ProjectCharter: React.FC = () => {
     isLoading: false,
     error: null,
   });
-
-  const convertToNewCSFFormat = (
-    legacyCSFs: any[],
-  ): CriticalSuccessFactor[] => {
-    if (!legacyCSFs || !Array.isArray(legacyCSFs)) return [];
-
-    return legacyCSFs.map((csf: any) => ({
-      id: csf.id || `csf-${Date.now()}-${Math.random()}`,
-      csf: csf.objective || csf.csf || "",
-      kras: csf.kras || [],
-      weight: Number(csf.weight) || 0,
-      trl: Number(csf.projectedTRL) || Number(csf.trl) || 1,
-      startDate: csf.startDate || "",
-      deadline: csf.endDate || csf.deadline || "",
-      budget: Number(csf.projectedBudget) || Number(csf.budget) || 0,
-    }));
-  };
 
   const loadCharterData = async (projectId: string) => {
     try {
@@ -141,39 +302,7 @@ const ProjectCharter: React.FC = () => {
       }
 
       const versions = (versionsRes.data.versions as BackendVersion[]).map(
-        (v) => ({
-          id: v.id,
-          version: `v${v.versionNumber}`,
-          versionNumber: v.versionNumber,
-          status: v.validationStatus || "DRAFT",
-          projectName: v.projectName || projectName,
-          projectType: v.projectType || "PRODUCT",
-          industry: v.industry || projectIndustry,
-          aim: v.aim || v.projectAim || "",
-          mission: v.mission || "",
-          vision: v.vision || "",
-          problemIdentified: v.problemIdentified || "",
-          stakeholders: v.stakeholders || [],
-          rolesAndResponsibilities: v.rolesAndResponsibilities || [],
-          timeline: v.timeline || {
-            startDate: v.projectstart || "",
-            endDate: v.projectend || "",
-            milestones: [],
-          },
-          successFactors: convertToNewCSFFormat(v.csfs || []),
-          csfs: v.csfs || [],
-          risksAndAssumptions: v.risksAndChallenges || "",
-          risksAndChallenges: v.risksAndChallenges || "",
-          approvalDate: v.approvalDate || "",
-          createdBy: v.createdBy || "",
-          createdAt: v.createdAt,
-          updatedAt: v.updatedAt || v.createdAt,
-          versionDate: new Date(v.createdAt).toLocaleDateString(),
-          validationFeedback: [],
-          projectstart: v.projectstart,
-          projectend: v.projectend,
-          projectAim: v.projectAim || v.aim || "",
-        }),
+        (v) => formatCharterVersion(v, projectName, projectIndustry)
       );
 
       setState({
@@ -209,40 +338,7 @@ const ProjectCharter: React.FC = () => {
     try {
       const res = await getCharterVersionById(versionId);
       const v = res.data.version;
-
-      const formatted: CharterVersion = {
-        id: v.id,
-        version: `v${v.versionNumber}`,
-        versionNumber: v.versionNumber,
-        status: v.validationStatus,
-        projectName: v.projectName || projectName,
-        projectType: v.projectType || "PRODUCT",
-        industry: v.industry || projectIndustry,
-        aim: v.aim || v.projectAim || "",
-        mission: v.mission || "",
-        vision: v.vision || "",
-        problemIdentified: v.problemIdentified || "",
-        stakeholders: v.stakeholders || [],
-        rolesAndResponsibilities: v.rolesAndResponsibilities || [],
-        timeline: v.timeline || {
-          startDate: v.projectstart || "",
-          endDate: v.projectend || "",
-          milestones: [],
-        },
-        successFactors: convertToNewCSFFormat(v.csfs || []),
-        csfs: v.csfs || [],
-        risksAndAssumptions: v.risksAndChallenges || "",
-        risksAndChallenges: v.risksAndChallenges || "",
-        approvalDate: v.approvalDate || "",
-        createdBy: v.createdBy || "",
-        createdAt: v.createdAt,
-        updatedAt: v.updatedAt || v.createdAt,
-        versionDate: new Date(v.createdAt).toLocaleDateString(),
-        validationFeedback: [],
-        projectstart: v.projectstart,
-        projectend: v.projectend,
-        projectAim: v.projectAim || v.aim || "",
-      };
+      const formatted = formatCharterVersion(v, projectName, projectIndustry);
       setEditingVersion(formatted);
     } catch (err) {
       console.error("Failed to load version for edit", err);
@@ -255,40 +351,7 @@ const ProjectCharter: React.FC = () => {
       setState((prev) => ({ ...prev, isLoading: true }));
       const res = await getCharterVersionById(versionId);
       const v = res.data.version;
-
-      const formatted: CharterVersion = {
-        id: v.id,
-        version: `v${v.versionNumber}`,
-        versionNumber: v.versionNumber,
-        status: v.validationStatus,
-        projectName: v.projectName || projectName,
-        projectType: v.projectType || "PRODUCT",
-        industry: v.industry || projectIndustry,
-        aim: v.aim || v.projectAim || "",
-        mission: v.mission || "",
-        vision: v.vision || "",
-        problemIdentified: v.problemIdentified || "",
-        stakeholders: v.stakeholders || [],
-        rolesAndResponsibilities: v.rolesAndResponsibilities || [],
-        timeline: v.timeline || {
-          startDate: v.projectstart || "",
-          endDate: v.projectend || "",
-          milestones: [],
-        },
-        successFactors: convertToNewCSFFormat(v.csfs || []),
-        csfs: v.csfs || [],
-        risksAndAssumptions: v.risksAndChallenges || "",
-        risksAndChallenges: v.risksAndChallenges || "",
-        approvalDate: v.approvalDate || "",
-        createdBy: v.createdBy || "",
-        createdAt: v.createdAt,
-        updatedAt: v.updatedAt || v.createdAt,
-        versionDate: new Date(v.createdAt).toLocaleDateString(),
-        validationFeedback: [],
-        projectstart: v.projectstart,
-        projectend: v.projectend,
-        projectAim: v.projectAim || v.aim || "",
-      };
+      const formatted = formatCharterVersion(v, projectName, projectIndustry);
 
       setViewingVersion(formatted);
       setIsViewingSpecificVersion(true);
@@ -702,187 +765,15 @@ const ProjectCharter: React.FC = () => {
 
   // Show loading state
   if (isLoading) {
-    return (
-      <div style={containerStyle}>
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center">
-            <div className="relative">
-              <div
-                className="w-16 h-16 border-3 rounded-full animate-spin"
-                style={{
-                  borderColor: "rgba(139, 105, 73, 0.2)",
-                  borderTopColor: "#993300",
-                }}
-              />
-            </div>
-            <p className="mt-4 text-sm" style={{ color: "#6B7280" }}>
-              Loading charter...
-            </p>
-          </div>
-        </div>
-      </div>
-    );
+    return <LoadingSpinner containerStyle={containerStyle} />;
   }
 
   // Show access denied for members (but allow MENTORs through)
   if (userRole === "MEMBER") {
-    return (
-      <div style={containerStyle}>
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="max-w-md w-full">
-            <div
-              className="bg-white rounded-2xl border p-8 text-center"
-              style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-            >
-              <div
-                className="w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center"
-                style={{ backgroundColor: "#FEE2E2" }}
-              >
-                <Shield size={32} style={{ color: "#EF4444" }} />
-              </div>
-              <h2
-                className="text-xl font-semibold mb-2"
-                style={{ color: "#111827" }}
-              >
-                Access Restricted
-              </h2>
-              <p className="text-sm mb-6" style={{ color: "#6B7280" }}>
-                Only project leaders, co-leaders and mentors can view the project
-                charter.
-              </p>
-              <button
-                onClick={handleBackToDashboard}
-                className="px-6 py-2 rounded-lg text-sm font-medium transition-all hover:shadow-md"
-                style={{
-                  background: "linear-gradient(135deg, #993300, #CC4400)",
-                  color: "white",
-                }}
-              >
-                Return to Dashboard
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
+    return <AccessRestricted containerStyle={containerStyle} onBack={handleBackToDashboard} />;
   }
 
-  // Show no charter found state
-  if (!safeDisplayVersion && !isLoading) {
-    const isLeader = userRole === "LEADER" || userRole === "CO_LEADER";
-    return (
-      <div style={containerStyle}>
-        <div className="flex items-center justify-center min-h-[500px] py-10 px-4">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="max-w-2xl w-full"
-          >
-            <div
-              className="bg-white rounded-3xl p-10 text-center relative overflow-hidden"
-              style={{
-                border: "1px solid rgba(153, 51, 0, 0.15)",
-                boxShadow: "0 20px 50px rgba(153, 51, 0, 0.05)",
-              }}
-            >
-              {/* Background design elements */}
-              <div className="absolute -top-10 -right-10 w-40 h-40 bg-gradient-to-br from-[#993300]/5 to-[#CC4400]/5 rounded-full blur-3xl pointer-events-none" />
-              <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-gradient-to-tr from-[#993300]/5 to-[#CC4400]/5 rounded-full blur-3xl pointer-events-none" />
 
-              {/* Icon container */}
-              <motion.div
-                animate={{ y: [0, -6, 0] }}
-                transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
-                className="w-20 h-20 rounded-2xl flex items-center justify-center mx-auto mb-8 shadow-md"
-                style={{
-                  background: "linear-gradient(135deg, rgba(153, 51, 0, 0.08), rgba(204, 68, 0, 0.08))",
-                  border: "1px solid rgba(153, 51, 0, 0.15)",
-                }}
-              >
-                <FileText size={36} style={{ color: "#993300" }} />
-              </motion.div>
-
-              {/* Typography */}
-              <h2
-                className="text-3xl font-extrabold mb-4 tracking-tight"
-                style={{ color: "rgb(79, 60, 42)" }}
-              >
-                Start Your Project Journey
-              </h2>
-              <p
-                className="text-base max-w-lg mx-auto mb-8 leading-relaxed"
-                style={{ color: "rgb(124, 94, 66)" }}
-              >
-                Every great project begins with a clear scope. Establish your project's objectives, success metrics, and team responsibilities to launch successfully.
-              </p>
-
-              {/* Feature Cards/Steps */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-left mb-10">
-                {[
-                  {
-                    title: "Aim & Vision",
-                    desc: "Define core goals and target outcomes",
-                    icon: "🎯"
-                  },
-                  {
-                    title: "Success Factors",
-                    desc: "Assign weights and target TRLs",
-                    icon: "📊"
-                  },
-                  {
-                    title: "Team Structure",
-                    desc: "Clarify stakeholder roles & responsibilities",
-                    icon: "👥"
-                  },
-                  {
-                    title: "Milestones",
-                    desc: "Map project start, end and checkpoints",
-                    icon: "🗓️"
-                  }
-                ].map((step, idx) => (
-                  <div
-                    key={idx}
-                    className="p-4 rounded-2xl flex items-start gap-3 transition-colors hover:bg-amber-50/20"
-                    style={{
-                      backgroundColor: "rgb(251, 247, 242)",
-                      border: "1px solid rgba(153, 51, 0, 0.08)",
-                    }}
-                  >
-                    <div className="text-xl p-1.5 bg-white rounded-lg shadow-sm border border-gray-100 flex items-center justify-center">{step.icon}</div>
-                    <div>
-                      <h4 className="font-bold text-sm" style={{ color: "rgb(79, 60, 42)" }}>{step.title}</h4>
-                      <p className="text-xs mt-0.5" style={{ color: "rgb(124, 94, 66)" }}>{step.desc}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Action Button */}
-              {isLeader && (
-                <motion.button
-                  whileHover={{ scale: 1.02, translateY: -2 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() =>
-                    navigate(`/projects/${projectId}/charter/create`)
-                  }
-                  className="px-8 py-4 rounded-xl text-base font-semibold flex items-center justify-center gap-3 mx-auto transition-all"
-                  style={{
-                    background: "linear-gradient(135deg, #993300, #CC4400)",
-                    color: "white",
-                    boxShadow: "0 10px 25px rgba(153, 51, 0, 0.25)",
-                  }}
-                >
-                  <Plus size={20} />
-                  Create Project Charter
-                </motion.button>
-              )}
-            </div>
-          </motion.div>
-        </div>
-      </div>
-    );
-  }
 
   // Show view mode
   return (
@@ -934,42 +825,12 @@ const ProjectCharter: React.FC = () => {
       />
 
       {/* Warning Modal */}
-      <AnimatePresence>
-        {warningModal.isOpen && (
-          <div className="fixed inset-0 flex items-center justify-center z-[9999] p-4">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setWarningModal(prev => ({ ...prev, isOpen: false }))}
-              className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-            />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              className="relative bg-white rounded-2xl border border-gray-300 shadow-2xl p-6 max-w-md w-full overflow-hidden text-center z-10"
-            >
-              <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center mx-auto mb-4 text-amber-600">
-                <span className="text-2xl font-bold">⚠️</span>
-              </div>
-              <h3 className="text-lg font-bold text-gray-900 mb-2">
-                {warningModal.title}
-              </h3>
-              <p className="text-sm text-gray-600 mb-6 leading-relaxed">
-                {warningModal.description}
-              </p>
-              <button
-                onClick={() => setWarningModal(prev => ({ ...prev, isOpen: false }))}
-                className="w-full px-4 py-2 bg-gradient-to-r from-[#993300] to-[#CC4400] text-white rounded-xl text-sm font-semibold hover:shadow-lg transition-all"
-              >
-                Ok, Got it
-              </button>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      <WarningModal
+        isOpen={warningModal.isOpen}
+        title={warningModal.title}
+        description={warningModal.description}
+        onClose={() => setWarningModal((prev) => ({ ...prev, isOpen: false }))}
+      />
     </div>
   );
 };

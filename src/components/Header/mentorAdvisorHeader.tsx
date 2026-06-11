@@ -59,7 +59,7 @@ const MentorAdvisorHeader: React.FC = () => {
               Welcome, {user?.name || "Professional"}
             </span>
             <span className="text-[10px] mt-0.5" style={{ color: colors.weatheredSaddle }}>
-              {format(currentDate, "EEEE, MMMM do, yyyy")}
+              {format(currentDate, "dd-MM-yyyy")}
             </span>
           </div>
 

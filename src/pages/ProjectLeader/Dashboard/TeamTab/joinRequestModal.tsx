@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import {
   X,
@@ -158,7 +159,7 @@ export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
   // Get current role options based on selected type
   const currentRoleOptions = roleType === "TEAM" ? availableRoles : mentorRoles;
 
-  return (
+  return createPortal(
     <>
       <motion.div
         initial={{ opacity: 0 }}
@@ -720,6 +721,7 @@ export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
           </div>
         </div>
       </motion.div>
-    </>
+    </>,
+    document.body
   );
 };

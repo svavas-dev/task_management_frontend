@@ -154,7 +154,7 @@ const EventDetails: React.FC<EventDetailsProps> = ({
           <Clock className="w-5 h-5 mt-0.5" style={{ color: colors.textTertiary }} />
           <div>
             <p className="text-sm font-medium" style={{ color: colors.textPrimary }}>
-              {format(event.startDate, 'EEEE, MMMM d, yyyy')}
+              {format(event.startDate, 'dd-MM-yyyy')}
             </p>
             <p className="text-sm" style={{ color: colors.textSecondary }}>
               {format(event.startDate, 'h:mm a')} - {format(event.deadline, 'h:mm a')}

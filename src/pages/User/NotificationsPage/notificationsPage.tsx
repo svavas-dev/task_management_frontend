@@ -581,7 +581,7 @@ const NotificationsPage: React.FC = () => {
           ? "Today"
           : date.toDateString() === yesterday.toDateString()
             ? "Yesterday"
-            : format(date, "MMMM d, yyyy");
+            : format(date, "dd-MM-yyyy");
       if (!groups[key]) groups[key] = [];
       groups[key].push(n);
     });

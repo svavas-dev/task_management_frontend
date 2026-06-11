@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import { getMemberPerformanceUrl } from "@/config/routes";
@@ -9,6 +9,8 @@ import {
   getSentProjectInvites,
   getProjectTeamMembers,
 } from "@/services/pis.service";
+import { getAllProjectTasks } from "@/services/tms.service";
+import { Briefcase, CheckCircle2, Calendar } from "lucide-react";
 import { colors } from "@/pages/ProjectLeader/Dashboard/TeamTab/tsFiles/constants";
 import {
   TeamMember,
@@ -67,7 +69,10 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
       setMembersError(null);
 
       try {
-        const response = await getProjectTeamMembers(projectId);
+        const [response, tasksResponse] = await Promise.all([
+          getProjectTeamMembers(projectId),
+          getAllProjectTasks(projectId),
+        ]);
 
         let apiMembers: any[] = [];
 
@@ -92,6 +97,20 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
           throw new Error("Invalid response format: expected array of members");
         }
 
+        let apiTasks: any[] = [];
+        if (tasksResponse?.data && typeof tasksResponse.data === "object") {
+          const responseData = tasksResponse.data as any;
+          if (Array.isArray(responseData.data)) {
+            apiTasks = responseData.data;
+          } else if (Array.isArray(responseData.tasks)) {
+            apiTasks = responseData.tasks;
+          } else if (Array.isArray(responseData.items)) {
+            apiTasks = responseData.items;
+          } else if (Array.isArray(tasksResponse.data)) {
+            apiTasks = tasksResponse.data;
+          }
+        }
+
         const formatted: TeamMember[] = apiMembers.map(
           (member: any, index: number) => {
             const roles: MemberRole[] = [
@@ -107,20 +126,23 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
               "engineering",
             ];
 
-            const randomWorkload = Math.floor(Math.random() * 10) + 5;
+            const memberId = member.userId || member.id || `member-${Date.now()}-${index}`;
+
+            // Aggregate real task counts for this member
+            const memberTasks = apiTasks.filter(task => {
+              const assignees = task.assigneeIds || task.assignee?.id || [];
+              return assignees.some((id: string) => id && id.toLowerCase() === memberId.toString().toLowerCase());
+            });
+
+            const completedTasksCount = memberTasks.filter(t => t.status === "completed").length;
+            const currentTasksCount = memberTasks.filter(t => t.status !== "completed").length;
 
             let workloadStatus: WorkloadStatus = "manageable";
-            if (randomWorkload >= 14) workloadStatus = "at-limit";
-            if (randomWorkload >= 16) workloadStatus = "overloaded";
-            if (randomWorkload <= 8) workloadStatus = "available";
+            if (currentTasksCount >= 14) workloadStatus = "at-limit";
+            if (currentTasksCount >= 16) workloadStatus = "overloaded";
+            if (currentTasksCount <= 8) workloadStatus = "available";
 
-            const department =
-              member.department ||
-              (index % 3 === 0
-                ? "Engineering"
-                : index % 3 === 1
-                  ? "Design"
-                  : "Product");
+            const department = member.department || "General";
 
             const rawRole =
               (member.role as MemberRole) || roles[index % roles.length];
@@ -133,29 +155,18 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
                 : member.fullName || `Team Member ${index + 1}`);
 
             return {
-              id: member.userId || member.id || `member-${Date.now()}-${index}`,
+              id: memberId,
               name: memberName,
               email: member.email || `member${index + 1}@example.com`,
               role: rawRole,
               roleDisplay: roleDisplay,
               workload: {
-                current: member.currentTasks || randomWorkload,
+                current: currentTasksCount,
                 capacity: 15,
-                percentage: Math.round(
-                  ((member.currentTasks || randomWorkload) / 15) * 100,
-                ),
+                percentage: Math.round((currentTasksCount / 15) * 100),
                 status: workloadStatus,
               },
-              skills:
-                member.skills ||
-                [
-                  "React",
-                  "TypeScript",
-                  "Node.js",
-                  "Python",
-                  "Figma",
-                  "UI/UX",
-                ].slice(0, Math.floor(Math.random() * 3) + 1),
+              skills: member.skills || [],
               avatarColor: generateAvatarColor(memberName),
               department: department,
               joinDate:
@@ -165,9 +176,8 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
                 new Date(Date.now() - Math.random() * 3600000).toISOString(),
               availability:
                 member.availability ?? Math.floor(Math.random() * 30) + 70,
-              currentTasks: member.currentTasks ?? randomWorkload,
-              completedTasks:
-                member.completedTasks ?? Math.floor(Math.random() * 30) + 10,
+              currentTasks: currentTasksCount,
+              completedTasks: completedTasksCount,
               performance:
                 member.performance ?? Math.floor(Math.random() * 20) + 80,
               status: member.status || "active",
@@ -480,7 +490,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
   const renderTeamMembersList = () => {
     if (loadingMembers) {
       return (
-        <div className="text-center py-12">
+        <div className="text-center py-16">
           <div className="inline-block w-8 h-8 border-2 rounded-full animate-spin" style={{ borderTopColor: colors.primary, borderRightColor: colors.border }}></div>
           <p className="text-sm mt-3" style={{ color: colors.textSecondary }}>Loading team members...</p>
         </div>
@@ -489,7 +499,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
 
     if (membersError) {
       return (
-        <div className="text-center py-12">
+        <div className="text-center py-16">
           <p className="text-sm" style={{ color: colors.danger }}>{membersError}</p>
         </div>
       );
@@ -497,42 +507,148 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
 
     if (teamMembers.length === 0) {
       return (
-        <div className="text-center py-12">
+        <div className="text-center py-16">
           <p className="text-sm" style={{ color: colors.textSecondary }}>No team members found</p>
         </div>
       );
     }
 
+    const displayDate = (dateString?: string) => {
+      if (!dateString) return 'N/A';
+      const date = new Date(dateString);
+      if (isNaN(date.getTime())) return 'N/A';
+      const day = String(date.getDate()).padStart(2, '0');
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const year = date.getFullYear();
+      return `${day}-${month}-${year}`;
+    };
+
+    const getVibrantAvatarStyle = (name: string) => {
+      const palettes = [
+        { bg: '#00CC99', text: '#FFFFFF' }, // Neon Mint Green
+        { bg: '#9933FF', text: '#FFFFFF' }, // Bright Orchid Purple
+        { bg: '#2ECC71', text: '#FFFFFF' }, // Vibrant Emerald Green
+        { bg: '#8E44AD', text: '#FFFFFF' }, // Plum/Royal Purple
+        { bg: '#10B981', text: '#FFFFFF' }, // Jade/Mint Green
+        { bg: '#A78BFA', text: '#FFFFFF' }, // Soft Lavender/Orchid
+        { bg: '#059669', text: '#FFFFFF' }, // Matte Forest Green
+        { bg: '#7C3AED', text: '#FFFFFF' }, // Matte Royal Violet
+      ];
+      let hash = 0;
+      for (let i = 0; i < name.length; i++) {
+        hash = name.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      return palettes[Math.abs(hash) % palettes.length];
+    };
+
     return (
       <div className="space-y-4">
+        <style>{`
+          @keyframes border-pulse-mint {
+            0% { border-left-color: #00CC99; }
+            50% { border-left-color: #E8F8F5; }
+            100% { border-left-color: #00CC99; }
+          }
+          @keyframes border-pulse-emerald {
+            0% { border-left-color: #2ECC71; }
+            50% { border-left-color: #E8F8F5; }
+            100% { border-left-color: #2ECC71; }
+          }
+          @keyframes border-pulse-lavender {
+            0% { border-left-color: #A78BFA; }
+            50% { border-left-color: #F3E8FF; }
+            100% { border-left-color: #A78BFA; }
+          }
+          @keyframes border-pulse-purple {
+            0% { border-left-color: #9933FF; }
+            50% { border-left-color: #F3E8FF; }
+            100% { border-left-color: #9933FF; }
+          }
+          .border-pulse-mint {
+            animation: border-pulse-mint 4s infinite ease-in-out;
+          }
+          .border-pulse-emerald {
+            animation: border-pulse-emerald 4s infinite ease-in-out;
+          }
+          .border-pulse-lavender {
+            animation: border-pulse-lavender 4s infinite ease-in-out;
+          }
+          .border-pulse-purple {
+            animation: border-pulse-purple 4s infinite ease-in-out;
+          }
+        `}</style>
         {teamMembers.map((member) => {
           const department = departments.find(d => d.members.some(m => m.id === member.id));
-          const workloadColor =
-            member.workload.status === "overloaded" ? colors.danger :
-              member.workload.status === "at-limit" ? colors.warning :
-                colors.success;
+          
+          // Use polished, high-contrast dynamic workload colors using ONLY green and purple tones
+          let workloadColor = "#2ECC71"; // Default emerald green
+          let animClass = "border-pulse-emerald";
+          let themeColor = "green"; // To toggle badge/skill card themes
+
+          if (member.workload.status === "available") {
+            workloadColor = "#00CC99"; // Neon Mint green
+            animClass = "border-pulse-mint";
+            themeColor = "green";
+          } else if (member.workload.status === "manageable") {
+            workloadColor = "#2ECC71"; // Emerald green
+            animClass = "border-pulse-emerald";
+            themeColor = "green";
+          } else if (member.workload.status === "at-limit" || member.workload.status === "near-limit") {
+            workloadColor = "#A78BFA"; // Orchid/Lavender purple
+            animClass = "border-pulse-lavender";
+            themeColor = "purple";
+          } else if (member.workload.status === "overloaded") {
+            workloadColor = "#9933FF"; // Vibrant purple
+            animClass = "border-pulse-purple";
+            themeColor = "purple";
+          }
+
+          const avatarStyle = getVibrantAvatarStyle(member.name);
+
+          const isGreenTheme = themeColor === "green";
+          const badgeBg = isGreenTheme ? "rgba(16, 185, 129, 0.08)" : "rgba(139, 92, 246, 0.08)";
+          const badgeText = isGreenTheme ? "#059669" : "#7c3aed";
+          const badgeBorder = isGreenTheme ? "1px solid rgba(16, 185, 129, 0.15)" : "1px solid rgba(139, 92, 246, 0.15)";
+
+          const skillBg = isGreenTheme ? "rgba(16, 185, 129, 0.04)" : "rgba(139, 92, 246, 0.04)";
+          const skillText = isGreenTheme ? "#065f46" : "#5b21b6";
+          const skillBorder = isGreenTheme ? "rgba(16, 185, 129, 0.08)" : "rgba(139, 92, 246, 0.08)";
+
+          const dividerColor = isGreenTheme ? "rgba(16, 185, 129, 0.08)" : "rgba(139, 92, 246, 0.08)";
+          const hoverBorderColor = isGreenTheme ? "rgba(16, 185, 129, 0.25)" : "rgba(139, 92, 246, 0.25)";
 
           return (
-            <div
+            <motion.div
               key={member.id}
               onClick={() => handleOpenPerformanceDashboard(member, department || departments[0])}
-              className="rounded-xl overflow-hidden cursor-pointer transition-all duration-200 hover:shadow-lg"
+              className={`rounded-xl overflow-hidden cursor-pointer border ${animClass}`}
+              whileHover={{ 
+                y: -2, 
+                boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04)",
+                borderColor: hoverBorderColor
+              }}
+              transition={{ duration: 0.2 }}
               style={{
                 backgroundColor: colors.surface,
-                border: `1px solid ${colors.border}`,
-                borderLeft: `4px solid ${workloadColor}`,
+                borderLeftWidth: "4px",
+                borderLeftColor: workloadColor,
               }}
             >
               {/* Card Header - Avatar and Basic Info */}
               <div className="p-4">
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
-                    {/* Avatar */}
+                    {/* Avatar with glass effect */}
                     <div
-                      className="w-12 h-12 rounded-full flex items-center justify-center text-white font-semibold text-lg flex-shrink-0"
-                      style={{ backgroundColor: member.avatarColor }}
+                      className="relative w-12 h-12 rounded-full flex-shrink-0 overflow-hidden shadow-sm flex items-center justify-center"
+                      style={{ backgroundColor: avatarStyle.bg }}
                     >
-                      {member.name.charAt(0).toUpperCase()}
+                      {/* Glossy reflection overlay */}
+                      <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-white/20 pointer-events-none" />
+                      <div className="absolute inset-[1px] rounded-full border border-white/25 backdrop-blur-[1px] bg-white/10" />
+                      <span className="relative z-10 text-white font-bold text-lg drop-shadow-[0_1px_2px_rgba(0,0,0,0.15)]">
+                        {member.name.charAt(0).toUpperCase()}
+                      </span>
                     </div>
 
                     {/* Member Info */}
@@ -542,15 +658,16 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
                       </h3>
                       <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                         <span
-                          className="px-2 py-0.5 rounded-full text-xs font-medium"
+                          className="px-2.5 py-0.5 rounded-full text-xs font-semibold"
                           style={{
-                            backgroundColor: `${colors.primary}10`,
-                            color: colors.primary,
+                            backgroundColor: badgeBg,
+                            color: badgeText,
+                            border: badgeBorder,
                           }}
                         >
                           {member.roleDisplay}
                         </span>
-                        <span className="text-xs" style={{ color: colors.textTertiary }}>
+                        <span className="text-xs font-medium text-stone-500">
                           {member.email}
                         </span>
                       </div>
@@ -559,7 +676,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
 
                   {/* Workload Percentage */}
                   <div className="text-right">
-                    <p className="text-xs" style={{ color: colors.textTertiary }}>Workload</p>
+                    <p className="text-xs font-semibold text-stone-400 uppercase tracking-wider">Workload</p>
                     <p className="text-lg font-bold" style={{ color: workloadColor }}>
                       {member.workload.percentage}%
                     </p>
@@ -568,15 +685,15 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
 
                 {/* Workload Bar */}
                 <div className="mt-3">
-                  <div className="flex justify-between text-xs mb-1">
-                    <span style={{ color: colors.textSecondary }}>Current: {member.workload.current}/15 tasks</span>
-                    <span style={{ color: colors.textSecondary }}>Capacity: 15 tasks</span>
+                  <div className="flex justify-between text-xs mb-1" style={{ color: colors.textSecondary }}>
+                    <span>Current: <strong className="font-semibold text-stone-700">{member.workload.current}</strong>/15 tasks</span>
+                    <span>Capacity: 15 tasks</span>
                   </div>
-                  <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: colors.divider }}>
+                  <div className="w-full h-2 rounded-full overflow-hidden bg-stone-100/80">
                     <div
-                      className="h-full rounded-full transition-all"
+                      className="h-full rounded-full transition-all duration-300"
                       style={{
-                        width: `${member.workload.percentage}%`,
+                        width: `${Math.min(member.workload.percentage, 100)}%`,
                         backgroundColor: workloadColor,
                       }}
                     />
@@ -589,17 +706,18 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
                     {member.skills.slice(0, 4).map((skill, idx) => (
                       <span
                         key={idx}
-                        className="px-2 py-0.5 rounded text-xs"
+                        className="px-2.5 py-0.5 rounded-lg text-xs font-medium border"
                         style={{
-                          backgroundColor: `${colors.primary}8`,
-                          color: colors.textSecondary,
+                          backgroundColor: skillBg,
+                          color: skillText,
+                          borderColor: skillBorder,
                         }}
                       >
                         {skill}
                       </span>
                     ))}
                     {member.skills.length > 4 && (
-                      <span className="px-2 py-0.5 rounded text-xs" style={{ color: colors.textTertiary }}>
+                      <span className="px-2 py-0.5 rounded text-xs font-bold text-stone-400">
                         +{member.skills.length - 4}
                       </span>
                     )}
@@ -607,23 +725,26 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
                 )}
 
                 {/* Department and Stats */}
-                <div className="mt-3 pt-3 flex items-center justify-between text-xs" style={{ borderTop: `1px solid ${colors.divider}` }}>
+                <div className="mt-3 pt-3 flex items-center justify-between text-xs border-t" style={{ borderColor: dividerColor }}>
                   <div className="flex items-center gap-4">
                     {member.department && (
-                      <span style={{ color: colors.textSecondary }}>
-                        📁 {member.department}
+                      <span className="flex items-center gap-1 text-stone-500 font-medium">
+                        <Briefcase size={12} className="text-stone-400" />
+                        {member.department}
                       </span>
                     )}
-                    <span style={{ color: colors.textSecondary }}>
-                      ✅ {member.completedTasks} completed
+                    <span className="flex items-center gap-1 text-stone-500 font-medium">
+                      <CheckCircle2 size={12} className={isGreenTheme ? "text-emerald-500" : "text-purple-500"} />
+                      {member.completedTasks} completed
                     </span>
                   </div>
-                  <span style={{ color: colors.textTertiary }}>
-                    Joined: {member.joinDate ? new Date(member.joinDate).toLocaleDateString() : 'N/A'}
+                  <span className="flex items-center gap-1 text-stone-400 font-medium">
+                    <Calendar size={12} />
+                    Joined: {member.joinDate ? displayDate(member.joinDate) : 'N/A'}
                   </span>
                 </div>
               </div>
-            </div>
+            </motion.div>
           );
         })}
       </div>

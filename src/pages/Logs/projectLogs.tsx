@@ -420,7 +420,7 @@ const formatDate = (dateString?: string): string => {
   const date = new Date(dateString);
   if (isNaN(date.getTime())) return "Invalid date";
 
-  return format(date, "MMM d, yyyy 'at' h:mm a");
+  return format(date, "dd-MM-yyyy 'at' HH:mm");
 };
 
 
@@ -444,8 +444,8 @@ const formatDate = (dateString?: string): string => {
     }
     
     if (log.actionType === "TASK_DEADLINE_CHANGED" && log.previousState?.deadline && log.newState?.deadline) {
-      const oldDate = format(new Date(log.previousState.deadline), "MMM d");
-      const newDate = format(new Date(log.newState.deadline), "MMM d");
+      const oldDate = format(new Date(log.previousState.deadline), "dd-MM-yyyy");
+      const newDate = format(new Date(log.newState.deadline), "dd-MM-yyyy");
       message = `${userName} changed deadline from ${oldDate} to ${newDate}`;
     }
     
@@ -860,11 +860,11 @@ const formatDate = (dateString?: string): string => {
                                     </span>
                                     <div className="flex items-center space-x-2 mt-1">
                                       <span className="text-sm" style={{ color: colors.textSecondary }}>
-                                        {format(new Date(log.previousState.deadline), "MMM d, yyyy")}
+                                        {format(new Date(log.previousState.deadline), "dd-MM-yyyy")}
                                       </span>
                                       <ArrowRight className="w-3 h-3" style={{ color: colors.textTertiary }} />
                                       <span className="text-sm font-medium" style={{ color: colors.textPrimary }}>
-                                        {format(new Date(log.newState.deadline), "MMM d, yyyy")}
+                                        {format(new Date(log.newState.deadline), "dd-MM-yyyy")}
                                       </span>
                                     </div>
                                   </div>
