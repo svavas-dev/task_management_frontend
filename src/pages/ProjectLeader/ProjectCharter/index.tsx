@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useParams, useNavigate } from "react-router-dom";
-import { Shield, FileText, Plus, AlertCircle } from "lucide-react";
+import { Shield, AlertCircle } from "lucide-react";
 import { toast } from "react-hot-toast";
 import {
   UserRole,

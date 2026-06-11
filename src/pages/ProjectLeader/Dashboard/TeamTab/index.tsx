@@ -160,6 +160,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
               email: member.email || `member${index + 1}@example.com`,
               role: rawRole,
               roleDisplay: roleDisplay,
+              category: member.category || (rawRole.toLowerCase().includes("mentor") || rawRole.toLowerCase().includes("advisor") ? "MENTORSHIP_AND_ADVISORY" : "TEAM"),
               workload: {
                 current: currentTasksCount,
                 capacity: 15,
@@ -541,8 +542,205 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
       return palettes[Math.abs(hash) % palettes.length];
     };
 
+    const isMentor = (member: TeamMember) => {
+      const role = (member.role || "").toLowerCase();
+      const category = (member.category || "").toUpperCase();
+      return (
+        category === "MENTORSHIP_AND_ADVISORY" ||
+        role.includes("mentor") ||
+        role.includes("advisor")
+      );
+    };
+
+    const coreMembers = teamMembers.filter(m => !isMentor(m));
+    const mentorMembers = teamMembers.filter(m => isMentor(m));
+
+    const renderMemberCard = (member: TeamMember) => {
+      const department = departments.find(d => d.members.some(m => m.id === member.id));
+      const isMentorMember = isMentor(member);
+      
+      // Use polished, high-contrast dynamic workload colors using ONLY green and purple tones
+      let workloadColor = "#2ECC71"; // Default emerald green
+      let animClass = "border-pulse-emerald";
+      let themeColor = "green"; // To toggle badge/skill card themes
+
+      if (member.workload.status === "available") {
+        workloadColor = "#00CC99"; // Neon Mint green
+        animClass = "border-pulse-mint";
+        themeColor = "green";
+      } else if (member.workload.status === "manageable") {
+        workloadColor = "#2ECC71"; // Emerald green
+        animClass = "border-pulse-emerald";
+        themeColor = "green";
+      } else if (member.workload.status === "at-limit" || member.workload.status === "near-limit") {
+        workloadColor = "#A78BFA"; // Orchid/Lavender purple
+        animClass = "border-pulse-lavender";
+        themeColor = "purple";
+      } else if (member.workload.status === "overloaded") {
+        workloadColor = "#9933FF"; // Vibrant purple
+        animClass = "border-pulse-purple";
+        themeColor = "purple";
+      }
+
+      if (isMentorMember) {
+        workloadColor = colors.secondary; // Warm neutral taupe
+        animClass = ""; // No pulse animation for advisors
+        themeColor = "purple"; // Use violet theme
+      }
+
+      const avatarStyle = getVibrantAvatarStyle(member.name);
+
+      const isGreenTheme = themeColor === "green";
+      const badgeBg = isGreenTheme ? "rgba(16, 185, 129, 0.08)" : "rgba(139, 92, 246, 0.08)";
+      const badgeText = isGreenTheme ? "#059669" : "#7c3aed";
+      const badgeBorder = isGreenTheme ? "1px solid rgba(16, 185, 129, 0.15)" : "1px solid rgba(139, 92, 246, 0.15)";
+
+      const skillBg = isGreenTheme ? "rgba(16, 185, 129, 0.04)" : "rgba(139, 92, 246, 0.04)";
+      const skillText = isGreenTheme ? "#065f46" : "#5b21b6";
+      const skillBorder = isGreenTheme ? "rgba(16, 185, 129, 0.08)" : "rgba(139, 92, 246, 0.08)";
+
+      const dividerColor = isGreenTheme ? "rgba(16, 185, 129, 0.08)" : "rgba(139, 92, 246, 0.08)";
+      const hoverBorderColor = isGreenTheme ? "rgba(16, 185, 129, 0.25)" : "rgba(139, 92, 246, 0.25)";
+
+      return (
+        <motion.div
+          key={member.id}
+          onClick={() => handleOpenPerformanceDashboard(member, department || departments[0])}
+          className={`rounded-xl overflow-hidden cursor-pointer border ${animClass}`}
+          whileHover={{ 
+            y: -2, 
+            boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04)",
+            borderColor: hoverBorderColor
+          }}
+          transition={{ duration: 0.2 }}
+          style={{
+            backgroundColor: colors.surface,
+            borderLeftWidth: "4px",
+            borderLeftColor: workloadColor,
+          }}
+        >
+          {/* Card Header - Avatar and Basic Info */}
+          <div className="p-4">
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-3">
+                {/* Avatar with glass effect */}
+                <div
+                  className="relative w-12 h-12 rounded-full flex-shrink-0 overflow-hidden shadow-sm flex items-center justify-center"
+                  style={{ backgroundColor: avatarStyle.bg }}
+                >
+                  {/* Glossy reflection overlay */}
+                  <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-white/20 pointer-events-none" />
+                  <div className="absolute inset-[1px] rounded-full border border-white/25 backdrop-blur-[1px] bg-white/10" />
+                  <span className="relative z-10 text-white font-bold text-lg drop-shadow-[0_1px_2px_rgba(0,0,0,0.15)]">
+                    {member.name.charAt(0).toUpperCase()}
+                  </span>
+                </div>
+
+                {/* Member Info */}
+                <div>
+                  <h3 className="font-semibold text-base" style={{ color: colors.textPrimary }}>
+                    {member.name}
+                  </h3>
+                  <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                    <span
+                      className="px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                      style={{
+                        backgroundColor: badgeBg,
+                        color: badgeText,
+                        border: badgeBorder,
+                      }}
+                    >
+                      {member.roleDisplay}
+                    </span>
+                    <span className="text-xs font-medium text-stone-500 font-mono">
+                      {member.email}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Workload Percentage */}
+              {!isMentorMember && (
+                <div className="text-right">
+                  <p className="text-xs font-semibold text-stone-400 uppercase tracking-wider">Workload</p>
+                  <p className="text-lg font-bold" style={{ color: workloadColor }}>
+                    {member.workload.percentage}%
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Workload Bar */}
+            {!isMentorMember && (
+              <div className="mt-3">
+                <div className="flex justify-between text-xs mb-1" style={{ color: colors.textSecondary }}>
+                  <span>Current: <strong className="font-semibold text-stone-700">{member.workload.current}</strong>/15 tasks</span>
+                  <span>Capacity: 15 tasks</span>
+                </div>
+                <div className="w-full h-2 rounded-full overflow-hidden bg-stone-100/80">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{
+                      width: `${Math.min(member.workload.percentage, 100)}%`,
+                      backgroundColor: workloadColor,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Skills Tags */}
+            {member.skills && member.skills.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 mt-3">
+                {member.skills.slice(0, 4).map((skill, idx) => (
+                  <span
+                    key={idx}
+                    className="px-2.5 py-0.5 rounded-lg text-xs font-medium border"
+                    style={{
+                      backgroundColor: skillBg,
+                      color: skillText,
+                      borderColor: skillBorder,
+                    }}
+                  >
+                    {skill}
+                  </span>
+                ))}
+                {member.skills.length > 4 && (
+                  <span className="px-2 py-0.5 rounded text-xs font-bold text-stone-400">
+                    +{member.skills.length - 4}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* Department and Stats */}
+            <div className="mt-3 pt-3 flex items-center justify-between text-xs border-t" style={{ borderColor: dividerColor }}>
+              <div className="flex items-center gap-4">
+                {member.department && (
+                  <span className="flex items-center gap-1 text-stone-500 font-medium">
+                    <Briefcase size={12} className="text-stone-400" />
+                    {member.department}
+                  </span>
+                )}
+                {!isMentorMember && (
+                  <span className="flex items-center gap-1 text-stone-500 font-medium">
+                    <CheckCircle2 size={12} className={isGreenTheme ? "text-emerald-500" : "text-purple-500"} />
+                    {member.completedTasks} completed
+                  </span>
+                )}
+              </div>
+              <span className="flex items-center gap-1 text-stone-400 font-medium">
+                <Calendar size={12} />
+                Joined: {member.joinDate ? displayDate(member.joinDate) : 'N/A'}
+              </span>
+            </div>
+          </div>
+        </motion.div>
+      );
+    };
+
     return (
-      <div className="space-y-4">
+      <div className="space-y-8">
         <style>{`
           @keyframes border-pulse-mint {
             0% { border-left-color: #00CC99; }
@@ -577,176 +775,36 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
             animation: border-pulse-purple 4s infinite ease-in-out;
           }
         `}</style>
-        {teamMembers.map((member) => {
-          const department = departments.find(d => d.members.some(m => m.id === member.id));
-          
-          // Use polished, high-contrast dynamic workload colors using ONLY green and purple tones
-          let workloadColor = "#2ECC71"; // Default emerald green
-          let animClass = "border-pulse-emerald";
-          let themeColor = "green"; // To toggle badge/skill card themes
 
-          if (member.workload.status === "available") {
-            workloadColor = "#00CC99"; // Neon Mint green
-            animClass = "border-pulse-mint";
-            themeColor = "green";
-          } else if (member.workload.status === "manageable") {
-            workloadColor = "#2ECC71"; // Emerald green
-            animClass = "border-pulse-emerald";
-            themeColor = "green";
-          } else if (member.workload.status === "at-limit" || member.workload.status === "near-limit") {
-            workloadColor = "#A78BFA"; // Orchid/Lavender purple
-            animClass = "border-pulse-lavender";
-            themeColor = "purple";
-          } else if (member.workload.status === "overloaded") {
-            workloadColor = "#9933FF"; // Vibrant purple
-            animClass = "border-pulse-purple";
-            themeColor = "purple";
-          }
+        {/* Core Team Section */}
+        <div className="space-y-3">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-stone-400 flex items-center gap-2 pb-2 border-b" style={{ borderColor: colors.divider }}>
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            Core Team ({coreMembers.length})
+          </h3>
+          {coreMembers.length > 0 ? (
+            <div className="space-y-4">
+              {coreMembers.map((member) => renderMemberCard(member))}
+            </div>
+          ) : (
+            <p className="text-xs text-stone-400 italic py-2">No core team members assigned yet.</p>
+          )}
+        </div>
 
-          const avatarStyle = getVibrantAvatarStyle(member.name);
-
-          const isGreenTheme = themeColor === "green";
-          const badgeBg = isGreenTheme ? "rgba(16, 185, 129, 0.08)" : "rgba(139, 92, 246, 0.08)";
-          const badgeText = isGreenTheme ? "#059669" : "#7c3aed";
-          const badgeBorder = isGreenTheme ? "1px solid rgba(16, 185, 129, 0.15)" : "1px solid rgba(139, 92, 246, 0.15)";
-
-          const skillBg = isGreenTheme ? "rgba(16, 185, 129, 0.04)" : "rgba(139, 92, 246, 0.04)";
-          const skillText = isGreenTheme ? "#065f46" : "#5b21b6";
-          const skillBorder = isGreenTheme ? "rgba(16, 185, 129, 0.08)" : "rgba(139, 92, 246, 0.08)";
-
-          const dividerColor = isGreenTheme ? "rgba(16, 185, 129, 0.08)" : "rgba(139, 92, 246, 0.08)";
-          const hoverBorderColor = isGreenTheme ? "rgba(16, 185, 129, 0.25)" : "rgba(139, 92, 246, 0.25)";
-
-          return (
-            <motion.div
-              key={member.id}
-              onClick={() => handleOpenPerformanceDashboard(member, department || departments[0])}
-              className={`rounded-xl overflow-hidden cursor-pointer border ${animClass}`}
-              whileHover={{ 
-                y: -2, 
-                boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04)",
-                borderColor: hoverBorderColor
-              }}
-              transition={{ duration: 0.2 }}
-              style={{
-                backgroundColor: colors.surface,
-                borderLeftWidth: "4px",
-                borderLeftColor: workloadColor,
-              }}
-            >
-              {/* Card Header - Avatar and Basic Info */}
-              <div className="p-4">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
-                    {/* Avatar with glass effect */}
-                    <div
-                      className="relative w-12 h-12 rounded-full flex-shrink-0 overflow-hidden shadow-sm flex items-center justify-center"
-                      style={{ backgroundColor: avatarStyle.bg }}
-                    >
-                      {/* Glossy reflection overlay */}
-                      <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-white/20 pointer-events-none" />
-                      <div className="absolute inset-[1px] rounded-full border border-white/25 backdrop-blur-[1px] bg-white/10" />
-                      <span className="relative z-10 text-white font-bold text-lg drop-shadow-[0_1px_2px_rgba(0,0,0,0.15)]">
-                        {member.name.charAt(0).toUpperCase()}
-                      </span>
-                    </div>
-
-                    {/* Member Info */}
-                    <div>
-                      <h3 className="font-semibold text-base" style={{ color: colors.textPrimary }}>
-                        {member.name}
-                      </h3>
-                      <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                        <span
-                          className="px-2.5 py-0.5 rounded-full text-xs font-semibold"
-                          style={{
-                            backgroundColor: badgeBg,
-                            color: badgeText,
-                            border: badgeBorder,
-                          }}
-                        >
-                          {member.roleDisplay}
-                        </span>
-                        <span className="text-xs font-medium text-stone-500">
-                          {member.email}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Workload Percentage */}
-                  <div className="text-right">
-                    <p className="text-xs font-semibold text-stone-400 uppercase tracking-wider">Workload</p>
-                    <p className="text-lg font-bold" style={{ color: workloadColor }}>
-                      {member.workload.percentage}%
-                    </p>
-                  </div>
-                </div>
-
-                {/* Workload Bar */}
-                <div className="mt-3">
-                  <div className="flex justify-between text-xs mb-1" style={{ color: colors.textSecondary }}>
-                    <span>Current: <strong className="font-semibold text-stone-700">{member.workload.current}</strong>/15 tasks</span>
-                    <span>Capacity: 15 tasks</span>
-                  </div>
-                  <div className="w-full h-2 rounded-full overflow-hidden bg-stone-100/80">
-                    <div
-                      className="h-full rounded-full transition-all duration-300"
-                      style={{
-                        width: `${Math.min(member.workload.percentage, 100)}%`,
-                        backgroundColor: workloadColor,
-                      }}
-                    />
-                  </div>
-                </div>
-
-                {/* Skills Tags */}
-                {member.skills && member.skills.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 mt-3">
-                    {member.skills.slice(0, 4).map((skill, idx) => (
-                      <span
-                        key={idx}
-                        className="px-2.5 py-0.5 rounded-lg text-xs font-medium border"
-                        style={{
-                          backgroundColor: skillBg,
-                          color: skillText,
-                          borderColor: skillBorder,
-                        }}
-                      >
-                        {skill}
-                      </span>
-                    ))}
-                    {member.skills.length > 4 && (
-                      <span className="px-2 py-0.5 rounded text-xs font-bold text-stone-400">
-                        +{member.skills.length - 4}
-                      </span>
-                    )}
-                  </div>
-                )}
-
-                {/* Department and Stats */}
-                <div className="mt-3 pt-3 flex items-center justify-between text-xs border-t" style={{ borderColor: dividerColor }}>
-                  <div className="flex items-center gap-4">
-                    {member.department && (
-                      <span className="flex items-center gap-1 text-stone-500 font-medium">
-                        <Briefcase size={12} className="text-stone-400" />
-                        {member.department}
-                      </span>
-                    )}
-                    <span className="flex items-center gap-1 text-stone-500 font-medium">
-                      <CheckCircle2 size={12} className={isGreenTheme ? "text-emerald-500" : "text-purple-500"} />
-                      {member.completedTasks} completed
-                    </span>
-                  </div>
-                  <span className="flex items-center gap-1 text-stone-400 font-medium">
-                    <Calendar size={12} />
-                    Joined: {member.joinDate ? displayDate(member.joinDate) : 'N/A'}
-                  </span>
-                </div>
-              </div>
-            </motion.div>
-          );
-        })}
+        {/* Mentors & Advisors Section */}
+        <div className="space-y-3">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-stone-400 flex items-center gap-2 pb-2 border-b" style={{ borderColor: colors.divider }}>
+            <span className="w-2 h-2 rounded-full bg-purple-500" />
+            Mentors & Advisors ({mentorMembers.length})
+          </h3>
+          {mentorMembers.length > 0 ? (
+            <div className="space-y-4">
+              {mentorMembers.map((member) => renderMemberCard(member))}
+            </div>
+          ) : (
+            <p className="text-xs text-stone-400 italic py-2">No mentors or advisors assigned yet.</p>
+          )}
+        </div>
       </div>
     );
   };
@@ -770,7 +828,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
               className="text-lg font-semibold mb-4"
               style={{ color: colors.textPrimary }}
             >
-              Team Members ({teamMembers.length})
+              Project Team & Mentors ({teamMembers.length})
             </h2>
             {renderTeamMembersList()}
           </div>

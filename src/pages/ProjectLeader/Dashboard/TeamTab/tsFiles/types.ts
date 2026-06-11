@@ -35,6 +35,7 @@ export interface TeamMember {
   email: string;
   role: MemberRole;
   roleDisplay: string;
+  category?: string;
   workload: {
     current: number;
     capacity: number;
@@ -263,6 +264,7 @@ export interface MemberPerformanceDashboardProps {
 
 // RoleOption interface for InviteModal
 export interface RoleOption {
+  id?: string;
   value: string;
   label: string;
   description?: string;

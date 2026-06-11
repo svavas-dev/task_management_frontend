@@ -68,12 +68,14 @@ interface InviteModalProps {
 
 const mentorRoles = [
   {
+    id: "mentor-industry",
     value: "Industry Mentor",
     label: "Industry Mentor",
     description: "Industry/domain guidance",
     icon: <Briefcase size={16} />,
   },
   {
+    id: "mentor-functional",
     value: "Functional Mentor",
     label: "Functional Mentor",
     description: "Technical and functional guidance",
@@ -173,6 +175,7 @@ export const InviteModal: React.FC<InviteModalProps> = ({
           setAvailableRoles([]);
         } else {
           const roleOptions = rolesData.map((role: any) => ({
+            id: role.id || `role-${role.role}-${Math.random()}`,
             value: role.role,
             label: role.role,
             description: `${role.responsibilities?.length || 0} responsibilities • ${role.expectations?.length || 0} expectations`,
@@ -579,9 +582,9 @@ export const InviteModal: React.FC<InviteModalProps> = ({
                     </div>
                   ) : (
                     <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-                      {currentRoles.map((role) => (
+                      {currentRoles.map((role, idx) => (
                         <button
-                          key={role.value}
+                          key={(role as any).id || `${role.value}-${idx}`}
                           onClick={() => {
                             setSelectedRole(role.value);
                             setRoleError(null);

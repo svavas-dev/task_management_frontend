@@ -1,7 +1,6 @@
 // @/pages/ProjectLeader/Dashboard/TeamTab/utils.ts
 
 // utils.ts
-import { colors } from "./constants";
 import { WorkloadStatus } from "./types";
 
 export const generateAvatarColor = (name: string): string => {

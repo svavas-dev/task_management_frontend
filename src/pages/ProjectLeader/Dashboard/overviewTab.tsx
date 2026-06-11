@@ -174,6 +174,19 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
   const [recentActivities, setRecentActivities] = useState<any[]>([]);
   const [loadingActivity, setLoadingActivity] = useState(false);
 
+  const isMentor = (member: any) => {
+    const role = (member.role || "").toLowerCase();
+    const category = (member.category || "").toUpperCase();
+    return (
+      category === "MENTORSHIP_AND_ADVISORY" ||
+      role.includes("mentor") ||
+      role.includes("advisor")
+    );
+  };
+
+  const coreTeamCount = projectMembers.filter(m => !isMentor(m)).length;
+  const mentorsCount = projectMembers.filter(m => isMentor(m)).length;
+
   const [projectInfo, setProjectInfo] = useState<any>(null);
   const [loadingProjectInfo, setLoadingProjectInfo] = useState(false);
 
@@ -523,9 +536,15 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
         },
         {
           icon: Users,
-          label: "Team Size",
+          label: "Core Team",
           value: "Loading...",
           color: colors.success.main,
+        },
+        {
+          icon: Users,
+          label: "Mentors & Advisors",
+          value: "Loading...",
+          color: colors.info.main,
         },
       ];
     }
@@ -564,9 +583,15 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
         },
         {
           icon: Users,
-          label: "Team Size",
+          label: "Core Team",
           value: "N/A",
           color: colors.success.main,
+        },
+        {
+          icon: Users,
+          label: "Mentors & Advisors",
+          value: "N/A",
+          color: colors.info.main,
         },
       ];
     }
@@ -616,9 +641,19 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
       },
       {
         icon: Users,
-        label: "Team Size",
-        value: projectInfo.team?.toString() || "0",
+        label: "Core Team",
+        value: projectMembers.length > 0 
+          ? coreTeamCount.toString() 
+          : (projectInfo.team?.toString() || "0"),
         color: colors.success.main,
+      },
+      {
+        icon: Users,
+        label: "Mentors & Advisors",
+        value: projectMembers.length > 0 
+          ? mentorsCount.toString() 
+          : "0",
+        color: colors.info.main,
       },
     ];
   };
@@ -666,7 +701,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
   return (
     <>
       {/* Top Row: Stat Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 mb-6">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 sm:gap-4 mb-6">
         {getStatItems().map((stat, index) => {
           const IconComponent = stat.icon;
           return (
