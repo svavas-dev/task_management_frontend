@@ -188,6 +188,45 @@ export const submitCharterReviewDecision = (
   return pisClient.post(`/charter/version/${versionId}/review`, payload);
 };
 
+/**
+ * Get all reviews for a charter version
+ * GET /api/charter/version/:versionId/reviews
+ */
+export const getCharterReviews = (
+  versionId: string
+) => {
+  return pisClient.get(
+    `/charter/version/${versionId}/reviews`
+  );
+};
+
+/**
+ * Add comment to a review
+ * POST /api/charter/review/:reviewId/comments
+ */
+export const addReviewComment = (
+  reviewId: string,
+  payload: {
+    comment: string;
+  }
+) => {
+  return pisClient.post(
+    `/charter/review/${reviewId}/comments`,
+    payload
+  );
+};
+
+/**
+ * Get comments for a review
+ * GET /api/charter/review/:reviewId/comments
+ */
+export const getReviewComments = (
+  reviewId: string
+) => {
+  return pisClient.get(
+    `/charter/review/${reviewId}/comments`
+  );
+};
 export const createNewCharterVersion = (baseVersionId: string) => {
   return pisClient.post(`/charter/version/${baseVersionId}/new`);
 };
