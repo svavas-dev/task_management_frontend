@@ -636,3 +636,19 @@ export const downloadSubmission = async (
     throw error;
   }
 };
+
+export const getProjectRisk = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/project-risk/${projectId}`
+  );
+};
+
+export const getProjectHealth = (
+  projectId: string
+) => {
+  return tmsClient.get(
+    `/analytics/project-health/${projectId}`
+  );
+};
