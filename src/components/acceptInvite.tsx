@@ -70,7 +70,8 @@ function AcceptInvite() {
   const [inviteData, setInviteData] = useState<InviteData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isAccepting, setIsAccepting] = useState(false);
-  const [isProfileComplete, setIsProfileComplete] = useState<boolean>(true);
+  const [showCompletionForm, setShowCompletionForm] = useState(false);
+  const [pendingRedirectPath, setPendingRedirectPath] = useState<string | null>(null);
 
   const isMentorRole = (role: string) => 
     MENTOR_ROLES.includes(role) || 
@@ -115,35 +116,6 @@ function AcceptInvite() {
       const authToken = localStorage.getItem("accessToken");
 
       if (authToken) {
-        // Logged-in user: check profile completeness if they are a mentor/advisor
-        const inviteRole = response.data.invite.role || "";
-        const inviteCategory = response.data.invite.category || "";
-        const isMentorOrAdvisor = 
-          inviteCategory.toUpperCase().trim() === "MENTORSHIP_AND_ADVISORY" || 
-          isMentorRole(inviteRole);
-
-        if (isMentorOrAdvisor) {
-          try {
-            const profile = await getMyProfile();
-            const isComplete = !!(
-              profile &&
-              profile.Firstname &&
-              profile.lastname &&
-              profile.country &&
-              profile.pincode &&
-              profile.gender &&
-              profile.institute && // represents organization
-              profile.course // represents position
-            );
-            setIsProfileComplete(isComplete);
-          } catch (profileErr) {
-            console.error("Failed to check profile completeness, assuming incomplete:", profileErr);
-            setIsProfileComplete(false);
-          }
-        } else {
-          setIsProfileComplete(true);
-        }
-        
         setLoading(false);
         return;
       }
@@ -190,8 +162,44 @@ function AcceptInvite() {
       sessionStorage.removeItem("pendingInvite");
 
       const projectId = response.data.project?.id;
-      const role = response.data.role?.role;
+      const role = response.data.role?.role || response.data.role || "";
       const redirectPath = getRedirectPath(role, projectId);
+
+      // Check profile completeness if they are a mentor/advisor
+      const inviteRole = inviteData?.invite?.role || "";
+      const inviteCategory = inviteData?.invite?.category || "";
+      const isMentorOrAdvisor = 
+        inviteCategory.toUpperCase().trim() === "MENTORSHIP_AND_ADVISORY" || 
+        isMentorRole(inviteRole);
+
+      if (isMentorOrAdvisor) {
+        try {
+          const profile = await getMyProfile();
+          const isComplete = !!(
+            profile &&
+            profile.Firstname &&
+            profile.lastname &&
+            profile.country &&
+            profile.pincode &&
+            profile.gender &&
+            profile.institute && // represents organization
+            profile.course // represents position
+          );
+          
+          if (!isComplete) {
+            setPendingRedirectPath(redirectPath);
+            setShowCompletionForm(true);
+            setIsAccepting(false);
+            return;
+          }
+        } catch (profileErr) {
+          console.error("Failed to check profile completeness post-accept, showing completion form:", profileErr);
+          setPendingRedirectPath(redirectPath);
+          setShowCompletionForm(true);
+          setIsAccepting(false);
+          return;
+        }
+      }
 
       navigate(redirectPath, {
         replace: true,
@@ -203,6 +211,19 @@ function AcceptInvite() {
       console.error("INVITE ACCEPT FAILED:", err);
       setError(err?.response?.data?.message || "Failed to accept invitation");
       setIsAccepting(false);
+    }
+  };
+
+  const handleProfileComplete = () => {
+    if (pendingRedirectPath) {
+      navigate(pendingRedirectPath, {
+        replace: true,
+        state: {
+          message: "Profile completed and invitation accepted successfully!",
+        },
+      });
+    } else {
+      navigate("/");
     }
   };
 
@@ -330,8 +351,8 @@ function AcceptInvite() {
     );
   }
 
-  // Intercept flow if the profile is incomplete
-  if (!isProfileComplete) {
+  // Intercept flow if we need to complete the profile after accepting the invite
+  if (showCompletionForm) {
     return (
       <div
         className="min-h-screen flex items-center justify-center p-4"
@@ -339,7 +360,7 @@ function AcceptInvite() {
       >
         <MentorAdvisorProfileCompletion
           userEmail={inviteData.invite.email}
-          onComplete={() => setIsProfileComplete(true)}
+          onComplete={handleProfileComplete}
         />
       </div>
     );

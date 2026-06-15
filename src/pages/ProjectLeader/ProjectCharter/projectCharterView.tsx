@@ -26,7 +26,7 @@ interface ProjectCharterViewProps {
   onMakeActive: (versionId: string) => void;
   onDeleteVersion: (versionId: string) => void;
   projectMentors?: ProjectMentor[];
-  onSendToReview?: (versionId: string, mentorId: string) => void;
+  onSendToReview?: (versionId: string, mentorIds: string[]) => void;
   onReviewDecision?: (versionId: string, decision: 'APPROVED' | 'FEEDBACK', comments?: string) => void;
 }
 

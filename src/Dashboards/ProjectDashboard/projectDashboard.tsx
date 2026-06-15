@@ -2,9 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { getProjectById, getProjectCharterVersions } from '@/services/pis.service';
-import { toast } from 'react-hot-toast';
-import { getDashboardRouteByRole } from '@/config/routes';
+import { getProjectById } from '@/services/pis.service';
+import { getMyProfile } from '@/services/auth.service';
 
 import ProjectLeaderDashboard from '@/pages/ProjectLeader/Dashboard/index';
 import ProjectMemberDashboard from '@/pages/ProjectMember/Dashboard/index';
@@ -30,6 +29,7 @@ const ProjectDashboard: React.FC = () => {
 
   const [isLoading, setIsLoading] = useState(true);
   const [userRole, setUserRole] = useState<string>('member');
+  const [showCompleteProfileModal, setShowCompleteProfileModal] = useState(false);
 
   useEffect(() => {
     if (!projectId) return;
@@ -52,34 +52,25 @@ const ProjectDashboard: React.FC = () => {
         }
         setUserRole(normalizedRole);
 
-        // Fetch charter versions directly to get both status and activeVersionId
-        let hasActive = false;
-        try {
-          const versionsRes = await getProjectCharterVersions(projectId);
-          const versions = versionsRes.data?.versions || [];
-          const activeVersionId = versionsRes.data?.activeVersionId;
-          
-          hasActive = versions.some(
-            (v: any) => v.id === activeVersionId && v.validationStatus === "ACCEPTED"
-          );
-
-          if (!hasActive) {
-            if (normalizedRole === 'leader' || normalizedRole === 'co_leader') {
-              // Redirect directly to the project charter page (using replace: true to allow back to dashboard)
-              navigate(`/projects/${projectId}/charter`, { replace: true });
-              return;
-            } else {
-              toast.error("This project does not have an active charter yet. Please contact the project leader.");
-              const dest = getDashboardRouteByRole(role?.role, role?.category);
-              navigate(dest, { replace: true });
-              return;
+        if (normalizedRole === 'mentor') {
+          try {
+            const profileRes = await getMyProfile();
+            const isComplete = !!(
+              profileRes &&
+              profileRes.Firstname &&
+              profileRes.lastname &&
+              profileRes.username &&
+              profileRes.country &&
+              profileRes.pincode &&
+              profileRes.institute &&
+              profileRes.course
+            );
+            if (!isComplete) {
+              setShowCompleteProfileModal(true);
             }
+          } catch (profileErr) {
+            console.error("Failed to check profile completeness in dashboard:", profileErr);
           }
-        } catch (charterErr) {
-          console.error("Failed to check active charter via versions list:", charterErr);
-          const dest = getDashboardRouteByRole(role?.role, role?.category);
-          navigate(dest, { replace: true });
-          return;
         }
 
       } catch (err: unknown) {
@@ -107,6 +98,49 @@ const ProjectDashboard: React.FC = () => {
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#8B4513] mx-auto"></div>
           <p className="mt-4 text-[#8B4513]">Loading project dashboard...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (showCompleteProfileModal) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 select-none">
+        <div 
+          className="w-full max-w-md p-6 rounded-2xl shadow-xl border text-center relative overflow-hidden animate-in fade-in duration-200"
+          style={{ backgroundColor: '#FDF6E9', borderColor: 'rgba(139, 105, 73, 0.2)' }}
+        >
+          {/* Subtle decoration */}
+          <div className="absolute -top-12 -right-12 w-24 h-24 bg-[#C66B3D]/10 rounded-full blur-xl pointer-events-none" />
+          <div className="absolute -bottom-12 -left-12 w-24 h-24 bg-[#8B5A2B]/10 rounded-full blur-xl pointer-events-none" />
+
+          {/* Icon */}
+          <div className="w-16 h-16 mx-auto mb-4 bg-[#C66B3D]/10 rounded-full flex items-center justify-center">
+            <svg 
+              className="w-8 h-8 text-[#C66B3D]" 
+              fill="none" 
+              stroke="currentColor" 
+              viewBox="0 0 24 24"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+            </svg>
+          </div>
+
+          <h3 className="text-xl font-bold uppercase tracking-tight mb-2" style={{ color: '#2C1810' }}>
+            Complete Your Profile
+          </h3>
+          
+          <p className="text-sm leading-relaxed mb-6" style={{ color: '#5A5046' }}>
+            Before you can view or participate in this project dashboard, you must complete your Mentor/Advisor profile details.
+          </p>
+
+          <button
+            onClick={() => navigate(`/profile?view=mentor`)}
+            className="w-full py-3 rounded-xl font-bold transition-all shadow-md active:scale-95"
+            style={{ backgroundColor: '#2C1810', color: '#FDF6E9' }}
+          >
+            Go to Profile
+          </button>
         </div>
       </div>
     );

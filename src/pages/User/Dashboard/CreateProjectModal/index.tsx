@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   X, Loader2, Users, Target, Briefcase, Map, ArrowRight,
-  Sparkles, Compass, Rocket, Layers, BarChart
+  Compass, Rocket, Layers, BarChart
 } from "lucide-react";
 import ReactDOM from "react-dom";
 import { registerProject } from "@/services/pis.service";
@@ -74,7 +74,7 @@ const projectPhases: ProjectPhase[] = [
   {
     id: "initiation",
     name: "Initiation",
-    icon: Sparkles,
+    icon: Target,
     description: "Ideation, feasibility, and project charter",
     color: colors.secondary.warm,
     details: "You're exploring ideas, assessing feasibility, and defining what success looks like. This is where great projects begin.",

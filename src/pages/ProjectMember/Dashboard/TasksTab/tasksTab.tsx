@@ -512,7 +512,18 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
           : []);
     const allSubtasksSubmitted = areAllSubtasksCompleted(task);
     const totalSubtasks = displaySubtasks.length;
-    const progress = task.progress || 0;
+    const completedSubtasksCount = displaySubtasks.filter(
+      (st) =>
+        st.status !== "PENDING" &&
+        st.status !== "IN_PROGRESS" &&
+        st.status !== "BLOCKED",
+    ).length;
+    const progress =
+      totalSubtasks > 0
+        ? Math.round((completedSubtasksCount / totalSubtasks) * 100)
+        : task.status === "COMPLETED"
+          ? 100
+          : task.progress || 0;
     const isBlocked = isTaskBlocked(task);
     const priorityBadge = getPriorityBadge(task.priority);
     const statusBadge = getStatusBadge(task.status);
@@ -1051,6 +1062,12 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                 </span>
               )}
             </button>
+            {isLoading && (
+              <div className="flex items-center gap-1.5 text-xs text-gray-500 font-medium px-2 animate-pulse">
+                <Loader2 size={14} className="animate-spin text-orange-600" />
+                <span>Syncing...</span>
+              </div>
+            )}
           </div>
 
           {/* Filter Chips */}
@@ -1102,7 +1119,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
 
       {/* Tasks List */}
       <div className="px-6 py-6">
-        {isLoading ? (
+        {isLoading && filteredTasks.length === 0 ? (
           <div className="flex justify-center py-12">
             <Loader2
               size={24}
@@ -1131,7 +1148,10 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
             </button>
           </div>
         ) : (
-          <div className="space-y-6">
+          <div
+            className="space-y-6"
+            style={{ opacity: isLoading ? 0.7 : 1, transition: "opacity 0.2s" }}
+          >
             {getGroupHeadersOrdered(Object.keys(getGroupedTasks())).map((groupKey) => {
               const groupTasks = getGroupedTasks()[groupKey] || [];
               if (groupTasks.length === 0) return null;
@@ -1663,7 +1683,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                   )}
 
                   {/* Document Upload section */}
-                  {((blockNegotiateData.action !== "RAISE_BLOCKER") || blockNegotiateData.blockerType) && (
+                  {((blockNegotiateData.action !== "RAISE_BLOCKER") || (blockNegotiateData.blockerType && blockNegotiateData.blockerType !== "REQUIREMENTS_MISSING")) && (
                     <div className="pt-2">
                       <div className="flex items-center justify-between mb-2">
                         <label className="text-sm font-medium text-gray-700 font-medium">

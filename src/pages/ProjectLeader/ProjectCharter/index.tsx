@@ -39,16 +39,31 @@ const convertToNewCSFFormat = (
 ): CriticalSuccessFactor[] => {
   if (!legacyCSFs || !Array.isArray(legacyCSFs)) return [];
 
-  return legacyCSFs.map((csf: any) => ({
-    id: csf.id || `csf-${Date.now()}-${Math.random()}`,
-    csf: csf.objective || csf.csf || "",
-    kras: csf.kras || [],
-    weight: Number(csf.weight) || 0,
-    trl: Number(csf.projectedTRL) || Number(csf.trl) || 1,
-    startDate: csf.startDate || "",
-    deadline: csf.endDate || csf.deadline || "",
-    budget: Number(csf.projectedBudget) || Number(csf.budget) || 0,
-  }));
+  return legacyCSFs.map((csf: any) => {
+    const rawKras = csf.kras || [];
+    let mappedKras = Array.isArray(rawKras) ? rawKras : [];
+    if (mappedKras.length === 0 && csf.targetOutcome && typeof csf.targetOutcome === "string") {
+      mappedKras = csf.targetOutcome
+        .split(",")
+        .map((item: string) => item.trim())
+        .filter((item: string) => item.length > 0)
+        .map((item: string, idx: number) => ({
+          id: `kra-reconstructed-${idx}-${Date.now()}-${Math.random()}`,
+          description: item,
+        }));
+    }
+
+    return {
+      id: csf.id || `csf-${Date.now()}-${Math.random()}`,
+      csf: csf.objective || csf.csf || "",
+      kras: mappedKras,
+      weight: Number(csf.weight) || 0,
+      trl: Number(csf.projectedTRL) || Number(csf.trl) || 1,
+      startDate: csf.startDate || "",
+      deadline: csf.endDate || csf.deadline || "",
+      budget: Number(csf.projectedBudget) || Number(csf.budget) || 0,
+    };
+  });
 };
 
 // Helper to format charter version from backend
@@ -57,6 +72,7 @@ const formatCharterVersion = (
   projectName: string,
   projectIndustry: string,
 ): CharterVersion => {
+  const risksText = v.risksAndAssumptions || v.risksAndChallenges || "";
   return {
     id: v.id,
     version: `v${v.versionNumber}`,
@@ -78,8 +94,8 @@ const formatCharterVersion = (
     },
     successFactors: convertToNewCSFFormat(v.csfs || []),
     csfs: v.csfs || [],
-    risksAndAssumptions: v.risksAndChallenges || "",
-    risksAndChallenges: v.risksAndChallenges || "",
+    risksAndAssumptions: risksText,
+    risksAndChallenges: risksText,
     approvalDate: v.approvalDate || "",
     createdBy: v.createdBy || "",
     createdAt: v.createdAt,
@@ -433,8 +449,8 @@ const ProjectCharter: React.FC = () => {
           const mentors: ProjectMentor[] = (members || [])
             .filter((m: any) => isMentorRole(m.role || ""))
             .map((m: any) => ({
-              id: m.id || m.userId,
-              userId: m.userId || m.id,
+              id: m.userId || m.user_id || m.user?.id || m.id,
+              userId: m.userId || m.user_id || m.user?.id || m.id,
               name: m.name || m.username || m.email || "Unknown",
               email: m.email || "",
               role: m.role || "Mentor",
@@ -553,12 +569,14 @@ const ProjectCharter: React.FC = () => {
    * Send charter version to a mentor for review.
    * This submits the charter (DRAFT -> SUBMITTED) and assigns a reviewer.
    */
-  const handleSendToReview = async (versionId: string, mentorId: string) => {
+  const handleSendToReview = async (versionId: string, mentorIds: string[]) => {
     try {
       setState((prev) => ({ ...prev, isLoading: true }));
-      await submitCharterVersionForReview(versionId, { mentorId });
+      await Promise.all(
+        mentorIds.map(mentorId => submitCharterVersionForReview(versionId, { mentorId }))
+      );
       await loadCharterData(projectId!);
-      toast.success("Charter sent to mentor for review!");
+      toast.success("Charter sent to selected reviewers!");
     } catch (err) {
       console.error("Failed to send for review", err);
       toast.error("Failed to send charter for review");

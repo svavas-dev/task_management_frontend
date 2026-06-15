@@ -6,10 +6,10 @@ import {
   Database,
   Terminal,
   ShieldCheck,
-  Zap,
-  Cpu,
-  Layers,
 } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { useMentorProjects } from "@/hooks/useMentorProjects";
+import OverviewTab from "@/pages/FunctionalMentor/Dashboard/overviewTab";
 
 const colors = {
   espresso: "#2C1810",
@@ -40,6 +40,12 @@ const FeatureCard = ({ title, icon: Icon, description }: any) => {
 };
 
 const TechnicalMentorDashboard: React.FC = () => {
+  const auth = useAuth();
+  const { projects, loading, refresh } = useMentorProjects("Technical Mentor");
+
+  const userName = auth.user?.name || "Mentor";
+  const userRole = auth.user?.role || "Technical Mentor";
+
   return (
     <div className="min-h-screen">
       <div className="max-w-[2000px] mx-auto">
@@ -66,11 +72,11 @@ const TechnicalMentorDashboard: React.FC = () => {
               </h1>
               <div className="flex items-center gap-2 mt-1.5">
                 <p className="text-sm font-bold opacity-80" style={{ color: colors.weatheredSaddle }}>
-                  Engineering & Architecture Advisory
+                  {userRole}
                 </p>
                 <div className="w-1 h-1 rounded-full bg-[#C66B3D]" />
                 <p className="text-xs font-bold" style={{ color: colors.desertSaddle }}>
-                  Status: Initializing Modules
+                  {userName}
                 </p>
               </div>
             </div>
@@ -79,63 +85,15 @@ const TechnicalMentorDashboard: React.FC = () => {
           <div className="bg-[#FFF] px-5 py-3 rounded-2xl border border-[#8B5A2B]/10 flex items-center gap-3 shadow-sm">
             <div className="w-2.5 h-2.5 rounded-full bg-[#C66B3D] animate-pulse" />
             <span className="text-xs font-bold uppercase tracking-wider" style={{ color: colors.espresso }}>
-              System Version 1.0 (Beta)
+              System Active
             </span>
           </div>
         </motion.div>
 
-        {/* Coming Soon Hero Banner */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.6, delay: 0.1 }}
-          className="relative rounded-3xl p-8 md:p-12 mb-12 overflow-hidden shadow-xl border text-left"
-          style={{
-            background: `linear-gradient(135deg, ${colors.espresso}, #422518)`,
-            borderColor: `${colors.weatheredSaddle}30`,
-          }}
-        >
-          {/* Subtle background decoration */}
-          <div className="absolute top-0 right-0 w-80 h-80 bg-[#C66B3D]/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-10 -left-10 w-60 h-60 bg-[#8B5A2B]/10 rounded-full blur-2xl pointer-events-none" />
-
-          <div className="relative z-10 max-w-2xl">
-            <div
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full mb-6"
-              style={{
-                backgroundColor: `${colors.desertSaddle}20`,
-                border: `1px solid ${colors.desertSaddle}40`,
-              }}
-            >
-              <Zap className="w-4 h-4" style={{ color: colors.desertSaddle }} />
-              <span className="text-xs font-bold uppercase tracking-widest" style={{ color: colors.desertSaddle }}>
-                Coming Soon
-              </span>
-            </div>
-
-            <h2 className="text-3xl md:text-5xl font-['Cormorant_Garamond'] font-light text-[#FDF6E9] mb-4 leading-tight">
-              Elevating software craft & <br />
-              <span className="italic font-medium" style={{ color: colors.desertSaddle }}>
-                technical governance
-              </span>
-            </h2>
-
-            <p className="text-sm md:text-base text-[#FDF6E9]/80 mb-8 max-w-lg leading-relaxed">
-              We are currently establishing your custom Technical Mentor workspace. Soon you will be able to review codebase audits, audit system architectures, and verify non-functional compliance standards.
-            </p>
-
-            <div className="flex flex-wrap gap-4">
-              <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white/95 text-xs font-semibold">
-                <Cpu className="w-4 h-4 text-[#C66B3D]" />
-                Architecture Audits
-              </div>
-              <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white/95 text-xs font-semibold">
-                <Layers className="w-4 h-4 text-[#C66B3D]" />
-                Technical Governance Control
-              </div>
-            </div>
-          </div>
-        </motion.div>
+        {/* Live Projects Overview Dashboard */}
+        <div className="min-h-[500px] mb-12">
+          <OverviewTab colors={colors} projects={projects} isLoading={loading} refreshProjects={refresh} />
+        </div>
 
         {/* Feature Cards Grid */}
         <motion.div

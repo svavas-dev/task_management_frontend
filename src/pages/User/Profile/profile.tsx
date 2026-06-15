@@ -23,14 +23,25 @@ import {
   GenderType,
 } from "@/pages/User/Profile/types";
 import { getMyProfile, updateMyProfile } from "@/services/auth.service";
+import { useSearchParams } from "react-router-dom";
+import { getMyProjects, getUserRoleInProject } from "@/services/pis.service";
+import MentorAdvisorProfile from "@/components/MentorAdvisorProfile/mentorAdvisorProfile";
 
 const ProfilePage: React.FC = () => {
   useAuth();
+  const [searchParams] = useSearchParams();
+  const viewParam = searchParams.get("view");
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [error, setError] = useState<string>("");
   const [success, setSuccess] = useState<string>("");
+
+  const [hasTeamRole, setHasTeamRole] = useState<boolean | null>(null);
+  const [hasMentorshipRole, setHasMentorshipRole] = useState<boolean | null>(null);
+  const [activeTab, setActiveTab] = useState<"personal" | "mentor">("personal");
+  const [loadingRoles, setLoadingRoles] = useState(true);
 
   const [profileData, setProfileData] = useState<ProfileFormData>({
     Firstname: "",
@@ -62,9 +73,67 @@ const ProfilePage: React.FC = () => {
   const [imagePreview, setImagePreview] = useState<string>("");
   const [resumeName, setResumeName] = useState<string>("");
 
+  const checkRolesAndProfile = async () => {
+    try {
+      setLoadingRoles(true);
+      const projectsRes = await getMyProjects();
+      const rawProjects = projectsRes?.data?.data || projectsRes?.data || [];
+      const allProjects = Array.isArray(rawProjects) ? rawProjects : [];
+      
+      if (allProjects.length === 0) {
+        setHasTeamRole(true);
+        setHasMentorshipRole(false);
+      } else {
+        const roles = await Promise.all(
+          allProjects.map(async (project: any) => {
+            try {
+              const projectId = project.id || project._id;
+              const roleRes = await getUserRoleInProject(projectId);
+              return roleRes?.role?.toLowerCase() || "";
+            } catch (e) {
+              return "";
+            }
+          })
+        );
+        
+        const hasMentorship = roles.some(
+          role => role.includes("mentor") || role.includes("advisor")
+        );
+        const hasTeam = roles.some(
+          role => role.includes("leader") || role.includes("member") || (role !== "" && !role.includes("mentor") && !role.includes("advisor"))
+        );
+        
+        setHasMentorshipRole(hasMentorship);
+        setHasTeamRole(hasTeam || (!hasMentorship && allProjects.length > 0));
+      }
+    } catch (err) {
+      console.error("Failed to load roles in profile:", err);
+      setHasTeamRole(true);
+      setHasMentorshipRole(false);
+    } finally {
+      setLoadingRoles(false);
+    }
+  };
+
   useEffect(() => {
     fetchProfile();
+    checkRolesAndProfile();
   }, []);
+
+  useEffect(() => {
+    if (viewParam === "mentor" && hasMentorshipRole) {
+      setActiveTab("mentor");
+    } else {
+      setActiveTab("personal");
+    }
+  }, [viewParam, hasMentorshipRole]);
+
+  const handleTabChange = (tab: "personal" | "mentor") => {
+    setActiveTab(tab);
+    if (tab === "personal") {
+      fetchProfile();
+    }
+  };
 
   const fetchProfile = async () => {
     try {
@@ -369,7 +438,7 @@ const ProfilePage: React.FC = () => {
   };
 
 
-  if (loading) {
+  if (loading || loadingRoles) {
     return (
       <div 
         className="min-h-screen flex items-center justify-center"
@@ -381,6 +450,15 @@ const ProfilePage: React.FC = () => {
           ></div>
           <p className="mt-4" style={{ color: colors.textSecondary }}>Loading profile...</p>
         </div>
+      </div>
+    );
+  }
+
+  // If they only have mentor/advisor role (no team role), show MentorAdvisorProfile directly
+  if (hasMentorshipRole && !hasTeamRole) {
+    return (
+      <div className="min-h-screen relative p-6">
+        <MentorAdvisorProfile />
       </div>
     );
   }
@@ -404,8 +482,38 @@ const ProfilePage: React.FC = () => {
       />
       
       <div className="px-3 pt-3 pb-4 relative z-10">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
+        {/* Tab switcher shown only when user has both roles */}
+        {hasTeamRole && hasMentorshipRole && (
+          <div className="flex space-x-2 mb-8 bg-[#FAF7F2] p-1.5 rounded-xl border border-[#E8DCC8] w-fit">
+            <button
+              type="button"
+              onClick={() => handleTabChange("personal")}
+              className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 ${
+                activeTab === "personal"
+                  ? "bg-[#D4A373] text-white shadow-sm"
+                  : "text-[#5A5046] hover:bg-[#FAF7F2] hover:text-[#2C1810]"
+              }`}
+            >
+              Personal Profile
+            </button>
+            <button
+              type="button"
+              onClick={() => handleTabChange("mentor")}
+              className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 ${
+                activeTab === "mentor"
+                  ? "bg-[#D4A373] text-white shadow-sm"
+                  : "text-[#5A5046] hover:bg-[#FAF7F2] hover:text-[#2C1810]"
+              }`}
+            >
+              Professional Profile (Mentor/Advisor)
+            </button>
+          </div>
+        )}
+
+        {activeTab === "personal" ? (
+          <>
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
           <div>
             <h1 className="text-2xl font-bold" style={{ color: colors.textPrimary }}>Profile Settings</h1>
             <p className="text-sm mt-1" style={{ color: colors.textSecondary }}>
@@ -1243,6 +1351,10 @@ const ProfilePage: React.FC = () => {
             </div>
           </div>
         </form>
+          </>
+        ) : (
+          <MentorAdvisorProfile />
+        )}
       </div>
     </div>
   );

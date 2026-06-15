@@ -11,7 +11,7 @@ const MentorAdvisorLayout: React.FC<MentorAdvisorLayoutProps> = ({ children }) =
   const sidebarWidth = 80;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#FFF9F0] to-[#FEF8EB] overflow-x-hidden font-sans">
+    <div className="min-h-screen bg-[#F9FAFB] overflow-x-hidden font-sans">
       <div className="flex min-h-screen">
         {/* Mentor Advisor Sidebar */}
         <div className="fixed h-screen z-50 w-20">
@@ -31,7 +31,7 @@ const MentorAdvisorLayout: React.FC<MentorAdvisorLayoutProps> = ({ children }) =
           className="flex-1 min-h-screen w-full pt-20 z-20"
           style={{ marginLeft: sidebarWidth }}
         >
-          <div className="p-4 lg:p-8 max-w-[2000px] mx-auto">
+          <div className="p-2 max-w-[2500px] mx-auto">
             {children}
           </div>
         </main>

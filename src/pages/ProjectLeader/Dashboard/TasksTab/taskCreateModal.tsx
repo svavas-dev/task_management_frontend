@@ -94,15 +94,26 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
     };
   }, [handleClickOutside, handleEscapeKey]);
 
+  // Filter out mentors and advisors from assignable team members
+  const assignableMembers = projectMembers.filter((member) => {
+    const role = (member.role || "").toLowerCase();
+    const category = (member.category || "").toUpperCase();
+    return !(
+      category === "MENTORSHIP_AND_ADVISORY" ||
+      role.includes("mentor") ||
+      role.includes("advisor")
+    );
+  });
+
   // Convert project members to Select options
-  const memberOptions = projectMembers.map((member) => ({
+  const memberOptions = assignableMembers.map((member) => ({
     value: member.id,
     label: `${member.name} - ${member.role || "Team Member"}`,
     avatar: member.avatar || member.name.substring(0, 2).toUpperCase(),
   }));
 
   // Get selected members for display
-  const selectedMembers = projectMembers.filter(member => 
+  const selectedMembers = assignableMembers.filter(member => 
     newTask.assigneeIds.includes(member.id)
   );
 
@@ -181,7 +192,7 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
       !newTask.startDate ||
       !newTask.deadline ||
       loading.creatingTask ||
-      projectMembers.length === 0 ||
+      assignableMembers.length === 0 ||
       !areDatesValid()
     );
   };

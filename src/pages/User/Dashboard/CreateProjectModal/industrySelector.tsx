@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
-  ChevronDown, Search, Loader2, Sparkles, 
+  ChevronDown, Search, Loader2, 
   Briefcase, TreePine, HardDrive, Factory, Zap, Droplets,
   Building2, Truck, Coffee, Laptop, Home,
   Users, Wrench, Crown, School, Heart, Music, Umbrella,
@@ -387,8 +387,7 @@ const transformNicData = (data: BackendNicCode[]): NICSection[] => {
             {/* Popular Industries - Only show when not searching */}
             {!searchTerm && (
               <div className="p-3 border-b flex-shrink-0" style={{ borderColor: colors.border }}>
-                <p className="text-xs font-semibold mb-2 flex items-center gap-1" style={{ color: colors.text.secondary }}>
-                  <Sparkles className="w-3 h-3" />
+                <p className="text-xs font-semibold mb-2" style={{ color: colors.text.secondary }}>
                   Popular Industries
                 </p>
                 <div className="grid grid-cols-2 gap-2">

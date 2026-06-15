@@ -183,9 +183,13 @@ export const submitCharterVersionForReview = (
  */
 export const submitCharterReviewDecision = (
   versionId: string,
-  payload: { decision: 'APPROVED' | 'FEEDBACK'; comments?: string }
+  payload: { decision: 'APPROVED' | 'FEEDBACK'; comments?: string; feedback?: string }
 ) => {
-  return pisClient.post(`/charter/version/${versionId}/review`, payload);
+  return pisClient.post(`/charter/version/${versionId}/review`, {
+    decision: payload.decision,
+    feedback: payload.feedback || payload.comments,
+    comments: payload.comments || payload.feedback,
+  });
 };
 
 /**

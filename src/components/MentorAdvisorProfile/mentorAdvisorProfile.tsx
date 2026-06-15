@@ -163,7 +163,7 @@ const MentorAdvisorProfile: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!formData.Firstname || !formData.lastname || !formData.country || !formData.pincode || !formData.organization || !formData.position) {
+    if (!formData.Firstname || !formData.lastname || !formData.username || !formData.country || !formData.pincode || !formData.organization || !formData.position) {
       toast.error("Please fill in all required (*) fields.");
       return;
     }
@@ -229,7 +229,7 @@ const MentorAdvisorProfile: React.FC = () => {
     .join(" ");
 
   return (
-    <div className="max-w-6xl mx-auto pb-12 font-sans select-none">
+    <div className="max-w-[2000px] mx-auto pb-12 font-sans select-none">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div>
           <h2 className="text-2xl font-bold uppercase tracking-tight" style={{ color: colors.espresso }}>
@@ -399,6 +399,27 @@ const MentorAdvisorProfile: React.FC = () => {
                   onChange={handleInputChange}
                   disabled={!isEditing}
                   className="w-full px-3 py-2 text-xs rounded-xl border focus:outline-none disabled:bg-gray-100"
+                  style={{ borderColor: colors.border }}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold uppercase tracking-wider block" style={{ color: colors.weatheredSaddle }}>Username *</label>
+                <input
+                  type="text"
+                  name="username"
+                  value={formData.username}
+                  onChange={(e) => {
+                    setFormData((prev) => ({
+                      ...prev,
+                      username: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""),
+                    }));
+                  }}
+                  disabled={!isEditing}
+                  placeholder="Choose a username"
+                  className="w-full px-3 py-2 text-xs rounded-xl border focus:outline-none disabled:bg-gray-100 disabled:text-gray-500"
                   style={{ borderColor: colors.border }}
                 />
               </div>

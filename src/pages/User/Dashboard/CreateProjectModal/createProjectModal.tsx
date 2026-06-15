@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { 
   X, Loader2, ChevronDown, Search, 
   Target, Rocket, Compass, Map, 
-  BarChart, Zap, Sparkles, Briefcase,
+  BarChart, Zap, Briefcase,
   Users, CheckCircle2,
   ArrowRight, Building2, Globe2,
   Layers, Cpu, HardDrive, Factory,
@@ -183,7 +183,7 @@ const projectPhases: ProjectPhase[] = [
   {
     id: "initiation",
     name: "Initiation",
-    icon: Sparkles,
+    icon: Target,
     description: "Ideation, feasibility, and project charter",
     color: colors.secondary.warm,
     details: "You're exploring ideas, assessing feasibility, and defining what success looks like. This is where great projects begin.",
@@ -602,8 +602,7 @@ useEffect(() => {
             {/* Popular Industries Section */}
             {!searchTerm && (
               <div className="p-3 border-b flex-shrink-0" style={{ borderColor: colors.border }}>
-                <p className="text-xs font-semibold mb-2 flex items-center gap-1" style={{ color: colors.text.secondary }}>
-                  <Sparkles className="w-3 h-3" />
+                <p className="text-xs font-semibold mb-2" style={{ color: colors.text.secondary }}>
                   Popular Industries
                 </p>
                 <div className="grid grid-cols-2 gap-2 max-h-[200px] overflow-y-auto pr-1">

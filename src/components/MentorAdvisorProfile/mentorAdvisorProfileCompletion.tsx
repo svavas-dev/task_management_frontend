@@ -35,6 +35,7 @@ const MentorAdvisorProfileCompletion: React.FC<MentorAdvisorProfileCompletionPro
   const [formData, setFormData] = useState({
     Firstname: "",
     lastname: "",
+    username: "",
     gender: "MALE",
     country: "",
     pincode: "",
@@ -47,7 +48,7 @@ const MentorAdvisorProfileCompletion: React.FC<MentorAdvisorProfileCompletionPro
 
   const handleNext = () => {
     if (step < 2) {
-      if (!formData.Firstname || !formData.lastname || !formData.country || !formData.pincode) {
+      if (!formData.Firstname || !formData.lastname || !formData.username || !formData.country || !formData.pincode) {
         toast.error("Please fill in all core details.");
         return;
       }
@@ -75,6 +76,7 @@ const MentorAdvisorProfileCompletion: React.FC<MentorAdvisorProfileCompletionPro
       const payload = {
         Firstname: formData.Firstname,
         lastname: formData.lastname,
+        username: formData.username,
         country: formData.country,
         pincode: formData.pincode,
         gender: formData.gender,
@@ -166,6 +168,19 @@ const MentorAdvisorProfileCompletion: React.FC<MentorAdvisorProfileCompletionPro
                   disabled
                   value={userEmail}
                   className="w-full px-3 py-2 text-xs rounded-xl border bg-gray-100 text-gray-500 cursor-not-allowed"
+                  style={{ borderColor: colors.border }}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold uppercase tracking-wider block" style={{ color: colors.weatheredSaddle }}>Username *</label>
+                <input
+                  type="text"
+                  required
+                  value={formData.username}
+                  onChange={(e) => setFormData({ ...formData, username: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "") })}
+                  placeholder="janesmith"
+                  className="w-full px-3 py-2 text-xs rounded-xl border focus:outline-none focus:border-[#C66B3D]"
                   style={{ borderColor: colors.border }}
                 />
               </div>
@@ -313,7 +328,7 @@ const MentorAdvisorProfileCompletion: React.FC<MentorAdvisorProfileCompletionPro
             <button
               type="button"
               onClick={handleNext}
-              disabled={!formData.Firstname || !formData.lastname || !formData.country || !formData.pincode}
+              disabled={!formData.Firstname || !formData.lastname || !formData.username || !formData.country || !formData.pincode}
               className="px-6 py-2.5 text-xs font-bold text-white rounded-xl shadow-md flex items-center space-x-1 hover:scale-102 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               style={{ backgroundColor: colors.espresso }}
             >

@@ -453,8 +453,9 @@ const TasksTab: React.FC<TasksTabProps> = ({
           return {
             id: userId,
             name: displayName,
-            role: member.projectRole === "LEADER" ? "Team Lead" : "Team Member",
+            role: member.role || (member.projectRole === "LEADER" ? "Team Lead" : "Team Member"),
             avatar: displayName.substring(0, 2).toUpperCase(),
+            category: member.category,
           };
         })
         .filter(Boolean) as ProjectMember[];

@@ -14,9 +14,13 @@ const colors = {
   beige: '#FAF3E5'
 };
 
-const FunctionalMentorPage: React.FC = () => {
+interface FunctionalMentorPageProps {
+  projectId?: string;
+}
+
+const FunctionalMentorPage: React.FC<FunctionalMentorPageProps> = ({ projectId }) => {
   // Navigation State: 'onboarding-profile' -> 'onboarding-tagging' -> 'dashboard'
-  const [viewState, setViewState] = useState<'profile' | 'tagging' | 'dashboard'>('profile');
+  const [viewState, setViewState] = useState<'profile' | 'tagging' | 'dashboard'>('dashboard');
   const [profileData, setProfileData] = useState<Partial<MentorProfile>>({});
 
   useEffect(() => {
@@ -45,7 +49,7 @@ const FunctionalMentorPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen" style={{ backgroundColor: colors.beige }}>
+    <div className="min-h-screen" style={{ backgroundColor: '#F9FAFB' }}>
       <AnimatePresence mode="wait">
         {viewState === 'profile' && (
           <motion.div
@@ -78,19 +82,10 @@ const FunctionalMentorPage: React.FC = () => {
             animate={{ opacity: 1 }}
             transition={{ duration: 0.8 }}
           >
-            <MentorDashboardContent />
+            <MentorDashboardContent projectId={projectId} />
           </motion.div>
         )}
       </AnimatePresence>
-
-      {/* Persistence Note (Dev Only) */}
-      <div className="fixed bottom-4 right-4 p-3 rounded-lg text-[10px] bg-white shadow-xl max-w-xs border" style={{ borderColor: `${colors.weatheredSaddle}20`, color: colors.weatheredSaddle }}>
-         <p className="font-bold flex items-center mb-1">
-           <span className="w-2 h-2 rounded-full mr-2" style={{ backgroundColor: colors.desertSaddle }}></span>
-           Magic Link Onboarding Flow
-         </p>
-         <p>Simulation active. Onboarding state is local-only. Final registration triggers upon NIC tagging completion as per functional specs.</p>
-      </div>
     </div>
   );
 };

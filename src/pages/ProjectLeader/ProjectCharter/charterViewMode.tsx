@@ -379,7 +379,7 @@ const ActionButtonsBar: React.FC<{
   onGoToDashboard?: () => void;
   isCharterActive?: boolean;
   projectMentors?: ProjectMentor[];
-  onSendToReview?: (mentorId: string) => void;
+  onSendToReview?: (mentorIds: string[]) => void;
 }> = ({
   charter,
   userRole,
@@ -518,9 +518,9 @@ const ActionButtonsBar: React.FC<{
       {showMentorModal && (
         <MentorSelectionModal
           mentors={projectMentors}
-          onSelect={(mentorId) => {
+          onSelect={(mentorIds) => {
             setShowMentorModal(false);
-            onSendToReview?.(mentorId);
+            onSendToReview?.(mentorIds);
           }}
           onClose={() => setShowMentorModal(false)}
         />
@@ -532,13 +532,27 @@ const ActionButtonsBar: React.FC<{
 // ========== Mentor Selection Modal ==========
 const MentorSelectionModal: React.FC<{
   mentors: ProjectMentor[];
-  onSelect: (mentorId: string) => void;
+  onSelect: (mentorIds: string[]) => void;
   onClose: () => void;
 }> = ({ mentors, onSelect, onClose }) => {
-  const [selectedMentorId, setSelectedMentorId] = React.useState<string | null>(null);
+  const [selectedMentorIds, setSelectedMentorIds] = React.useState<string[]>([]);
+
+  const toggleMentor = (id: string) => {
+    setSelectedMentorIds((prev) =>
+      prev.includes(id) ? prev.filter((mid) => mid !== id) : [...prev, id]
+    );
+  };
+
+  const handleSelectAll = () => {
+    if (selectedMentorIds.length === mentors.length) {
+      setSelectedMentorIds([]);
+    } else {
+      setSelectedMentorIds(mentors.map((m) => m.id));
+    }
+  };
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center z-[9999] p-4">
+    <div className="fixed inset-0 flex items-center justify-center z-[9999] p-4 text-left">
       <div
         onClick={onClose}
         className="absolute inset-0 bg-black/50 backdrop-blur-sm"
@@ -552,40 +566,59 @@ const MentorSelectionModal: React.FC<{
             <Users size={20} style={{ color: "white" }} />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-gray-900">Select Reviewer</h3>
-            <p className="text-xs text-gray-500">Choose a mentor to review this charter</p>
+            <h3 className="text-lg font-bold text-gray-900">Select Reviewers</h3>
+            <p className="text-xs text-gray-500">Choose one or more mentors/advisors to review this charter</p>
           </div>
         </div>
 
-        <div className="space-y-2 max-h-[300px] overflow-y-auto mb-5">
-          {mentors.map((mentor) => (
-            <button
-              key={mentor.id}
-              onClick={() => setSelectedMentorId(mentor.id)}
-              className={`w-full p-3 rounded-xl border text-left transition-all flex items-center gap-3 ${
-                selectedMentorId === mentor.id
-                  ? "border-blue-500 bg-blue-50 shadow-sm"
-                  : "border-gray-200 hover:border-gray-300 hover:bg-gray-50"
-              }`}
-            >
-              <div
-                className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-bold"
-                style={{
-                  backgroundColor: selectedMentorId === mentor.id ? "#DBEAFE" : "#F3F4F6",
-                  color: selectedMentorId === mentor.id ? "#1D4ED8" : "#6B7280",
-                }}
-              >
-                {mentor.name.charAt(0).toUpperCase()}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-gray-900 truncate">{mentor.name}</p>
-                <p className="text-xs text-gray-500 truncate">{mentor.role}</p>
-              </div>
-              {selectedMentorId === mentor.id && (
-                <CheckCircle size={18} style={{ color: "#1D4ED8" }} />
+        {mentors.length > 1 && (
+          <button
+            onClick={handleSelectAll}
+            className="w-full mb-3 p-3 rounded-xl border border-dashed border-gray-200 hover:border-gray-300 hover:bg-gray-50 text-left transition-all flex items-center justify-between text-xs font-bold text-gray-600"
+          >
+            <span>Select All Reviewers</span>
+            <div className="w-5 h-5 rounded-md border border-gray-300 flex items-center justify-center bg-white">
+              {selectedMentorIds.length === mentors.length && (
+                <div className="w-3 h-3 rounded bg-blue-600 animate-in zoom-in duration-100" />
               )}
-            </button>
-          ))}
+            </div>
+          </button>
+        )}
+
+        <div className="space-y-2 max-h-[300px] overflow-y-auto mb-5">
+          {mentors.map((mentor) => {
+            const isSelected = selectedMentorIds.includes(mentor.id);
+            return (
+              <button
+                key={mentor.id}
+                onClick={() => toggleMentor(mentor.id)}
+                className={`w-full p-3 rounded-xl border text-left transition-all flex items-center gap-3 ${
+                  isSelected
+                    ? "border-blue-500 bg-blue-50/50 shadow-sm"
+                    : "border-gray-200 hover:border-gray-300 hover:bg-gray-50"
+                }`}
+              >
+                <div
+                  className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-bold"
+                  style={{
+                    backgroundColor: isSelected ? "#DBEAFE" : "#F3F4F6",
+                    color: isSelected ? "#1D4ED8" : "#6B7280",
+                  }}
+                >
+                  {mentor.name.charAt(0).toUpperCase()}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-gray-900 truncate">{mentor.name}</p>
+                  <p className="text-xs text-gray-500 truncate">{mentor.role || "Mentor"}</p>
+                </div>
+                <div className="w-5 h-5 rounded-md border border-gray-300 flex items-center justify-center bg-white flex-shrink-0">
+                  {isSelected && (
+                    <div className="w-3 h-3 rounded bg-[#1D4ED8] animate-in zoom-in duration-100" />
+                  )}
+                </div>
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex gap-3">
@@ -596,15 +629,15 @@ const MentorSelectionModal: React.FC<{
             Cancel
           </button>
           <button
-            onClick={() => selectedMentorId && onSelect(selectedMentorId)}
-            disabled={!selectedMentorId}
+            onClick={() => selectedMentorIds.length > 0 && onSelect(selectedMentorIds)}
+            disabled={selectedMentorIds.length === 0}
             className={`flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold text-white transition-all ${
-              selectedMentorId
+              selectedMentorIds.length > 0
                 ? "bg-gradient-to-r from-[#0369A1] to-[#0284C7] hover:shadow-lg"
                 : "bg-gray-300 cursor-not-allowed"
             }`}
           >
-            Send for Review
+            Send for Review ({selectedMentorIds.length})
           </button>
         </div>
       </div>
@@ -978,7 +1011,7 @@ const CharterContent: React.FC<{ charter: CharterVersion }> = ({ charter }) => {
     0,
   );
   const risksArray =
-    charter.risksAndChallenges?.split("\n").filter((r) => r.trim()) || [];
+    (charter.risksAndAssumptions || charter.risksAndChallenges)?.split("\n").filter((r) => r.trim()) || [];
 
   return (
     <div className="space-y-6">
@@ -1117,7 +1150,7 @@ const CharterContent: React.FC<{ charter: CharterVersion }> = ({ charter }) => {
         </div>
       </div>
 
-      {/* Risks & Challenges */}
+      {/* Risks & Assumptions */}
       {risksArray.length > 0 && (
         <div
           className="bg-white rounded-lg overflow-hidden shadow-sm"
@@ -1133,7 +1166,7 @@ const CharterContent: React.FC<{ charter: CharterVersion }> = ({ charter }) => {
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold flex items-center gap-2 text-[#111827]">
                 <AlertCircle size={16} style={{ color: "#F59E0B" }} />
-                Risks & Challenges
+                Risks & Assumptions
               </h3>
               <span
                 className="text-xs px-2 py-1 rounded-md"
@@ -1244,7 +1277,7 @@ interface CharterViewModeProps {
   onDeleteVersion: (versionId: string) => void;
   onGoToDashboard?: () => void;
   projectMentors?: ProjectMentor[];
-  onSendToReview?: (versionId: string, mentorId: string) => void;
+  onSendToReview?: (versionId: string, mentorIds: string[]) => void;
   onReviewDecision?: (versionId: string, decision: 'APPROVED' | 'FEEDBACK', comments?: string) => void;
 }
 
@@ -1278,9 +1311,9 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
     }
   };
 
-  const handleSendToReviewForVersion = (mentorId: string) => {
+  const handleSendToReviewForVersion = (mentorIds: string[]) => {
     if (displayVersion && onSendToReview) {
-      onSendToReview(displayVersion.id, mentorId);
+      onSendToReview(displayVersion.id, mentorIds);
     }
   };
 

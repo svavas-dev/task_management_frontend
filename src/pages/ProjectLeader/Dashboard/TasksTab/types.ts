@@ -42,6 +42,7 @@ export interface ProjectMember {
   name: string;
   role: string;
   avatar?: string;
+  category?: string;
 }
 
 export interface TaskModalData {
@@ -339,8 +340,9 @@ export interface ApiMember {
   name?: string;
   username?: string;
   email?: string;
-    projectRole: "LEADER" | "MEMBER";
+  projectRole: "LEADER" | "MEMBER";
   role?: string;
+  category?: string;
 }
 
 // ========== BLOCKED TASKS EXTENDED TYPE (DOES NOT MODIFY EXISTING TASK INTERFACE) ==========

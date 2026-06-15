@@ -8,7 +8,6 @@ import {
   HelpCircle,
   LogOut,
   User,
-  Sparkles,
   LayoutGrid,
   FolderOpen,
   Pin,
@@ -450,15 +449,7 @@ const Sidebar: React.FC = () => {
                   background: "linear-gradient(135deg, rgb(153, 51, 0), rgb(204, 68, 0))",
                 }}
               >
-                <Sparkles className="w-5 h-5 text-amber-50" />
-              </div>
-              <div
-                className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center"
-                style={{
-                  background: "linear-gradient(135deg, rgb(204, 68, 0), rgb(206, 158, 106))",
-                }}
-              >
-                <Sparkles className="w-2 h-2 text-white" />
+                <FolderOpen className="w-5 h-5 text-amber-50" />
               </div>
             </div>
           </div>
@@ -709,6 +700,7 @@ const Sidebar: React.FC = () => {
           !showUserMenu &&
           tooltipPositions[tooltipVisible] && (
             <motion.div
+              key={`tooltip-${tooltipVisible}`}
               initial={{ opacity: 0, x: -5 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -5 }}
@@ -734,6 +726,7 @@ const Sidebar: React.FC = () => {
       <AnimatePresence>
         {showProjectsDropdown && (
           <motion.div
+            key="projects-dropdown"
             ref={projectsDropdownRef}
             initial={{ opacity: 0, x: -10 }}
             animate={{ opacity: 1, x: 0 }}
@@ -866,6 +859,7 @@ const Sidebar: React.FC = () => {
       <AnimatePresence>
         {showUserMenu && (
           <motion.div
+            key="user-dropdown"
             ref={userDropdownRef}
             initial={{ opacity: 0, x: -10 }}
             animate={{ opacity: 1, x: 0 }}

@@ -7,7 +7,6 @@ import {
   Mail,
   Lock,
   ArrowRight,
-  Sparkles,
   Users,
   Globe,
   Zap,
@@ -627,12 +626,8 @@ const Login: React.FC = () => {
                 border: `1px solid ${colors.desertSaddle}30`,
               }}
             >
-              <Sparkles
-                className="w-3 h-3 xl:w-4 xl:h-4"
-                style={{ color: colors.desertSaddle }}
-              />
               <span
-                className="text-xs xl:text-sm font-bold uppercase tracking-widest"
+                className="text-xs xl:text-sm font-bold uppercase tracking-widest px-1"
                 style={{ color: colors.desertSaddle }}
               >
                 Secure • Fast • Reliable

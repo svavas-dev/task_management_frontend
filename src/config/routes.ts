@@ -160,22 +160,6 @@ export const formRoutes = {
 /**
  * Resolves the user dashboard route based on their role
  */
-export const getDashboardRouteByRole = (role: string | null, category?: string | null): string => {
-  if (!role) return "/user-dashboard";
-  const normalizedRole = role.toLowerCase().trim();
-  const normalizedCategory = category?.toUpperCase().trim() || "";
-  
-  if (normalizedCategory === "MENTORSHIP_AND_ADVISORY" || normalizedRole.includes("mentor") || normalizedRole.includes("advisor")) {
-    if (normalizedRole === "functional mentor") {
-      return "/mentor-dashboard";
-    } else if (normalizedRole === "industry mentor") {
-      return "/industry-mentor-dashboard";
-    } else if (normalizedRole === "technical mentor") {
-      return "/technical-mentor-dashboard";
-    } else if (normalizedRole === "advisor") {
-      return "/advisor-dashboard";
-    }
-  }
-  
+export const getDashboardRouteByRole = (_role: string | null, _category?: string | null): string => {
   return "/user-dashboard";
 };

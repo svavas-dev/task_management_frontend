@@ -1,6 +1,7 @@
 # File Tree: task_management_frontend
 
-**Generated:** 6/6/2026, 12:29:32 PM
+**Generated:** 6/11/2026, 8:32:37 PM
+**Root Path:** `d:\VS_Code\Sthitih_Final_React\task_management_frontend`
 
 ├── 📁 public
 │ ├── ⚙️ manifest.json
@@ -25,19 +26,24 @@
 │ │ │ ├── 📄 breadCrumb.tsx
 │ │ │ ├── 📄 header.tsx
 │ │ │ ├── 📄 index.tsx
+│ │ │ ├── 📄 mentorAdvisorHeader.tsx
 │ │ │ ├── 📄 notifications.tsx
 │ │ │ ├── 📄 todaysEvents.tsx
 │ │ │ └── 📄 types.ts
+│ │ ├── 📁 MentorAdvisorProfile
+│ │ │ ├── 📄 mentorAdvisorProfile.tsx
+│ │ │ └── 📄 mentorAdvisorProfileCompletion.tsx
 │ │ ├── 📁 RoutesProtection
 │ │ │ ├── 📄 protectedRoute.tsx
 │ │ │ └── 📄 publicOnlyRoute.tsx
 │ │ ├── 📁 sidebar
+│ │ │ ├── 📄 mentorAdvisorSidebar.tsx
 │ │ │ ├── 📄 mentorSidebar.tsx
 │ │ │ └── 📄 sidebar.tsx
 │ │ ├── 📄 acceptInvite.tsx
 │ │ ├── 📄 layout.tsx
 │ │ ├── 📄 loadingSpinner.tsx
-│ │ └── 📄 mentorLayout.tsx
+│ │ └── 📄 mentorAdvisorLayout.tsx
 │ ├── 📁 config
 │ │ ├── 📄 navigation.ts
 │ │ └── 📄 routes.ts
@@ -52,6 +58,14 @@
 │ │ ├── 📄 useBreadCrumb.ts
 │ │ └── 📄 useProjectData.ts
 │ ├── 📁 pages
+│ │ ├── 📁 Advisor
+│ │ │ ├── 📁 Dashboard
+│ │ │ │ └── 📄 index.tsx
+│ │ │ ├── 📁 Profile
+│ │ │ │ └── 📄 advisorProfilePage.tsx
+│ │ │ ├── 📄 designReview.tsx
+│ │ │ ├── 📄 directives.tsx
+│ │ │ └── 📄 mentorAdvisory.tsx
 │ │ ├── 📁 FormBuilder
 │ │ │ ├── 📁 components
 │ │ │ │ ├── 📄 emptyState.tsx
@@ -76,10 +90,6 @@
 │ │ │ └── 📁 types
 │ │ │ └── 📄 form.types.ts
 │ │ ├── 📁 FunctionalMentor
-│ │ │ ├── 📁 Advisory
-│ │ │ │ ├── 📄 designReview.tsx
-│ │ │ │ ├── 📄 directives.tsx
-│ │ │ │ └── 📄 mentorAdvisory.tsx
 │ │ │ ├── 📁 Dashboard
 │ │ │ │ ├── 📁 Analytics
 │ │ │ │ │ └── 📄 mentorAnalytics.tsx
@@ -101,14 +111,17 @@
 │ │ │ │ ├── 📄 index.tsx
 │ │ │ │ ├── 📄 overviewTab.tsx
 │ │ │ │ └── 📄 profileTab.tsx
-│ │ │ ├── 📁 Login
-│ │ │ │ └── 📄 mentorLogin.tsx
 │ │ │ ├── 📁 Profile
 │ │ │ │ └── 📄 mentorProfilePage.tsx
 │ │ │ ├── 📁 ProfileIncomplete
 │ │ │ ├── 📄 functionalMentorDashboard.tsx
 │ │ │ ├── 📄 index.tsx
 │ │ │ └── 📄 types.ts
+│ │ ├── 📁 IndustryMentor
+│ │ │ ├── 📁 Dashboard
+│ │ │ │ └── 📄 index.tsx
+│ │ │ └── 📁 Profile
+│ │ │ └── 📄 industryMentorProfilePage.tsx
 │ │ ├── 📁 Logs
 │ │ │ └── 📄 projectLogs.tsx
 │ │ ├── 📁 ProjectLeader
@@ -146,6 +159,7 @@
 │ │ │ │ │ │ ├── 📄 taskEditModal.tsx
 │ │ │ │ │ │ ├── 📄 taskViewModal.tsx
 │ │ │ │ │ │ └── 📄 taskViews.tsx
+│ │ │ │ │ ├── 📄 blockerDetailsModal.tsx
 │ │ │ │ │ ├── 📄 deniedDetailsModal.tsx
 │ │ │ │ │ ├── 📄 index.tsx
 │ │ │ │ │ ├── 📄 negotiationDetailsModal.tsx
@@ -230,6 +244,11 @@
 │ │ ├── 📁 Tasks
 │ │ │ ├── 📄 tasks.tsx
 │ │ │ └── 📄 types.ts
+│ │ ├── 📁 TechnicalMentor
+│ │ │ ├── 📁 Dashboard
+│ │ │ │ └── 📄 index.tsx
+│ │ │ └── 📁 Profile
+│ │ │ └── 📄 technicalMentorProfilePage.tsx
 │ │ └── 📁 User
 │ │ ├── 📁 Dashboard
 │ │ │ ├── 📁 CreateProjectModal

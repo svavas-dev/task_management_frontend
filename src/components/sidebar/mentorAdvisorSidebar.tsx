@@ -4,7 +4,6 @@ import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   UserCircle,
-  Sparkles,
   PieChart,
   Settings,
   LogOut,
@@ -141,7 +140,7 @@ const MentorAdvisorSidebar: React.FC = () => {
         <div className="mb-10">
           <div className="w-10 h-10 rounded-xl flex items-center justify-center shadow-md bg-white border"
                style={{ borderColor: 'rgba(139, 105, 73, 0.1)' }}>
-            <Sparkles className="w-5 h-5" style={{ color: colors.desertSaddle }} />
+            <LayoutDashboard className="w-5 h-5" style={{ color: colors.desertSaddle }} />
           </div>
         </div>
 

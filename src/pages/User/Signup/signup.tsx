@@ -7,7 +7,6 @@ import {
   Lock,
   User,
   ArrowRight,
-  Sparkles,
   Users,
   Globe,
   Zap,
@@ -16,76 +15,17 @@ import {
 import { routes } from "@/config/routes";
 import { registerTeam } from "@/services/auth.service";
 
-// Modern color palette (keep as is)
+// Savanna Earthy Palette (matching login)
 const colors = {
-  terracotta: {
-    50: "#f7efee",
-    100: "#eededd",
-    200: "#debeba",
-    300: "#cd9d98",
-    400: "#bd7c75",
-    500: "#ac5c53",
-    600: "#8a4942",
-    700: "#673732",
-    800: "#452521",
-    900: "#221211",
-    950: "#180d0c",
-  },
-  sand: {
-    50: "#f7f5ed",
-    100: "#f0ebdb",
-    200: "#e1d6b7",
-    300: "#d2c293",
-    400: "#c3ae6f",
-    500: "#b49a4b",
-    600: "#907b3c",
-    700: "#6c5c2d",
-    800: "#483d1e",
-    900: "#241f0f",
-    950: "#19160b",
-  },
-  bordeaux: {
-    50: "#fbe9ec",
-    100: "#f7d4d9",
-    200: "#efa9b3",
-    300: "#e77e8e",
-    400: "#df5368",
-    500: "#d72842",
-    600: "#ac2035",
-    700: "#811828",
-    800: "#56101a",
-    900: "#2b080d",
-    950: "#1e0609",
-  },
-  olive: {
-    50: "#f3f4f0",
-    100: "#e6e9e2",
-    200: "#ced4c4",
-    300: "#b5bea7",
-    400: "#9ca88a",
-    500: "#83936c",
-    600: "#697557",
-    700: "#4f5841",
-    800: "#353b2b",
-    900: "#1a1d16",
-    950: "#12150f",
-  },
-  chestnut: {
-    50: "#f9edeb",
-    100: "#f3dbd8",
-    200: "#e7b7b1",
-    300: "#db938a",
-    400: "#cf7063",
-    500: "#c34c3c",
-    600: "#9c3d30",
-    700: "#752d24",
-    800: "#4e1e18",
-    900: "#270f0c",
-    950: "#1b0b08",
-  },
+  espresso: "#2C1810",
+  weatheredSaddle: "#8B5A2B",
+  desertSaddle: "#C66B3D",
+  cream: "#FDF6E9",
+  beige: "#FAF3E5",
+  forest: "#3D4B3D",
 };
 
-// Floating particles (keep as is)
+// Floating particles for background animation
 const FloatingParticles = () => {
   const particles = Array.from({ length: 20 }, (_, i) => ({
     id: i,
@@ -107,14 +47,13 @@ const FloatingParticles = () => {
             top: `${particle.y}%`,
             width: particle.size,
             height: particle.size,
-            background: `radial-gradient(circle, ${colors.sand[300]}40, transparent)`,
-            boxShadow: `0 0 ${particle.size * 2}px ${colors.terracotta[200]}30`,
+            backgroundColor: colors.weatheredSaddle,
+            opacity: 0.1,
           }}
           animate={{
-            y: [0, -30, 0],
-            x: [0, 15, 0],
-            scale: [1, 1.2, 1],
-            opacity: [0.2, 0.5, 0.2],
+            y: [0, -50, 0],
+            x: [0, 20, 0],
+            scale: [1, 1.3, 1],
           }}
           transition={{
             duration: particle.duration,
@@ -128,35 +67,47 @@ const FloatingParticles = () => {
   );
 };
 
-// Animated background (keep as is)
+// Animated background
 const AnimatedBackground = () => {
   return (
     <div className="absolute inset-0 overflow-hidden">
-      <motion.div
+      <div
+        className="absolute inset-0"
+        style={{ backgroundColor: colors.beige }}
+      ></div>
+      {[...Array(12)].map((_, i) => (
+        <motion.div
+          key={i}
+          className="absolute rounded-full"
+          style={{
+            width: Math.random() * 300 + 100,
+            height: Math.random() * 300 + 100,
+            backgroundColor: colors.weatheredSaddle,
+            opacity: 0.05,
+            left: `${Math.random() * 100}%`,
+            top: `${Math.random() * 100}%`,
+          }}
+          animate={{
+            y: [0, -80, 0],
+            scale: [1, 1.2, 1],
+          }}
+          transition={{
+            duration: Math.random() * 25 + 15,
+            repeat: Infinity,
+            ease: "easeInOut",
+          }}
+        />
+      ))}
+      <div
         className="absolute inset-0"
         style={{
-          background: `linear-gradient(135deg, ${colors.bordeaux[950]} 0%, ${colors.terracotta[900]} 50%, ${colors.bordeaux[900]} 100%)`,
-        }}
-        animate={{
-          scale: [1, 1.1, 1],
-          rotate: [0, 1, -1, 0],
-        }}
-        transition={{
-          duration: 20,
-          repeat: Infinity,
-          ease: "easeInOut",
+          background: `radial-gradient(circle at 30% 50%, ${colors.desertSaddle}10 0%, transparent 60%)`,
         }}
       />
       <div
         className="absolute inset-0"
         style={{
-          background: `radial-gradient(circle at 30% 50%, ${colors.chestnut[800]}40 0%, transparent 50%)`,
-        }}
-      />
-      <div
-        className="absolute inset-0"
-        style={{
-          background: `radial-gradient(circle at 70% 30%, ${colors.sand[700]}30 0%, transparent 50%)`,
+          background: `radial-gradient(circle at 70% 30%, ${colors.weatheredSaddle}08 0%, transparent 50%)`,
         }}
       />
       <FloatingParticles />
@@ -164,7 +115,7 @@ const AnimatedBackground = () => {
   );
 };
 
-// Modern glassmorphism card (keep as is)
+// Styled card component (replaces GlassCard but matches design naming)
 const GlassCard = ({
   children,
   className = "",
@@ -177,11 +128,11 @@ const GlassCard = ({
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.6 }}
-      className={`relative backdrop-blur-xl rounded-3xl p-6 md:p-8 shadow-2xl ${className}`}
+      className={`relative rounded-3xl p-6 md:p-8 shadow-2xl ${className}`}
       style={{
-        background: `linear-gradient(135deg, ${colors.terracotta[950]}cc, ${colors.bordeaux[950]}cc)`,
-        border: `1px solid ${colors.terracotta[700]}40`,
-        boxShadow: `0 25px 50px -12px ${colors.bordeaux[950]}, 0 0 0 1px ${colors.terracotta[600]}20 inset`,
+        backgroundColor: colors.cream,
+        border: `1px solid ${colors.weatheredSaddle}20`,
+        boxShadow: `0 25px 50px -12px rgba(0, 0, 0, 0.2)`,
       }}
     >
       {children}
@@ -189,7 +140,7 @@ const GlassCard = ({
   );
 };
 
-// Modern input component (keep as is)
+// Modern input component
 const ModernInput = ({
   icon: Icon,
   type,
@@ -224,8 +175,8 @@ const ModernInput = ({
           htmlFor={id}
           initial={{ opacity: 0, x: -10 }}
           animate={{ opacity: 1, x: 0 }}
-          className="block text-sm font-medium"
-          style={{ color: colors.sand[200] }}
+          className="block text-xs font-bold uppercase tracking-wider"
+          style={{ color: colors.espresso }}
         >
           {label}
         </motion.label>
@@ -233,26 +184,20 @@ const ModernInput = ({
       <div className="relative">
         <motion.div
           animate={{
-            scale: isFocused ? 1.02 : 1,
+            scale: isFocused ? 1.01 : 1,
             borderColor: isFocused
-              ? colors.terracotta[400]
-              : colors.terracotta[700],
+              ? colors.desertSaddle
+              : `${colors.weatheredSaddle}30`,
           }}
           transition={{ duration: 0.2 }}
-          className="relative rounded-2xl overflow-hidden"
-          style={{
-            background: `linear-gradient(135deg, ${colors.terracotta[900]}80, ${colors.bordeaux[900]}80)`,
-            border: `1px solid ${isFocused ? colors.terracotta[400] : colors.terracotta[700]}`,
-            boxShadow: isFocused
-              ? `0 0 20px ${colors.terracotta[500]}40`
-              : "none",
-          }}
+          className="relative rounded-xl overflow-hidden border"
+          style={{ backgroundColor: "white" }}
         >
           <div className="absolute left-4 top-1/2 transform -translate-y-1/2">
             <Icon
               className="w-5 h-5 transition-all duration-300"
               style={{
-                color: isFocused ? colors.terracotta[300] : colors.sand[400],
+                color: isFocused ? colors.desertSaddle : colors.weatheredSaddle,
               }}
             />
           </div>
@@ -269,7 +214,7 @@ const ModernInput = ({
             className="w-full pl-12 pr-4 py-3.5 md:py-4 text-sm md:text-base outline-none transition-all duration-300 disabled:opacity-50"
             style={{
               background: "transparent",
-              color: colors.sand[100],
+              color: colors.espresso,
             }}
             placeholder={placeholder}
             aria-label={label || placeholder}
@@ -283,7 +228,7 @@ const ModernInput = ({
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             className="mt-2 text-xs md:text-sm"
-            style={{ color: colors.chestnut[400] }}
+            style={{ color: "#EF4444" }}
             role="alert"
           >
             {error}
@@ -294,7 +239,7 @@ const ModernInput = ({
   );
 };
 
-// Modern button component (keep as is)
+// Modern button component
 const ModernButton = ({
   children,
   onClick,
@@ -312,10 +257,18 @@ const ModernButton = ({
   variant?: "primary" | "secondary";
   icon?: React.ElementType;
 }) => {
-  const gradients = {
-    primary: `linear-gradient(135deg, ${colors.terracotta[500]}, ${colors.chestnut[500]})`,
-    secondary: `linear-gradient(135deg, ${colors.sand[600]}, ${colors.olive[600]})`,
+  const buttonStyles = {
+    primary: {
+      backgroundColor: colors.espresso,
+      color: colors.cream,
+    },
+    secondary: {
+      backgroundColor: colors.weatheredSaddle,
+      color: colors.cream,
+    },
   };
+
+  const activeStyles = buttonStyles[variant];
 
   return (
     <motion.button
@@ -324,28 +277,12 @@ const ModernButton = ({
       type={type}
       onClick={onClick}
       disabled={disabled || isLoading}
-      className="w-full relative overflow-hidden rounded-2xl py-3.5 md:py-4 px-6 font-semibold text-white transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed group"
-      style={{
-        background: gradients[variant],
-        boxShadow: `0 10px 30px -10px ${colors.terracotta[700]}`,
-      }}
+      className="w-full relative overflow-hidden rounded-xl py-3.5 md:py-4 px-6 font-bold transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed group shadow-xl"
+      style={activeStyles}
     >
-      <motion.div
-        className="absolute inset-0"
-        style={{
-          background: `linear-gradient(135deg, ${colors.terracotta[400]}, ${colors.chestnut[400]})`,
-        }}
-        initial={{ x: "100%" }}
-        whileHover={{ x: 0 }}
-        transition={{ duration: 0.3 }}
-      />
-      <span className="relative z-10 flex items-center justify-center gap-2 text-sm md:text-base">
+      <span className="relative z-10 flex items-center justify-center gap-2 text-sm md:text-base uppercase tracking-wider">
         {isLoading ? (
-          <motion.div
-            animate={{ rotate: 360 }}
-            transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-            className="w-5 h-5 border-2 border-white border-t-transparent rounded-full"
-          />
+          <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
         ) : (
           <>
             {children}
@@ -359,7 +296,7 @@ const ModernButton = ({
   );
 };
 
-// Stats card component (keep as is)
+// Stats card component
 const StatCard = ({
   icon: Icon,
   value,
@@ -372,23 +309,26 @@ const StatCard = ({
   return (
     <motion.div
       whileHover={{ y: -5 }}
-      className="p-3 md:p-4 rounded-xl backdrop-blur-sm"
+      className="p-3 md:p-4 rounded-2xl border"
       style={{
-        background: `${colors.terracotta[900]}60`,
-        border: `1px solid ${colors.terracotta[700]}40`,
+        backgroundColor: `${colors.cream}80`,
+        borderColor: `${colors.weatheredSaddle}20`,
       }}
     >
       <Icon
         className="w-4 h-4 md:w-5 md:h-5 mb-1 md:mb-2"
-        style={{ color: colors.sand[300] }}
+        style={{ color: colors.desertSaddle }}
       />
       <div
         className="text-lg md:text-xl font-bold"
-        style={{ color: colors.sand[100] }}
+        style={{ color: colors.espresso }}
       >
         {value}
       </div>
-      <div className="text-xs" style={{ color: colors.sand[400] }}>
+      <div
+        className="text-[10px] uppercase font-bold tracking-wider"
+        style={{ color: colors.weatheredSaddle }}
+      >
         {label}
       </div>
     </motion.div>
@@ -635,19 +575,15 @@ const handleSuccessfulRegistration = async (_response: any) => {
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
             transition={{ type: "spring", stiffness: 200, delay: 0.2 }}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full backdrop-blur-md mb-8 xl:mb-12"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full mb-8 xl:mb-12"
             style={{
-              background: `${colors.terracotta[900]}80`,
-              border: `1px solid ${colors.terracotta[700]}60`,
+              backgroundColor: `${colors.desertSaddle}15`,
+              border: `1px solid ${colors.desertSaddle}30`,
             }}
           >
-            <Sparkles
-              className="w-3 h-3 xl:w-4 xl:h-4"
-              style={{ color: colors.sand[300] }}
-            />
             <span
-              className="text-xs xl:text-sm font-medium tracking-wide"
-              style={{ color: colors.sand[200] }}
+              className="text-xs xl:text-sm font-bold uppercase tracking-widest px-1"
+              style={{ color: colors.desertSaddle }}
             >
               Join 10,000+ Members
             </span>
@@ -658,12 +594,12 @@ const handleSuccessfulRegistration = async (_response: any) => {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
             className="font-['Cormorant_Garamond'] font-light tracking-tight text-5xl xl:text-6xl 2xl:text-7xl mb-4 xl:mb-5 2xl:mb-6 leading-[1.1]"
-            style={{ color: colors.sand[50] }}
+            style={{ color: colors.espresso }}
           >
             Start your
             <span
               className="block italic font-medium mt-1"
-              style={{ color: colors.sand[300] }}
+              style={{ color: colors.desertSaddle }}
             >
               journey today
             </span>
@@ -674,7 +610,7 @@ const handleSuccessfulRegistration = async (_response: any) => {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.4 }}
             className="font-['Inter'] font-light text-base xl:text-lg 2xl:text-xl mb-8 xl:mb-10 2xl:mb-12 max-w-md 2xl:max-w-lg leading-relaxed"
-            style={{ color: colors.sand[300] }}
+            style={{ color: colors.weatheredSaddle }}
           >
             Join a thriving ecosystem of innovators, creators, and builders.
             Together, we rise higher, move faster, and shape tomorrow.
@@ -700,7 +636,7 @@ const handleSuccessfulRegistration = async (_response: any) => {
         >
           <p
             className="font-['Cormorant_Garamond'] text-lg italic"
-            style={{ color: colors.sand[500] }}
+            style={{ color: colors.weatheredSaddle }}
           >
             "Together, we rise."
           </p>
@@ -719,17 +655,16 @@ const handleSuccessfulRegistration = async (_response: any) => {
             <motion.div
               whileHover={{ rotate: 360 }}
               transition={{ duration: 0.6 }}
-              className="inline-flex items-center justify-center w-12 h-12 rounded-xl mb-3"
+              className="inline-flex items-center justify-center w-12 h-12 rounded-xl mb-3 shadow-lg"
               style={{
-                background: `linear-gradient(135deg, ${colors.terracotta[500]}, ${colors.chestnut[500]})`,
-                boxShadow: `0 10px 30px -10px ${colors.terracotta[600]}`,
+                backgroundColor: colors.espresso,
               }}
             >
-              <Fingerprint className="w-6 h-6 text-white" />
+              <Fingerprint className="w-6 h-6" style={{ color: colors.cream }} />
             </motion.div>
             <h2
               className="text-xl font-bold"
-              style={{ color: colors.sand[100] }}
+              style={{ color: colors.espresso }}
             >
               Create Account
             </h2>
@@ -744,21 +679,20 @@ const handleSuccessfulRegistration = async (_response: any) => {
             <motion.div
               whileHover={{ rotate: 360 }}
               transition={{ duration: 0.6 }}
-              className="inline-flex items-center justify-center w-14 h-14 rounded-2xl mb-3"
+              className="inline-flex items-center justify-center w-14 h-14 rounded-2xl mb-3 shadow-lg"
               style={{
-                background: `linear-gradient(135deg, ${colors.terracotta[500]}, ${colors.chestnut[500]})`,
-                boxShadow: `0 10px 30px -10px ${colors.terracotta[600]}`,
+                backgroundColor: colors.espresso,
               }}
             >
-              <Fingerprint className="w-7 h-7 text-white" />
+              <Fingerprint className="w-7 h-7" style={{ color: colors.cream }} />
             </motion.div>
             <h2
               className="text-2xl font-bold mb-1"
-              style={{ color: colors.sand[100] }}
+              style={{ color: colors.espresso }}
             >
               Join the community
             </h2>
-            <p className="text-xs" style={{ color: colors.sand[400] }}>
+            <p className="text-xs uppercase tracking-wider" style={{ color: colors.weatheredSaddle }}>
               Get started with your free account
             </p>
           </motion.div>
@@ -770,13 +704,14 @@ const handleSuccessfulRegistration = async (_response: any) => {
               animate={{ opacity: 1, y: 0 }}
               className="mb-4 p-3 rounded-lg"
               style={{
-                background: `${colors.terracotta[800]}80`,
-                border: `1px solid ${colors.terracotta[600]}`,
+                backgroundColor: `${colors.desertSaddle}10`,
+                border: `1px solid ${colors.desertSaddle}30`,
+                color: colors.espresso,
               }}
             >
               <p
-                className="text-xs text-center"
-                style={{ color: colors.sand[300] }}
+                className="text-xs text-center font-semibold"
+                style={{ color: colors.espresso }}
               >
                 ✨ You've been invited to join{" "}
                 <strong>{inviteInfo.project?.title}</strong> as{" "}
@@ -784,7 +719,7 @@ const handleSuccessfulRegistration = async (_response: any) => {
               </p>
               <p
                 className="text-xs text-center mt-1"
-                style={{ color: colors.sand[400] }}
+                style={{ color: colors.weatheredSaddle }}
               >
                 Create an account to accept the invitation
               </p>
@@ -798,16 +733,12 @@ const handleSuccessfulRegistration = async (_response: any) => {
               animate={{ opacity: 1, y: 0 }}
               className="mb-4 p-3 rounded-lg"
               style={{
-                background: `${colors.olive[900]}80`,
-                border: `1px solid ${colors.olive[600]}`,
+                backgroundColor: `${colors.forest}10`,
+                border: `1px solid ${colors.forest}30`,
+                color: colors.forest,
               }}
             >
-              <p
-                className="text-xs text-center"
-                style={{ color: colors.olive[300] }}
-              >
-                {successMessage}
-              </p>
+              <p className="text-xs text-center">{successMessage}</p>
             </motion.div>
           )}
 
@@ -818,16 +749,12 @@ const handleSuccessfulRegistration = async (_response: any) => {
               animate={{ opacity: 1, y: 0 }}
               className="mb-4 p-3 rounded-lg"
               style={{
-                background: `${colors.chestnut[900]}80`,
-                border: `1px solid ${colors.chestnut[600]}`,
+                backgroundColor: `#EF444410`,
+                border: `1px solid #EF444430`,
+                color: "#EF4444",
               }}
             >
-              <p
-                className="text-xs text-center"
-                style={{ color: colors.chestnut[300] }}
-              >
-                {registerError}
-              </p>
+              <p className="text-xs text-center">{registerError}</p>
             </motion.div>
           )}
 
@@ -836,8 +763,8 @@ const handleSuccessfulRegistration = async (_response: any) => {
             {/* Name fields */}
             <div>
               <label
-                className="block text-sm font-medium mb-2"
-                style={{ color: colors.sand[200] }}
+                className="block text-xs font-bold uppercase tracking-wider mb-2"
+                style={{ color: colors.espresso }}
               >
                 Full Name
               </label>
@@ -962,20 +889,20 @@ const handleSuccessfulRegistration = async (_response: any) => {
                 }}
                 className="w-3.5 h-3.5 mt-1 rounded transition-all"
                 style={{
-                  accentColor: colors.terracotta[500],
+                  accentColor: colors.desertSaddle,
                 }}
               />
               <div>
                 <label
                   htmlFor="terms-checkbox"
                   className="text-xs cursor-pointer"
-                  style={{ color: colors.sand[300] }}
+                  style={{ color: colors.weatheredSaddle }}
                 >
                   I agree to the{" "}
                   <Link
                     to="/terms"
                     className="font-semibold hover:underline"
-                    style={{ color: colors.terracotta[300] }}
+                    style={{ color: colors.desertSaddle }}
                   >
                     Terms of Service
                   </Link>{" "}
@@ -983,7 +910,7 @@ const handleSuccessfulRegistration = async (_response: any) => {
                   <Link
                     to="/privacy"
                     className="font-semibold hover:underline"
-                    style={{ color: colors.terracotta[300] }}
+                    style={{ color: colors.desertSaddle }}
                   >
                     Privacy Policy
                   </Link>
@@ -992,7 +919,7 @@ const handleSuccessfulRegistration = async (_response: any) => {
                   <p
                     id="terms-error"
                     className="mt-1 text-xs"
-                    style={{ color: colors.chestnut[400] }}
+                    style={{ color: "#EF4444" }}
                     role="alert"
                   >
                     {errors.terms}
@@ -1020,7 +947,7 @@ const handleSuccessfulRegistration = async (_response: any) => {
             transition={{ delay: 0.3 }}
             className="mt-5 text-center"
           >
-            <p className="text-xs" style={{ color: colors.sand[400] }}>
+            <p className="text-xs" style={{ color: colors.weatheredSaddle }}>
               Already have an account?{" "}
               <Link
                 to={
@@ -1029,7 +956,7 @@ const handleSuccessfulRegistration = async (_response: any) => {
                     : "/login"
                 }
                 className="font-semibold transition-all hover:underline"
-                style={{ color: colors.terracotta[300] }}
+                style={{ color: colors.desertSaddle }}
               >
                 Sign in
               </Link>

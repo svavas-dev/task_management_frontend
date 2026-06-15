@@ -158,8 +158,16 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
   const [, setFieldErrors] = useState<Record<string, string>>({});
   const [selectMenuIsOpen, setSelectMenuIsOpen] = useState(false);
 
-  // State for fetched data
-  const projectMembers = initialProjectMembers;
+  // State for fetched data - Filter out mentors and advisors from assignable team members
+  const projectMembers = (initialProjectMembers || []).filter((member) => {
+    const role = (member.role || "").toLowerCase();
+    const category = (member.category || "").toUpperCase();
+    return !(
+      category === "MENTORSHIP_AND_ADVISORY" ||
+      role.includes("mentor") ||
+      role.includes("advisor")
+    );
+  });
   const csfs = initialCsfs;
 
   // Get backend-compatible status

@@ -81,7 +81,18 @@ const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
         : []);
 
   const totalSubtasks = subtasksToRender.length;
-  const progress = task.progress || 0;
+  const completedSubtasksCount = subtasksToRender.filter(
+    (st: any) =>
+      st.status !== "PENDING" &&
+      st.status !== "IN_PROGRESS" &&
+      st.status !== "BLOCKED"
+  ).length;
+  const progress =
+    totalSubtasks > 0
+      ? Math.round((completedSubtasksCount / totalSubtasks) * 100)
+      : task.status === "COMPLETED"
+        ? 100
+        : task.progress || 0;
 
   const getPriorityBadge = () => {
     switch (task.priority) {

@@ -14,6 +14,8 @@ import {
   BarChart3,
   Thermometer,
   Network,
+  Heart,
+  ShieldAlert,
 } from "lucide-react";
 import {
   PieChart,
@@ -50,6 +52,8 @@ import {
   getInactiveMembers,
   getLastMinuteSubmissions,
   getAllProjectTasks,
+  getProjectHealth,
+  getProjectRisk,
 } from "@/services/tms.service";
 
 // ============================================
@@ -169,6 +173,265 @@ const taskStatusColors: Record<string, string> = {
   negotiation: "#F59E0B",
   missed: "#DC2626",
   rejected: "#DC2626",
+};
+
+const round = (num: number) =>
+  Number(Number(num || 0).toFixed(2));
+
+/* =====================================================
+   HEALTH SCORECARD DATA DEFINITION
+===================================================== */
+const healthTableData = [
+  {
+    pillar: "Strategic Execution",
+    pillarWeight: 40,
+    metric: "CSF Completion Rate",
+    metricWeight: 25,
+    key: "csfCompletion",
+    description: "% of CSFs completed successfully"
+  },
+  {
+    pillar: "Strategic Execution",
+    pillarWeight: 40,
+    metric: "Sub-KRA Completion Rate",
+    metricWeight: 15,
+    key: "subKraCompletion",
+    description: "% of Sub-KRAs completed"
+  },
+  {
+    pillar: "Delivery Performance",
+    pillarWeight: 30,
+    metric: "Deliverable Completion",
+    metricWeight: 10,
+    key: "deliverableCompletion",
+    description: "% of deliverables completed"
+  },
+  {
+    pillar: "Delivery Performance",
+    pillarWeight: 30,
+    metric: "Quality Score",
+    metricWeight: 10,
+    key: "qualityScore",
+    description: "Acceptance rate / low rework rate"
+  },
+  {
+    pillar: "Delivery Performance",
+    pillarWeight: 30,
+    metric: "On-Time Delivery",
+    metricWeight: 10,
+    key: "onTimeDelivery",
+    description: "% of deliverables completed on schedule"
+  },
+  {
+    pillar: "Operational Health",
+    pillarWeight: 20,
+    metric: "Risk Health",
+    metricWeight: 10,
+    key: "riskHealth",
+    description: "Inverse of project risk level"
+  },
+  {
+    pillar: "Operational Health",
+    pillarWeight: 20,
+    metric: "Workload Balance",
+    metricWeight: 5,
+    key: "workloadBalance",
+    description: "Fair workload distribution among team members"
+  },
+  {
+    pillar: "Operational Health",
+    pillarWeight: 20,
+    metric: "Collaboration Score",
+    metricWeight: 5,
+    key: "collaborationScore",
+    description: "Cross-functional participation and engagement"
+  },
+  {
+    pillar: "Governance",
+    pillarWeight: 10,
+    metric: "Documentation Score",
+    metricWeight: 6,
+    key: "documentationScore",
+    description: "Documentation completeness and clarity"
+  },
+  {
+    pillar: "Governance",
+    pillarWeight: 10,
+    metric: "Granularity Analysis",
+    metricWeight: 4,
+    key: "granularityScore",
+    description: "Proper task decomposition and planning quality"
+  }
+];
+
+const getHealthStatusConfig = (status: string, _score: number) => {
+  const configs: Record<string, { color: string; bg: string; text: string; desc: string }> = {
+    EXCELLENT: {
+      color: "#10B981",
+      bg: "rgba(16, 185, 129, 0.1)",
+      text: "#047857",
+      desc: "Project is in exceptional shape. All key indicators are exceeding baseline targets."
+    },
+    HEALTHY: {
+      color: "#10B981",
+      bg: "rgba(16, 185, 129, 0.1)",
+      text: "#047857",
+      desc: "Project health is solid. Execution and delivery are on schedule with minimal risks."
+    },
+    STABLE: {
+      color: "#3B82F6",
+      bg: "rgba(59, 130, 246, 0.1)",
+      text: "#1D4ED8",
+      desc: "Project is stable. Some areas might need routine tuning, but no immediate threat exists."
+    },
+    ATTENTION_NEEDED: {
+      color: "#F59E0B",
+      bg: "rgba(245, 158, 11, 0.1)",
+      text: "#B45309",
+      desc: "Minor slippages detected. Immediate course correction is advised to avoid further degradation."
+    },
+    AT_RISK: {
+      color: "#EF4444",
+      bg: "rgba(239, 68, 68, 0.1)",
+      text: "#B91C1C",
+      desc: "Significant execution issues. Critical metrics are falling below acceptable standards."
+    },
+    CRITICAL: {
+      color: "#EF4444",
+      bg: "rgba(239, 68, 68, 0.1)",
+      text: "#B91C1C",
+      desc: "Severe operational failures. Immediate leadership intervention is required to save the project."
+    }
+  };
+  return configs[status] || {
+    color: "#6B7280",
+    bg: "rgba(107, 114, 128, 0.1)",
+    text: "#374151",
+    desc: "Project health status is currently being calculated."
+  };
+};
+
+/* =====================================================
+   RISK SCORECARD DATA DEFINITION
+===================================================== */
+const riskTableData = [
+  {
+    pillar: "Strategic Risk",
+    pillarWeight: 40,
+    metric: "Overdue CSFs",
+    metricWeight: 25,
+    key: "overdueCSF",
+    dimension: "strategic",
+    description: "Critical strategic objectives delayed"
+  },
+  {
+    pillar: "Strategic Risk",
+    pillarWeight: 40,
+    metric: "Sub-KRA Delay",
+    metricWeight: 15,
+    key: "subKraDelay",
+    dimension: "strategic",
+    description: "Sub-KRAs behind schedule"
+  },
+  {
+    pillar: "Execution Risk",
+    pillarWeight: 30,
+    metric: "Schedule Variance",
+    metricWeight: 15,
+    key: "scheduleVariance",
+    dimension: "execution",
+    description: "Actual progress vs planned progress"
+  },
+  {
+    pillar: "Execution Risk",
+    pillarWeight: 30,
+    metric: "Deliverable Delay",
+    metricWeight: 10,
+    key: "deliverableDelay",
+    dimension: "execution",
+    description: "Delayed deliverables"
+  },
+  {
+    pillar: "Execution Risk",
+    pillarWeight: 30,
+    metric: "Quality/Rework Issues",
+    metricWeight: 5,
+    key: "qualityRework",
+    dimension: "execution",
+    description: "Rejected deliverables and rework"
+  },
+  {
+    pillar: "Operational Risk",
+    pillarWeight: 25,
+    metric: "Blocked Dependencies",
+    metricWeight: 15,
+    key: "blockedDependencies",
+    dimension: "operational",
+    description: "Critical tasks blocked by dependencies"
+  },
+  {
+    pillar: "Operational Risk",
+    pillarWeight: 25,
+    metric: "Workload Imbalance",
+    metricWeight: 5,
+    key: "workloadImbalance",
+    dimension: "operational",
+    description: "Uneven resource allocation"
+  },
+  {
+    pillar: "Operational Risk",
+    pillarWeight: 25,
+    metric: "Collaboration Issues",
+    metricWeight: 5,
+    key: "collaborationIssues",
+    dimension: "operational",
+    description: "Lack of participation and coordination"
+  },
+  {
+    pillar: "Governance Risk",
+    pillarWeight: 5,
+    metric: "Documentation & Planning Gaps",
+    metricWeight: 5,
+    key: "documentationGaps",
+    dimension: "governance",
+    description: "Missing documentation, poor task breakdown"
+  }
+];
+
+const getRiskStatusConfig = (score: number) => {
+  if (score < 25) {
+    return {
+      status: "LOW RISK",
+      color: "#10B981",
+      bg: "rgba(16, 185, 129, 0.1)",
+      text: "#047857",
+      desc: "Strategic execution is well-buffered, dependencies are clear, and governance gaps are negligible."
+    };
+  } else if (score < 50) {
+    return {
+      status: "MEDIUM RISK",
+      color: "#3B82F6",
+      bg: "rgba(59, 130, 246, 0.1)",
+      text: "#1D4ED8",
+      desc: "Manageable risks identified. Watch out for delayed deliverables or minor workload imbalances."
+    };
+  } else if (score < 75) {
+    return {
+      status: "HIGH RISK",
+      color: "#F59E0B",
+      bg: "rgba(245, 158, 11, 0.1)",
+      text: "#B45309",
+      desc: "Substantial delivery and schedule variance detected. Active mitigation plans should be deployed."
+    };
+  } else {
+    return {
+      status: "CRITICAL RISK",
+      color: "#EF4444",
+      bg: "rgba(239, 68, 68, 0.1)",
+      text: "#B91C1C",
+      desc: "Severe strategic delay, blocked tasks, and extreme workload strain. Immediate intervention required."
+    };
+  }
 };
 
 // Custom Tooltip for heatmap boxes
@@ -362,6 +625,11 @@ const AnalyticsTab: React.FC = () => {
   const [csfMarkerPosition, setCsfMarkerPosition] = useState(0);
   const [cascadeMarkerPosition, setCascadeMarkerPosition] = useState(0);
 
+  // Health and Risk States
+  const [subTab, setSubTab] = useState<"performance" | "health" | "risk">("performance");
+  const [projectHealth, setProjectHealth] = useState<any>(null);
+  const [projectRisk, setProjectRisk] = useState<any>(null);
+
   const [data, setData] = useState<AnalyticsData>({
     taskStateDistribution: [],
     workflowFunnel: {},
@@ -495,6 +763,8 @@ const AnalyticsTab: React.FC = () => {
         getWorkloadDistribution(projectId),
         getInactiveMembers(projectId),
         getLastMinuteSubmissions(projectId),
+        getProjectHealth(projectId),
+        getProjectRisk(projectId),
       ]);
 
       const [
@@ -518,6 +788,8 @@ const AnalyticsTab: React.FC = () => {
         workload,
         inactive,
         lastMinute,
+        healthRes,
+        riskRes,
       ] = results.map((result) =>
         result.status === "fulfilled" ? safeExtract(result.value, {}) : {},
       );
@@ -546,6 +818,9 @@ const AnalyticsTab: React.FC = () => {
         inactiveMembers: Array.isArray(inactive) ? inactive : [],
         lastMinuteSubmissions: Array.isArray(lastMinute) ? lastMinute : [],
       });
+
+      setProjectHealth(healthRes);
+      setProjectRisk(riskRes);
     } catch (error) {
       console.error("Failed to fetch analytics:", error);
       setError("Failed to load analytics data. Please refresh the page.");
@@ -692,6 +967,480 @@ const AnalyticsTab: React.FC = () => {
     );
   }
 
+  const renderHealthScorecard = () => {
+    if (!projectHealth || !projectHealth.status) {
+      return (
+        <div className="flex items-center justify-center p-12 bg-white rounded-2xl border" style={{ borderColor: themeColors.border }}>
+          <Loader2 className="w-8 h-8 animate-spin text-[#993300]" />
+          <span className="ml-2 text-xs text-gray-500">Calculating project health...</span>
+        </div>
+      );
+    }
+
+    const statusConfig = getHealthStatusConfig(projectHealth.status, projectHealth.overallHealth);
+
+    return (
+      <div className="space-y-4">
+        {/* Overall Health Card */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div
+            className="rounded-2xl p-6 flex flex-col items-center justify-center relative shadow-sm"
+            style={{
+              backgroundColor: themeColors.surface,
+              border: `1px solid ${themeColors.border}`,
+            }}
+          >
+            <h3 className="text-xs font-bold uppercase tracking-wider mb-4" style={{ color: themeColors.textPrimary }}>
+              Overall Health
+            </h3>
+            
+            <div className="relative w-32 h-32 flex items-center justify-center">
+              <svg className="w-full h-full transform -rotate-90">
+                <circle
+                  cx="64"
+                  cy="64"
+                  r="54"
+                  stroke="#F3F4F6"
+                  strokeWidth="8"
+                  fill="transparent"
+                />
+                <circle
+                  cx="64"
+                  cy="64"
+                  r="54"
+                  stroke={statusConfig.color}
+                  strokeWidth="8"
+                  fill="transparent"
+                  strokeDasharray="339.3"
+                  strokeDashoffset={339.3 - (339.3 * (projectHealth.overallHealth || 0)) / 100}
+                  style={{
+                    strokeLinecap: "round",
+                    transition: "stroke-dashoffset 1s ease-out"
+                  }}
+                />
+              </svg>
+              <div className="absolute flex flex-col items-center">
+                <span className="text-3xl font-extrabold" style={{ color: themeColors.textPrimary }}>
+                  {projectHealth.overallHealth}
+                </span>
+                <span className="text-[10px] uppercase font-bold" style={{ color: themeColors.textTertiary }}>
+                  Points
+                </span>
+              </div>
+            </div>
+
+            <span
+              className="mt-4 px-3 py-1 rounded-full text-[10px] font-bold tracking-wide"
+              style={{ backgroundColor: statusConfig.bg, color: statusConfig.text }}
+            >
+              {projectHealth.status}
+            </span>
+          </div>
+
+          {/* Pillars Overview */}
+          <div
+            className="rounded-2xl p-5 md:col-span-2 shadow-sm flex flex-col justify-between"
+            style={{
+              backgroundColor: themeColors.surface,
+              border: `1px solid ${themeColors.border}`,
+            }}
+          >
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: themeColors.textPrimary }}>
+                Framework Pillars
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[
+                  { label: "Strategic Execution", weight: "40%", val: projectHealth.pillars?.strategicExecution, color: "#993300" },
+                  { label: "Delivery Performance", weight: "30%", val: projectHealth.pillars?.deliveryPerformance, color: "#CC4400" },
+                  { label: "Operational Health", weight: "20%", val: projectHealth.pillars?.operationalHealth, color: "#10B981" },
+                  { label: "Governance", weight: "10%", val: projectHealth.pillars?.governance, color: "#3B82F6" },
+                ].map((p, idx) => (
+                  <div key={idx} className="space-y-1 p-2.5 rounded-xl bg-gray-50 border border-gray-100">
+                    <div className="flex justify-between items-center text-[10px]">
+                      <span className="font-semibold text-gray-700">{p.label} <span className="font-light">({p.weight})</span></span>
+                      <span className="font-bold" style={{ color: p.color }}>{p.val || 0}%</span>
+                    </div>
+                    <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-1000 ease-out"
+                        style={{ width: `${p.val || 0}%`, backgroundColor: p.color }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <p className="text-[10px] mt-3" style={{ color: themeColors.textTertiary }}>
+              * Calculated using the <strong>{projectHealth.metadata?.framework || "PROJECT_HEALTH_V1_NO_BUDGET"}</strong> framework (v{projectHealth.metadata?.version || "1.1"})
+            </p>
+          </div>
+        </div>
+
+        {/* Impact Analysis Row */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Key Drivers / Positive Contributors */}
+          <div
+            className="rounded-2xl p-5 shadow-sm space-y-3"
+            style={{
+              backgroundColor: themeColors.surface,
+              border: `1px solid ${themeColors.border}`,
+            }}
+          >
+            <div className="flex items-center gap-1.5 border-b pb-2 mb-2" style={{ borderColor: themeColors.divider }}>
+              <Heart className="w-4 h-4 text-[#10B981]" />
+              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-800">
+                Top Health Drivers
+              </h3>
+            </div>
+            <div className="space-y-2">
+              {projectHealth.impacts?.topPositiveContributors?.length > 0 ? (
+                projectHealth.impacts.topPositiveContributors.map((c: any, idx: number) => (
+                  <div key={idx} className="flex items-center justify-between p-2 rounded-xl bg-green-50/50 border border-green-100/50">
+                    <div>
+                      <p className="text-xs font-semibold text-gray-700">{c.label}</p>
+                      <p className="text-[10px] text-gray-400">Pillar weight contribution: +{c.contribution} pts</p>
+                    </div>
+                    <span className="text-xs font-bold text-green-600 px-2 py-0.5 rounded-lg bg-green-100/80">
+                      {c.score}%
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-xs text-gray-400 py-4 text-center">No indicators currently exceed the 85% healthy threshold.</p>
+              )}
+            </div>
+          </div>
+
+          {/* Deficits / Negative Contributors */}
+          <div
+            className="rounded-2xl p-5 shadow-sm space-y-3"
+            style={{
+              backgroundColor: themeColors.surface,
+              border: `1px solid ${themeColors.border}`,
+            }}
+          >
+            <div className="flex items-center gap-1.5 border-b pb-2 mb-2" style={{ borderColor: themeColors.divider }}>
+              <AlertTriangle className="w-4 h-4 text-[#EF4444]" />
+              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-800">
+                Primary Deficits & Gaps
+              </h3>
+            </div>
+            <div className="space-y-2">
+              {projectHealth.impacts?.topNegativeContributors?.length > 0 ? (
+                projectHealth.impacts.topNegativeContributors.map((c: any, idx: number) => (
+                  <div key={idx} className="flex items-center justify-between p-2 rounded-xl bg-red-50/50 border border-red-100/50">
+                    <div>
+                      <p className="text-xs font-semibold text-gray-700">{c.label}</p>
+                      <p className="text-[10px] text-gray-400">Health impact loss: -{c.impact} pts</p>
+                    </div>
+                    <span className="text-xs font-bold text-red-600 px-2 py-0.5 rounded-lg bg-red-100/80">
+                      {c.score}%
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-xs text-gray-400 py-4 text-center">No current deficits. All metrics are operating at healthy levels.</p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Detailed Scorecard Table */}
+        <div
+          className="rounded-2xl p-5 shadow-sm space-y-3 overflow-hidden"
+          style={{
+            backgroundColor: themeColors.surface,
+            border: `1px solid ${themeColors.border}`,
+          }}
+        >
+          <h3 className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: themeColors.textPrimary }}>
+            Project Health Scorecard Breakdown
+          </h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left border-collapse border border-gray-100">
+              <thead>
+                <tr className="bg-gray-50 border-b border-gray-200">
+                  <th className="p-3 font-bold text-gray-700 border-r border-gray-200">Pillar</th>
+                  <th className="p-3 font-bold text-gray-700 text-center border-r border-gray-200">Weight (%)</th>
+                  <th className="p-3 font-bold text-gray-700 border-r border-gray-200">Key Metric</th>
+                  <th className="p-3 font-bold text-gray-700 text-center border-r border-gray-200">Metric Weight (%)</th>
+                  <th className="p-3 font-bold text-gray-700 text-center border-r border-gray-200">Actual Score</th>
+                  <th className="p-3 font-bold text-gray-700 text-center">Calculated Pts</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(() => {
+                  let renderedPillars = new Set();
+                  return healthTableData.map((item, idx) => {
+                    const score = projectHealth.metrics?.[item.key] ?? 100;
+                    const contribution = ((score / 100) * item.metricWeight);
+                    
+                    const isFirstInPillar = !renderedPillars.has(item.pillar);
+                    if (isFirstInPillar) renderedPillars.add(item.pillar);
+                    
+                    const rowSpan = item.pillar === "Strategic Execution" ? 2 
+                      : item.pillar === "Delivery Performance" ? 3
+                      : item.pillar === "Operational Health" ? 3
+                      : 2;
+
+                    return (
+                      <tr key={idx} className="border-b border-gray-100 hover:bg-gray-50/50 transition-colors">
+                        {isFirstInPillar && (
+                          <td className="p-3 font-bold text-gray-850 align-middle border-r border-gray-200 bg-gray-50/20" rowSpan={rowSpan}>
+                            {item.pillar}
+                          </td>
+                        )}
+                        {isFirstInPillar && (
+                          <td className="p-3 font-bold text-gray-700 text-center align-middle border-r border-gray-200 bg-gray-50/20" rowSpan={rowSpan}>
+                            {item.pillarWeight}%
+                          </td>
+                        )}
+                        <td className="p-3 border-r border-gray-100">
+                          <div>
+                            <span className="font-semibold text-gray-800">{item.metric}</span>
+                            <p className="text-[10px] text-gray-400 mt-0.5 font-light">{item.description}</p>
+                          </div>
+                        </td>
+                        <td className="p-3 text-center border-r border-gray-100 text-gray-600 font-medium">
+                          {item.metricWeight}%
+                        </td>
+                        <td className="p-3 text-center border-r border-gray-100">
+                          <span className={`font-bold px-2 py-0.5 rounded-full ${
+                            score >= 85 ? "text-green-600 bg-green-50" :
+                            score >= 70 ? "text-blue-600 bg-blue-50" :
+                            score >= 50 ? "text-amber-600 bg-amber-50" :
+                            "text-red-600 bg-red-50"
+                          }`}>
+                            {score}%
+                          </span>
+                        </td>
+                        <td className="p-3 text-center font-bold text-gray-800">
+                          {round(contribution)} / {item.metricWeight}
+                        </td>
+                      </tr>
+                    );
+                  });
+                })()}
+                <tr className="bg-[#FAF3E5] font-bold border-t border-gray-350">
+                  <td className="p-3 text-gray-800" colSpan={3}>TOTAL HEALTH SCORE</td>
+                  <td className="p-3 text-center text-gray-800">100%</td>
+                  <td className="p-3 text-center text-gray-800">-</td>
+                  <td className="p-3 text-center text-[#993300] text-sm font-extrabold">{projectHealth.overallHealth} / 100</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderRiskScorecard = () => {
+    if (!projectRisk) {
+      return (
+        <div className="flex items-center justify-center p-12 bg-white rounded-2xl border" style={{ borderColor: themeColors.border }}>
+          <Loader2 className="w-8 h-8 animate-spin text-[#993300]" />
+          <span className="ml-2 text-xs text-gray-500">Calculating project risk...</span>
+        </div>
+      );
+    }
+
+    const riskConfig = getRiskStatusConfig(projectRisk.overallRisk);
+
+    return (
+      <div className="space-y-4">
+        {/* Overall Risk Card */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div
+            className="rounded-2xl p-6 flex flex-col items-center justify-center relative shadow-sm"
+            style={{
+              backgroundColor: themeColors.surface,
+              border: `1px solid ${themeColors.border}`,
+            }}
+          >
+            <h3 className="text-xs font-bold uppercase tracking-wider mb-4" style={{ color: themeColors.textPrimary }}>
+              Overall Risk Score
+            </h3>
+            
+            <div className="relative w-32 h-32 flex items-center justify-center">
+              <svg className="w-full h-full transform -rotate-90">
+                <circle
+                  cx="64"
+                  cy="64"
+                  r="54"
+                  stroke="#F3F4F6"
+                  strokeWidth="8"
+                  fill="transparent"
+                />
+                <circle
+                  cx="64"
+                  cy="64"
+                  r="54"
+                  stroke={riskConfig.color}
+                  strokeWidth="8"
+                  fill="transparent"
+                  strokeDasharray="339.3"
+                  strokeDashoffset={339.3 - (339.3 * (projectRisk.overallRisk || 0)) / 100}
+                  style={{
+                    strokeLinecap: "round",
+                    transition: "stroke-dashoffset 1s ease-out"
+                  }}
+                />
+              </svg>
+              <div className="absolute flex flex-col items-center">
+                <span className="text-3xl font-extrabold" style={{ color: themeColors.textPrimary }}>
+                  {projectRisk.overallRisk}%
+                </span>
+                <span className="text-[10px] uppercase font-bold" style={{ color: themeColors.textTertiary }}>
+                  Risk
+                </span>
+              </div>
+            </div>
+
+            <span
+              className="mt-4 px-3 py-1 rounded-full text-[10px] font-bold tracking-wide"
+              style={{ backgroundColor: riskConfig.bg, color: riskConfig.text }}
+            >
+              {riskConfig.status}
+            </span>
+          </div>
+
+          {/* Risk Dimensions Overview */}
+          <div
+            className="rounded-2xl p-5 md:col-span-2 shadow-sm flex flex-col justify-between"
+            style={{
+              backgroundColor: themeColors.surface,
+              border: `1px solid ${themeColors.border}`,
+            }}
+          >
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: themeColors.textPrimary }}>
+                Risk Dimensions
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[
+                  { label: "Strategic Risk", weight: "40%", val: projectRisk.dimensions?.strategic?.score, color: "#EF4444" },
+                  { label: "Execution Risk", weight: "30%", val: projectRisk.dimensions?.execution?.score, color: "#F59E0B" },
+                  { label: "Operational Risk", weight: "25%", val: projectRisk.dimensions?.operational?.score, color: "#3B82F6" },
+                  { label: "Governance Risk", weight: "5%", val: projectRisk.dimensions?.governance?.score, color: "#8B5CF6" },
+                ].map((p, idx) => (
+                  <div key={idx} className="space-y-1 p-2.5 rounded-xl bg-gray-50 border border-gray-100">
+                    <div className="flex justify-between items-center text-[10px]">
+                      <span className="font-semibold text-gray-700">{p.label} <span className="font-light">({p.weight})</span></span>
+                      <span className="font-bold" style={{ color: p.val > 50 ? "#EF4444" : themeColors.textPrimary }}>{p.val || 0}%</span>
+                    </div>
+                    <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-1000 ease-out"
+                        style={{ width: `${p.val || 0}%`, backgroundColor: p.color }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl border flex items-start gap-2 bg-amber-50/35 border-amber-100/50 mt-3">
+              <ShieldAlert className="w-3.5 h-3.5 text-amber-600 mt-0.5 flex-shrink-0" />
+              <p className="text-[10px] text-gray-600 leading-relaxed">
+                <strong>Mitigation Insight:</strong> {riskConfig.desc}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Detailed Risk Table */}
+        <div
+          className="rounded-2xl p-5 shadow-sm space-y-3 overflow-hidden"
+          style={{
+            backgroundColor: themeColors.surface,
+            border: `1px solid ${themeColors.border}`,
+          }}
+        >
+          <h3 className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: themeColors.textPrimary }}>
+            Project Risk Scorecard Breakdown
+          </h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left border-collapse border border-gray-100">
+              <thead>
+                <tr className="bg-gray-50 border-b border-gray-200">
+                  <th className="p-3 font-bold text-gray-700 border-r border-gray-200">Pillar</th>
+                  <th className="p-3 font-bold text-gray-700 text-center border-r border-gray-200">Weight (%)</th>
+                  <th className="p-3 font-bold text-gray-700 border-r border-gray-200">Risk Metric</th>
+                  <th className="p-3 font-bold text-gray-700 text-center border-r border-gray-200">Metric Weight (%)</th>
+                  <th className="p-3 font-bold text-gray-700 text-center border-r border-gray-200">Risk Level</th>
+                  <th className="p-3 font-bold text-gray-700 text-center">Calculated Contribution</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(() => {
+                  let renderedPillars = new Set();
+                  return riskTableData.map((item, idx) => {
+                    // Try to get specific metric risk level, fall back to dimension score
+                    const dimensionObj = projectRisk.dimensions?.[item.dimension];
+                    const score = dimensionObj?.metrics?.[item.key] ?? dimensionObj?.score ?? 0;
+                    const contribution = ((score / 100) * item.metricWeight);
+                    
+                    const isFirstInPillar = !renderedPillars.has(item.pillar);
+                    if (isFirstInPillar) renderedPillars.add(item.pillar);
+                    
+                    const rowSpan = item.pillar === "Strategic Risk" ? 2 
+                      : item.pillar === "Execution Risk" ? 3
+                      : item.pillar === "Operational Risk" ? 3
+                      : 1;
+
+                    return (
+                      <tr key={idx} className="border-b border-gray-100 hover:bg-gray-50/50 transition-colors">
+                        {isFirstInPillar && (
+                          <td className="p-3 font-bold text-gray-800 align-middle border-r border-gray-200 bg-gray-50/20" rowSpan={rowSpan}>
+                            {item.pillar}
+                          </td>
+                        )}
+                        {isFirstInPillar && (
+                          <td className="p-3 font-bold text-gray-700 text-center align-middle border-r border-gray-200 bg-gray-50/20" rowSpan={rowSpan}>
+                            {item.pillarWeight}%
+                          </td>
+                        )}
+                        <td className="p-3 border-r border-gray-100">
+                          <div>
+                            <span className="font-semibold text-gray-800">{item.metric}</span>
+                            <p className="text-[10px] text-gray-400 mt-0.5 font-light">{item.description}</p>
+                          </div>
+                        </td>
+                        <td className="p-3 text-center border-r border-gray-100 text-gray-600 font-medium">
+                          {item.metricWeight}%
+                        </td>
+                        <td className="p-3 text-center border-r border-gray-100">
+                          <span className={`font-bold px-2 py-0.5 rounded-full ${
+                            score >= 75 ? "text-red-600 bg-red-50" :
+                            score >= 50 ? "text-amber-600 bg-amber-50" :
+                            score >= 25 ? "text-blue-600 bg-blue-50" :
+                            "text-green-600 bg-green-50"
+                          }`}>
+                            {score}%
+                          </span>
+                        </td>
+                        <td className="p-3 text-center font-bold text-gray-800">
+                          {round(contribution)}% / {item.metricWeight}%
+                        </td>
+                      </tr>
+                    );
+                  });
+                })()}
+                <tr className="bg-[#FAF3E5] font-bold border-t border-gray-300">
+                  <td className="p-3 text-gray-800" colSpan={3}>OVERALL PROJECT RISK SCORE</td>
+                  <td className="p-3 text-center text-gray-800">100%</td>
+                  <td className="p-3 text-center text-gray-800">-</td>
+                  <td className="p-3 text-center text-red-700 text-sm font-extrabold">{projectRisk.overallRisk}%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-4">
       {/* Header */}
@@ -713,7 +1462,7 @@ const AnalyticsTab: React.FC = () => {
               Analytics Dashboard
             </h2>
             <p className="text-xs" style={{ color: themeColors.textSecondary }}>
-              Project performance metrics
+              Project performance metrics & scorecards
             </p>
           </div>
           <div className="flex gap-2">
@@ -747,8 +1496,39 @@ const AnalyticsTab: React.FC = () => {
         </div>
       </motion.div>
 
-      {/* KPI Cards - Row 1 - 5 cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+      {/* Sub-tab Selection */}
+      <div 
+        className="flex gap-1.5 p-1.5 rounded-2xl w-fit"
+        style={{
+          backgroundColor: "#F5F0E9",
+          border: `1px solid rgba(153, 51, 0, 0.15)`,
+        }}
+      >
+        {[
+          { id: "performance", label: "Performance Metrics" },
+          { id: "health", label: "Health Scorecard" },
+          { id: "risk", label: "Risk Scorecard" }
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setSubTab(tab.id as any)}
+            className="px-4 py-2 rounded-xl text-xs font-semibold transition-all"
+            style={{
+              backgroundColor: subTab === tab.id ? "#FFFFFF" : "transparent",
+              color: subTab === tab.id ? "#993300" : "rgb(124, 94, 66)",
+              boxShadow: subTab === tab.id ? "0 2px 8px rgba(153, 51, 0, 0.08)" : "none",
+              border: subTab === tab.id ? "1px solid rgba(153, 51, 0, 0.15)" : "1px solid transparent",
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {subTab === "performance" && (
+        <>
+          {/* KPI Cards - Row 1 - 5 cards */}
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         {[
           {
             label: "Execution Efficiency",
@@ -1524,6 +2304,12 @@ const AnalyticsTab: React.FC = () => {
           </div>
         )}
       </div>
+    </>
+  )}
+
+      {subTab === "health" && renderHealthScorecard()}
+
+      {subTab === "risk" && renderRiskScorecard()}
     </div>
   );
 };
