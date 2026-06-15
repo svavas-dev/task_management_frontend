@@ -641,7 +641,7 @@ export const getProjectRisk = (
   projectId: string
 ) => {
   return tmsClient.get(
-    `/analytics/project-risk/${projectId}`
+    `/analytics/${projectId}/project-risk`
   );
 };
 
@@ -649,6 +649,6 @@ export const getProjectHealth = (
   projectId: string
 ) => {
   return tmsClient.get(
-    `/analytics/project-health/${projectId}`
+    `/analytics/${projectId}/project-health`
   );
 };
