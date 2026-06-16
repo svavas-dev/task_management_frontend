@@ -32,19 +32,4 @@ export interface AuthContextType {
   refreshUserProjectsCount: () => Promise<void>;
 }
 
-// Breadcrumb Context Types
-
-export interface BreadcrumbItem {
-  label: string;
-  path: string;
-  isProject?: boolean;
-  projectId?: string;
-}
-
-export interface BreadcrumbContextType {
-  breadcrumbs: BreadcrumbItem[];
-  setBreadcrumbs: (items: BreadcrumbItem[]) => void;
-  updateBreadcrumbs: (path: string) => void;
-  currentTitle: string;
-  setCurrentTitle: (title: string) => void;
-}
+

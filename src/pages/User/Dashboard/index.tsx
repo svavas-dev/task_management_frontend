@@ -1,7 +1,7 @@
 // @/pages/User/Dashboard/index.tsx
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { User as UserIcon, X } from "lucide-react";
+import { User as UserIcon, X, PenTool, CheckCircle, Clock, Play, Pause, RotateCcw, Plus, Trash2 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { motion } from "framer-motion";
 import { routes, getDashboardRouteByRole } from "@/config/routes";
@@ -10,18 +10,49 @@ import { getMyProfile } from "@/services/auth.service";
 import EmptyState from "@/pages/User/Dashboard/emptyState";
 import LoadingState from "@/pages/User/Dashboard/loadingState";
 import ProjectsSection from "@/pages/User/Dashboard/projectsSection";
-import TaskStats from "@/pages/User/Dashboard/TasksStatus/index";
 import CreateProjectModal from "@/pages/User/Dashboard/CreateProjectModal/index";
 import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/index";
 import ProjectDetailsModal from "@/pages/User/Dashboard/projectDetailsModal";
 import { getMyProjects, getUserRoleInProject, getProjectCharterVersions } from "@/services/pis.service";
-import { getMypersonalTasks } from "@/services/tms.service";
+import { getMypersonalTasks, performTaskAction } from "@/services/tms.service";
 import {
   DashboardProject,
   JoinRequest,
   Task,
   ApiTask,
 } from "@/pages/User/Dashboard/types";
+
+// Clean White & Brand Theme (matching Project Member Dashboard)
+const colors = {
+  primary: "#993300",
+  primaryLight: "#CC4400",
+  primaryDark: "#662200",
+  secondary: "#B45309",
+  tertiary: "#D97706",
+  background: "#F9FAFB",
+  surface: "#FFFFFF",
+  cardBg: "#FFFFFF",
+  textPrimary: "#111827",
+  textSecondary: "#6B7280",
+  textTertiary: "#9CA3AF",
+  textLight: "#D1D5DB",
+  accentWarm: "#F59E0B",
+  accentCool: "#6B7280",
+  success: "#10B981",
+  warning: "#F59E0B",
+  danger: "#EF4444",
+  border: "#E5E7EB",
+  divider: "#F3F4F6",
+  shadow: "rgba(0, 0, 0, 0.05)",
+  shadowStrong: "rgba(0, 0, 0, 0.1)",
+  highlight: "rgba(153, 51, 0, 0.04)",
+  gradientPrimary:
+    "linear-gradient(135deg, #993300 0%, #CC4400 100%)",
+  gradientSecondary:
+    "linear-gradient(135deg, #CC4400 0%, #993300 100%)",
+  gradientLight:
+    "linear-gradient(to right, rgba(153, 51, 0, 0.03), rgba(204, 68, 0, 0.03))",
+};
 
 const Dashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -55,6 +86,93 @@ const Dashboard: React.FC = () => {
   const [isMentorOrAdvisor, setIsMentorOrAdvisor] = useState<boolean>(false);
   const [pendingCharterProjects, setPendingCharterProjects] = useState<any[]>([]);
   const [showCharterBanner, setShowCharterBanner] = useState<boolean>(true);
+
+  // Personalization & Scratchpad State
+  const [notes, setNotes] = useState<string>(() => {
+    return localStorage.getItem("dashboard_private_notes") || "";
+  });
+
+  useEffect(() => {
+    localStorage.setItem("dashboard_private_notes", notes);
+  }, [notes]);
+
+  // Pomodoro State
+  const [timeLeft, setTimeLeft] = useState<number>(25 * 60);
+  const [pomodoroRunning, setPomodoroRunning] = useState<boolean>(false);
+  const [isBreak, setIsBreak] = useState<boolean>(false);
+
+  // Daily Micro-Goals Checklist State
+  const [microGoals, setMicroGoals] = useState<Array<{ id: string; text: string; completed: boolean }>>(() => {
+    const saved = localStorage.getItem("dashboard_micro_goals");
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch {
+        // use fallback below
+      }
+    }
+    return [
+      { id: "1", text: "Check assigned focus tasks", completed: false },
+      { id: "2", text: "Review active project comments", completed: false },
+      { id: "3", text: "Spend 25m on deep coding focus", completed: false },
+    ];
+  });
+  const [newGoalText, setNewGoalText] = useState("");
+
+  useEffect(() => {
+    localStorage.setItem("dashboard_micro_goals", JSON.stringify(microGoals));
+  }, [microGoals]);
+
+  // Pomodoro Effect Timer
+  useEffect(() => {
+    let timer: any = null;
+    if (pomodoroRunning && timeLeft > 0) {
+      timer = setInterval(() => {
+        setTimeLeft((prev) => prev - 1);
+      }, 1000);
+    } else if (timeLeft === 0) {
+      setPomodoroRunning(false);
+      const nextMode = !isBreak;
+      setIsBreak(nextMode);
+      setTimeLeft(nextMode ? 5 * 60 : 25 * 60);
+      toast.success(nextMode ? "Focus session complete! Time for a short break." : "Break complete! Let's get back to focus.");
+    }
+    return () => {
+      if (timer) clearInterval(timer);
+    };
+  }, [pomodoroRunning, timeLeft, isBreak]);
+
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  };
+
+  const handleAddGoal = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newGoalText.trim()) return;
+    const newGoal = {
+      id: Date.now().toString(),
+      text: newGoalText.trim(),
+      completed: false,
+    };
+    setMicroGoals((prev) => [...prev, newGoal]);
+    setNewGoalText("");
+  };
+
+  const toggleGoal = (id: string) => {
+    setMicroGoals((prev) =>
+      prev.map((g) => (g.id === id ? { ...g, completed: !g.completed } : g))
+    );
+  };
+
+  const deleteGoal = (id: string) => {
+    setMicroGoals((prev) => prev.filter((g) => g.id !== id));
+  };
+
+  const clearCompletedGoals = () => {
+    setMicroGoals((prev) => prev.filter((g) => !g.completed));
+  };
 
   const handleProjectClick = useCallback(
     (project: DashboardProject) => {
@@ -107,6 +225,8 @@ const Dashboard: React.FC = () => {
         getMypersonalTasks(),
         getMyProfile().catch(() => null),
       ]);
+
+
 
       // ============ PROFILE CHECK ============
       const isComplete = !!(
@@ -254,6 +374,116 @@ const Dashboard: React.FC = () => {
   useEffect(() => {
     fetchDashboardData(true);
   }, [fetchDashboardData]);
+
+  // Eisenhower quadrant mapping helper
+  const getEisenhowerQuadrant = useCallback((task: Task) => {
+    const isImportant = task.priority === "high" || (task.priority as string) === "critical";
+    
+    let isUrgent = false;
+    if (task.deadline) {
+      const deadlineDate = new Date(task.deadline);
+      if (!isNaN(deadlineDate.getTime())) {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        
+        const targetDate = new Date(deadlineDate);
+        targetDate.setHours(0, 0, 0, 0);
+        
+        // Difference in days
+        const diffTime = targetDate.getTime() - today.getTime();
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        
+        // Overdue or due within 2 days
+        if (diffDays <= 2) {
+          isUrgent = true;
+        }
+      }
+    }
+
+    if (isImportant && isUrgent) {
+      return {
+        id: 1,
+        name: "Q1",
+        label: "Q1: Urgent & Important",
+        action: "Do First",
+        colorClass: "bg-red-50 text-red-700 border border-red-200"
+      };
+    } else if (isImportant && !isUrgent) {
+      return {
+        id: 2,
+        name: "Q2",
+        label: "Q2: Important, Not Urgent",
+        action: "Schedule",
+        colorClass: "bg-amber-50 text-amber-700 border border-amber-200"
+      };
+    } else if (!isImportant && isUrgent) {
+      return {
+        id: 3,
+        name: "Q3",
+        label: "Q3: Urgent, Not Important",
+        action: "Delegate",
+        colorClass: "bg-orange-50 text-orange-700 border border-orange-200"
+      };
+    } else {
+      return {
+        id: 4,
+        name: "Q4",
+        label: "Q4: Not Urgent & Not Important",
+        action: "Delete",
+        colorClass: "bg-gray-50 text-gray-700 border border-gray-200"
+      };
+    }
+  }, []);
+
+  const focusTasks = useMemo(() => {
+    const activeTasks = tasks.filter(t => 
+      t.status === "in-progress" || t.status === "accepted" || t.status === "assigned"
+    );
+    if (activeTasks.length === 0) return [];
+    
+    const mapped = activeTasks.map(task => ({
+      task,
+      quadrant: getEisenhowerQuadrant(task)
+    }));
+
+    return mapped.sort((a, b) => {
+      // 1. Quadrant ID: Q1 (1) > Q2 (2) > Q3 (3) > Q4 (4)
+      if (a.quadrant.id !== b.quadrant.id) {
+        return a.quadrant.id - b.quadrant.id;
+      }
+
+      // 2. Deadline: closest first
+      const dateA = new Date(a.task.deadline).getTime();
+      const dateB = new Date(b.task.deadline).getTime();
+      const isAValid = !isNaN(dateA);
+      const isBValid = !isNaN(dateB);
+      if (isAValid && !isBValid) return -1;
+      if (!isAValid && isBValid) return 1;
+      if (isAValid && isBValid && dateA !== dateB) {
+        return dateA - dateB;
+      }
+
+      // 3. Status weight: in-progress > accepted > assigned
+      const statusWeight = { "in-progress": 3, "accepted": 2, "assigned": 1 };
+      const weightA = statusWeight[a.task.status as keyof typeof statusWeight] || 0;
+      const weightB = statusWeight[b.task.status as keyof typeof statusWeight] || 0;
+      return weightB - weightA;
+    }).slice(0, 5); // Display up to 5 focus tasks
+  }, [tasks, getEisenhowerQuadrant]);
+
+  const handleFocusTaskAction = async (task: Task, action: string) => {
+    try {
+      setIsLoading(true);
+      await performTaskAction(task.id, action, {});
+      toast.success("Task status updated!");
+      await fetchDashboardData(false);
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to update task status.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   if (isLoading) {
     return <LoadingState />;
@@ -430,8 +660,263 @@ const Dashboard: React.FC = () => {
           />
         </div>
 
-        {/* TaskStats Component - Rendered as is */}
-        <TaskStats tasks={tasks} onRefreshTasks={fetchDashboardData} />
+        {/* Focus Task & Scratchpad Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+          {/* Today's Focus Task Card */}
+          <div className="lg:col-span-2 rounded-2xl p-5 border flex flex-col bg-white shadow-sm min-h-[200px]" style={{ borderColor: colors.border }}>
+            <div className="flex justify-between items-center mb-2">
+              <h4 className="text-sm font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: colors.primary }}>
+                <Clock className="w-4 h-4" style={{ color: colors.primaryLight }} /> Focus Queue for Today
+              </h4>
+              <span className="text-[10px] font-semibold" style={{ color: colors.textSecondary }}>
+                {focusTasks.length} task{focusTasks.length !== 1 ? "s" : ""} pending focus
+              </span>
+            </div>
+
+
+
+            {focusTasks.length > 0 ? (
+              <div className="space-y-3 overflow-y-auto pr-1 flex-1">
+                {focusTasks.map(({ task, quadrant }, i) => (
+                  <div 
+                    key={task.id || i} 
+                    onClick={() => {
+                      navigate(`/projects/${task.projectId}?tab=tasks&taskId=${task.id}`);
+                    }}
+                    className="p-3.5 rounded-xl border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white hover:bg-gray-50 hover:shadow-sm transition-all duration-200 cursor-pointer" 
+                    style={{ borderColor: colors.border }}
+                  >
+                    <div className="flex-grow min-w-0">
+                      <div className="flex items-center gap-2 mb-1 flex-wrap">
+                        <h3 className="font-bold text-sm truncate max-w-[200px] md:max-w-[280px]" style={{ color: colors.textPrimary }}>
+                          {task.title}
+                        </h3>
+                        <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-extrabold uppercase tracking-wide ${quadrant.colorClass}`}>
+                          {quadrant.action}
+                        </span>
+                        <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wide bg-gray-100/80 text-gray-600 border border-gray-200/50">
+                          {task.status}
+                        </span>
+                      </div>
+                      <p className="text-[11px] line-clamp-1" style={{ color: colors.textSecondary }}>
+                        {task.description || "No description provided."}
+                      </p>
+                      <div className="flex items-center gap-2 mt-1.5 text-[10px] text-gray-400">
+                        <Clock className="w-3.5 h-3.5" style={{ color: colors.primaryLight }} />
+                        <span className="font-semibold">Due: {new Date(task.deadline).toLocaleDateString()}</span>
+                        {task.tags && task.tags.length > 0 && (
+                          <span className="truncate">
+                            | {task.tags.slice(0, 2).map(t => `#${t}`).join(' ')}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex gap-2 flex-shrink-0 self-end sm:self-center">
+                      {task.status === "assigned" && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleFocusTaskAction(task, "ACCEPT_TASK");
+                          }}
+                          className="px-3 py-1.5 rounded-lg text-[10px] font-bold text-white transition-all hover:scale-105"
+                          style={{ background: colors.gradientPrimary }}
+                        >
+                          Accept
+                        </button>
+                      )}
+                      {task.status === "accepted" && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleFocusTaskAction(task, "START_WORK");
+                          }}
+                          className="px-3 py-1.5 rounded-lg text-[10px] font-bold text-white transition-all hover:scale-105"
+                          style={{ background: "linear-gradient(135deg, #10B981, #059669)" }}
+                        >
+                          Start
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="py-8 text-center bg-gray-50 border border-dashed rounded-xl flex-grow flex flex-col justify-center" style={{ borderColor: colors.border }}>
+                <CheckCircle className="w-10 h-10 mx-auto text-emerald-500 mb-2" />
+                <p className="text-xs font-bold" style={{ color: colors.textPrimary }}>All focus tasks completed!</p>
+                <p className="text-[10px] mt-1" style={{ color: colors.textTertiary }}>You're fully up to date on today's goals.</p>
+              </div>
+            )}
+          </div>
+
+          {/* Right Column: Scratchpad, Pomodoro and Checklist */}
+          <div className="flex flex-col gap-6">
+            {/* Private Notepad Card */}
+            <div
+              className="rounded-2xl p-5 border flex flex-col justify-between bg-white shadow-sm min-h-[200px]"
+              style={{ borderColor: colors.border }}
+            >
+              <div className="flex justify-between items-center mb-3">
+                <h4 className="text-sm font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: colors.primary }}>
+                  <PenTool className="w-4 h-4" style={{ color: colors.primaryLight }} /> Private Notepad
+                </h4>
+                <span className="text-[10px]" style={{ color: colors.textTertiary }}>Auto-saves locally</span>
+              </div>
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Jot down quick thoughts, temporary checklists, or scrap notes..."
+                className="w-full flex-grow text-xs p-2.5 rounded-xl border border-dashed resize-none focus:outline-none focus:ring-1"
+                style={{
+                  backgroundColor: colors.background,
+                  borderColor: colors.border,
+                  color: colors.textPrimary,
+                  height: "120px"
+                }}
+              />
+            </div>
+
+            {/* Pomodoro Timer */}
+            <div 
+              className="rounded-2xl p-5 border flex flex-col bg-white shadow-sm"
+              style={{ borderColor: colors.border }}
+            >
+              <div className="flex justify-between items-center mb-3">
+                <h4 className="text-sm font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: colors.primary }}>
+                  <Clock className="w-4 h-4 animate-pulse" style={{ color: colors.primaryLight }} /> Focus Timer
+                </h4>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{
+                  backgroundColor: isBreak ? "rgba(16, 185, 129, 0.1)" : "rgba(153, 51, 0, 0.08)",
+                  color: isBreak ? colors.success : colors.primary
+                }}>
+                  {isBreak ? "Break Mode" : "Focus Mode"}
+                </span>
+              </div>
+
+              <div className="flex flex-col items-center py-3">
+                <div className="text-3xl font-extrabold tracking-widest mb-3 select-none" style={{ color: colors.textPrimary }}>
+                  {formatTime(timeLeft)}
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => setPomodoroRunning(!pomodoroRunning)}
+                    className="p-2 rounded-xl text-white transition-all hover:scale-105 shadow-sm"
+                    style={{ background: pomodoroRunning ? "linear-gradient(135deg, #EF4444, #F59E0B)" : colors.gradientPrimary }}
+                    title={pomodoroRunning ? "Pause" : "Start"}
+                  >
+                    {pomodoroRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setPomodoroRunning(false);
+                      setTimeLeft(isBreak ? 5 * 60 : 25 * 60);
+                    }}
+                    className="p-2 rounded-xl border transition-all hover:scale-105 bg-white shadow-sm"
+                    style={{ borderColor: colors.border, color: colors.textPrimary }}
+                    title="Reset"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setPomodoroRunning(false);
+                      const nextMode = !isBreak;
+                      setIsBreak(nextMode);
+                      setTimeLeft(nextMode ? 5 * 60 : 25 * 60);
+                    }}
+                    className="text-[10px] px-3 py-2 rounded-xl border transition-all hover:scale-105 bg-white shadow-sm font-bold"
+                    style={{ borderColor: colors.border, color: colors.textSecondary }}
+                  >
+                    Skip to {isBreak ? "Focus" : "Break"}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Daily Micro-Goals */}
+            <div 
+              className="rounded-2xl p-5 border flex flex-col bg-white shadow-sm"
+              style={{ borderColor: colors.border }}
+            >
+              <div className="flex justify-between items-center mb-3">
+                <h4 className="text-sm font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: colors.primary }}>
+                  <CheckCircle className="w-4 h-4 text-emerald-600" /> Daily Focus Checklist
+                </h4>
+                {microGoals.some(g => g.completed) && (
+                  <button 
+                    onClick={clearCompletedGoals}
+                    className="text-[9px] font-bold text-red-500 hover:text-red-600 hover:underline"
+                  >
+                    Clear Done
+                  </button>
+                )}
+              </div>
+
+              {/* Goals List */}
+              <div className="space-y-2 max-h-[140px] overflow-y-auto mb-3 pr-1 scrollbar-thin">
+                {microGoals.length > 0 ? (
+                  microGoals.map((goal) => (
+                    <div 
+                      key={goal.id} 
+                      className="flex items-center justify-between gap-2 p-2 rounded-lg bg-gray-50 border border-gray-100 hover:bg-gray-100 transition-colors"
+                    >
+                      <label className="flex items-center gap-2 cursor-pointer min-w-0 flex-grow">
+                        <input
+                          type="checkbox"
+                          checked={goal.completed}
+                          onChange={() => toggleGoal(goal.id)}
+                          className="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-emerald-500 border-gray-300 cursor-pointer"
+                        />
+                        <span className={`text-[11px] truncate select-none ${goal.completed ? "line-through text-gray-400 font-medium" : "text-gray-700 font-bold"}`}>
+                          {goal.text}
+                        </span>
+                      </label>
+                      <button
+                        onClick={() => deleteGoal(goal.id)}
+                        className="text-gray-400 hover:text-red-500 transition-colors p-1"
+                        title="Delete Goal"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))
+                ) : (
+                  <div className="py-6 text-center text-[10px] text-gray-400 italic">
+                    No items for today. Add one below!
+                  </div>
+                )}
+              </div>
+
+              {/* Form to add custom goal */}
+              <form onSubmit={handleAddGoal} className="flex gap-2">
+                <input
+                  type="text"
+                  value={newGoalText}
+                  onChange={(e) => setNewGoalText(e.target.value)}
+                  placeholder="Add a daily micro-goal..."
+                  className="flex-grow text-xs px-2.5 py-1.5 rounded-xl border focus:outline-none focus:ring-1 focus:ring-[#993300]"
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    color: colors.textPrimary
+                  }}
+                  maxLength={50}
+                />
+                <button
+                  type="submit"
+                  className="p-1.5 rounded-xl text-white transition-all hover:scale-105 flex items-center justify-center animate-none"
+                  style={{ background: colors.gradientPrimary }}
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Project Details Modal */}

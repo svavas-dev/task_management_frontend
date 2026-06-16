@@ -6,7 +6,7 @@ import {
   Receipt,
   Wallet,
   TrendingDown,
-  DollarSign,
+  IndianRupee,
   BarChart3,
   Save,
   X,
@@ -124,7 +124,7 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
               <span className={`px-2.5 py-1 rounded-md text-xs font-medium ${getStatusColor(expense.status)}`}>
                 {expense.status}
               </span>
-              <span className="text-lg font-bold text-[#2C1810]">${expense.amount.toLocaleString()}</span>
+              <span className="text-lg font-bold text-[#2C1810]">₹{expense.amount.toLocaleString()}</span>
             </div>
           </div>
 
@@ -162,7 +162,7 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                 <div className="mt-2 text-xs text-[#8B4513]">
                   <div className="flex justify-between">
                     <span>Balance:</span>
-                    <span className="font-medium">${budgetPlan.remaining.toLocaleString()}</span>
+                    <span className="font-medium">₹{budgetPlan.remaining.toLocaleString()}</span>
                   </div>
                 </div>
               </div>
@@ -240,35 +240,35 @@ const BudgetPlannerTab: React.FC<BudgetPlannerTabProps> = ({
   const counterData = [
     { 
       label: 'Project Budget', 
-      value: `$${metrics.totalProjectBudget.toLocaleString()}`, 
+      value: `₹${metrics.totalProjectBudget.toLocaleString()}`, 
       icon: <Wallet size={20} />, 
       color: 'from-[#8B4513] to-[#A0522D]',
       tooltip: 'Total budget available for the entire project from project charter'
     },
     { 
       label: 'Budget Allocated', 
-      value: `$${metrics.totalAllocated.toLocaleString()}`, 
+      value: `₹${metrics.totalAllocated.toLocaleString()}`, 
       icon: <TrendingUp size={20} />, 
       color: 'from-[#228B22] to-[#32CD32]',
       tooltip: 'Total amount allocated across all budget plans'
     },
     { 
       label: 'Available to Allocate', 
-      value: `$${metrics.remainingToAllocate.toLocaleString()}`, 
-      icon: <DollarSign size={20} />, 
+      value: `₹${metrics.remainingToAllocate.toLocaleString()}`, 
+      icon: <IndianRupee size={20} />, 
       color: 'from-[#D2691E] to-[#F4A460]',
       tooltip: 'Remaining project budget that can be allocated to new budget plans'
     },
     { 
       label: 'Actual Spending', 
-      value: `$${metrics.totalSpent.toLocaleString()}`, 
+      value: `₹${metrics.totalSpent.toLocaleString()}`, 
       icon: <TrendingDown size={20} />, 
       color: 'from-[#B22222] to-[#DC143C]',
       tooltip: 'Total amount actually spent on expenses'
     },
     { 
       label: 'Budget Balance', 
-      value: `$${metrics.remainingToSpend.toLocaleString()}`, 
+      value: `₹${metrics.remainingToSpend.toLocaleString()}`, 
       icon: <BarChart3 size={20} />, 
       color: 'from-[#DAA520] to-[#FFD700]',
       tooltip: 'Remaining allocated budget available for spending'
@@ -381,7 +381,7 @@ const BudgetPlannerTab: React.FC<BudgetPlannerTabProps> = ({
                     <div className="flex justify-between text-xs">
                       <span className="text-[#8B4513]">Spent / Allocated</span>
                       <span className="font-medium text-[#2C1810]">
-                        ${plan.spent.toLocaleString()} / ${plan.allocated.toLocaleString()}
+                        ₹{plan.spent.toLocaleString()} / ₹{plan.allocated.toLocaleString()}
                       </span>
                     </div>
                     <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
@@ -397,7 +397,7 @@ const BudgetPlannerTab: React.FC<BudgetPlannerTabProps> = ({
                       />
                     </div>
                     <div className="flex justify-between text-xs">
-                      <span className="text-[#228B22] font-medium">Balance: ${plan.remaining.toLocaleString()}</span>
+                      <span className="text-[#228B22] font-medium">Balance: ₹{plan.remaining.toLocaleString()}</span>
                       <span className="text-[#8B4513]">{utilization.toFixed(1)}%</span>
                     </div>
                   </div>
@@ -488,7 +488,7 @@ const BudgetPlannerTab: React.FC<BudgetPlannerTabProps> = ({
                       </div>
                     </div>
                     <div className="flex flex-col items-end gap-2 ml-4">
-                      <p className="text-base font-bold text-[#2C1810] whitespace-nowrap">${expense.amount.toLocaleString()}</p>
+                      <p className="text-base font-bold text-[#2C1810] whitespace-nowrap">₹{expense.amount.toLocaleString()}</p>
                       <span className={`px-2 py-0.5 rounded text-xs font-medium ${getStatusColor(expense.status)} whitespace-nowrap`}>
                         {expense.status}
                       </span>
@@ -572,7 +572,7 @@ const BudgetPlannerTab: React.FC<BudgetPlannerTabProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-[#8B4513] mb-2">Allocated Amount ($) *</label>
+                    <label className="block text-sm font-medium text-[#8B4513] mb-2">Allocated Amount (INR) *</label>
                     <input
                       type="number"
                       className="w-full px-3 py-2.5 bg-white border border-[#8B4513]/20 rounded-lg focus:outline-none focus:border-[#8B4513] focus:ring-1 focus:ring-[#8B4513]/20 text-sm"
@@ -653,7 +653,7 @@ const BudgetPlannerTab: React.FC<BudgetPlannerTabProps> = ({
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-sm font-medium text-[#8B4513] mb-2">Amount ($) *</label>
+                      <label className="block text-sm font-medium text-[#8B4513] mb-2">Amount (INR) *</label>
                       <input
                         type="number"
                         className="w-full px-3 py-2.5 bg-white border border-[#8B4513]/20 rounded-lg focus:outline-none focus:border-[#8B4513] focus:ring-1 focus:ring-[#8B4513]/20 text-sm"
@@ -704,7 +704,7 @@ const BudgetPlannerTab: React.FC<BudgetPlannerTabProps> = ({
                       <option value="">Select Budget Plan</option>
                       {budgetPlans.map((plan) => (
                         <option key={plan.id} value={plan.id}>
-                          {plan.name} (${plan.remaining.toLocaleString()} remaining)
+                          {plan.name} (₹{plan.remaining.toLocaleString()} remaining)
                         </option>
                       ))}
                     </select>

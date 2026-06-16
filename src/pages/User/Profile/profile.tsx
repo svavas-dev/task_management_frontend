@@ -422,19 +422,19 @@ const ProfilePage: React.FC = () => {
 
   // Earthy color palette matching Kanban view
   const colors = {
-    primary: "#D4A373",
-    primaryDark: "#B5835A",
+    primary: "#993300",
+    primaryDark: "#662200",
     surface: "#FFFFFF",
     background: "#FFFFFF",
-    border: "#E8DCC8",
-    borderDark: "#C6AF99",
-    textPrimary: "#2C1810",
-    textSecondary: "#5A5046",
-    textTertiary: "#8B7355",
-    inputBg: "#FAF7F2",
-    inputBgDisabled: "#F0EBE3",
-    accent: "#879D73",
-    danger: "#C88278",
+    border: "rgba(153, 51, 0, 0.15)",
+    borderDark: "rgba(153, 51, 0, 0.3)",
+    textPrimary: "#111827",
+    textSecondary: "#6B7280",
+    textTertiary: "#9CA3AF",
+    inputBg: "#FAF7F5",
+    inputBgDisabled: "#F3F4F6",
+    accent: "#10B981",
+    danger: "#EF4444",
   };
 
 
@@ -483,15 +483,15 @@ const ProfilePage: React.FC = () => {
       
       <div className="px-3 pt-3 pb-4 relative z-10">
         {/* Tab switcher shown only when user has both roles */}
-        {hasTeamRole && hasMentorshipRole && (
-          <div className="flex space-x-2 mb-8 bg-[#FAF7F2] p-1.5 rounded-xl border border-[#E8DCC8] w-fit">
+         {hasTeamRole && hasMentorshipRole && (
+          <div className="flex space-x-2 mb-8 bg-[#FAF7F5] p-1.5 rounded-xl border border-[rgba(153,51,0,0.15)] w-fit">
             <button
               type="button"
               onClick={() => handleTabChange("personal")}
               className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 ${
                 activeTab === "personal"
-                  ? "bg-[#D4A373] text-white shadow-sm"
-                  : "text-[#5A5046] hover:bg-[#FAF7F2] hover:text-[#2C1810]"
+                  ? "bg-[#993300] text-white shadow-sm"
+                  : "text-[#6B7280] hover:bg-[#FAF7F5] hover:text-[#993300]"
               }`}
             >
               Personal Profile
@@ -501,8 +501,8 @@ const ProfilePage: React.FC = () => {
               onClick={() => handleTabChange("mentor")}
               className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 ${
                 activeTab === "mentor"
-                  ? "bg-[#D4A373] text-white shadow-sm"
-                  : "text-[#5A5046] hover:bg-[#FAF7F2] hover:text-[#2C1810]"
+                  ? "bg-[#993300] text-white shadow-sm"
+                  : "text-[#6B7280] hover:bg-[#FAF7F5] hover:text-[#993300]"
               }`}
             >
               Professional Profile (Mentor/Advisor)

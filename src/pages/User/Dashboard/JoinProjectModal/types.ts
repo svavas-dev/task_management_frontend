@@ -23,6 +23,12 @@ export interface ProjectDetails {
   description: string;
   members: Array<{ name: string; role?: string }>;
   technologies: string[];
+  projectType?: string;
+  projectPhase?: string;
+  aim?: string;
+  mission?: string;
+  vision?: string;
+  problemIdentified?: string;
 }
 
 // Color palette

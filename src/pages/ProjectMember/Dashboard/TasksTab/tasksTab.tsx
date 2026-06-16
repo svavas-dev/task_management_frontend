@@ -27,6 +27,7 @@ import {
   MoreHorizontal,
   TrendingUp,
   TrendingDown,
+  FileText,
 } from "lucide-react";
 import {
   Task,
@@ -67,11 +68,8 @@ const colors = {
 
 interface TasksTabProps {
   tasks: Task[];
-  completedTasks: number;
-  acceptedTasks: number;
-  inProgressTasks: number;
-  underReviewTasks: number;
-  currentTaskFilter: string;
+  allTasks: Task[];
+  currentTaskFilters: string[];
   searchQuery: string;
   isLoading: boolean;
   selectedTask: Task | null;
@@ -101,7 +99,7 @@ interface TasksTabProps {
   ) => Promise<void>;
   onDeleteSubTask: (taskId: string, subTaskId: string) => Promise<void>;
 
-  onSetCurrentTaskFilter: (filter: string) => void;
+  onSetCurrentTaskFilters: (filters: string[]) => void;
   onSetSearchQuery: (query: string) => void;
   onOpenTaskDetailModal: (task: Task) => void;
   onOpenSubmissionModal: (task: Task) => void;
@@ -156,11 +154,8 @@ interface TasksTabProps {
 const TasksTab: React.FC<TasksTabProps> = (props) => {
   const {
     tasks = [],
-    completedTasks = 0,
-    acceptedTasks = 0,
-    inProgressTasks = 0,
-    underReviewTasks = 0,
-    currentTaskFilter = "all",
+    allTasks = [],
+    currentTaskFilters = ["all"],
     searchQuery = "",
     isLoading = false,
     activeModal = null,
@@ -173,7 +168,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
     expandedTasks = [],
     onToggleTaskExpansion,
 
-    onSetCurrentTaskFilter,
+    onSetCurrentTaskFilters,
     onSetSearchQuery,
     onOpenTaskDetailModal,
     onOpenSubtaskSubmissionModal,
@@ -210,7 +205,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
 
   // Sorting and Grouping State (persisted via localStorage)
   const [sortBy, setSortBy] = useState<string>(
-    () => localStorage.getItem("memberTasksSortBy") || "updatedAt"
+    () => localStorage.getItem("memberTasksSortBy") || "serialAsc"
   );
   const [groupBy, setGroupBy] = useState<string>(
     () => localStorage.getItem("memberTasksGroupBy") || "none"
@@ -307,23 +302,47 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
     onCloseModal();
   };
 
-  const filteredTasks = tasks.filter((task) => {
-    // Exclude subtasks from main task list
-    if (task.parentTaskId || task.level > 0) return false;
+  const filteredTasks = tasks;
 
-    if (currentTaskFilter !== "all") {
-      if (currentTaskFilter === "blocked" && !isTaskBlocked(task)) return false;
-      if (currentTaskFilter !== "blocked" && task.status !== currentTaskFilter)
-        return false;
-    }
-    if (
-      searchQuery &&
-      !task.title.toLowerCase().includes(searchQuery.toLowerCase()) &&
-      !task.description?.toLowerCase().includes(searchQuery.toLowerCase())
-    )
-      return false;
-    return true;
-  });
+  // Sort allTasks by createdAt in ascending order to assign stable serial numbers
+  const sortedAllTasksByCreation = React.useMemo(() => {
+    return [...allTasks].sort(
+      (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    );
+  }, [allTasks]);
+
+  const getTaskSerialNumber = React.useCallback(
+    (taskId: string): number => {
+      const idx = sortedAllTasksByCreation.findIndex((t) => t.id === taskId);
+      return idx !== -1 ? idx + 1 : 1;
+    },
+    [sortedAllTasksByCreation]
+  );
+
+  const handleFilterClick = React.useCallback(
+    (filterKey: string) => {
+      if (filterKey === "all") {
+        onSetCurrentTaskFilters(["all"]);
+        return;
+      }
+
+      let newFilters = [...currentTaskFilters];
+      if (newFilters.includes("all")) {
+        newFilters = newFilters.filter((f) => f !== "all");
+      }
+
+      if (newFilters.includes(filterKey)) {
+        newFilters = newFilters.filter((f) => f !== filterKey);
+        if (newFilters.length === 0) {
+          newFilters = ["all"];
+        }
+      } else {
+        newFilters.push(filterKey);
+      }
+      onSetCurrentTaskFilters(newFilters);
+    },
+    [currentTaskFilters, onSetCurrentTaskFilters]
+  );
 
   const getPriorityWeight = (priority: Task["priority"]) => {
     switch (priority) {
@@ -339,6 +358,12 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
   };
 
   const sortedTasks = [...filteredTasks].sort((a, b) => {
+    if (sortBy === "serialAsc") {
+      return getTaskSerialNumber(a.id) - getTaskSerialNumber(b.id);
+    }
+    if (sortBy === "serialDesc") {
+      return getTaskSerialNumber(b.id) - getTaskSerialNumber(a.id);
+    }
     if (sortBy === "updatedAt") {
       // Latest modified first (default)
       return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
@@ -702,6 +727,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
     return (
       <motion.div
         key={task.id}
+        id={`task-row-${task.id}`}
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         className="rounded-xl bg-white border overflow-hidden cursor-pointer transition-all hover:shadow-lg"
@@ -928,40 +954,103 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
     );
   };
 
+  const statCounts = React.useMemo(() => {
+    const total = allTasks.length;
+    const assigned = allTasks.filter((t) => t.status === "ASSIGNED").length;
+    const accepted = allTasks.filter((t) => t.status === "ACCEPTED").length;
+    const inProgress = allTasks.filter((t) => t.status === "IN_PROGRESS").length;
+    const underReview = allTasks.filter((t) =>
+      ["UNDER_REVIEW", "READY_FOR_REVIEW", "SUBMITTED"].includes(t.status)
+    ).length;
+    const blockerPending = allTasks.filter((t) => t.status === "BLOCKER_PENDING_APPROVAL").length;
+    const blocked = allTasks.filter((t) => t.status === "BLOCKED").length;
+    const negotiation = allTasks.filter((t) => t.status === "NEGOTIATION").length;
+    const rejected = allTasks.filter((t) => t.status === "REJECTED").length;
+    const completed = allTasks.filter((t) => t.status === "COMPLETED").length;
+
+    return {
+      total,
+      assigned,
+      accepted,
+      inProgress,
+      underReview,
+      blockerPending,
+      blocked,
+      negotiation,
+      rejected,
+      completed,
+    };
+  }, [allTasks]);
+
   const statCards = [
     {
       label: "Total Tasks",
-      value: tasks.length,
-      icon: <ListTodo size={18} />,
+      value: statCounts.total,
+      icon: <ListTodo size={16} />,
       color: colors.primary,
       bg: "#FFF7ED",
     },
     {
-      label: "Accepted Tasks",
-      value: acceptedTasks,
-      icon: <CheckSquare size={18} />,
-      color: colors.info,
-      bg: "#DBEAFE",
+      label: "Assigned",
+      value: statCounts.assigned,
+      icon: <FileText size={16} />,
+      color: "#2563EB",
+      bg: "#EFF6FF",
+    },
+    {
+      label: "Accepted",
+      value: statCounts.accepted,
+      icon: <CheckSquare size={16} />,
+      color: "#4338CA",
+      bg: "#EEF2F6",
     },
     {
       label: "In Progress",
-      value: inProgressTasks,
-      icon: <Clock size={18} />,
-      color: colors.warning,
+      value: statCounts.inProgress,
+      icon: <Clock size={16} />,
+      color: "#D97706",
       bg: "#FEF3C7",
     },
     {
       label: "Under Review",
-      value: underReviewTasks,
-      icon: <Clock size={18} />,
+      value: statCounts.underReview,
+      icon: <Clock size={16} />,
       color: "#8B5CF6",
       bg: "#F3E8FF",
     },
     {
+      label: "Blocker Pending",
+      value: statCounts.blockerPending,
+      icon: <Clock size={16} />,
+      color: "#EA580C",
+      bg: "#FFF7ED",
+    },
+    {
+      label: "Blocked",
+      value: statCounts.blocked,
+      icon: <ShieldAlert size={16} />,
+      color: "#DC2626",
+      bg: "#FEE2E2",
+    },
+    {
+      label: "Negotiation",
+      value: statCounts.negotiation,
+      icon: <Handshake size={16} />,
+      color: "#D97706",
+      bg: "#FEF3C7",
+    },
+    {
+      label: "Rejected",
+      value: statCounts.rejected,
+      icon: <X size={16} />,
+      color: "#DC2626",
+      bg: "#FEE2E2",
+    },
+    {
       label: "Completed",
-      value: completedTasks,
-      icon: <Check size={18} />,
-      color: colors.success,
+      value: statCounts.completed,
+      icon: <Check size={16} />,
+      color: "#059669",
       bg: "#D1FAE5",
     },
   ];
@@ -971,33 +1060,28 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
       {/* Header Section */}
       <div className="bg-white border-b border-gray-300">
         <div className="px-6 py-6">
-          <div className="mb-6">
-            <h1 className="text-2xl font-bold text-gray-900">My Tasks</h1>
-            <p className="text-sm text-gray-500 mt-1">
-              Manage and track your assigned tasks
-            </p>
-          </div>
-
           {/* Stats Grid */}
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 mb-6">
             {statCards.map((stat, idx) => (
               <div
                 key={idx}
-                className="rounded-xl p-4 border border-gray-300 bg-white shadow-sm"
+                className="rounded-xl p-3 border border-gray-200 bg-white shadow-sm flex flex-col justify-between"
               >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500 mb-1">{stat.label}</p>
-                    <p className="text-2xl font-bold text-gray-900">
-                      {stat.value}
-                    </p>
-                  </div>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11px] font-medium text-gray-500 truncate leading-tight">
+                    {stat.label}
+                  </span>
                   <div
-                    className="p-2 rounded-lg"
+                    className="p-1.5 rounded-md shrink-0 flex items-center justify-center"
                     style={{ backgroundColor: stat.bg, color: stat.color }}
                   >
                     {stat.icon}
                   </div>
+                </div>
+                <div className="mt-2">
+                  <p className="text-xl font-bold text-gray-900">
+                    {stat.value}
+                  </p>
                 </div>
               </div>
             ))}
@@ -1027,6 +1111,8 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                 onChange={(e) => setSortBy(e.target.value)}
                 className="px-3 py-1.5 text-sm rounded-lg border border-gray-300 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 cursor-pointer text-gray-700"
               >
+                <option value="serialAsc">Serial Number (Low to High)</option>
+                <option value="serialDesc">Serial Number (High to Low)</option>
                 <option value="updatedAt">Last Modified (Newest)</option>
                 <option value="updatedAtAsc">Last Modified (Oldest)</option>
                 <option value="deadline">Deadline (Soonest)</option>
@@ -1056,9 +1142,9 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
             >
               <Filter size={14} />
               Filters
-              {currentTaskFilter !== "all" && (
-                <span className="w-5 h-5 rounded-full text-xs flex items-center justify-center bg-orange-600 text-white">
-                  1
+              {!currentTaskFilters.includes("all") && currentTaskFilters.length > 0 && (
+                <span className="w-5 h-5 rounded-full text-xs flex items-center justify-center bg-orange-600 text-white font-semibold">
+                  {currentTaskFilters.length}
                 </span>
               )}
             </button>
@@ -1081,35 +1167,35 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
               >
                 <div className="flex flex-wrap gap-2 pt-4">
                   {[
-                    "all",
-                    "ASSIGNED",
-                    "ACCEPTED",
-                    "IN_PROGRESS",
-                    "BLOCKED",
-                    "NEGOTIATION",
-                    "REJECTED",
-                    "COMPLETED",
-                  ].map((filter) => (
-                    <button
-                      key={filter}
-                      onClick={() => onSetCurrentTaskFilter(filter)}
-                      className={`px-3 py-1.5 text-xs rounded-full transition-all ${
-                        currentTaskFilter === filter
-                          ? "text-white shadow-sm"
-                          : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                      }`}
-                      style={{
-                        backgroundColor:
-                          currentTaskFilter === filter
-                            ? colors.primary
-                            : undefined,
-                      }}
-                    >
-                      {filter === "all"
-                        ? "All Tasks"
-                        : filter.replace("_", " ")}
-                    </button>
-                  ))}
+                    { key: "all", label: "All Tasks" },
+                    { key: "ASSIGNED", label: "Assigned" },
+                    { key: "ACCEPTED", label: "Accepted" },
+                    { key: "IN_PROGRESS", label: "In Progress" },
+                    { key: "UNDER_REVIEW", label: "Under Review" },
+                    { key: "BLOCKER_PENDING_APPROVAL", label: "Blocker Pending" },
+                    { key: "BLOCKED", label: "Blocked" },
+                    { key: "NEGOTIATION", label: "Negotiation" },
+                    { key: "REJECTED", label: "Rejected" },
+                    { key: "COMPLETED", label: "Completed" },
+                  ].map((chip) => {
+                    const isActive = currentTaskFilters.includes(chip.key);
+                    return (
+                      <button
+                        key={chip.key}
+                        onClick={() => handleFilterClick(chip.key)}
+                        className={`px-3 py-1.5 text-xs rounded-full transition-all ${
+                          isActive
+                            ? "text-white shadow-sm"
+                            : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                        }`}
+                        style={{
+                          backgroundColor: isActive ? colors.primary : undefined,
+                        }}
+                      >
+                        {chip.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </motion.div>
             )}
@@ -1138,7 +1224,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
             </p>
             <button
               onClick={() => {
-                onSetCurrentTaskFilter("all");
+                onSetCurrentTaskFilters(["all"]);
                 onSetSearchQuery("");
               }}
               className="px-4 py-2 text-sm rounded-lg text-white hover:shadow-md transition-all"
@@ -1159,7 +1245,18 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                 <div key={groupKey} className="space-y-4">
                   {groupBy !== "none" && renderGroupHeader(groupKey, groupTasks.length)}
                   <div className="space-y-4">
-                    {groupTasks.map((task) => renderTaskCard(task))}
+                    {groupTasks.map((task) => (
+                      <div key={task.id} className="flex items-start gap-3 md:gap-4">
+                        <div className="pt-5 shrink-0 flex items-center justify-center">
+                          <span className="text-xs font-bold text-orange-700 bg-orange-100 border border-orange-200 px-2 py-0.5 rounded-lg select-none">
+                            #{getTaskSerialNumber(task.id)}
+                          </span>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          {renderTaskCard(task)}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               );

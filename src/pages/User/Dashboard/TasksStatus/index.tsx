@@ -23,6 +23,7 @@ import {
   CheckCircle,
   Calendar,
   Shield,
+  ClipboardList,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { performTaskAction } from "@/services/tms.service";
@@ -139,6 +140,7 @@ const StatusTabViews: React.FC<{
   const tableRef = useRef<HTMLDivElement>(null);
   const itemsPerPage = 10;
   const [isUpdating, setIsUpdating] = useState(false);
+  const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
 
   const handleResolveClickOutside = useCallback((event: MouseEvent) => {
     if (resolveModalContentRef.current && !resolveModalContentRef.current.contains(event.target as Node)) {
@@ -378,193 +380,176 @@ const StatusTabViews: React.FC<{
                 </tr>
               ) : (
                 paginatedData.map((task) => (
-                  <tr 
-                    key={task.id} 
-                    style={{ 
-                      borderBottom: `1px solid ${colors.divider}`,
-                      borderLeft: `3px solid ${activeColor.icon}`,
-                    }} 
-                    className="hover:bg-black/5 transition-colors cursor-pointer"
-                    onClick={() => { setSelectedBlocker(task); setShowBlockerDetailsModal(true); }}
-                  >
-                    <td className="py-3 px-4 text-left" style={{ color: colors.textPrimary }}>
-                      <div className="font-medium">{task.title}</div>
-                      <div className="text-xs mt-1" style={{ color: colors.textTertiary }}>ID: {task.id.slice(0, 8)}</div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="flex items-center gap-2 justify-start text-left">
-                        <div className="w-7 h-7 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold shadow-sm" style={{ backgroundColor: `${colors.deepGreen}15`, color: colors.deepGreen }}>
-                          {task.assignee ? task.assignee.split(" ").map((n: string) => n[0]).join("") : "?"}
+                  <React.Fragment key={task.id}>
+                    <tr 
+                      style={{ 
+                        borderBottom: `1px solid ${colors.divider}`,
+                        borderLeft: `3px solid ${activeColor.icon}`,
+                      }} 
+                      className="hover:bg-black/5 transition-colors cursor-pointer"
+                      onClick={() => setExpandedTaskId(prev => prev === task.id ? null : task.id)}
+                    >
+                      <td className="py-3 px-4 text-left" style={{ color: colors.textPrimary }}>
+                        <div className="font-medium">{task.title}</div>
+                        <div className="text-xs mt-1" style={{ color: colors.textTertiary }}>ID: {task.id.slice(0, 8)}</div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-2 justify-start text-left">
+                          <div className="w-7 h-7 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold shadow-sm" style={{ backgroundColor: `${colors.deepGreen}15`, color: colors.deepGreen }}>
+                            {task.assignee ? task.assignee.split(" ").map((n: string) => n[0]).join("") : "?"}
+                          </div>
+                          <span className="text-xs font-semibold" style={{ color: colors.textPrimary }}>{task.assignee}</span>
                         </div>
-                        <span className="text-xs font-semibold" style={{ color: colors.textPrimary }}>{task.assignee}</span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 text-center" style={{ color: colors.textSecondary }}>
-                      <span className="px-2.5 py-1 rounded bg-gray-50 border border-gray-200 font-medium text-xs">
-                        {getBlockerDate(task)}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="flex items-center justify-start text-left">
-                        {(() => {
-                          const bType = ((task as any).blockerType || "").toUpperCase().replace(/\s+/g, "_");
-                          if (bType === "DEPENDENCY_TASK") {
-                            return (
-                              <span className="text-xs px-2.5 py-1 rounded-full font-semibold border flex items-center gap-1" style={{ backgroundColor: "rgba(59, 130, 246, 0.08)", color: "#2563EB", borderColor: "rgba(59, 130, 246, 0.2)" }}>
-                                <Shield size={10} /> Dependency Task
-                              </span>
-                            );
-                          } else if (bType === "REQUIREMENTS_MISSING") {
-                            return (
-                              <span className="text-xs px-2.5 py-1 rounded-full font-semibold border flex items-center gap-1" style={{ backgroundColor: "rgba(245, 158, 11, 0.08)", color: "#D97706", borderColor: "rgba(245, 158, 11, 0.2)" }}>
-                                <Shield size={10} /> Requirements Missing
-                              </span>
-                            );
-                          } else if (bType === "EXTERNAL_DEPENDENCY") {
-                            return (
-                              <span className="text-xs px-2.5 py-1 rounded-full font-semibold border flex items-center gap-1" style={{ backgroundColor: "rgba(139, 92, 246, 0.08)", color: "#7C3AED", borderColor: "rgba(139, 92, 246, 0.2)" }}>
-                                <Shield size={10} /> External Dependency
-                              </span>
-                            );
-                          } else {
-                            return (
-                              <span className="text-xs px-2.5 py-1 rounded-full font-semibold border flex items-center gap-1" style={{ backgroundColor: "rgba(107, 114, 128, 0.08)", color: "#4B5563", borderColor: "rgba(107, 114, 128, 0.2)" }}>
-                                <Shield size={10} /> {(task as any).blockerType || "Other"}
-                              </span>
-                            );
-                          }
-                        })()}
-                      </div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="p-3.5 rounded-xl border max-w-[320px] text-left transition-all duration-200 hover:shadow-sm" style={{ backgroundColor: "#FAF9F6", borderColor: "#E8E5DF", boxShadow: "inset 0 1px 2px rgba(0,0,0,0.01)" }}>
-                        <p className="text-xs leading-relaxed italic font-medium" style={{ color: colors.textSecondary }}>"{getBlockerReason(task)}"</p>
-                        
-                        {/* Dependency Task Details */}
-                        {(() => {
-                          const bType = ((task as any).blockerType || "").toUpperCase().replace(/\s+/g, "_");
-                          return bType === "DEPENDENCY_TASK" && (task as any).blockedByTaskTitle && (
-                            <div className="mt-3 pt-2.5 border-t border-dashed border-gray-200 flex flex-col gap-1">
-                              <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider flex items-center gap-1">
-                                <span className="w-1.5 h-1.5 rounded-full bg-blue-500" /> Blocking task:
-                              </span>
-                              <span className="text-xs font-semibold text-gray-700 line-clamp-2 bg-blue-50/50 p-1.5 rounded border border-blue-100/50">
-                                {(task as any).blockedByTaskTitle}
-                              </span>
-                            </div>
-                          );
-                        })()}
-
-                        {/* Missing Requirements Details */}
-                        {(() => {
-                          const bType = ((task as any).blockerType || "").toUpperCase().replace(/\s+/g, "_");
-                          return bType === "REQUIREMENTS_MISSING" && (task as any).missingRequirements && (task as any).missingRequirements.length > 0 && (
-                            <div className="mt-3 pt-2.5 border-t border-dashed border-gray-200 flex flex-col gap-1.5">
-                              <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider flex items-center gap-1">
-                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> Missing Requirements:
-                              </span>
-                              <ul className="text-xs space-y-1 bg-amber-50/30 p-2 rounded border border-amber-100/50">
-                                {(task as any).missingRequirements.map((req: string, idx: number) => (
-                                  <li key={idx} className="flex items-start gap-1 text-[11px] text-gray-600">
-                                    <span className="text-amber-500 mt-0.5">•</span>
-                                    <span>{req}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          );
-                        })()}
-
-                        {/* External Dependency Details */}
-                        {(() => {
-                          const bType = ((task as any).blockerType || "").toUpperCase().replace(/\s+/g, "_");
-                          return bType === "EXTERNAL_DEPENDENCY" && (task as any).externalDependencyName && (
-                            <div className="mt-3 pt-2.5 border-t border-dashed border-gray-200 flex flex-col gap-1.5">
-                              <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider flex items-center gap-1">
-                                <span className="w-1.5 h-1.5 rounded-full bg-purple-500" /> External Vendor:
-                              </span>
-                              <div className="text-xs flex flex-col gap-1 bg-purple-50/40 p-2 rounded border border-purple-100/50">
-                                <span className="font-semibold text-gray-700">{(task as any).externalDependencyName}</span>
-                                {(task as any).externalDependencyEta && (
-                                  <span className="text-[10px] text-purple-700 bg-purple-50 w-fit px-1.5 py-0.5 rounded font-medium">
-                                    ETA: {new Date((task as any).externalDependencyEta).toLocaleDateString()}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })()}
-                      </div>
-                    </td>
-                    <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex justify-center mx-auto">
-                        {blockedSubTab === "requests" ? (
-                          <div className="flex gap-2 items-center justify-center">
-                            <button 
-                              onClick={() => { setSelectedBlocker(task); setShowBlockerDetailsModal(true); }} 
-                              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-all duration-200 hover:scale-105 active:scale-95"
-                              style={{ 
-                                backgroundColor: "rgba(107, 114, 128, 0.08)", 
-                                color: "#4B5563",
-                                border: "1px solid rgba(107, 114, 128, 0.2)" 
-                              }}
-                            >
-                              View
-                            </button>
+                      </td>
+                      <td className="py-3 px-4 text-center" style={{ color: colors.textSecondary }}>
+                        <span className="px-2.5 py-1 rounded bg-gray-50 border border-gray-200 font-medium text-xs">
+                          {getBlockerDate(task)}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex items-center justify-start text-left">
+                          {(() => {
+                            const bType = ((task as any).blockerType || "").toUpperCase().replace(/\s+/g, "_");
+                            if (bType === "DEPENDENCY_TASK") {
+                              return (
+                                <span className="text-xs px-2.5 py-1 rounded-full font-semibold border flex items-center gap-1" style={{ backgroundColor: "rgba(59, 130, 246, 0.08)", color: "#2563EB", borderColor: "rgba(59, 130, 246, 0.2)" }}>
+                                  <Shield size={10} /> Dependency Task
+                                </span>
+                              );
+                            } else if (bType === "REQUIREMENTS_MISSING") {
+                              return (
+                                <span className="text-xs px-2.5 py-1 rounded-full font-semibold border flex items-center gap-1" style={{ backgroundColor: "rgba(245, 158, 11, 0.08)", color: "#D97706", borderColor: "rgba(245, 158, 11, 0.2)" }}>
+                                  <Shield size={10} /> Requirements Missing
+                                </span>
+                              );
+                            } else if (bType === "EXTERNAL_DEPENDENCY") {
+                              return (
+                                <span className="text-xs px-2.5 py-1 rounded-full font-semibold border flex items-center gap-1" style={{ backgroundColor: "rgba(139, 92, 246, 0.08)", color: "#7C3AED", borderColor: "rgba(139, 92, 246, 0.2)" }}>
+                                  <Shield size={10} /> External Dependency
+                                </span>
+                              );
+                            } else {
+                              return (
+                                <span className="text-xs px-2.5 py-1 rounded-full font-semibold border flex items-center gap-1" style={{ backgroundColor: "rgba(107, 114, 128, 0.08)", color: "#4B5563", borderColor: "rgba(107, 114, 128, 0.2)" }}>
+                                  <Shield size={10} /> {(task as any).blockerType || "Other"}
+                                </span>
+                              );
+                            }
+                          })()}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <span className="text-xs px-2 py-1 bg-amber-50 text-amber-700 rounded-md border border-amber-200 hover:bg-amber-100 transition-all font-medium">
+                          {expandedTaskId === task.id ? "Hide Details" : "View Details"}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex justify-center mx-auto">
+                          {blockedSubTab === "requests" ? (
                             <span className="text-xs px-2.5 py-1 rounded-full font-semibold border flex items-center gap-1.5 shadow-sm" style={{ backgroundColor: "rgba(245, 158, 11, 0.08)", color: "#D97706", borderColor: "rgba(245, 158, 11, 0.2)" }}>
                               <Clock size={12} className="animate-pulse" /> Pending Approval
                             </span>
-                          </div>
-                        ) : (
-                          <>
-                            {(() => {
-                              const bType = ((task as any).blockerType || "").toUpperCase().replace(/\s+/g, "_");
-                              if (bType === "DEPENDENCY_TASK") {
-                                return (
-                                  <div className="flex flex-col gap-1 items-center justify-center">
-                                    <span className="text-xs px-2.5 py-1 rounded-full font-semibold border flex items-center gap-1.5" style={{ backgroundColor: `${colors.info}15`, color: colors.info, borderColor: `${colors.info}30` }}>
-                                      <Clock size={12} className="animate-pulse" /> Auto-resolves
-                                    </span>
-                                    <span className="text-[10px]" style={{ color: colors.textTertiary }}>When blocking task finishes</span>
-                                  </div>
-                                );
-                              } else if (bType === "REQUIREMENTS_MISSING") {
-                                return (
-                                  <button 
-                                    onClick={(e) => { e.stopPropagation(); setResolveTask(task); setShowResolveBlockerModal(true); }} 
-                                    disabled={isUpdating}
-                                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold shadow-md transition-all duration-200 hover:scale-105 active:scale-95 text-white bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 disabled:opacity-50"
-                                    style={{ border: "none" }}
-                                  >
-                                    <CheckCircle size={13} /> Resolve Blocker
-                                  </button>
-                                );
-                              } else {
-                                return (
-                                  <div className="flex gap-2 items-center justify-center">
+                          ) : (
+                            <>
+                              {(() => {
+                                const bType = ((task as any).blockerType || "").toUpperCase().replace(/\s+/g, "_");
+                                if (bType === "DEPENDENCY_TASK") {
+                                  return (
+                                    <div className="flex flex-col gap-0.5 items-center justify-center">
+                                      <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold border flex items-center gap-1" style={{ backgroundColor: `${colors.info}15`, color: colors.info, borderColor: `${colors.info}30` }}>
+                                        <Clock size={10} className="animate-pulse" /> Auto-resolves
+                                      </span>
+                                    </div>
+                                  );
+                                } else {
+                                  return (
                                     <button 
                                       onClick={(e) => { e.stopPropagation(); setResolveTask(task); setShowResolveBlockerModal(true); }} 
                                       disabled={isUpdating}
-                                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-all duration-200 hover:scale-105 active:scale-95 text-white bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 disabled:opacity-50"
-                                      style={{ border: "none" }}
+                                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold shadow-sm transition-all text-white bg-gradient-to-r from-emerald-500 to-teal-600 disabled:opacity-50"
                                     >
-                                      <CheckCircle size={12} /> Mark as Resolved
+                                      <CheckCircle size={11} /> Resolve Blocker
                                     </button>
-                                    <button 
-                                      disabled={true}
-                                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-all duration-200 opacity-50 cursor-not-allowed text-gray-400 bg-gray-100 border border-gray-200"
-                                    >
-                                      End Task
-                                    </button>
-                                  </div>
-                                );
-                              }
-                            })()}
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
+                                  );
+                                }
+                              })()}
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                    
+                    {/* Inline Accordion Detail Area */}
+                    {expandedTaskId === task.id && (
+                      <tr style={{ backgroundColor: "rgba(139, 105, 73, 0.01)" }}>
+                        <td colSpan={6} className="px-6 py-4">
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            className="overflow-hidden text-left p-4 rounded-xl border bg-white/80 space-y-4 shadow-sm"
+                            style={{ borderColor: colors.border }}
+                          >
+                            <div className="flex justify-between items-center pb-2 border-b border-dashed border-gray-200">
+                              <h4 className="text-xs font-extrabold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
+                                <AlertTriangle size={14} className="text-amber-600" /> Blocker Analysis / Resolution Notes
+                              </h4>
+                              {blockedSubTab === "active" && (
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); setResolveTask(task); setShowResolveBlockerModal(true); }}
+                                  className="text-xs text-emerald-600 hover:text-emerald-700 font-bold flex items-center gap-1"
+                                >
+                                  <CheckCircle size={12} /> Resolve Blocker Now
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              <div className="p-3 rounded-lg bg-gray-50/50 border border-gray-100">
+                                <span className="font-bold text-[10px] text-gray-400 block mb-1 uppercase">Reason & Details</span>
+                                <p className="italic text-xs text-gray-700 font-medium leading-relaxed">"{getBlockerReason(task)}"</p>
+                              </div>
+
+                              <div className="p-3 rounded-lg bg-gray-50/50 border border-gray-100 text-xs space-y-1 text-gray-600">
+                                <span className="font-bold text-[10px] text-gray-400 block mb-1 uppercase">Blocker Info</span>
+                                <p><strong>Type:</strong> {(task as any).blockerType || "Other"}</p>
+                                <p><strong>Assignee:</strong> {task.assignee}</p>
+
+                                {/* Blocker Type specific details */}
+                                {(() => {
+                                  const bType = ((task as any).blockerType || "").toUpperCase().replace(/\s+/g, "_");
+                                  if (bType === "DEPENDENCY_TASK" && (task as any).blockedByTaskTitle) {
+                                    return <p><strong>Blocking Task:</strong> {(task as any).blockedByTaskTitle}</p>;
+                                  } else if (bType === "EXTERNAL_DEPENDENCY" && (task as any).externalDependencyName) {
+                                    return (
+                                      <>
+                                        <p><strong>External Vendor:</strong> {(task as any).externalDependencyName}</p>
+                                        {(task as any).externalDependencyEta && (
+                                          <p><strong>ETA:</strong> {new Date((task as any).externalDependencyEta).toLocaleDateString()}</p>
+                                        )}
+                                      </>
+                                    );
+                                  } else if (bType === "REQUIREMENTS_MISSING" && (task as any).missingRequirements && (task as any).missingRequirements.length > 0) {
+                                    return (
+                                      <div>
+                                        <strong>Missing items:</strong>
+                                        <ul className="list-disc pl-4 mt-1 space-y-0.5 text-[11px]">
+                                          {(task as any).missingRequirements.map((req: string, i: number) => (
+                                            <li key={i}>{req}</li>
+                                          ))}
+                                        </ul>
+                                      </div>
+                                    );
+                                  }
+                                  return null;
+                                })()}
+                              </div>
+                            </div>
+                          </motion.div>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
                 ))
               )}
             </tbody>
@@ -633,83 +618,129 @@ const StatusTabViews: React.FC<{
             <tbody>
               {otherPaginatedTasks.map((task) => {
                 const priorityConfig = getPriorityConfig(task.priority);
+                const isExpanded = expandedTaskId === task.id;
                 return (
-                  <tr 
-                    key={task.id} 
-                    style={{ 
-                      borderBottom: `1px solid ${colors.divider}`,
-                      borderLeft: `3px solid ${otherColor?.icon}`,
-                    }} 
-                    className="hover:bg-black/5 transition-colors cursor-pointer"
-                    onClick={() => onTaskClick(task.id)}
-                  >
-                    <td className="py-3 px-4 text-left" style={{ color: colors.textPrimary }}>
-                      <div className="font-medium">{task.title}</div>
-                      <div className="text-xs mt-1" style={{ color: colors.textTertiary }}>ID: {task.id?.slice(0, 8) || "N/A"}</div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="flex items-center gap-2 justify-start text-left">
-                        <div className="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold" style={{ backgroundColor: `${colors.deepGreen}15`, color: colors.deepGreen }}>
-                          {task.assignee ? task.assignee.split(" ").map((n: string) => n[0]).join("") : "?"}
+                  <React.Fragment key={task.id}>
+                    <tr 
+                      style={{ 
+                        borderBottom: `1px solid ${colors.divider}`,
+                        borderLeft: `3px solid ${otherColor?.icon}`,
+                      }} 
+                      className="hover:bg-black/5 transition-colors cursor-pointer"
+                      onClick={() => setExpandedTaskId(prev => prev === task.id ? null : task.id)}
+                    >
+                      <td className="py-3 px-4 text-left" style={{ color: colors.textPrimary }}>
+                        <div className="font-medium">{task.title}</div>
+                        <div className="text-xs mt-1" style={{ color: colors.textTertiary }}>ID: {task.id?.slice(0, 8) || "N/A"}</div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-2 justify-start text-left">
+                          <div className="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold" style={{ backgroundColor: `${colors.deepGreen}15`, color: colors.deepGreen }}>
+                            {task.assignee ? task.assignee.split(" ").map((n: string) => n[0]).join("") : "?"}
+                          </div>
+                          <span style={{ color: colors.textPrimary }}>{task.assignee || "Unassigned"}</span>
                         </div>
-                        <span style={{ color: colors.textPrimary }}>{task.assignee || "Unassigned"}</span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 text-center" style={{ color: colors.textSecondary }}>{task.deadline ? new Date(task.deadline).toLocaleDateString() : "N/A"}</td>
-                    <td className="py-3 px-4">
-                      <div className="flex justify-start text-left">
-                        <div
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold"
-                          style={{
-                            backgroundColor: priorityConfig.bgColor,
-                            color: priorityConfig.textColor,
-                          }}
-                        >
-                          {priorityConfig.icon}
-                          <span className="uppercase">{task.priority || "MEDIUM"}</span>
+                      </td>
+                      <td className="py-3 px-4 text-center" style={{ color: colors.textSecondary }}>{task.deadline ? new Date(task.deadline).toLocaleDateString() : "N/A"}</td>
+                      <td className="py-3 px-4">
+                        <div className="flex justify-start text-left">
+                          <div
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold"
+                            style={{
+                              backgroundColor: priorityConfig.bgColor,
+                              color: priorityConfig.textColor,
+                            }}
+                          >
+                            {priorityConfig.icon}
+                            <span className="uppercase">{task.priority || "MEDIUM"}</span>
+                          </div>
                         </div>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="flex justify-center mx-auto">
-                        {activeTab === "COMPLETED" && (
+                      </td>
+                      <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex justify-center mx-auto">
                           <button 
-                            onClick={(e) => { e.stopPropagation(); onTaskClick(task.id); }} 
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-all duration-200 hover:scale-105 active:scale-95"
+                            onClick={() => setExpandedTaskId(prev => prev === task.id ? null : task.id)}
+                            className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold shadow-sm transition-all"
                             style={{ 
                               backgroundColor: "rgba(107, 114, 128, 0.08)", 
                               color: "#4B5563",
                               border: "1px solid rgba(107, 114, 128, 0.2)" 
                             }}
                           >
-                            View Details
+                            {isExpanded ? "Hide" : "View"}
                           </button>
-                        )}
-                        {activeTab === "MISSED" && (
-                          <button 
-                            onClick={(e) => { e.stopPropagation(); onTaskClick(task.id); }} 
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-md transition-all duration-200 hover:scale-105 active:scale-95 text-white"
-                            style={{ background: "linear-gradient(135deg, #3B82F6, #2563EB)", border: "none" }}
+                        </div>
+                      </td>
+                    </tr>
+ 
+                    {/* Inline Accordion Detail Area for Other Tasks */}
+                    {isExpanded && (
+                      <tr style={{ backgroundColor: "rgba(139, 105, 73, 0.01)" }}>
+                        <td colSpan={5} className="px-6 py-4">
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            className="overflow-hidden text-left p-4 rounded-xl border bg-white/80 space-y-4 shadow-sm"
+                            style={{ borderColor: colors.border }}
                           >
-                            <Play size={12} /> Restart
-                          </button>
-                        )}
-                        {activeTab === "DENIED" && (
-                          <button 
-                            onClick={(e) => { e.stopPropagation(); onTaskClick(task.id); }} 
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-all duration-200 hover:scale-105 active:scale-95"
-                            style={{ 
-                              backgroundColor: "rgba(107, 114, 128, 0.08)", 
-                              color: "#4B5563",
-                              border: "1px solid rgba(107, 114, 128, 0.2)" 
-                            }}
-                          >
-                            View Details
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
+                            <div className="flex justify-between items-center pb-2 border-b border-dashed border-gray-200">
+                              <h4 className="text-xs font-extrabold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
+                                <ClipboardList size={14} className="text-amber-600" /> Task Overview & Outcomes
+                              </h4>
+                              
+                              {/* Quick Actions in Accordion */}
+                              <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
+                                {activeTab === "MISSED" && (
+                                  <button 
+                                    onClick={() => onTaskClick(task.id)} 
+                                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-md transition-all text-white"
+                                    style={{ background: "linear-gradient(135deg, #3B82F6, #2563EB)", border: "none" }}
+                                  >
+                                    <Play size={12} /> Restart Task
+                                  </button>
+                                )}
+                                {(activeTab === "COMPLETED" || activeTab === "DENIED") && (
+                                  <button 
+                                    onClick={() => onTaskClick(task.id)} 
+                                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold shadow-sm transition-all"
+                                    style={{ 
+                                      backgroundColor: "rgba(107, 114, 128, 0.08)", 
+                                      color: "#4B5563",
+                                      border: "1px solid rgba(107, 114, 128, 0.2)" 
+                                    }}
+                                  >
+                                    View full details
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+ 
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                              <div className="space-y-2">
+                                <span className="font-bold text-[10px] text-gray-400 block uppercase">Description</span>
+                                <p className="text-gray-700 leading-relaxed font-medium">{task.description || "No description provided for this task."}</p>
+                              </div>
+ 
+                              {task.expectedOutcome && task.expectedOutcome.length > 0 && (
+                                <div className="space-y-2">
+                                  <span className="font-bold text-[10px] text-gray-400 block uppercase">Expected Outcomes</span>
+                                  <ul className="space-y-1">
+                                    {task.expectedOutcome.map((outcome, idx) => (
+                                      <li key={idx} className="flex items-start gap-1.5 text-gray-600 font-medium">
+                                        <span className="text-emerald-500 mt-0.5">✓</span>
+                                        <span>{outcome}</span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+                            </div>
+                          </motion.div>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
                 );
               })}
             </tbody>
@@ -746,29 +777,47 @@ const StatusTabViews: React.FC<{
           boxShadow: `0 4px 12px ${colors.shadowStrong}`,
         }}
       >
-        <div className="flex flex-wrap gap-2 mb-6">
+        <div className="flex flex-wrap gap-2 mb-6 border p-1 rounded-xl bg-white/40" style={{ borderColor: colors.border }}>
           {mainTabs.map((tab) => {
             const tabCount = getTabTaskCount(tab.status);
             const isActive = activeTab === tab.status;
-            const tabColor = statusColors[tab.status as keyof typeof statusColors];
+            const tabColor = statusColors[tab.status as keyof typeof statusColors] || statusColors.BLOCKED_TASKS;
             return (
               <button
                 key={tab.status}
-                onClick={() => { setActiveTab(tab.status); setCurrentPage(1); setBlockedSubTab("requests"); }}
-                className="flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all"
+                onClick={() => { 
+                  setActiveTab(tab.status); 
+                  setCurrentPage(1); 
+                  setBlockedSubTab("requests"); 
+                  setExpandedTaskId(null); 
+                }}
+                className="relative flex items-center gap-2 px-4 py-2 rounded-lg font-bold transition-all text-xs outline-none"
                 style={{
-                  backgroundColor: isActive ? tabColor.bg : "transparent",
-                  border: `1px solid ${isActive ? tabColor.border : colors.border}`,
                   color: isActive ? tabColor.text : colors.textSecondary,
                 }}
               >
-                <div className="flex items-center gap-2">
+                {isActive && (
+                  <motion.div
+                    layoutId="activeTabPill"
+                    className="absolute inset-0 rounded-lg shadow-sm"
+                    style={{
+                      backgroundColor: tabColor.bg,
+                      border: `1px solid ${tabColor.border}`,
+                      zIndex: 0
+                    }}
+                    transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                  />
+                )}
+                <div className="relative z-10 flex items-center gap-2">
                   <div style={{ color: tabColor.icon }}>{tab.icon}</div>
                   <span>{tab.title}</span>
+                  <span className="px-2 py-0.5 text-[10px] rounded-full font-bold" style={{ 
+                    backgroundColor: tabCount > 0 ? `${tabColor.icon}20` : "rgba(139, 105, 73, 0.08)", 
+                    color: tabCount > 0 ? tabColor.text : colors.textTertiary 
+                  }}>
+                    {tabCount}
+                  </span>
                 </div>
-                <span className="px-2 py-0.5 text-xs rounded-full font-medium" style={{ backgroundColor: tabCount > 0 ? `${tabColor.icon}20` : `${colors.lightBeige}40`, color: tabCount > 0 ? tabColor.text : colors.textTertiary }}>
-                  {tabCount}
-                </span>
               </button>
             );
           })}

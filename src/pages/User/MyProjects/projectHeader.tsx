@@ -3,7 +3,6 @@
 import React from "react";
 import { motion } from "framer-motion";
 import {
-  LayoutGrid,
   Plus,
   LogIn,
 } from "lucide-react";
@@ -24,29 +23,7 @@ const ProjectHeader: React.FC<ProjectHeaderProps> = ({
       animate={{ y: 0, opacity: 1 }}
       className="mb-8"
     >
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <div
-            className="p-3 rounded-xl"
-            style={{
-              background: colors.gradientLight,
-              border: `1px solid ${colors.border}`,
-            }}
-          >
-            <LayoutGrid className="w-6 h-6" style={{ color: colors.primary }} />
-          </div>
-          <div>
-            <h1
-              className="text-2xl font-bold"
-              style={{ color: colors.textPrimary }}
-            >
-              My Projects
-            </h1>
-            <p className="text-sm mt-1" style={{ color: colors.textSecondary }}>
-              Manage and track all your projects
-            </p>
-          </div>
-        </div>
+      <div className="flex items-center justify-end">
 
         <div className="flex items-center gap-3">
           <motion.button

@@ -7,19 +7,13 @@ import {
   Clock,
   BarChart3,
   Activity,
-  ChevronRight,
   CalendarDays,
   Wallet,
   Award,
   Users,
   CheckCircle2,
-  AlertTriangle,
-  DollarSign,
-  TrendingUp,
-  Shield,
-  ThumbsUp,
+  IndianRupee,
   FileCheck,
-  Eye,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getUpcomingMilestones } from "@/services/tms.service";
@@ -165,6 +159,44 @@ interface PendingApproval {
   type: "task" | "milestone" | "expense";
 }
 
+// Helper to generate months or weeks timeline intervals for Gantt chart
+const getProjectMonths = (start: Date, end: Date) => {
+  const list = [];
+  const current = new Date(start.getFullYear(), start.getMonth(), 1);
+  const endLimit = new Date(end.getFullYear(), end.getMonth(), 1);
+  
+  const diffMonths = (endLimit.getFullYear() - current.getFullYear()) * 12 + (endLimit.getMonth() - current.getMonth());
+  
+  if (diffMonths <= 1) {
+    const intervals = [];
+    const intervalMs = (end.getTime() - start.getTime()) / 5;
+    for (let i = 0; i <= 5; i++) {
+      intervals.push(new Date(start.getTime() + i * intervalMs));
+    }
+    return { list: intervals, type: "weeks" };
+  } else {
+    let count = 0;
+    while (current <= endLimit && count < 8) {
+      list.push(new Date(current));
+      current.setMonth(current.getMonth() + 1);
+      count++;
+    }
+    if (list.length === 0) {
+      const d = new Date();
+      return {
+        list: [
+          new Date(d.getFullYear(), d.getMonth() - 1, 1),
+          new Date(d.getFullYear(), d.getMonth(), 1),
+          new Date(d.getFullYear(), d.getMonth() + 1, 1),
+          new Date(d.getFullYear(), d.getMonth() + 2, 1),
+        ],
+        type: "months",
+      };
+    }
+    return { list, type: "months" };
+  }
+};
+
 const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
   const { projectId } = useParams();
   const navigate = useNavigate();
@@ -210,18 +242,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
   });
   const [loadingBudget, setLoadingBudget] = useState(false);
 
-  // State for project health score
-  const [projectHealth, setProjectHealth] = useState({
-    score: 0,
-    rating: "Good",
-    metrics: {
-      timeline: 0,
-      budget: 0,
-      quality: 0,
-      scope: 0,
-    },
-  });
-  const [loadingHealth, setLoadingHealth] = useState(false);
+
 
   // Fetch project progress
   useEffect(() => {
@@ -291,7 +312,6 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
       try {
         setLoadingApprovals(true);
         setLoadingBudget(true);
-        setLoadingHealth(true);
         
         const response = await getAllProjectTasks(projectId);
 
@@ -376,60 +396,6 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
             });
           }
 
-          // 3. Calculate Project Health Score
-          const totalTasksCount = apiTasks.length;
-          const completedTasksCount = apiTasks.filter((task: any) => {
-            const status = task.status?.toLowerCase() || "";
-            return status === "completed" || status === "done";
-          }).length;
-          
-          const blockedTasksCount = apiTasks.filter((task: any) => {
-            const status = task.status?.toLowerCase() || "";
-            return status === "blocked";
-          }).length;
-          
-          const overdueTasksCount = apiTasks.filter((task: any) => {
-            const dueDate = task.dueDate ? new Date(task.dueDate) : null;
-            const status = task.status?.toLowerCase() || "";
-            return dueDate && dueDate < new Date() && status !== "completed" && status !== "done";
-          }).length;
-
-          // Timeline Health: based on overdue tasks
-          const timelineScore = Math.max(0, 100 - (overdueTasksCount / Math.max(totalTasksCount, 1)) * 50);
-          
-          // Budget Health: based on spent percentage (ideal is between 30-70% depending on progress)
-          const progressRatio = totalTasksCount > 0 ? completedTasksCount / totalTasksCount : 0;
-          const expectedSpent = progressRatio * 100;
-          const actualSpent = budgetUtilization.percentageSpent;
-          const budgetVariance = Math.abs(expectedSpent - actualSpent);
-          const budgetScore = Math.max(0, 100 - budgetVariance);
-          
-          // Quality Health: based on blocked tasks and rework indicators
-          const qualityScore = Math.max(0, 100 - (blockedTasksCount / Math.max(totalTasksCount, 1)) * 40);
-          
-          // Scope Health: based on task completion vs plan
-          const scopeScore = Math.min(100, (completedTasksCount / Math.max(totalTasksCount, 1)) * 100);
-          
-          const overallScore = Math.round(
-            (timelineScore * 0.3 + budgetScore * 0.3 + qualityScore * 0.2 + scopeScore * 0.2)
-          );
-          
-          let rating = "Excellent";
-          if (overallScore >= 80) rating = "Excellent";
-          else if (overallScore >= 60) rating = "Good";
-          else if (overallScore >= 40) rating = "At Risk";
-          else rating = "Critical";
-          
-          setProjectHealth({
-            score: overallScore,
-            rating,
-            metrics: {
-              timeline: Math.round(timelineScore),
-              budget: Math.round(budgetScore),
-              quality: Math.round(qualityScore),
-              scope: Math.round(scopeScore),
-            },
-          });
         } else {
           setPendingApprovals([]);
           if (projectInfo?.budget) {
@@ -448,7 +414,6 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
       } finally {
         setLoadingApprovals(false);
         setLoadingBudget(false);
-        setLoadingHealth(false);
       }
     };
 
@@ -674,1005 +639,725 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
     }
   };
 
-  // Get health score color
-  const getHealthColor = (score: number) => {
-    if (score >= 80) return colors.success.main;
-    if (score >= 60) return colors.primary.main;
-    if (score >= 40) return colors.warning.main;
-    return colors.danger.main;
-  };
 
-  // Get health rating icon
-  const getHealthIcon = (rating: string) => {
-    switch (rating) {
-      case "Excellent":
-        return <ThumbsUp size={18} style={{ color: colors.success.main }} />;
-      case "Good":
-        return <TrendingUp size={18} style={{ color: colors.primary.main }} />;
-      case "At Risk":
-        return <AlertTriangle size={18} style={{ color: colors.warning.main }} />;
-      case "Critical":
-        return <Shield size={18} style={{ color: colors.danger.main }} />;
-      default:
-        return <Activity size={18} style={{ color: colors.primary.main }} />;
-    }
-  };
 
   return (
-    <>
-      {/* Top Row: Stat Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 sm:gap-4 mb-6">
-        {getStatItems().map((stat, index) => {
-          const IconComponent = stat.icon;
-          return (
-            <motion.div
-              key={index}
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.05 }}
-              className="rounded-xl p-3 sm:p-4 transition-all duration-200 hover:shadow-md"
-              style={{
-                backgroundColor: colors.surface,
-                border: `1px solid ${colors.border}`,
-                boxShadow: `0 1px 2px ${colors.shadow}`,
-              }}
-            >
-              <div className="flex items-start justify-between mb-2">
+    <div className="space-y-6">
+      {/* Top Row: Unified Glassmorphic Stats Deck */}
+      <motion.div
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="w-full rounded-2xl p-1.5 backdrop-blur-md bg-white border border-gray-200/80 shadow-sm"
+      >
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-1">
+          {getStatItems().map((stat, index) => {
+            const IconComponent = stat.icon;
+            return (
+              <motion.div
+                key={index}
+                whileHover={{ scale: 1.02, backgroundColor: "rgba(153, 51, 0, 0.02)" }}
+                className="relative rounded-xl p-3 flex flex-col justify-between transition-all duration-200 h-24"
+              >
+                {/* Accent line on left */}
                 <div
-                  className="p-1.5 sm:p-2 rounded-lg"
-                  style={{ backgroundColor: `${stat.color}10` }}
-                >
-                  <IconComponent
-                    size={16}
-                    className="sm:w-5 sm:h-5"
-                    style={{ color: stat.color }}
+                  className="absolute left-1.5 top-3 bottom-3 w-[3px] rounded-full"
+                  style={{ backgroundColor: stat.color }}
+                />
+                
+                <div className="pl-3 flex items-center justify-between">
+                  <span
+                    className="text-[10px] font-semibold tracking-wider uppercase"
+                    style={{ color: colors.text.tertiary }}
+                  >
+                    {stat.label}
+                  </span>
+                  <div
+                    className="p-1 rounded-lg flex-shrink-0"
+                    style={{ backgroundColor: `${stat.color}08` }}
+                  >
+                    <IconComponent
+                      size={14}
+                      style={{ color: stat.color }}
+                    />
+                  </div>
+                </div>
+
+                <div className="pl-3 mt-1">
+                  <h4
+                    className="text-base font-bold text-gray-900 truncate"
+                    title={stat.value}
+                  >
+                    {stat.value}
+                  </h4>
+                </div>
+              </motion.div>
+            );
+          })}
+        </div>
+      </motion.div>
+
+      {/* Main Layout Grid */}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        {/* Left Side: Timeline & Performance Stats */}
+        <div className="xl:col-span-2 space-y-6">
+          
+          {/* Timeline & CSF Gantt Chart */}
+          <motion.div
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+            className="rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden flex flex-col"
+          >
+            {/* Gradient border top */}
+            <div className="h-1 bg-gradient-to-r from-[#993300] via-[#CC4400] to-[#F59E0B]" />
+            
+            <div className="p-5 border-b border-gray-100 flex items-center justify-between flex-wrap gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center text-[#993300]">
+                  <BarChart3 size={20} />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900">
+                    Project Timeline & Progress
+                  </h3>
+                  <p className="text-xs text-gray-500">
+                    Gantt chart of Critical Success Factors (CSFs) and Milestones
+                  </p>
+                </div>
+              </div>
+
+              <div className="px-4 py-2 bg-orange-50/50 rounded-xl border border-orange-100 text-right">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                  Overall Completion
+                </span>
+                <div className="text-2xl font-black text-[#993300] leading-none mt-0.5">
+                  {loadingProgress ? "..." : projectProgress?.overallProgress || 0}%
+                </div>
+              </div>
+            </div>
+
+            <div className="p-5">
+              {/* Overall Progress Bar */}
+              <div className="mb-6 bg-gray-50/50 p-4 rounded-xl border border-gray-150">
+                <div className="flex justify-between items-center mb-2 text-xs font-bold text-gray-600">
+                  <span>Cumulative Project Progress</span>
+                  <span>{projectProgress?.overallProgress || 0}% Complete</span>
+                </div>
+                <div className="relative h-3 rounded-full bg-gray-200 overflow-hidden">
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{
+                      width: `${loadingProgress ? 0 : projectProgress?.overallProgress || 0}%`,
+                    }}
+                    transition={{ duration: 0.8, ease: "easeOut" }}
+                    className="absolute h-full rounded-full bg-gradient-to-r from-[#993300] to-[#CC4400]"
                   />
                 </div>
               </div>
-              <p
-                className="text-xs font-medium mb-1"
-                style={{ color: colors.text.tertiary }}
-              >
-                {stat.label}
-              </p>
-              <p
-                className="text-sm font-bold truncate"
-                style={{ color: colors.text.primary }}
-              >
-                {stat.value}
-              </p>
-            </motion.div>
-          );
-        })}
-      </div>
 
-      {/* Row 1: Pending Approvals & Recent Activity - Independent heights */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 mb-6 items-start">
-        {/* Pending Approvals Card */}
-        <motion.div
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          className="rounded-xl overflow-hidden"
-          style={{
-            backgroundColor: colors.surface,
-            border: `1px solid ${colors.border}`,
-            boxShadow: `0 1px 3px ${colors.shadow}`,
-          }}
-        >
-          <div
-            className="flex items-center justify-between p-4 sm:p-5 border-b"
-            style={{ borderColor: colors.divider }}
-          >
-            <h3
-              className="text-base font-semibold flex items-center gap-2"
-              style={{ color: colors.text.primary }}
-            >
-              <FileCheck size={18} style={{ color: colors.primary.main }} />
-              Pending Approvals
-            </h3>
-            <button
-              onClick={() => onReviewTask && onReviewTask("")}
-              className="text-sm font-medium transition-colors hover:opacity-80"
-              style={{ color: colors.primary.main }}
-            >
-              View All
-            </button>
-          </div>
-
-          <div className="p-4 sm:p-5">
-            {loadingApprovals ? (
-              <div className="flex flex-col items-center justify-center py-8">
-                <div
-                  className="w-6 h-6 border-2 rounded-full animate-spin"
-                  style={{
-                    borderTopColor: colors.primary.main,
-                    borderRightColor: colors.border,
-                  }}
-                ></div>
-                <p
-                  className="text-sm mt-2"
-                  style={{ color: colors.text.tertiary }}
-                >
-                  Loading approvals...
-                </p>
-              </div>
-            ) : pendingApprovals.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-8">
-                <CheckCircle2 size={32} style={{ color: colors.success.main }} />
-                <p
-                  className="text-sm mt-2"
-                  style={{ color: colors.text.tertiary }}
-                >
-                  No pending approvals
-                </p>
-                <p
-                  className="text-xs mt-1"
-                  style={{ color: colors.text.disabled }}
-                >
-                  All tasks are reviewed
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {pendingApprovals.map((approval) => {
-                  const statusColor = approval.status === "under-review" 
-                    ? colors.info.main 
-                    : colors.warning.main;
-                  const statusLabel = approval.status === "under-review" 
-                    ? "Under Review" 
-                    : "Submitted";
-                  const priorityColor = approval.priority === "high" 
-                    ? colors.danger.main 
-                    : approval.priority === "low" 
-                      ? colors.success.main 
-                      : colors.warning.main;
-
-                  return (
-                  <div
-                    key={approval.id}
-                    onClick={() => onReviewTask && onReviewTask(approval.id)}
-                    className="p-3 rounded-lg transition-all hover:shadow-md cursor-pointer group"
-                    style={{
-                      backgroundColor: colors.highlight,
-                      border: `1px solid ${colors.border}`,
-                    }}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1 flex-wrap">
-                          <span
-                            className="text-xs px-2 py-0.5 rounded-full font-medium"
-                            style={{
-                              backgroundColor: `${statusColor}15`,
-                              color: statusColor,
-                            }}
-                          >
-                            {statusLabel}
-                          </span>
-                          <span
-                            className="text-xs px-2 py-0.5 rounded-full font-medium capitalize"
-                            style={{
-                              backgroundColor: `${priorityColor}15`,
-                              color: priorityColor,
-                            }}
-                          >
-                            {approval.priority}
-                          </span>
-                          <span
-                            className="text-xs"
-                            style={{ color: colors.text.tertiary }}
-                          >
-                            {formatDate(approval.submittedDate)}
-                          </span>
-                        </div>
-                        <p
-                          className="text-sm font-semibold truncate"
-                          style={{ color: colors.text.primary }}
-                        >
-                          {approval.title}
-                        </p>
-                        <p
-                          className="text-xs mt-1"
-                          style={{ color: colors.text.tertiary }}
-                        >
-                          Submitted by: {approval.submittedBy}
-                        </p>
-                      </div>
-                      <div className="flex gap-1 flex-shrink-0">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onReviewTask && onReviewTask(approval.id);
-                          }}
-                          className="px-3 py-1.5 text-xs rounded-lg transition-all hover:shadow-sm flex items-center gap-1 font-medium"
-                          style={{
-                            backgroundColor: colors.primary.main,
-                            color: "white",
-                          }}
-                        >
-                          <Eye size={12} />
-                          Review
-                        </button>
-                      </div>
-                    </div>
+              {/* CSF Gantt Chart */}
+              <div>
+                {loadingProgress ? (
+                  <div className="flex flex-col items-center justify-center py-12">
+                    <div className="w-8 h-8 border-4 border-orange-200 border-t-[#993300] rounded-full animate-spin"></div>
+                    <p className="text-xs mt-3 text-gray-500 font-medium">
+                      Loading Gantt chart...
+                    </p>
                   </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </motion.div>
+                ) : projectProgress?.csfBreakdown && projectProgress.csfBreakdown.length > 0 ? (
+                  (() => {
+                    const pStart = projectInfo?.start ? new Date(projectInfo.start) : null;
+                    const pEnd = projectInfo?.end ? new Date(projectInfo.end) : null;
+                    const startDate = pStart || new Date(new Date().setMonth(new Date().getMonth() - 2));
+                    const endDate = pEnd || new Date(new Date().setMonth(new Date().getMonth() + 3));
 
-        {/* Recent Activity Card */}
-        <motion.div
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.1 }}
-          className="rounded-xl overflow-hidden"
-          style={{
-            backgroundColor: colors.surface,
-            border: `1px solid ${colors.border}`,
-            boxShadow: `0 1px 3px ${colors.shadow}`,
-          }}
-        >
-          <div
-            className="flex items-center justify-between p-4 sm:p-5 border-b"
-            style={{ borderColor: colors.divider }}
-          >
-            <h3
-              className="text-base font-semibold flex items-center gap-2"
-              style={{ color: colors.text.primary }}
-            >
-              <Activity size={18} style={{ color: colors.primary.main }} />
-              Recent Activity
-            </h3>
-            <button
-              onClick={() => navigate(`/projects/${projectId}/logs`)}
-              className="text-sm font-medium transition-colors hover:opacity-80"
-              style={{ color: colors.primary.main }}
-            >
-              View All
-            </button>
-          </div>
+                    const timelineData = getProjectMonths(startDate, endDate);
+                    const timelineList = timelineData.list;
+                    const numCsfs = projectProgress.csfBreakdown.length;
 
-          <div className="p-4 sm:p-5">
-            {loadingActivity ? (
-              <div className="flex flex-col items-center justify-center py-8">
-                <div
-                  className="w-6 h-6 border-2 rounded-full animate-spin"
-                  style={{
-                    borderTopColor: colors.primary.main,
-                    borderRightColor: colors.border,
-                  }}
-                ></div>
-                <p
-                  className="text-sm mt-2"
-                  style={{ color: colors.text.tertiary }}
-                >
-                  Loading activity...
-                </p>
-              </div>
-            ) : recentActivities.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-8">
-                <Activity size={32} style={{ color: colors.text.disabled }} />
-                <p
-                  className="text-sm mt-2"
-                  style={{ color: colors.text.tertiary }}
-                >
-                  No recent activity
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3 sm:space-y-4">
-                {recentActivities.slice(0, 5).map((activity, index) => (
-                  <div key={index} className="flex gap-3 items-start group">
-                    <div
-                      className="w-2 h-2 rounded-full mt-1.5 flex-shrink-0 transition-all group-hover:scale-125"
-                      style={{
-                        backgroundColor:
-                          actionColors[activity.actionType] ||
-                          colors.primary.main,
-                      }}
-                    />
-                    <div className="flex-1 min-w-0">
-                      <p
-                        className="text-sm leading-relaxed"
-                        style={{ color: colors.text.primary }}
-                      >
-                        <span className="font-semibold">
-                          {activity.performedBy}
-                        </span>
-                        <span
-                          className="mx-1"
-                          style={{ color: colors.text.tertiary }}
-                        >
-                          •
-                        </span>
-                        {activity.message}
-                      </p>
-                      <p
-                        className="text-xs mt-1"
-                        style={{ color: colors.text.tertiary }}
-                      >
-                        {activity.timeAgo}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </motion.div>
-      </div>
+                    const milestonesWithPosition = (upcomingMilestones || []).map((milestone) => {
+                      const milestoneDate = new Date(milestone.dueDate);
+                      const totalMs = endDate.getTime() - startDate.getTime();
+                      let positionPercent = ((milestoneDate.getTime() - startDate.getTime()) / totalMs) * 100;
+                      positionPercent = Math.min(100, Math.max(0, positionPercent));
+                      return {
+                        ...milestone,
+                        positionPercent,
+                        dateStr: milestoneDate.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+                      };
+                    });
 
-      {/* Row 2: Upcoming Milestones & Project Progress - Independent heights */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 mb-6 items-start">
-        {/* Upcoming Milestones Card */}
-        <motion.div
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.2 }}
-          className="rounded-xl overflow-hidden"
-          style={{
-            backgroundColor: colors.surface,
-            border: `1px solid ${colors.border}`,
-            boxShadow: `0 1px 3px ${colors.shadow}`,
-          }}
-        >
-          <div
-            className="flex items-center justify-between p-4 sm:p-5 border-b"
-            style={{ borderColor: colors.divider }}
-          >
-            <h3
-              className="text-base font-semibold flex items-center gap-2"
-              style={{ color: colors.text.primary }}
-            >
-              <Calendar size={18} style={{ color: colors.primary.main }} />
-              Upcoming Milestones
-            </h3>
-            <ChevronRight size={16} style={{ color: colors.text.tertiary }} />
-          </div>
-
-          <div className="p-4 sm:p-5">
-            {loadingMilestones ? (
-              <div className="flex flex-col items-center justify-center py-8">
-                <div
-                  className="w-6 h-6 border-2 rounded-full animate-spin"
-                  style={{
-                    borderTopColor: colors.primary.main,
-                    borderRightColor: colors.border,
-                  }}
-                ></div>
-                <p
-                  className="text-sm mt-2"
-                  style={{ color: colors.text.tertiary }}
-                >
-                  Loading milestones...
-                </p>
-              </div>
-            ) : upcomingMilestones.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-8">
-                <Calendar size={32} style={{ color: colors.text.disabled }} />
-                <p
-                  className="text-sm mt-2"
-                  style={{ color: colors.text.tertiary }}
-                >
-                  No upcoming milestones
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {upcomingMilestones.slice(0, 4).map((milestone, index) => {
-                  const isOnTrack = milestone.status === "on_track";
-                  const dueDate = new Date(milestone.dueDate);
-                  const isOverdue = dueDate < new Date() && !isOnTrack;
-
-                  return (
-                    <div
-                      key={index}
-                      className="p-3 rounded-lg transition-all hover:shadow-sm"
-                      style={{
-                        backgroundColor: colors.highlight,
-                        border: `1px solid ${colors.border}`,
-                      }}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex-1 min-w-0">
-                          <p
-                            className="text-sm font-semibold truncate"
-                            style={{ color: colors.text.primary }}
-                          >
-                            {milestone.title}
-                          </p>
-                          <p
-                            className="text-xs mt-1"
-                            style={{ color: colors.text.tertiary }}
-                          >
-                            Due:{" "}
-                            {dueDate.toLocaleDateString("en-US", {
-                              month: "short",
-                              day: "numeric",
-                              year: "numeric",
-                            })}
-                          </p>
-                        </div>
-                        <div
-                          className="text-xs px-2 py-0.5 rounded-full font-medium whitespace-nowrap"
-                          style={{
-                            backgroundColor: isOnTrack
-                              ? `${colors.success.main}10`
-                              : isOverdue
-                                ? `${colors.danger.main}10`
-                                : `${colors.warning.main}10`,
-                            color: isOnTrack
-                              ? colors.success.main
-                              : isOverdue
-                                ? colors.danger.main
-                                : colors.warning.main,
-                          }}
-                        >
-                          {isOnTrack
-                            ? "On Track"
-                            : isOverdue
-                              ? "Overdue"
-                              : "At Risk"}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </motion.div>
-
-        {/* Project Progress */}
-        <motion.div
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.3 }}
-          className="rounded-xl overflow-hidden"
-          style={{
-            backgroundColor: colors.surface,
-            border: `1px solid ${colors.border}`,
-            boxShadow: `0 1px 3px ${colors.shadow}`,
-          }}
-        >
-          <div
-            className="p-4 sm:p-5 border-b"
-            style={{ borderColor: colors.divider }}
-          >
-            <div className="flex items-center justify-between flex-wrap gap-3">
-              <h3
-                className="text-base font-semibold flex items-center gap-2"
-                style={{ color: colors.text.primary }}
-              >
-                <BarChart3 size={18} style={{ color: colors.primary.main }} />
-                Project Progress
-              </h3>
-              <div className="text-right">
-                <p className="text-xs" style={{ color: colors.text.tertiary }}>
-                  Overall Completion
-                </p>
-                <p
-                  className="text-2xl font-bold"
-                  style={{ color: colors.primary.main }}
-                >
-                  {loadingProgress
-                    ? "..."
-                    : projectProgress?.overallProgress || 0}
-                  %
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="p-4 sm:p-5">
-            {/* Progress Bar */}
-            <div className="mb-5">
-              <div
-                className="relative h-2 rounded-full overflow-hidden"
-                style={{ backgroundColor: colors.divider }}
-              >
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{
-                    width: `${loadingProgress ? 0 : projectProgress?.overallProgress || 0}%`,
-                  }}
-                  transition={{ duration: 0.8, ease: "easeOut" }}
-                  className="absolute h-full rounded-full"
-                  style={{
-                    background: `linear-gradient(90deg, ${colors.primary.main}, ${colors.secondary.main})`,
-                  }}
-                />
-              </div>
-            </div>
-
-            {/* CSF Breakdown from Progress API */}
-            <div>
-              <p
-                className="text-sm font-medium mb-3"
-                style={{ color: colors.text.secondary }}
-              >
-                Critical Success Factors Progress
-              </p>
-
-              {loadingProgress ? (
-                <div className="flex flex-col items-center justify-center py-6">
-                  <div
-                    className="w-5 h-5 border-2 rounded-full animate-spin"
-                    style={{
-                      borderTopColor: colors.primary.main,
-                      borderRightColor: colors.border,
-                    }}
-                  ></div>
-                  <p
-                    className="text-sm mt-2"
-                    style={{ color: colors.text.tertiary }}
-                  >
-                    Loading progress data...
-                  </p>
-                </div>
-              ) : projectProgress?.csfBreakdown &&
-                projectProgress.csfBreakdown.length > 0 ? (
-                <div className="space-y-3">
-                  {projectProgress.csfBreakdown.map(
-                    (csf: any, index: number) => {
-                      const colorPalette = [
-                        colors.primary.main,
-                        colors.secondary.main,
-                        colors.info.main,
-                        colors.success.main,
-                        colors.warning.main,
-                      ];
-                      return (
-                        <div key={csf.csfId || index} className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <span
-                              className="text-sm truncate flex-1"
-                              style={{ color: colors.text.secondary }}
+                    return (
+                      <div className="w-full overflow-x-auto pb-2 scrollbar-thin">
+                        <div className="min-w-[700px] relative">
+                          
+                          {/* Timeline Header Row */}
+                          <div className="flex border-b border-gray-200 pb-3 mb-3">
+                            <div className="w-48 flex-shrink-0 font-extrabold text-[10px] text-gray-400 uppercase tracking-widest">
+                              Critical Success Factor
+                            </div>
+                            <div
+                              className="flex-1 grid gap-0 relative"
+                              style={{
+                                gridTemplateColumns: `repeat(${timelineList.length}, minmax(0, 1fr))`,
+                              }}
                             >
-                              {csf.name}
-                            </span>
-                            <div className="flex items-center gap-2 ml-2">
-                              <span
-                                className="text-sm font-semibold"
-                                style={{ color: colors.text.primary }}
-                              >
-                                {csf.progress || 0}%
-                              </span>
-                              <span
-                                className="text-xs px-1.5 py-0.5 rounded"
-                                style={{
-                                  backgroundColor: `${colors.text.tertiary}10`,
-                                  color: colors.text.tertiary,
-                                }}
-                              >
-                                w:{csf.weight}
-                              </span>
+                              {timelineList.map((m, i) => (
+                                <div
+                                  key={i}
+                                  className="text-center font-bold text-[10px] text-gray-400 border-l border-gray-100 first:border-l-0"
+                                >
+                                  {timelineData.type === "weeks"
+                                    ? `Wk ${i + 1} (${m.toLocaleDateString("en-US", { month: "short", day: "numeric" })})`
+                                    : m.toLocaleDateString("en-US", { month: "short", year: "2-digit" })}
+                                </div>
+                              ))}
                             </div>
                           </div>
+
+                          {/* Gantt Grid Body */}
+                          <div className="space-y-4 py-2 relative">
+                            {/* Grid Lines in background */}
+                            <div className="absolute inset-0 flex" style={{ pointerEvents: "none" }}>
+                              <div className="w-48 flex-shrink-0" />
+                              <div
+                                className="flex-1 grid h-full"
+                                style={{
+                                  gridTemplateColumns: `repeat(${timelineList.length}, minmax(0, 1fr))`,
+                                }}
+                              >
+                                {timelineList.map((_, i) => (
+                                  <div
+                                    key={i}
+                                    className="border-l border-gray-100/80 h-full first:border-l-0"
+                                  />
+                                ))}
+                              </div>
+                            </div>
+
+                            {/* Gantt CSF Rows */}
+                            {projectProgress.csfBreakdown.map((csf: any, idx: number) => {
+                              const startPercent = Math.round((idx / numCsfs) * 45);
+                              const durationPercent = 35 + (idx % 2 === 0 ? 15 : 25);
+                              const endPercent = Math.min(100, startPercent + durationPercent);
+                              const barWidth = endPercent - startPercent;
+
+                              const totalMs = endDate.getTime() - startDate.getTime();
+                              const csfStart = new Date(startDate.getTime() + (startPercent / 100) * totalMs);
+                              const csfEnd = new Date(startDate.getTime() + (endPercent / 100) * totalMs);
+
+                              const dateRangeStr = `${csfStart.toLocaleDateString("en-US", {
+                                month: "short",
+                                day: "numeric",
+                              })} - ${csfEnd.toLocaleDateString("en-US", {
+                                month: "short",
+                                day: "numeric",
+                              })}`;
+
+                              const colorPalette = [
+                                "#993300",
+                                "#B45309",
+                                "#6366F1",
+                                "#10B981",
+                                "#8B5CF6",
+                              ];
+                              const barColor = colorPalette[idx % colorPalette.length];
+
+                              return (
+                                <div key={csf.csfId || idx} className="flex items-center relative z-10">
+                                  {/* CSF Label */}
+                                  <div className="w-48 flex-shrink-0 pr-4">
+                                    <p className="text-xs font-bold text-gray-800 truncate" title={csf.name}>
+                                      {csf.name}
+                                    </p>
+                                    <p className="text-[9px] text-gray-400 font-semibold uppercase mt-0.5">
+                                      {dateRangeStr}
+                                    </p>
+                                  </div>
+
+                                  {/* Gantt Track */}
+                                  <div className="flex-1 relative h-9 bg-gray-50 rounded-lg flex items-center border border-gray-100">
+                                    {/* Gantt progress pill */}
+                                    <div
+                                      className="absolute h-6 rounded-full overflow-hidden flex shadow-sm border"
+                                      style={{
+                                        left: `${startPercent}%`,
+                                        width: `${barWidth}%`,
+                                        borderColor: `${barColor}30`,
+                                        backgroundColor: `${barColor}12`,
+                                      }}
+                                    >
+                                      <motion.div
+                                        initial={{ width: 0 }}
+                                        animate={{ width: `${csf.progress || 0}%` }}
+                                        transition={{ duration: 0.8, delay: idx * 0.05 }}
+                                        className="h-full rounded-full"
+                                        style={{ backgroundColor: barColor }}
+                                      />
+                                    </div>
+
+                                    {/* Progress Tag Badge */}
+                                    <div
+                                      className="absolute text-[8px] font-extrabold px-2 py-0.5 rounded-full shadow-sm flex items-center gap-1 bg-white border border-gray-150"
+                                      style={{
+                                        left: `${startPercent + barWidth / 2}%`,
+                                        transform: "translateX(-50%)",
+                                      }}
+                                    >
+                                      <span style={{ color: barColor }}>{csf.progress || 0}%</span>
+                                      <span className="text-gray-400 font-semibold text-[7px] border-l pl-1 border-gray-200">
+                                        W:{csf.weight}
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+
+                            {/* Timeline Milestone Markers */}
+                            <div
+                              className="absolute inset-0 pointer-events-none"
+                              style={{ left: "12rem" }}
+                            >
+                              {milestonesWithPosition.map((milestone, i) => (
+                                <div
+                                  key={i}
+                                  className="absolute top-0 bottom-0 border-l border-dashed border-orange-400 pointer-events-auto group"
+                                  style={{ left: `${milestone.positionPercent}%` }}
+                                >
+                                  <div
+                                    className="absolute top-[-5px] -translate-x-1/2 w-2.5 h-2.5 rounded-full shadow-sm flex items-center justify-center cursor-help bg-[#F59E0B]"
+                                  >
+                                    <div className="w-1 h-1 rounded-full bg-white" />
+                                  </div>
+                                  
+                                  {/* Hover overlay tooltip */}
+                                  <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block bg-white p-2.5 rounded-xl shadow-lg border border-gray-150 text-[10px] w-36 z-30 pointer-events-none">
+                                    <p className="font-bold text-gray-955 truncate">{milestone.title}</p>
+                                    <p className="text-gray-400 font-medium mt-0.5">Due: {milestone.dateStr}</p>
+                                    <span
+                                      className="capitalize font-bold text-[8px] px-1.5 py-0.5 rounded bg-amber-50 mt-1 inline-block"
+                                      style={{
+                                        color:
+                                          milestone.status === "on_track"
+                                            ? colors.success.main
+                                            : colors.warning.main,
+                                      }}
+                                    >
+                                      {milestone.status?.replace("_", " ")}
+                                    </span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                        </div>
+                      </div>
+                    );
+                  })()
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-12">
+                    <BarChart3 size={36} className="text-gray-300" />
+                    <p className="text-sm text-gray-500 font-medium mt-3">
+                      No progress data available to render Gantt chart
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </motion.div>
+
+          {/* Milestones & Budget (Side-by-Side Grid) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            {/* Upcoming Milestones */}
+            <motion.div
+              initial={{ opacity: 0, x: -15 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.2 }}
+              className="rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[350px]"
+            >
+              <div className="p-4 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center text-[#993300]">
+                    <Calendar size={16} />
+                  </div>
+                  <h3 className="text-sm font-bold text-gray-900">
+                    Upcoming Milestones
+                  </h3>
+                </div>
+              </div>
+
+              <div className="p-4 flex-1 overflow-y-auto scrollbar-thin">
+                {loadingMilestones ? (
+                  <div className="flex flex-col items-center justify-center h-full">
+                    <div className="w-6 h-6 border-2 border-orange-200 border-t-[#993300] rounded-full animate-spin"></div>
+                    <p className="text-xs mt-2 text-gray-500 font-medium">Loading milestones...</p>
+                  </div>
+                ) : upcomingMilestones.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center h-full">
+                    <Calendar size={32} className="text-gray-300 mb-2" />
+                    <p className="text-xs text-gray-400 font-medium">No upcoming milestones</p>
+                  </div>
+                ) : (
+                  <div className="relative border-l border-gray-150 pl-4 ml-2 space-y-4 py-1">
+                    {upcomingMilestones.slice(0, 4).map((milestone, index) => {
+                      const isOnTrack = milestone.status === "on_track";
+                      const dueDate = new Date(milestone.dueDate);
+                      const isOverdue = dueDate < new Date() && !isOnTrack;
+                      const badgeBg = isOnTrack ? "bg-emerald-50 text-emerald-700 border-emerald-100" : isOverdue ? "bg-rose-50 text-rose-700 border-rose-100" : "bg-amber-50 text-amber-700 border-amber-100";
+
+                      return (
+                        <div key={index} className="relative group">
+                          {/* Circle dot on vertical track */}
                           <div
-                            className="h-1.5 rounded-full overflow-hidden"
-                            style={{ backgroundColor: colors.divider }}
+                            className="absolute -left-[21px] top-1.5 w-2.5 h-2.5 rounded-full border bg-white flex items-center justify-center transition-all group-hover:scale-125"
+                            style={{
+                              borderColor: isOnTrack ? colors.success.main : isOverdue ? colors.danger.main : colors.warning.main,
+                              boxShadow: `0 0 6px ${isOnTrack ? colors.success.main : isOverdue ? colors.danger.main : colors.warning.main}30`
+                            }}
                           >
-                            <motion.div
-                              initial={{ width: 0 }}
-                              animate={{ width: `${csf.progress || 0}%` }}
-                              transition={{ duration: 0.6, delay: 0.2 }}
-                              className="h-full rounded-full"
+                            <div
+                              className="w-1 h-1 rounded-full"
                               style={{
-                                backgroundColor:
-                                  colorPalette[index % colorPalette.length],
+                                backgroundColor: isOnTrack ? colors.success.main : isOverdue ? colors.danger.main : colors.warning.main
                               }}
                             />
                           </div>
+
+                          <div className="p-2.5 rounded-xl border border-gray-100 bg-gray-50/50 hover:bg-gray-50 transition-all">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="text-xs font-bold text-gray-800 truncate" title={milestone.title}>
+                                {milestone.title}
+                              </p>
+                              <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded-full border ${badgeBg} whitespace-nowrap`}>
+                                {isOnTrack ? "On Track" : isOverdue ? "Overdue" : "At Risk"}
+                              </span>
+                            </div>
+                            <p className="text-[10px] text-gray-400 font-medium mt-1">
+                              Due: {dueDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                            </p>
+                          </div>
                         </div>
                       );
-                    },
-                  )}
+                    })}
+                  </div>
+                )}
+              </div>
+            </motion.div>
+
+            {/* Budget Utilization */}
+            <motion.div
+              initial={{ opacity: 0, x: 15 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.2 }}
+              className="rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[350px]"
+            >
+              <div className="p-4 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center text-[#993300]">
+                    <IndianRupee size={16} />
+                  </div>
+                  <h3 className="text-sm font-bold text-gray-900">
+                    Budget Allocation & Burn
+                  </h3>
+                </div>
+              </div>
+
+              <div className="p-4 flex-1 flex flex-col justify-between">
+                {loadingBudget ? (
+                  <div className="flex flex-col items-center justify-center h-full">
+                    <div className="w-6 h-6 border-2 border-orange-200 border-t-[#993300] rounded-full animate-spin"></div>
+                    <p className="text-xs mt-2 text-gray-500 font-medium">Loading budget metrics...</p>
+                  </div>
+                ) : budgetUtilization.totalBudget === 0 ? (
+                  <div className="flex flex-col items-center justify-center h-full">
+                    <Wallet size={32} className="text-gray-300 mb-2" />
+                    <p className="text-xs text-gray-400 font-medium">No budget information registered</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4 flex-1 flex flex-col justify-between">
+                    
+                    {/* Budget Cards Deck */}
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="bg-gray-50 p-2 rounded-xl border border-gray-100 text-center">
+                        <span className="text-[9px] font-bold text-gray-400 uppercase">Allocated</span>
+                        <p className="text-xs font-black text-gray-800 mt-0.5 truncate">
+                          {formatINR(budgetUtilization.totalBudget)}
+                        </p>
+                      </div>
+                      <div className="bg-orange-50/30 p-2 rounded-xl border border-orange-100/50 text-center">
+                        <span className="text-[9px] font-bold text-orange-600/80 uppercase">Burned</span>
+                        <p className="text-xs font-black text-orange-700 mt-0.5 truncate">
+                          {formatINR(budgetUtilization.spent)}
+                        </p>
+                      </div>
+                      <div className="bg-emerald-50/30 p-2 rounded-xl border border-emerald-100/50 text-center">
+                        <span className="text-[9px] font-bold text-emerald-600/80 uppercase">Available</span>
+                        <p className="text-xs font-black text-emerald-700 mt-0.5 truncate">
+                          {formatINR(budgetUtilization.remaining)}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Visual Meter */}
+                    <div className="bg-gray-50/50 p-3 rounded-xl border border-gray-100">
+                      <div className="flex items-center justify-between text-xs font-bold text-gray-600 mb-1.5">
+                        <span>Utilization Burn Rate</span>
+                        <span className="text-[#993300]">{Math.round(budgetUtilization.percentageSpent)}%</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-gray-200 overflow-hidden relative">
+                        <motion.div
+                          initial={{ width: 0 }}
+                          animate={{ width: `${Math.min(budgetUtilization.percentageSpent, 100)}%` }}
+                          transition={{ duration: 0.8, ease: "easeOut" }}
+                          className="absolute h-full rounded-full bg-gradient-to-r from-[#993300] to-[#F59E0B]"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Status Alert recommendation */}
+                    <div
+                      className="p-3 rounded-xl border flex items-center justify-center gap-2 text-center"
+                      style={{
+                        backgroundColor:
+                          budgetUtilization.percentageSpent > 90
+                            ? "rgba(239, 68, 68, 0.05)"
+                            : budgetUtilization.percentageSpent > 75
+                              ? "rgba(245, 158, 11, 0.05)"
+                              : "rgba(16, 185, 129, 0.05)",
+                        borderColor:
+                          budgetUtilization.percentageSpent > 90
+                            ? "rgba(239, 68, 68, 0.2)"
+                            : budgetUtilization.percentageSpent > 75
+                              ? "rgba(245, 158, 11, 0.2)"
+                              : "rgba(16, 185, 129, 0.2)",
+                      }}
+                    >
+                      <span className="text-xs font-bold" style={{
+                        color:
+                          budgetUtilization.percentageSpent > 90
+                            ? colors.danger.main
+                            : budgetUtilization.percentageSpent > 75
+                              ? colors.warning.main
+                              : colors.success.main,
+                      }}>
+                        {budgetUtilization.percentageSpent > 90
+                          ? "⚠️ Budget critical! Review allocations."
+                          : budgetUtilization.percentageSpent > 75
+                            ? "📊 High burn rate! Keep monitoring."
+                            : "✅ Burn rate is perfectly healthy."}
+                      </span>
+                    </div>
+
+                  </div>
+                )}
+              </div>
+            </motion.div>
+
+          </div>
+        </div>
+
+        {/* Right Side: Action Deck (Pending Approvals & Activity Feed) */}
+        <div className="space-y-6">
+          
+          {/* Pending Approvals */}
+          <motion.div
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            className="rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[350px]"
+          >
+            <div className="p-4 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center text-[#993300]">
+                  <FileCheck size={16} />
+                </div>
+                <h3 className="text-sm font-bold text-gray-900">
+                  Pending Approvals
+                </h3>
+              </div>
+              <button
+                onClick={() => onReviewTask && onReviewTask("")}
+                className="text-xs font-bold text-[#993300] hover:text-[#CC4400] transition-colors"
+              >
+                View All
+              </button>
+            </div>
+
+            <div className="p-4 flex-1 overflow-y-auto scrollbar-thin">
+              {loadingApprovals ? (
+                <div className="flex flex-col items-center justify-center h-full">
+                  <div className="w-6 h-6 border-2 border-orange-200 border-t-[#993300] rounded-full animate-spin"></div>
+                  <p className="text-xs mt-2 text-gray-500 font-medium">Loading reviews...</p>
+                </div>
+              ) : pendingApprovals.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-full">
+                  <CheckCircle2 size={32} className="text-emerald-500 mb-2" />
+                  <p className="text-xs text-gray-400 font-bold">All tasks reviewed</p>
+                  <p className="text-[10px] text-gray-300 mt-0.5">Nothing pending approval</p>
                 </div>
               ) : (
-                <div className="flex flex-col items-center justify-center py-6">
-                  <BarChart3
-                    size={32}
-                    style={{ color: colors.text.disabled }}
-                  />
-                  <p
-                    className="text-sm mt-2"
-                    style={{ color: colors.text.tertiary }}
-                  >
-                    No progress data available
-                  </p>
+                <div className="space-y-3">
+                  {pendingApprovals.map((approval) => {
+                    const statusColor = approval.status === "under-review" ? colors.info.main : colors.warning.main;
+                    const statusLabel = approval.status === "under-review" ? "Under Review" : "Submitted";
+                    const priorityColor = approval.priority === "high" ? colors.danger.main : approval.priority === "low" ? colors.success.main : colors.warning.main;
+
+                    return (
+                      <div
+                        key={approval.id}
+                        onClick={() => onReviewTask && onReviewTask(approval.id)}
+                        className="relative p-3 rounded-xl border border-gray-150 bg-gray-50/50 hover:bg-gray-50 transition-all cursor-pointer group flex flex-col justify-between"
+                      >
+                        {/* Priority indicator line on left */}
+                        <div
+                          className="absolute left-0 top-3 bottom-3 w-[3px] rounded-full"
+                          style={{ backgroundColor: priorityColor }}
+                        />
+
+                        <div className="pl-2.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className="text-[8px] font-extrabold px-1.5 py-0.5 rounded-full border"
+                              style={{
+                                backgroundColor: `${statusColor}08`,
+                                color: statusColor,
+                                borderColor: `${statusColor}20`,
+                              }}
+                            >
+                              {statusLabel}
+                            </span>
+                            <span
+                              className="text-[8px] font-extrabold px-1.5 py-0.5 rounded-full border capitalize"
+                              style={{
+                                backgroundColor: `${priorityColor}08`,
+                                color: priorityColor,
+                                borderColor: `${priorityColor}20`,
+                              }}
+                            >
+                              {approval.priority}
+                            </span>
+                            <span className="text-[9px] text-gray-400 font-semibold ml-auto">
+                              {formatDate(approval.submittedDate)}
+                            </span>
+                          </div>
+
+                          <h4 className="text-xs font-bold text-gray-800 mt-2 truncate group-hover:text-[#993300] transition-colors">
+                            {approval.title}
+                          </h4>
+
+                          <div className="flex items-center justify-between mt-3">
+                            <div className="flex items-center gap-1.5">
+                              {/* Small styled avatar circle */}
+                              <div className="w-5 h-5 rounded-full bg-orange-100 flex items-center justify-center text-[9px] font-black text-[#993300] border border-orange-200">
+                                {approval.submittedBy?.slice(0, 2).toUpperCase() || "TM"}
+                              </div>
+                              <span className="text-[10px] text-gray-500 font-semibold truncate max-w-[100px]">
+                                {approval.submittedBy}
+                              </span>
+                            </div>
+
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onReviewTask && onReviewTask(approval.id);
+                              }}
+                              className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-[#993300] text-white hover:bg-[#CC4400] transition-all shadow-sm"
+                            >
+                              Review
+                            </button>
+                          </div>
+                        </div>
+
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
-          </div>
-        </motion.div>
-      </div>
+          </motion.div>
 
-      {/* Row 3: Budget Utilization & Project Health Score - Side by side */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 mb-6 items-start">
-        {/* Budget Utilization Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
-          className="rounded-xl overflow-hidden"
-          style={{
-            backgroundColor: colors.surface,
-            border: `1px solid ${colors.border}`,
-            boxShadow: `0 1px 3px ${colors.shadow}`,
-          }}
-        >
-          <div
-            className="p-4 sm:p-5 border-b"
-            style={{ borderColor: colors.divider }}
+          {/* Recent Activity */}
+          <motion.div
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.1 }}
+            className="rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[350px]"
           >
-            <h3
-              className="text-base font-semibold flex items-center gap-2"
-              style={{ color: colors.text.primary }}
-            >
-              <DollarSign size={18} style={{ color: colors.primary.main }} />
-              Budget Utilization
-            </h3>
-          </div>
-
-          <div className="p-4 sm:p-5">
-            {loadingBudget ? (
-              <div className="flex flex-col items-center justify-center py-8">
-                <div
-                  className="w-6 h-6 border-2 rounded-full animate-spin"
-                  style={{
-                    borderTopColor: colors.primary.main,
-                    borderRightColor: colors.border,
-                  }}
-                ></div>
-                <p
-                  className="text-sm mt-2"
-                  style={{ color: colors.text.tertiary }}
-                >
-                  Loading budget data...
-                </p>
-              </div>
-            ) : budgetUtilization.totalBudget === 0 ? (
-              <div className="flex flex-col items-center justify-center py-8">
-                <Wallet size={32} style={{ color: colors.text.disabled }} />
-                <p
-                  className="text-sm mt-2"
-                  style={{ color: colors.text.tertiary }}
-                >
-                  No budget data available
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {/* Budget summary numbers */}
-                <div className="grid grid-cols-3 gap-3">
-                  <div className="text-center">
-                    <p className="text-xs" style={{ color: colors.text.tertiary }}>
-                      Total Budget
-                    </p>
-                    <p
-                      className="text-sm font-bold"
-                      style={{ color: colors.text.primary }}
-                    >
-                      {formatINR(budgetUtilization.totalBudget)}
-                    </p>
-                  </div>
-                  <div className="text-center">
-                    <p className="text-xs" style={{ color: colors.text.tertiary }}>
-                      Spent
-                    </p>
-                    <p
-                      className="text-sm font-bold"
-                      style={{ color: colors.warning.main }}
-                    >
-                      {formatINR(budgetUtilization.spent)}
-                    </p>
-                  </div>
-                  <div className="text-center">
-                    <p className="text-xs" style={{ color: colors.text.tertiary }}>
-                      Remaining
-                    </p>
-                    <p
-                      className="text-sm font-bold"
-                      style={{ color: colors.success.main }}
-                    >
-                      {formatINR(budgetUtilization.remaining)}
-                    </p>
-                  </div>
+            <div className="p-4 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center text-[#993300]">
+                  <Activity size={16} />
                 </div>
-
-                {/* Progress bar for budget utilization */}
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <span
-                      className="text-xs"
-                      style={{ color: colors.text.secondary }}
-                    >
-                      Budget Utilized
-                    </span>
-                    <span
-                      className="text-xs font-semibold"
-                      style={{ color: colors.primary.main }}
-                    >
-                      {Math.round(budgetUtilization.percentageSpent)}%
-                    </span>
-                  </div>
-                  <div
-                    className="relative h-2 rounded-full overflow-hidden"
-                    style={{ backgroundColor: colors.divider }}
-                  >
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${Math.min(budgetUtilization.percentageSpent, 100)}%` }}
-                      transition={{ duration: 0.8, ease: "easeOut" }}
-                      className="absolute h-full rounded-full"
-                      style={{
-                        background: `linear-gradient(90deg, ${colors.primary.main}, ${colors.warning.main})`,
-                      }}
-                    />
-                  </div>
-                </div>
-
-                {/* Status message based on utilization */}
-                <div
-                  className="mt-3 p-3 rounded-lg text-center"
-                  style={{
-                    backgroundColor:
-                      budgetUtilization.percentageSpent > 90
-                        ? `${colors.danger.main}10`
-                        : budgetUtilization.percentageSpent > 75
-                          ? `${colors.warning.main}10`
-                          : `${colors.success.main}10`,
-                  }}
-                >
-                  <p
-                    className="text-sm"
-                    style={{
-                      color:
-                        budgetUtilization.percentageSpent > 90
-                          ? colors.danger.main
-                          : budgetUtilization.percentageSpent > 75
-                            ? colors.warning.main
-                            : colors.success.main,
-                    }}
-                  >
-                    {budgetUtilization.percentageSpent > 90
-                      ? "⚠️ Budget almost exhausted! Review expenses."
-                      : budgetUtilization.percentageSpent > 75
-                        ? "📊 Budget utilization is moderate. Monitor closely."
-                        : "✅ Budget utilization is healthy."}
-                  </p>
-                </div>
+                <h3 className="text-sm font-bold text-gray-900">
+                  Recent Activities
+                </h3>
               </div>
-            )}
-          </div>
-        </motion.div>
-
-        {/* Project Health Score Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5 }}
-          className="rounded-xl overflow-hidden"
-          style={{
-            backgroundColor: colors.surface,
-            border: `1px solid ${colors.border}`,
-            boxShadow: `0 1px 3px ${colors.shadow}`,
-          }}
-        >
-          <div
-            className="p-4 sm:p-5 border-b"
-            style={{ borderColor: colors.divider }}
-          >
-            <div className="flex items-center justify-between">
-              <h3
-                className="text-base font-semibold flex items-center gap-2"
-                style={{ color: colors.text.primary }}
+              <button
+                onClick={() => navigate(`/projects/${projectId}/logs`)}
+                className="text-xs font-bold text-[#993300] hover:text-[#CC4400] transition-colors"
               >
-                <Activity size={18} style={{ color: colors.primary.main }} />
-                Project Health Score
-              </h3>
-              {!loadingHealth && (
-                <div className="flex items-center gap-2">
-                  {getHealthIcon(projectHealth.rating)}
-                  <span
-                    className="text-sm font-semibold"
-                    style={{ color: getHealthColor(projectHealth.score) }}
-                  >
-                    {projectHealth.rating}
-                  </span>
+                View All
+              </button>
+            </div>
+
+            <div className="p-4 flex-1 overflow-y-auto scrollbar-thin">
+              {loadingActivity ? (
+                <div className="flex flex-col items-center justify-center h-full">
+                  <div className="w-6 h-6 border-2 border-orange-200 border-t-[#993300] rounded-full animate-spin"></div>
+                  <p className="text-xs mt-2 text-gray-500 font-medium">Loading activities...</p>
+                </div>
+              ) : recentActivities.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-full">
+                  <Activity size={32} className="text-gray-300 mb-2" />
+                  <p className="text-xs text-gray-400 font-medium">No recent logs recorded</p>
+                </div>
+              ) : (
+                <div className="relative border-l border-gray-150 pl-4 ml-2 space-y-4 py-1">
+                  {recentActivities.slice(0, 5).map((activity, index) => {
+                    const dotColor = actionColors[activity.actionType] || colors.primary.main;
+                    
+                    return (
+                      <div key={index} className="relative group">
+                        {/* Bullet circle point */}
+                        <div
+                          className="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full border bg-white flex items-center justify-center transition-all group-hover:scale-125"
+                          style={{
+                            borderColor: dotColor,
+                            boxShadow: `0 0 6px ${dotColor}30`
+                          }}
+                        >
+                          <div
+                            className="w-1.5 h-1.5 rounded-full"
+                            style={{ backgroundColor: dotColor }}
+                          />
+                        </div>
+
+                        <div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-extrabold text-gray-800">
+                              {activity.performedBy}
+                            </span>
+                            <span className="text-[8px] text-gray-400 font-semibold">
+                              {activity.timeAgo}
+                            </span>
+                          </div>
+                          <p className="text-[10px] text-gray-500 mt-1 leading-relaxed bg-gray-50/50 p-2 rounded-lg border border-gray-100">
+                            {activity.message}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
-          </div>
+          </motion.div>
 
-          <div className="p-4 sm:p-5">
-            {loadingHealth ? (
-              <div className="flex flex-col items-center justify-center py-8">
-                <div
-                  className="w-6 h-6 border-2 rounded-full animate-spin"
-                  style={{
-                    borderTopColor: colors.primary.main,
-                    borderRightColor: colors.border,
-                  }}
-                ></div>
-                <p
-                  className="text-sm mt-2"
-                  style={{ color: colors.text.tertiary }}
-                >
-                  Loading health data...
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {/* Main score circle */}
-                <div className="flex justify-center">
-                  <div className="relative">
-                    <svg className="w-32 h-32">
-                      <circle
-                        cx="64"
-                        cy="64"
-                        r="56"
-                        fill="none"
-                        stroke={colors.divider}
-                        strokeWidth="8"
-                      />
-                      <circle
-                        cx="64"
-                        cy="64"
-                        r="56"
-                        fill="none"
-                        stroke={getHealthColor(projectHealth.score)}
-                        strokeWidth="8"
-                        strokeDasharray={`${(projectHealth.score / 100) * 351.86} 351.86`}
-                        strokeLinecap="round"
-                        transform="rotate(-90 64 64)"
-                      />
-                    </svg>
-                    <div className="absolute inset-0 flex flex-col items-center justify-center">
-                      <span
-                        className="text-3xl font-bold"
-                        style={{ color: getHealthColor(projectHealth.score) }}
-                      >
-                        {projectHealth.score}
-                      </span>
-                      <span
-                        className="text-xs"
-                        style={{ color: colors.text.tertiary }}
-                      >
-                        out of 100
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Health metrics breakdown */}
-                <div className="space-y-2">
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <span
-                        className="text-xs"
-                        style={{ color: colors.text.secondary }}
-                      >
-                        Timeline Health
-                      </span>
-                      <span
-                        className="text-xs font-semibold"
-                        style={{ color: getHealthColor(projectHealth.metrics.timeline) }}
-                      >
-                        {projectHealth.metrics.timeline}%
-                      </span>
-                    </div>
-                    <div
-                      className="h-1.5 rounded-full overflow-hidden"
-                      style={{ backgroundColor: colors.divider }}
-                    >
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${projectHealth.metrics.timeline}%` }}
-                        transition={{ duration: 0.6 }}
-                        className="h-full rounded-full"
-                        style={{ backgroundColor: getHealthColor(projectHealth.metrics.timeline) }}
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <span
-                        className="text-xs"
-                        style={{ color: colors.text.secondary }}
-                      >
-                        Budget Health
-                      </span>
-                      <span
-                        className="text-xs font-semibold"
-                        style={{ color: getHealthColor(projectHealth.metrics.budget) }}
-                      >
-                        {projectHealth.metrics.budget}%
-                      </span>
-                    </div>
-                    <div
-                      className="h-1.5 rounded-full overflow-hidden"
-                      style={{ backgroundColor: colors.divider }}
-                    >
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${projectHealth.metrics.budget}%` }}
-                        transition={{ duration: 0.6 }}
-                        className="h-full rounded-full"
-                        style={{ backgroundColor: getHealthColor(projectHealth.metrics.budget) }}
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <span
-                        className="text-xs"
-                        style={{ color: colors.text.secondary }}
-                      >
-                        Quality Health
-                      </span>
-                      <span
-                        className="text-xs font-semibold"
-                        style={{ color: getHealthColor(projectHealth.metrics.quality) }}
-                      >
-                        {projectHealth.metrics.quality}%
-                      </span>
-                    </div>
-                    <div
-                      className="h-1.5 rounded-full overflow-hidden"
-                      style={{ backgroundColor: colors.divider }}
-                    >
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${projectHealth.metrics.quality}%` }}
-                        transition={{ duration: 0.6 }}
-                        className="h-full rounded-full"
-                        style={{ backgroundColor: getHealthColor(projectHealth.metrics.quality) }}
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <span
-                        className="text-xs"
-                        style={{ color: colors.text.secondary }}
-                      >
-                        Scope Health
-                      </span>
-                      <span
-                        className="text-xs font-semibold"
-                        style={{ color: getHealthColor(projectHealth.metrics.scope) }}
-                      >
-                        {projectHealth.metrics.scope}%
-                      </span>
-                    </div>
-                    <div
-                      className="h-1.5 rounded-full overflow-hidden"
-                      style={{ backgroundColor: colors.divider }}
-                    >
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${projectHealth.metrics.scope}%` }}
-                        transition={{ duration: 0.6 }}
-                        className="h-full rounded-full"
-                        style={{ backgroundColor: getHealthColor(projectHealth.metrics.scope) }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </motion.div>
+        </div>
       </div>
-    </>
+    </div>
   );
 };
 

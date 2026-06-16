@@ -4,7 +4,6 @@ import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import App from "@/App";
 import "@/index.css";
-import { BreadcrumbProvider } from "@/context/breadCrumbProvider"; // Only import BreadcrumbProvider
 
 // Global date formatting override to dd-mm-yyyy for display
 const originalToLocaleDateString = Date.prototype.toLocaleDateString;
@@ -61,9 +60,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       {/* Remove AuthProvider from here - it's already in App.tsx */}
-      <BreadcrumbProvider>
-        <App />
-      </BreadcrumbProvider>
+      <App />
     </QueryClientProvider>
   </React.StrictMode>,
 );

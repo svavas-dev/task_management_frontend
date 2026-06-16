@@ -2,10 +2,7 @@
 import React from "react";
 import { motion } from "framer-motion";
 import {
-  Code,
-  Database,
   Terminal,
-  ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useMentorProjects } from "@/hooks/useMentorProjects";
@@ -18,25 +15,6 @@ const colors = {
   cream: "#FDF6E9",
   beige: "#FAF3E5",
   forest: "#3D4B3D",
-};
-
-const FeatureCard = ({ title, icon: Icon, description }: any) => {
-  return (
-    <motion.div
-      whileHover={{ y: -8, scale: 1.02 }}
-      className="p-6 rounded-3xl bg-white border border-transparent hover:border-[#C66B3D]/30 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col text-left group"
-    >
-      <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-[#FDF6E9] group-hover:bg-[#C66B3D]/10 transition-colors mb-5">
-        <Icon className="w-6 h-6 text-[#8B5A2B] group-hover:text-[#C66B3D] transition-colors" />
-      </div>
-      <h3 className="font-bold text-lg mb-2" style={{ color: colors.espresso }}>
-        {title}
-      </h3>
-      <p className="text-xs leading-relaxed" style={{ color: colors.weatheredSaddle }}>
-        {description}
-      </p>
-    </motion.div>
-  );
 };
 
 const TechnicalMentorDashboard: React.FC = () => {
@@ -95,29 +73,7 @@ const TechnicalMentorDashboard: React.FC = () => {
           <OverviewTab colors={colors} projects={projects} isLoading={loading} refreshProjects={refresh} />
         </div>
 
-        {/* Feature Cards Grid */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.2 }}
-          className="grid grid-cols-1 md:grid-cols-3 gap-6"
-        >
-          <FeatureCard
-            title="Architecture Review"
-            icon={Database}
-            description="Examine structural diagrams, database patterns, API designs, and system scalability paths proposed by technical teams."
-          />
-          <FeatureCard
-            title="Code Governance"
-            icon={Code}
-            description="Enforce clean coding standards, secure pipelines, test coverage parameters, and dependency compliance guidelines."
-          />
-          <FeatureCard
-            title="Non-Functional Auditing"
-            icon={ShieldCheck}
-            description="Verify security protocols, latency metrics, load profiles, and fallback setups to ensure high operational resilience."
-          />
-        </motion.div>
+
       </div>
     </div>
   );

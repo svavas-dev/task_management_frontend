@@ -1,5 +1,6 @@
 // @/pages/User/Calendar/components/eventModal.tsx
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Calendar, Users, MapPin, Video, Bell } from "lucide-react";
 import { format } from "date-fns";
@@ -11,18 +12,16 @@ import {
 import { EVENT_TYPES, PRIORITY_COLORS } from "@/components/Calendar/eventTypes";
 
 const colors = {
-  primary: "rgb(139, 105, 73)",
-  surface: "rgb(255, 253, 250)",
-  border: "rgba(139, 105, 73, 0.15)",
-  divider: "rgba(139, 105, 73, 0.08)",
+  primary: "#993300", // brand reddish-brown
+  surface: "#FFFFFF", // pure white
+  border: "#E5E7EB", // light gray border
+  divider: "#F3F4F6", // light gray divider
   shadowStrong: "rgba(0, 0, 0, 0.1)",
-  textPrimary: "rgb(79, 60, 42)",
-  textSecondary: "rgb(124, 94, 66)",
-  textTertiary: "rgb(156, 133, 109)",
-  gradientSuccess:
-    "linear-gradient(135deg, rgb(135, 157, 115), rgb(156, 141, 124))",
-  gradientPrimary:
-    "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
+  textPrimary: "#111827", // gray-900
+  textSecondary: "#4B5563", // gray-700
+  textTertiary: "#9CA3AF", // gray-400
+  gradientSuccess: "linear-gradient(135deg, #10B981, #34D399)", // green gradient
+  gradientPrimary: "linear-gradient(135deg, #993300, #CC4400)", // brand reddish gradient
 };
 
 const EventModal: React.FC<EventModalProps> = ({
@@ -39,6 +38,7 @@ const EventModal: React.FC<EventModalProps> = ({
     deadline: selectedDate || new Date(),
     type: "meeting" as EventType,
     priority: "medium" as EventPriority,
+    scope: "team" as "team" | "mentor" | "personal",
     location: "",
     meetingLink: "",
     participants: [] as string[],
@@ -66,6 +66,7 @@ const EventModal: React.FC<EventModalProps> = ({
         deadline: event.deadline,
         type: event.type,
         priority: event.priority,
+        scope: event.scope || "team",
         location: event.location || "",
         meetingLink: event.meetingLink || "",
         participants: event.participants || [],
@@ -82,6 +83,7 @@ const EventModal: React.FC<EventModalProps> = ({
         ...prev,
         startDate: selectedDate,
         deadline: deadline,
+        scope: "team",
       }));
     }
   }, [event, selectedDate]);
@@ -106,42 +108,33 @@ const EventModal: React.FC<EventModalProps> = ({
     }
   };
 
-  return (
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ backgroundColor: "rgba(79, 60, 42, 0.6)" }}
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/40 backdrop-blur-md"
         >
           <motion.div
             initial={{ scale: 0.95, opacity: 0, y: 20 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.95, opacity: 0, y: 20 }}
-            className="relative w-full max-w-2xl rounded-2xl overflow-hidden"
-            style={{
-              backgroundColor: colors.surface,
-              border: `1px solid ${colors.border}`,
-              boxShadow: `0 24px 48px ${colors.shadowStrong}`,
-            }}
+            className="relative w-full max-w-2xl rounded-2xl overflow-hidden shadow-2xl border bg-white border-gray-200"
           >
             {/* Header */}
             <div
-              className="px-6 py-4 border-b flex items-center justify-between"
-              style={{ borderColor: colors.divider }}
+              className="px-6 py-4 border-b flex items-center justify-between border-gray-100"
             >
               <h2
-                className="text-xl font-semibold"
-                style={{ color: colors.textPrimary }}
+                className="text-xl font-semibold text-gray-900"
               >
                 {event ? "Edit Event" : "Create New Event"}
               </h2>
               <button
                 onClick={onClose}
-                className="p-2 rounded-lg transition-colors hover:bg-opacity-30"
-                style={{ color: colors.textSecondary }}
+                className="p-2 rounded-lg transition-colors hover:bg-gray-100 text-gray-500 hover:text-gray-700"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -149,8 +142,7 @@ const EventModal: React.FC<EventModalProps> = ({
 
             {/* Tabs */}
             <div
-              className="flex px-6 pt-4 gap-2"
-              style={{ borderBottom: `1px solid ${colors.divider}` }}
+              className="flex px-6 pt-4 gap-2 border-b border-gray-100"
             >
               {[
                 { id: "details" as const, label: "Details", icon: Calendar },
@@ -161,15 +153,10 @@ const EventModal: React.FC<EventModalProps> = ({
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
                   className={`flex items-center gap-2 px-4 py-2 rounded-t-lg text-sm font-medium transition-all ${
-                    activeTab === tab.id ? "border-b-2" : ""
+                    activeTab === tab.id 
+                      ? "border-b-2 border-[#993300] text-[#993300]" 
+                      : "text-gray-500 hover:text-gray-700 border-b-2 border-transparent"
                   }`}
-                  style={{
-                    color:
-                      activeTab === tab.id
-                        ? colors.primary
-                        : colors.textSecondary,
-                    borderBottomColor: colors.primary,
-                  }}
                 >
                   <tab.icon className="w-4 h-4" />
                   {tab.label}
@@ -184,8 +171,7 @@ const EventModal: React.FC<EventModalProps> = ({
                   {/* Title */}
                   <div>
                     <label
-                      className="block text-sm font-medium mb-1"
-                      style={{ color: colors.textSecondary }}
+                      className="block text-sm font-medium mb-1 text-gray-700"
                     >
                       Event Title *
                     </label>
@@ -195,12 +181,7 @@ const EventModal: React.FC<EventModalProps> = ({
                       onChange={(e) =>
                         setFormData({ ...formData, title: e.target.value })
                       }
-                      className="w-full px-4 py-2.5 rounded-xl text-sm"
-                      style={{
-                        backgroundColor: colors.surface,
-                        border: `1px solid ${colors.border}`,
-                        color: colors.textPrimary,
-                      }}
+                      className="w-full px-4 py-2.5 rounded-xl text-sm border border-gray-300 focus:ring-2 focus:ring-[#993300]/20 focus:border-[#993300] text-gray-900"
                       placeholder="Enter event title"
                     />
                   </div>
@@ -209,8 +190,7 @@ const EventModal: React.FC<EventModalProps> = ({
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label
-                        className="block text-sm font-medium mb-1"
-                        style={{ color: colors.textSecondary }}
+                        className="block text-sm font-medium mb-1 text-gray-700"
                       >
                         Start Date
                       </label>
@@ -223,18 +203,12 @@ const EventModal: React.FC<EventModalProps> = ({
                             startDate: new Date(e.target.value),
                           })
                         }
-                        className="w-full px-4 py-2.5 rounded-xl text-sm"
-                        style={{
-                          backgroundColor: colors.surface,
-                          border: `1px solid ${colors.border}`,
-                          color: colors.textPrimary,
-                        }}
+                        className="w-full px-4 py-2.5 rounded-xl text-sm border border-gray-300 focus:ring-2 focus:ring-[#993300]/20 focus:border-[#993300] text-gray-900"
                       />
                     </div>
                     <div>
                       <label
-                        className="block text-sm font-medium mb-1"
-                        style={{ color: colors.textSecondary }}
+                        className="block text-sm font-medium mb-1 text-gray-700"
                       >
                         End Date
                       </label>
@@ -247,22 +221,16 @@ const EventModal: React.FC<EventModalProps> = ({
                             deadline: new Date(e.target.value),
                           })
                         }
-                        className="w-full px-4 py-2.5 rounded-xl text-sm"
-                        style={{
-                          backgroundColor: colors.surface,
-                          border: `1px solid ${colors.border}`,
-                          color: colors.textPrimary,
-                        }}
+                        className="w-full px-4 py-2.5 rounded-xl text-sm border border-gray-300 focus:ring-2 focus:ring-[#993300]/20 focus:border-[#993300] text-gray-900"
                       />
                     </div>
                   </div>
 
-                  {/* Event Type & Priority */}
-                  <div className="grid grid-cols-2 gap-4">
+                  {/* Event Type, Priority & Audience Scope */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
                       <label
-                        className="block text-sm font-medium mb-1"
-                        style={{ color: colors.textSecondary }}
+                        className="block text-sm font-medium mb-1 text-gray-700"
                       >
                         Event Type
                       </label>
@@ -274,12 +242,7 @@ const EventModal: React.FC<EventModalProps> = ({
                             type: e.target.value as EventType,
                           })
                         }
-                        className="w-full px-4 py-2.5 rounded-xl text-sm"
-                        style={{
-                          backgroundColor: colors.surface,
-                          border: `1px solid ${colors.border}`,
-                          color: colors.textPrimary,
-                        }}
+                        className="w-full px-4 py-2.5 rounded-xl text-sm border border-gray-300 focus:ring-2 focus:ring-[#993300]/20 focus:border-[#993300] text-gray-900 bg-white"
                       >
                         {Object.entries(EVENT_TYPES).map(([key, config]) => (
                           <option key={key} value={key}>
@@ -290,8 +253,7 @@ const EventModal: React.FC<EventModalProps> = ({
                     </div>
                     <div>
                       <label
-                        className="block text-sm font-medium mb-1"
-                        style={{ color: colors.textSecondary }}
+                        className="block text-sm font-medium mb-1 text-gray-700"
                       >
                         Priority
                       </label>
@@ -303,12 +265,7 @@ const EventModal: React.FC<EventModalProps> = ({
                             priority: e.target.value as EventPriority,
                           })
                         }
-                        className="w-full px-4 py-2.5 rounded-xl text-sm"
-                        style={{
-                          backgroundColor: colors.surface,
-                          border: `1px solid ${colors.border}`,
-                          color: colors.textPrimary,
-                        }}
+                        className="w-full px-4 py-2.5 rounded-xl text-sm border border-gray-300 focus:ring-2 focus:ring-[#993300]/20 focus:border-[#993300] text-gray-900 bg-white"
                       >
                         {Object.entries(PRIORITY_COLORS).map(
                           ([key, config]) => (
@@ -319,21 +276,40 @@ const EventModal: React.FC<EventModalProps> = ({
                         )}
                       </select>
                     </div>
+                    <div>
+                      <label
+                        className="block text-sm font-medium mb-1 text-gray-700"
+                      >
+                        Audience Scope
+                      </label>
+                      <select
+                        value={formData.scope}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            scope: e.target.value as "team" | "mentor" | "personal",
+                          })
+                        }
+                        className="w-full px-4 py-2.5 rounded-xl text-sm border border-gray-300 focus:ring-2 focus:ring-[#993300]/20 focus:border-[#993300] text-gray-900 bg-white"
+                      >
+                        <option value="team">Team (Shared)</option>
+                        <option value="mentor">Mentor (Reviews/Sync)</option>
+                        <option value="personal">Personal (Private)</option>
+                      </select>
+                    </div>
                   </div>
 
                   {/* Location/Meeting Link */}
                   <div>
                     <label
-                      className="block text-sm font-medium mb-1"
-                      style={{ color: colors.textSecondary }}
+                      className="block text-sm font-medium mb-1 text-gray-700"
                     >
                       Location
                     </label>
-                    <div className="flex gap-2">
+                    <div className="flex gap-4">
                       <div className="flex-1 relative">
                         <MapPin
-                          className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4"
-                          style={{ color: colors.textTertiary }}
+                          className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400"
                         />
                         <input
                           type="text"
@@ -344,19 +320,13 @@ const EventModal: React.FC<EventModalProps> = ({
                               location: e.target.value,
                             })
                           }
-                          className="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm"
-                          style={{
-                            backgroundColor: colors.surface,
-                            border: `1px solid ${colors.border}`,
-                            color: colors.textPrimary,
-                          }}
+                          className="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm border border-gray-300 focus:ring-2 focus:ring-[#993300]/20 focus:border-[#993300] text-gray-900"
                           placeholder="Add location"
                         />
                       </div>
                       <div className="flex-1 relative">
                         <Video
-                          className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4"
-                          style={{ color: colors.textTertiary }}
+                          className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400"
                         />
                         <input
                           type="url"
@@ -367,12 +337,7 @@ const EventModal: React.FC<EventModalProps> = ({
                               meetingLink: e.target.value,
                             })
                           }
-                          className="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm"
-                          style={{
-                            backgroundColor: colors.surface,
-                            border: `1px solid ${colors.border}`,
-                            color: colors.textPrimary,
-                          }}
+                          className="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm border border-gray-300 focus:ring-2 focus:ring-[#993300]/20 focus:border-[#993300] text-gray-900"
                           placeholder="Meeting link"
                         />
                       </div>
@@ -382,8 +347,7 @@ const EventModal: React.FC<EventModalProps> = ({
                   {/* Description */}
                   <div>
                     <label
-                      className="block text-sm font-medium mb-1"
-                      style={{ color: colors.textSecondary }}
+                      className="block text-sm font-medium mb-1 text-gray-700"
                     >
                       Description
                     </label>
@@ -396,19 +360,14 @@ const EventModal: React.FC<EventModalProps> = ({
                         })
                       }
                       rows={4}
-                      className="w-full px-4 py-2.5 rounded-xl text-sm resize-none"
-                      style={{
-                        backgroundColor: colors.surface,
-                        border: `1px solid ${colors.border}`,
-                        color: colors.textPrimary,
-                      }}
+                      className="w-full px-4 py-2.5 rounded-xl text-sm resize-none border border-gray-300 focus:ring-2 focus:ring-[#993300]/20 focus:border-[#993300] text-gray-900"
                       placeholder="Add event description"
                     />
                   </div>
 
                   {/* Recurring */}
                   <div className="flex items-center gap-3">
-                    <label className="flex items-center gap-2">
+                    <label className="flex items-center gap-2 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={formData.recurring}
@@ -418,12 +377,10 @@ const EventModal: React.FC<EventModalProps> = ({
                             recurring: e.target.checked,
                           })
                         }
-                        className="rounded"
-                        style={{ accentColor: colors.primary }}
+                        className="rounded text-[#993300] focus:ring-[#993300] w-4 h-4"
                       />
                       <span
-                        className="text-sm"
-                        style={{ color: colors.textPrimary }}
+                        className="text-sm font-medium text-gray-700"
                       >
                         Recurring event
                       </span>
@@ -437,12 +394,7 @@ const EventModal: React.FC<EventModalProps> = ({
                             recurrencePattern: e.target.value as "daily" | "weekly" | "monthly" | "yearly" | undefined,
                           })
                         }
-                        className="px-3 py-1.5 rounded-lg text-sm"
-                        style={{
-                          backgroundColor: colors.surface,
-                          border: `1px solid ${colors.border}`,
-                          color: colors.textPrimary,
-                        }}
+                        className="px-3 py-1.5 rounded-lg text-sm border border-gray-300 text-gray-900 bg-white"
                       >
                         <option value="daily">Daily</option>
                         <option value="weekly">Weekly</option>
@@ -457,21 +409,17 @@ const EventModal: React.FC<EventModalProps> = ({
               {activeTab === "participants" && (
                 <div className="space-y-4">
                   <p
-                    className="text-sm"
-                    style={{ color: colors.textSecondary }}
+                    className="text-sm text-gray-500"
                   >
                     Add team members to this event
                   </p>
-                  {/* Participant selection UI would go here */}
                   <div
-                    className="p-8 text-center rounded-xl"
-                    style={{ backgroundColor: `${colors.primary}04` }}
+                    className="p-8 text-center rounded-xl bg-gray-50 border border-dashed border-gray-200"
                   >
                     <Users
-                      className="w-12 h-12 mx-auto mb-3"
-                      style={{ color: colors.textTertiary }}
+                      className="w-12 h-12 mx-auto mb-3 text-gray-400"
                     />
-                    <p style={{ color: colors.textSecondary }}>
+                    <p className="text-sm text-gray-600">
                       Participant management coming soon
                     </p>
                   </div>
@@ -481,8 +429,7 @@ const EventModal: React.FC<EventModalProps> = ({
               {activeTab === "notifications" && (
                 <div className="space-y-4">
                   <p
-                    className="text-sm"
-                    style={{ color: colors.textSecondary }}
+                    className="text-sm text-gray-500"
                   >
                     Set reminders for this event
                   </p>
@@ -490,17 +437,14 @@ const EventModal: React.FC<EventModalProps> = ({
                     {[5, 15, 30, 60].map((minutes) => (
                       <label
                         key={minutes}
-                        className="flex items-center gap-3 p-3 rounded-lg"
-                        style={{ backgroundColor: `${colors.primary}04` }}
+                        className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 hover:bg-gray-100 transition-colors cursor-pointer border border-gray-100"
                       >
                         <input
                           type="checkbox"
-                          className="rounded"
-                          style={{ accentColor: colors.primary }}
+                          className="rounded text-[#993300] focus:ring-[#993300] w-4 h-4"
                         />
                         <span
-                          className="text-sm"
-                          style={{ color: colors.textPrimary }}
+                          className="text-sm text-gray-700 font-medium"
                         >
                           {minutes} minutes before
                         </span>
@@ -513,13 +457,11 @@ const EventModal: React.FC<EventModalProps> = ({
 
             {/* Footer */}
             <div
-              className="px-6 py-4 border-t flex items-center justify-end gap-3"
-              style={{ borderColor: colors.divider }}
+              className="px-6 py-4 border-t flex items-center justify-end gap-3 border-gray-100"
             >
               <button
                 onClick={onClose}
-                className="px-4 py-2 rounded-lg text-sm font-medium transition-colors"
-                style={{ color: colors.textSecondary }}
+                className="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors"
               >
                 Cancel
               </button>
@@ -529,7 +471,7 @@ const EventModal: React.FC<EventModalProps> = ({
                 className="px-6 py-2 rounded-lg text-sm font-medium text-white transition-all hover:shadow-md disabled:opacity-50"
                 style={{
                   background: colors.gradientPrimary,
-                  boxShadow: `0 4px 12px ${colors.primary}30`,
+                  boxShadow: "0 4px 12px rgba(153, 51, 0, 0.25)",
                 }}
               >
                 {isSubmitting
@@ -542,7 +484,8 @@ const EventModal: React.FC<EventModalProps> = ({
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 };
 

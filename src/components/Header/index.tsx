@@ -2,16 +2,16 @@
 import React, { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { format } from "date-fns";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Calendar } from "lucide-react";
 
 // Import components
 import Notifications from "@/components/Header/notifications";
 import TodaysEvents from "@/components/Header/todaysEvents";
-import Breadcrumb from "@/components/Header/breadCrumb";
 
-// Import hooks
-import { useBreadcrumb } from "@/hooks/useBreadCrumb";
+// Import API services
+import { getMyProfile } from "@/services/auth.service";
+import { getProjectById, getProjectmeta } from "@/services/pis.service";
 
 // Import types
 import { HeaderColors } from "@/components/Header/types";
@@ -66,12 +66,54 @@ const Header: React.FC = () => {
   
   const location = useLocation();
   const navigate = useNavigate();
-  const { updateBreadcrumbs } = useBreadcrumb();
+  const { projectId } = useParams<{ projectId: string }>();
+  const [projectName, setProjectName] = useState<string>("");
+  const [profileName, setProfileName] = useState<string>("");
 
-  // Update breadcrumbs when location changes
   useEffect(() => {
-    updateBreadcrumbs(location.pathname);
-  }, [location, updateBreadcrumbs]);
+    getMyProfile()
+      .then((profile: any) => {
+        if (profile && profile.Firstname) {
+          setProfileName(profile.Firstname);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (projectId) {
+      const fetchProjectName = async () => {
+        try {
+          // Try getProjectmeta first which is faster/safer
+          const metaRes = await getProjectmeta(projectId);
+          const metaName = metaRes?.data?.projectName || metaRes?.data?.Teamname || metaRes?.projectName || metaRes?.Teamname;
+          
+          if (metaName) {
+            setProjectName(metaName);
+            return;
+          }
+
+          // Fallback to getProjectById
+          const res = await getProjectById(projectId);
+          const projectData = res?.data?.data;
+          const projectTitle = projectData?.projectTitle || projectData?.title || projectData?.Teamname;
+          
+          if (projectTitle) {
+            setProjectName(projectTitle);
+          } else {
+            setProjectName("Project Dashboard");
+          }
+        } catch (err) {
+          console.error("Failed to fetch project title in header:", err);
+          setProjectName("Project Dashboard");
+        }
+      };
+
+      fetchProjectName();
+    } else {
+      setProjectName("");
+    }
+  }, [projectId]);
 
   // Handle click outside for both dropdowns
   useEffect(() => {
@@ -124,23 +166,52 @@ const Header: React.FC = () => {
         }}
       >
         <div className="flex items-center justify-between h-full">
-          {/* Left section - Title and breadcrumb in column layout */}
+          {/* Left section - Title or Welcome back message */}
           <div className="flex flex-col justify-center h-full py-2">
-            {/* Main Title - "My Workspace" or dynamic title */}
-            <h1
-              className="text-xl font-semibold tracking-tight leading-tight"
-              style={{
-                color: colors.textPrimary,
-                letterSpacing: "-0.015em",
-              }}
-            >
-              My Workspace
-            </h1>
-            
-            {/* Breadcrumb below the title */}
-            <div className="mt-0.5">
-              <Breadcrumb colors={colors} />
-            </div>
+            {location.pathname === "/user-dashboard" || location.pathname === "/" ? (
+              <div className="flex flex-col justify-center">
+                <h1
+                  className="text-lg font-bold tracking-tight leading-tight"
+                  style={{
+                    color: colors.textPrimary,
+                    letterSpacing: "-0.015em",
+                  }}
+                >
+                  Welcome back, {profileName || "Innovator"}
+                </h1>
+                <span className="text-[11px] text-gray-500 font-semibold mt-0.5">
+                  Today is {format(new Date(), "eeee, MMMM d, yyyy")}
+                </span>
+              </div>
+            ) : projectId ? (
+              <h1
+                className="text-xl font-bold tracking-tight leading-tight"
+                style={{
+                  color: colors.textPrimary,
+                  letterSpacing: "-0.015em",
+                }}
+              >
+                {projectName || "Loading project..."}
+              </h1>
+            ) : (
+              <h1
+                className="text-xl font-bold tracking-tight leading-tight"
+                style={{
+                  color: colors.textPrimary,
+                  letterSpacing: "-0.015em",
+                }}
+              >
+                {location.pathname.startsWith("/profile")
+                  ? "My Profile"
+                  : location.pathname.startsWith("/settings")
+                  ? "Settings"
+                  : location.pathname.startsWith("/my-calendar")
+                  ? "My Calendar"
+                  : location.pathname.startsWith("/notifications")
+                  ? "Notifications"
+                  : "My Workspace"}
+              </h1>
+            )}
           </div>
 
           {/* Right section - Actions */}

@@ -97,7 +97,6 @@ export interface UploadModalProps {
 }
 
 export interface DocumentActionsProps {
-  setShowDocumentTemplateModal: (show: boolean) => void;
   setShowUploadDocumentModal: (show: boolean) => void;
 }
 
@@ -111,10 +110,10 @@ export interface DocumentListProps {
   searchQuery: string;
   setSearchQuery: (query: string) => void;
   setShowUploadDocumentModal: (show: boolean) => void;
-  setShowDocumentTemplateModal: (show: boolean) => void;
   setSelectedDocumentForSharing: (doc: ProjectDocument | null) => void;
   handleDownloadDocument: (doc: ProjectDocument) => void;
   handleDeleteDocument: (id: string) => void;
+  teamMembers: TeamMember[];
 }
 
 export interface DocumentsVaultTabProps {

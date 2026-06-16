@@ -1,6 +1,7 @@
 // src/pages/FunctionalMentor/Dashboard/overviewTab.tsx
 import React from 'react';
 import { motion } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 import { 
   Briefcase, 
   Activity, 
@@ -24,6 +25,7 @@ interface OverviewTabProps {
 }
 
 const OverviewTab: React.FC<OverviewTabProps> = ({ colors, projects, isLoading, refreshProjects }) => {
+  const navigate = useNavigate();
   const [invites, setInvites] = React.useState<any[]>([]);
   const [respondingInviteId, setRespondingInviteId] = React.useState<string | null>(null);
 
@@ -267,65 +269,170 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ colors, projects, isLoading, 
                 <span>Project Health Snapshot</span>
               </h2>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {projectHealthData.map((project, index) => (
-                <motion.div
-                  key={project.id}
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: index * 0.05 }}
-                  className="rounded-3xl p-6 hover:shadow-xl transition-all cursor-pointer border-2 border-transparent hover:border-orange-500/20"
-                  style={{ backgroundColor: colors.cream, border: `1px solid ${colors.weatheredSaddle}20` }}
-                >
-                  <div className="flex justify-between items-start mb-4">
-                    <div>
-                      <h3 className="font-bold text-sm line-clamp-1" style={{ color: colors.espresso }}>{project.name}</h3>
-                      <p className="text-[10px] font-medium mt-1" style={{ color: colors.weatheredSaddle }}>{project.team}</p>
+            {projectHealthData.length === 1 ? (
+              (() => {
+                const project = projectHealthData[0];
+                return (
+                  <motion.div
+                    initial={{ opacity: 0, y: 15 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    onClick={() => navigate(`/projects/${project.id}`)}
+                    className="rounded-3xl p-8 hover:shadow-xl transition-all cursor-pointer border border-transparent hover:border-orange-500/20 shadow-md group relative overflow-hidden"
+                    style={{ backgroundColor: colors.cream, border: `1px solid ${colors.weatheredSaddle}20` }}
+                  >
+                    <div className="absolute top-0 right-0 w-64 h-full bg-gradient-to-l from-[#C66B3D]/5 to-transparent pointer-events-none" />
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center relative z-10">
+                      {/* Left: General Info & Status */}
+                      <div className="md:col-span-7 space-y-6">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <span 
+                            className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider"
+                            style={{
+                              backgroundColor: colors.beige,
+                              color: project.riskLevel === 'Low' ? colors.espresso :
+                                     project.riskLevel === 'Medium' ? colors.weatheredSaddle :
+                                     colors.desertSaddle,
+                              border: `1px solid ${project.riskLevel === 'High' ? colors.desertSaddle : colors.weatheredSaddle}40`
+                            }}
+                          >
+                            {project.riskLevel} Risk
+                          </span>
+                          <span className="text-xs font-semibold text-gray-400">•</span>
+                          <span className="text-xs font-bold uppercase tracking-wider text-orange-600">
+                            Featured Project
+                          </span>
+                        </div>
+                        
+                        <div>
+                          <h3 className="text-2xl md:text-3xl font-extrabold tracking-tight group-hover:text-orange-600 transition-colors" style={{ color: colors.espresso }}>
+                            {project.name}
+                          </h3>
+                          <p className="text-sm font-semibold mt-2" style={{ color: colors.weatheredSaddle }}>
+                            Team: {project.team || "Not Assigned"}
+                          </p>
+                        </div>
+
+                        <div className="text-xs font-semibold" style={{ color: colors.weatheredSaddle }}>
+                          Last active: <span className="font-bold text-gray-700">{project.lastActivity}</span>
+                        </div>
+
+                        {/* CTA button */}
+                        <div className="pt-2">
+                          <span
+                            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold text-white shadow-sm transition-all duration-300 transform group-hover:translate-x-1"
+                            style={{ backgroundColor: colors.desertSaddle }}
+                          >
+                            Enter Project Dashboard
+                            <motion.span
+                              animate={{ x: [0, 4, 0] }}
+                              transition={{ repeat: Infinity, duration: 1.5 }}
+                              className="inline-block"
+                            >
+                              →
+                            </motion.span>
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Right: Progress Visualizer & Stats */}
+                      <div className="md:col-span-5 space-y-6 bg-white/60 p-6 rounded-2xl border border-gray-100/50 backdrop-blur-sm">
+                        <div>
+                          <div className="flex justify-between text-xs font-bold mb-2">
+                            <span style={{ color: colors.weatheredSaddle }}>Project Progress</span>
+                            <span style={{ color: colors.espresso }}>{project.progress}%</span>
+                          </div>
+                          <div className="w-full rounded-full h-3 bg-gray-200 shadow-inner overflow-hidden">
+                            <div 
+                              className="h-3 rounded-full transition-all duration-1000 bg-gradient-to-r from-orange-500 to-[#C66B3D]" 
+                              style={{ width: `${project.progress}%` }}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="p-4 rounded-xl bg-white border border-gray-100 shadow-sm">
+                            <p className="text-xs font-bold uppercase tracking-wider text-left" style={{ color: colors.weatheredSaddle }}>Overdue Tasks</p>
+                            <p className="text-2xl font-black mt-1 text-left" style={{ color: project.overdueTasks > 0 ? colors.desertSaddle : colors.espresso }}>
+                              {project.overdueTasks}
+                            </p>
+                            <p className="text-[10px] text-gray-400 mt-1 font-semibold text-left">Requires attention</p>
+                          </div>
+                          <div className="p-4 rounded-xl bg-white border border-gray-100 shadow-sm">
+                            <p className="text-xs font-bold uppercase tracking-wider text-left" style={{ color: colors.weatheredSaddle }}>CSF Score</p>
+                            <p className="text-2xl font-black mt-1 text-left" style={{ color: colors.espresso }}>
+                              {project.csfAchievement}%
+                            </p>
+                            <p className="text-[10px] text-gray-400 mt-1 font-semibold text-left">Critical Success Factors</p>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                    <span 
-                      className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider"
-                      style={{
-                        backgroundColor: colors.beige,
-                        color: project.riskLevel === 'Low' ? colors.espresso :
-                               project.riskLevel === 'Medium' ? colors.weatheredSaddle :
-                               colors.desertSaddle,
-                        border: `1px solid ${project.riskLevel === 'High' ? colors.desertSaddle : colors.weatheredSaddle}40`
-                      }}
-                    >
-                      {project.riskLevel} Risk
-                    </span>
-                  </div>
-                  
-                  <div className="space-y-4">
-                    <div>
-                      <div className="flex justify-between text-[10px] mb-1.5 font-bold">
-                        <span style={{ color: colors.weatheredSaddle }}>Current Progress</span>
-                        <span style={{ color: colors.espresso }}>{project.progress}%</span>
+                  </motion.div>
+                );
+              })()
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {projectHealthData.map((project, index) => (
+                  <motion.div
+                    key={project.id}
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: index * 0.05 }}
+                    onClick={() => navigate(`/projects/${project.id}`)}
+                    className="rounded-3xl p-6 hover:shadow-xl transition-all cursor-pointer border border-transparent hover:border-orange-500/20 shadow-sm"
+                    style={{ backgroundColor: colors.cream, border: `1px solid ${colors.weatheredSaddle}20` }}
+                  >
+                    <div className="flex justify-between items-start mb-4">
+                      <div>
+                        <h3 className="font-bold text-sm line-clamp-1" style={{ color: colors.espresso }}>{project.name}</h3>
+                        <p className="text-[10px] font-medium mt-1" style={{ color: colors.weatheredSaddle }}>{project.team}</p>
                       </div>
-                      <div className="w-full rounded-full h-1.5 bg-gray-200 shadow-inner">
-                        <div 
-                          className="h-1.5 rounded-full transition-all duration-1000" 
-                          style={{ width: `${project.progress}%`, backgroundColor: colors.desertSaddle }}
-                        ></div>
-                      </div>
+                      <span 
+                        className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider"
+                        style={{
+                          backgroundColor: colors.beige,
+                          color: project.riskLevel === 'Low' ? colors.espresso :
+                                 project.riskLevel === 'Medium' ? colors.weatheredSaddle :
+                                 colors.desertSaddle,
+                          border: `1px solid ${project.riskLevel === 'High' ? colors.desertSaddle : colors.weatheredSaddle}40`
+                        }}
+                      >
+                        {project.riskLevel} Risk
+                      </span>
                     </div>
                     
-                    <div className="grid grid-cols-2 gap-4 text-[10px] uppercase font-bold tracking-tight">
-                      <div className="p-2 rounded-lg bg-white/50 border border-gray-100">
-                        <p style={{ color: colors.weatheredSaddle }}>Overdue Tasks</p>
-                        <p className="text-sm mt-0.5" style={{ color: project.overdueTasks > 0 ? colors.desertSaddle : colors.espresso }}>
-                          {project.overdueTasks}
-                        </p>
+                    <div className="space-y-4">
+                      <div>
+                        <div className="flex justify-between text-[10px] mb-1.5 font-bold">
+                          <span style={{ color: colors.weatheredSaddle }}>Current Progress</span>
+                          <span style={{ color: colors.espresso }}>{project.progress}%</span>
+                        </div>
+                        <div className="w-full rounded-full h-1.5 bg-gray-200 shadow-inner overflow-hidden">
+                          <div 
+                            className="h-1.5 rounded-full transition-all duration-1000 animate-pulse" 
+                            style={{ width: `${project.progress}%`, backgroundColor: colors.desertSaddle }}
+                          />
+                        </div>
                       </div>
-                      <div className="p-2 rounded-lg bg-white/50 border border-gray-100">
-                        <p style={{ color: colors.weatheredSaddle }}>CSF Score</p>
-                        <p className="text-sm mt-0.5" style={{ color: colors.espresso }}>{project.csfAchievement}%</p>
+                      
+                      <div className="grid grid-cols-2 gap-4 text-[10px] uppercase font-bold tracking-tight">
+                        <div className="p-2 rounded-lg bg-white/50 border border-gray-100">
+                          <p style={{ color: colors.weatheredSaddle }}>Overdue Tasks</p>
+                          <p className="text-sm mt-0.5" style={{ color: project.overdueTasks > 0 ? colors.desertSaddle : colors.espresso }}>
+                            {project.overdueTasks}
+                          </p>
+                        </div>
+                        <div className="p-2 rounded-lg bg-white/50 border border-gray-100">
+                          <p style={{ color: colors.weatheredSaddle }}>CSF Score</p>
+                          <p className="text-sm mt-0.5" style={{ color: colors.espresso }}>{project.csfAchievement}%</p>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </motion.div>
-              ))}
-            </div>
+                  </motion.div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Needs Attention Alert Area */}

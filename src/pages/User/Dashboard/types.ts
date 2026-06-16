@@ -29,6 +29,7 @@ export interface DashboardProject extends BaseProject {
 // Task Types
 export interface Task {
   id: string;
+  projectId?: string;
   title: string;
   description: string;
   expectedOutcome: string[];

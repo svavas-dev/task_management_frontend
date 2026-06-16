@@ -286,6 +286,7 @@ const TasksTab: React.FC<TasksTabProps> = ({
           if (rawStatus === "rejected") return "rejected";
           if (rawStatus === "negotiation") return "negotiation";
           if (rawStatus === "blocked") return "blocked";
+          if (rawStatus === "blocker-pending-approval") return "blocked";
           if (rawStatus === "in-progress") return "in-progress";
           if (rawStatus === "completed") return "completed";
           if (rawStatus === "under-review") return "under-review";
@@ -634,6 +635,7 @@ const fetchAllData = useCallback(async () => {
       UNDER_REVIEW: "blocked",
       COMPLETED: "completed",
       BLOCKED: "blocked",
+      BLOCKER_PENDING_APPROVAL: "blocked",
       NEGOTIATION: "negotiation",
     };
     return statusMap[backendStatus] || "not-started";

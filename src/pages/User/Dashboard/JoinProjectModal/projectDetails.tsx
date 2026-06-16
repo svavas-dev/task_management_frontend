@@ -10,6 +10,9 @@ import {
   CheckCircle,
   Loader2,
   ChevronRight,
+  Target,
+  Compass,
+  HelpCircle,
 } from "lucide-react";
 import { colors, ProjectDetails as ProjectDetailsType } from "@/pages/User/Dashboard/JoinProjectModal/types";
 
@@ -20,6 +23,28 @@ interface ProjectDetailsProps {
   onJoin: (projectId: string) => void;
   isJoining: boolean;
 }
+
+const formatProjectPhase = (phase?: string) => {
+  if (!phase) return "";
+  switch (phase.toLowerCase()) {
+    case "initiation": return "Initiation";
+    case "planning": return "Planning";
+    case "execution_phase1": return "Early Execution";
+    case "execution_phase2": return "Active Development";
+    case "control_monitoring": return "Monitoring & Control";
+    default: return phase.charAt(0).toUpperCase() + phase.slice(1);
+  }
+};
+
+const formatProjectType = (type?: string) => {
+  if (!type) return "";
+  switch (type.toUpperCase()) {
+    case "PRODUCT": return "Product Development";
+    case "SERVICE": return "Service Delivery";
+    case "RESEARCH_INNOVATION": return "Research & Innovation";
+    default: return type;
+  }
+};
 
 const ProjectDetails: React.FC<ProjectDetailsProps> = ({
   project,
@@ -199,19 +224,62 @@ const ProjectDetails: React.FC<ProjectDetailsProps> = ({
               </div>
             </div>
 
-            <span
+            <div
               style={{
-                padding: "0.375rem 0.75rem",
-                borderRadius: "9999px",
-                fontSize: "0.75rem",
-                fontWeight: 600,
-                backgroundColor: `${colors.primary}12`,
-                color: colors.primary,
-                border: `1px solid ${colors.border}`,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "flex-end",
+                gap: "0.375rem",
+                flexShrink: 0,
               }}
             >
-              {project.projectCategory}
-            </span>
+              <span
+                style={{
+                  padding: "0.375rem 0.75rem",
+                  borderRadius: "9999px",
+                  fontSize: "0.75rem",
+                  fontWeight: 600,
+                  backgroundColor: `${colors.primary}12`,
+                  color: colors.primary,
+                  border: `1px solid ${colors.border}`,
+                  textAlign: "center",
+                }}
+              >
+                {project.projectCategory}
+              </span>
+              {project.projectType && (
+                <span
+                  style={{
+                    padding: "0.375rem 0.75rem",
+                    borderRadius: "9999px",
+                    fontSize: "0.75rem",
+                    fontWeight: 600,
+                    backgroundColor: `${colors.secondary}12`,
+                    color: colors.secondary,
+                    border: `1px solid rgba(180, 83, 9, 0.25)`,
+                    textAlign: "center",
+                  }}
+                >
+                  {formatProjectType(project.projectType)}
+                </span>
+              )}
+              {project.projectPhase && (
+                <span
+                  style={{
+                    padding: "0.375rem 0.75rem",
+                    borderRadius: "9999px",
+                    fontSize: "0.75rem",
+                    fontWeight: 600,
+                    backgroundColor: `${colors.success}12`,
+                    color: colors.success,
+                    border: `1px solid rgba(16, 185, 129, 0.25)`,
+                    textAlign: "center",
+                  }}
+                >
+                  {formatProjectPhase(project.projectPhase)}
+                </span>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -256,6 +324,176 @@ const ProjectDetails: React.FC<ProjectDetailsProps> = ({
           {project.description}
         </p>
       </div>
+
+      {/* Aim */}
+      {project.aim && (
+        <div
+          style={{
+            padding: "1.25rem",
+            borderRadius: "0.75rem",
+            backgroundColor: colors.cardBg,
+            border: `1px solid ${colors.border}`,
+          }}
+        >
+          <h4
+            style={{
+              fontSize: "0.875rem",
+              fontWeight: 600,
+              marginBottom: "0.75rem",
+              display: "flex",
+              alignItems: "center",
+              gap: "0.375rem",
+              color: colors.textPrimary,
+            }}
+          >
+            <Target
+              style={{
+                width: "1rem",
+                height: "1rem",
+                color: colors.primary,
+              }}
+            />
+            Project Aim & Objectives
+          </h4>
+          <p
+            style={{
+              fontSize: "0.875rem",
+              lineHeight: "1.5",
+              margin: 0,
+              color: colors.textSecondary,
+            }}
+          >
+            {project.aim}
+          </p>
+        </div>
+      )}
+
+      {/* Problem Statement */}
+      {project.problemIdentified && (
+        <div
+          style={{
+            padding: "1.25rem",
+            borderRadius: "0.75rem",
+            backgroundColor: colors.cardBg,
+            border: `1px solid ${colors.border}`,
+          }}
+        >
+          <h4
+            style={{
+              fontSize: "0.875rem",
+              fontWeight: 600,
+              marginBottom: "0.75rem",
+              display: "flex",
+              alignItems: "center",
+              gap: "0.375rem",
+              color: colors.textPrimary,
+            }}
+          >
+            <HelpCircle
+              style={{
+                width: "1rem",
+                height: "1rem",
+                color: colors.primary,
+              }}
+            />
+            Problem Statement
+          </h4>
+          <p
+            style={{
+              fontSize: "0.875rem",
+              lineHeight: "1.5",
+              margin: 0,
+              color: colors.textSecondary,
+            }}
+          >
+            {project.problemIdentified}
+          </p>
+        </div>
+      )}
+
+      {/* Vision & Mission */}
+      {(project.vision || project.mission) && (
+        <div
+          style={{
+            padding: "1.25rem",
+            borderRadius: "0.75rem",
+            backgroundColor: colors.cardBg,
+            border: `1px solid ${colors.border}`,
+            display: "grid",
+            gridTemplateColumns: project.vision && project.mission ? "1fr 1fr" : "1fr",
+            gap: "1.25rem",
+          }}
+        >
+          {project.vision && (
+            <div>
+              <h4
+                style={{
+                  fontSize: "0.875rem",
+                  fontWeight: 600,
+                  marginBottom: "0.5rem",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.375rem",
+                  color: colors.textPrimary,
+                }}
+              >
+                <Compass
+                  style={{
+                    width: "1rem",
+                    height: "1rem",
+                    color: colors.primary,
+                  }}
+                />
+                Vision
+              </h4>
+              <p
+                style={{
+                  fontSize: "0.8125rem",
+                  lineHeight: "1.5",
+                  margin: 0,
+                  color: colors.textSecondary,
+                }}
+              >
+                {project.vision}
+              </p>
+            </div>
+          )}
+          {project.mission && (
+            <div>
+              <h4
+                style={{
+                  fontSize: "0.875rem",
+                  fontWeight: 600,
+                  marginBottom: "0.5rem",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.375rem",
+                  color: colors.textPrimary,
+                }}
+              >
+                <Compass
+                  style={{
+                    width: "1rem",
+                    height: "1rem",
+                    color: colors.primary,
+                  }}
+                />
+                Mission
+              </h4>
+              <p
+                style={{
+                  fontSize: "0.8125rem",
+                  lineHeight: "1.5",
+                  margin: 0,
+                  color: colors.textSecondary,
+                }}
+              >
+                {project.mission}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Technologies & Members Grid */}
       <div

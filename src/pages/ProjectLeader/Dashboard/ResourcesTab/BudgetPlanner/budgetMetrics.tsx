@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Wallet,
   TrendingUp,
-  DollarSign,
+  IndianRupee,
   TrendingDown,
   BarChart3,
   HelpCircle
@@ -29,35 +29,35 @@ const BudgetMetrics: React.FC<BudgetMetricsProps> = ({ metrics }) => {
   const counterData: CounterMetric[] = [
     { 
       label: 'Project Budget', 
-      value: `$${metrics.totalProjectBudget.toLocaleString()}`, 
+      value: `₹${metrics.totalProjectBudget.toLocaleString()}`, 
       icon: <Wallet size={20} />, 
       color: 'from-[#8B4513] to-[#A0522D]',
       tooltip: 'Total budget available for the entire project from project charter'
     },
     { 
       label: 'Budget Allocated', 
-      value: `$${metrics.totalAllocated.toLocaleString()}`, 
+      value: `₹${metrics.totalAllocated.toLocaleString()}`, 
       icon: <TrendingUp size={20} />, 
       color: 'from-[#228B22] to-[#32CD32]',
       tooltip: 'Total amount allocated across all budget plans'
     },
     { 
       label: 'Available to Allocate', 
-      value: `$${metrics.remainingToAllocate.toLocaleString()}`, 
-      icon: <DollarSign size={20} />, 
+      value: `₹${metrics.remainingToAllocate.toLocaleString()}`, 
+      icon: <IndianRupee size={20} />, 
       color: 'from-[#D2691E] to-[#F4A460]',
       tooltip: 'Remaining project budget that can be allocated to new budget plans'
     },
     { 
       label: 'Actual Spending', 
-      value: `$${metrics.totalSpent.toLocaleString()}`, 
+      value: `₹${metrics.totalSpent.toLocaleString()}`, 
       icon: <TrendingDown size={20} />, 
       color: 'from-[#B22222] to-[#DC143C]',
       tooltip: 'Total amount actually spent on expenses'
     },
     { 
       label: 'Budget Balance', 
-      value: `$${metrics.remainingToSpend.toLocaleString()}`, 
+      value: `₹${metrics.remainingToSpend.toLocaleString()}`, 
       icon: <BarChart3 size={20} />, 
       color: 'from-[#DAA520] to-[#FFD700]',
       tooltip: 'Remaining allocated budget available for spending'

@@ -50,32 +50,94 @@ const JoinProjectModal: React.FC<JoinProjectModalProps> = ({
   };
 
   const handleViewProject = async (projectId: string) => {
+    setIsLoadingProject(true);
+
+    const searchProj = searchResults.find((p: any) => p.id === projectId) as any;
+    
+    let formattedDate = "Unknown";
+    if (searchProj?.createdAt) {
+      try {
+        formattedDate = new Date(searchProj.createdAt).toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        });
+      } catch (e) {
+        formattedDate = String(searchProj.createdAt);
+      }
+    }
+
+    const fallbackDetails: ProjectDetailsType = searchProj
+      ? {
+          id: searchProj.id,
+          projectTitle: searchProj.projectTitle || searchProj.Teamname || "Unnamed Project",
+          Teamname: searchProj.Teamname || "No Team Name",
+          projectCategory: searchProj.projectCategory || "Uncategorized",
+          createdAt: formattedDate,
+          description: searchProj.description || searchProj.aim || "No description available.",
+          members: searchProj.members || [],
+          technologies: searchProj.technologies || [],
+          projectType: searchProj.projectType || "",
+          projectPhase: searchProj.projectPhase || "",
+          aim: searchProj.aim || searchProj.projectAim || "",
+          mission: searchProj.mission || "",
+          vision: searchProj.vision || "",
+          problemIdentified: searchProj.problemIdentified || "",
+        }
+      : {
+          id: projectId,
+          projectTitle: "Loading Project...",
+          Teamname: "No Team Name",
+          projectCategory: "Uncategorized",
+          createdAt: "Unknown",
+          description: "No description available.",
+          members: [],
+          technologies: [],
+          projectType: "",
+          projectPhase: "",
+          aim: "",
+          mission: "",
+          vision: "",
+          problemIdentified: "",
+        };
+
+    // Set fallback details immediately to transition UI or have it ready
+    setSelectedProject(fallbackDetails);
+
     try {
-      setIsLoadingProject(true);
       const res = await getProjectById(projectId);
-      const projectData = res.data.data;
+      const projectData = res?.data?.data || res?.data;
 
-      const projectDetails: ProjectDetailsType = {
-        id: projectData.id || projectId,
-        projectTitle:
-          projectData.projectTitle || projectData.Teamname || "Unnamed Project",
-        Teamname: projectData.Teamname || "No Team Name",
-        projectCategory: projectData.projectCategory || "Uncategorized",
-        createdAt: projectData.createdAt
-          ? new Date(projectData.createdAt).toLocaleDateString("en-US", {
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-            })
-          : "Unknown",
-        description: projectData.description || "No description available.",
-        members: projectData.members || [],
-        technologies: projectData.technologies || [],
-      };
+      if (projectData) {
+        const projectDetails: ProjectDetailsType = {
+          id: projectData.id || projectData._id || projectId,
+          projectTitle:
+            projectData.projectTitle || projectData.title || projectData.projectName || projectData.Teamname || "Unnamed Project",
+          Teamname: projectData.Teamname || projectData.teamName || "No Team Name",
+          projectCategory: projectData.projectCategory || projectData.category || "Uncategorized",
+          createdAt: projectData.createdAt
+            ? new Date(projectData.createdAt).toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+              })
+            : formattedDate,
+          description: projectData.description || projectData.aim || projectData.projectAim || "No description available.",
+          members: projectData.members || [],
+          technologies: projectData.technologies || [],
+          projectType: projectData.projectType || searchProj?.projectType || "",
+          projectPhase: projectData.projectPhase || searchProj?.projectPhase || "",
+          aim: projectData.aim || projectData.projectAim || searchProj?.aim || searchProj?.projectAim || "",
+          mission: projectData.mission || searchProj?.mission || "",
+          vision: projectData.vision || searchProj?.vision || "",
+          problemIdentified: projectData.problemIdentified || searchProj?.problemIdentified || "",
+        };
 
-      setSelectedProject(projectDetails);
+        setSelectedProject(projectDetails);
+      }
     } catch (err) {
-      console.error("Failed to load project details", err);
+      console.warn("Failed to load full project details via API, using search result details:", err);
+      // Fallback is already set
     } finally {
       setIsLoadingProject(false);
     }

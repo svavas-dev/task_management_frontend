@@ -25,7 +25,7 @@ import {
   getTaskVersions as fetchTaskHistoryAPI,
 } from "@/services/tms.service";
 import { getTaskdropdown } from "@/services/tms.service";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import {
   Task,
   SubTask,
@@ -156,6 +156,7 @@ const mapSubtaskStatus = (status: string): SubTask["status"] => {
 
 const TeamMemberDashboard: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   // ========== State Management ==========
   const [activeTab, setActiveTab] = useState<"tasks" | "documents" | "team">(
@@ -226,7 +227,7 @@ const TeamMemberDashboard: React.FC = () => {
     },
   ]);
 
-  const [currentTaskFilter, setCurrentTaskFilter] = useState<string>("all");
+  const [currentTaskFilters, setCurrentTaskFilters] = useState<string[]>(["all"]);
 
   // ========== Refs to prevent auto-refresh issues ==========
   const isMounted = useRef(true);
@@ -358,34 +359,55 @@ const TeamMemberDashboard: React.FC = () => {
     localStorage.setItem("teamMemberDashboardActiveTab", activeTab);
   }, [activeTab]);
 
+  useEffect(() => {
+    const taskIdFromUrl = searchParams.get("taskId");
+    if (taskIdFromUrl && tasks.length > 0) {
+      setActiveTab("tasks");
+      
+      // Ensure expandedTasks includes taskId
+      setExpandedTasks((prev) => {
+        if (!prev.includes(taskIdFromUrl)) {
+          return [...prev, taskIdFromUrl];
+        }
+        return prev;
+      });
+
+      // Timeout to ensure DOM is rendered, then scroll and highlight
+      setTimeout(() => {
+        const element = document.getElementById(`task-row-${taskIdFromUrl}`);
+        if (element) {
+          element.scrollIntoView({ behavior: "smooth", block: "center" });
+          element.classList.add("ring-2", "ring-[#993300]", "ring-offset-2", "transition-all", "duration-500");
+          setTimeout(() => {
+            element.classList.remove("ring-2", "ring-[#993300]", "ring-offset-2");
+          }, 3000);
+        }
+      }, 500);
+
+      // Clean up taskId search parameter
+      const params = new URLSearchParams(searchParams);
+      params.delete("taskId");
+      setSearchParams(params, { replace: true });
+    }
+  }, [searchParams, tasks, setSearchParams]);
+
   // ========== Derived State ==========
   // Filter out subtasks from dashboard statistics and main lists
   const rootTasks = tasks.filter((task) => !task.parentTaskId && task.level === 0);
 
-  const completedTasks = rootTasks.filter(
-    (task) => task.status === "COMPLETED",
-  ).length;
-  const acceptedTasks = rootTasks.filter(
-    (task) => task.status === "ACCEPTED",
-  ).length;
-  const inProgressTasks = rootTasks.filter(
-    (task) => task.status === "IN_PROGRESS",
-  ).length;
-  const underReviewTasks = rootTasks.filter(
-    (task) => ["UNDER_REVIEW", "READY_FOR_REVIEW", "SUBMITTED"].includes(task.status),
-  ).length;
-
   const filteredTasks = rootTasks.filter((task) => {
     const status = String(task.status).toUpperCase();
-    const filter = String(currentTaskFilter).toUpperCase();
 
-    if (filter !== "ALL") {
-      if (filter === "BLOCKED") {
-        if (status !== "BLOCKED" && status !== "BLOCKER_PENDING_APPROVAL")
-          return false;
-      } else {
-        if (status !== filter) return false;
-      }
+    if (currentTaskFilters.length > 0 && !currentTaskFilters.includes("all")) {
+      const matchesAnyFilter = currentTaskFilters.some((filter) => {
+        const uppercaseFilter = filter.toUpperCase();
+        if (uppercaseFilter === "UNDER_REVIEW") {
+          return ["UNDER_REVIEW", "READY_FOR_REVIEW", "SUBMITTED"].includes(status);
+        }
+        return status === uppercaseFilter;
+      });
+
+      if (!matchesAnyFilter) return false;
     }
 
     if (
@@ -1064,11 +1086,8 @@ const TeamMemberDashboard: React.FC = () => {
         return (
           <TasksTab
             tasks={filteredTasks}
-            completedTasks={completedTasks}
-            acceptedTasks={acceptedTasks}
-            inProgressTasks={inProgressTasks}
-            underReviewTasks={underReviewTasks}
-            currentTaskFilter={currentTaskFilter}
+            allTasks={rootTasks}
+            currentTaskFilters={currentTaskFilters}
             searchQuery={searchQuery}
             isLoading={isLoading}
             selectedTask={selectedTask}
@@ -1085,7 +1104,7 @@ const TeamMemberDashboard: React.FC = () => {
             onAddSubTask={handleAddSubTask}
             onUpdateSubTaskStatus={handleUpdateSubTaskStatus}
             onDeleteSubTask={handleDeleteSubTask}
-            onSetCurrentTaskFilter={setCurrentTaskFilter}
+            onSetCurrentTaskFilters={setCurrentTaskFilters}
             onSetSearchQuery={setSearchQuery}
             onOpenTaskDetailModal={openTaskDetailModal}
             onOpenSubmissionModal={openSubmissionModal}

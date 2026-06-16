@@ -1,6 +1,7 @@
 // @/pages/ProjectLeader/ProjectCharter/charterViewMode.tsx
 
 import React from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   Target,
   Calendar,
@@ -17,7 +18,7 @@ import {
   Award,
   PenLine,
   Copy,
-  DollarSign,
+  IndianRupee,
   Clock,
   UserCheck,
   TrendingUp,
@@ -221,7 +222,7 @@ const CSFItem: React.FC<{ csf: any; index: number; isLast?: boolean }> = ({ csf,
               </span>
             </div>
             <div className="flex items-center gap-1.5">
-              <DollarSign size={14} style={{ color: "#10B981" }} />
+              <IndianRupee size={14} style={{ color: "#10B981" }} />
               <span className="text-[#6B7280]">{formatBudget(csf.budget)}</span>
             </div>
           </div>
@@ -761,506 +762,6 @@ const FeedbackModal: React.FC<{
   );
 };
 
-// ========== Charter Header Component ==========
-const CharterHeader: React.FC<{
-  charter: CharterVersion;
-}> = ({ charter }) => {
-  return (
-    <div
-      className="bg-white rounded-lg overflow-hidden"
-      style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-    >
-      <div
-        className="relative px-6 py-8"
-        style={{
-          background: `linear-gradient(135deg, #F9FAFB 0%, #FFFFFF 100%)`,
-        }}
-      >
-        <div className="absolute top-0 right-0 w-64 h-64 opacity-5">
-          <Award size={256} style={{ color: "#993300" }} />
-        </div>
-        <div className="relative">
-          <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
-            <div>
-              <div className="flex items-center gap-3 mb-3">
-                <div
-                  className="p-2.5 rounded-lg bg-white shadow-sm"
-                  style={{ border: `1px solid rgba(139, 105, 73, 0.2)` }}
-                >
-                  <FileText size={24} style={{ color: "#993300" }} />
-                </div>
-                <div>
-                  <h1 className="text-2xl font-bold tracking-tight text-[#111827]">
-                    Project Charter
-                  </h1>
-                  <div className="flex items-center gap-2 mt-1">
-                    <StatusBadge
-                      status={charter.status}
-                      isActive={charter.isActive}
-                    />
-                    <span className="text-sm text-[#6B7280]">
-                      v{charter.versionNumber} • Updated{" "}
-                      {new Date(charter.updatedAt).toLocaleDateString()}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Stats Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-            <div
-              className="bg-white rounded-lg p-4 shadow-sm"
-              style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className="p-2 rounded-md"
-                  style={{
-                    backgroundColor: "#99330015",
-                    border: `1px solid rgba(139, 105, 73, 0.2)`,
-                  }}
-                >
-                  <Target size={18} style={{ color: "#993300" }} />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold text-[#111827]">
-                    {charter.successFactors?.length || 0}
-                  </p>
-                  <p className="text-xs text-[#6B7280]">Success Factors</p>
-                </div>
-              </div>
-            </div>
-            <div
-              className="bg-white rounded-lg p-4 shadow-sm"
-              style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className="p-2 rounded-md"
-                  style={{
-                    backgroundColor: "#10B98115",
-                    border: `1px solid rgba(16, 185, 129, 0.2)`,
-                  }}
-                >
-                  <Users size={18} style={{ color: "#10B981" }} />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold text-[#111827]">
-                    {charter.rolesAndResponsibilities?.length || 0}
-                  </p>
-                  <p className="text-xs text-[#6B7280]">Roles Defined</p>
-                </div>
-              </div>
-            </div>
-            <div
-              className="bg-white rounded-lg p-4 shadow-sm"
-              style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className="p-2 rounded-md"
-                  style={{
-                    backgroundColor: "#66220015",
-                    border: `1px solid rgba(102, 34, 0, 0.2)`,
-                  }}
-                >
-                  <Calendar size={18} style={{ color: "#662200" }} />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold text-[#111827]">
-                    {(() => {
-                      if (
-                        !charter.timeline?.startDate ||
-                        !charter.timeline?.endDate
-                      )
-                        return "—";
-                      const days = Math.ceil(
-                        (new Date(charter.timeline.endDate).getTime() -
-                          new Date(charter.timeline.startDate).getTime()) /
-                          (1000 * 60 * 60 * 24),
-                      );
-                      return days > 0 ? days : "—";
-                    })()}
-                  </p>
-                  <p className="text-xs text-[#6B7280]">Duration (Days)</p>
-                </div>
-              </div>
-            </div>
-            <div
-              className="bg-white rounded-lg p-4 shadow-sm"
-              style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className="p-2 rounded-md"
-                  style={{
-                    backgroundColor: "#CC440015",
-                    border: `1px solid rgba(204, 68, 0, 0.2)`,
-                  }}
-                >
-                  <DollarSign size={18} style={{ color: "#CC4400" }} />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold text-[#111827]">
-                    {formatBudget(
-                      charter.successFactors?.reduce(
-                        (sum, csf) => sum + (csf.budget || 0),
-                        0,
-                      ) || 0,
-                    )}
-                  </p>
-                  <p className="text-xs text-[#6B7280]">Total Budget</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-            <div
-              className="p-4 rounded-lg bg-white/60 backdrop-blur-sm"
-              style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-            >
-              <div className="flex items-center gap-2 mb-2">
-                <Briefcase size={14} style={{ color: "#993300" }} />
-                <span className="text-xs font-semibold uppercase text-[#6B7280]">
-                  Project Name
-                </span>
-              </div>
-              <p className="font-semibold text-base text-[#111827]">
-                {charter.projectName || "Untitled Project"}
-              </p>
-            </div>
-            <div
-              className="p-4 rounded-lg bg-white/60 backdrop-blur-sm"
-              style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-            >
-              <div className="flex items-center gap-2 mb-2">
-                <Layers size={14} style={{ color: "#993300" }} />
-                <span className="text-xs font-semibold uppercase text-[#6B7280]">
-                  Project Type
-                </span>
-              </div>
-              <p className="font-semibold text-base text-[#111827]">
-                {getProjectTypeLabel(charter.projectType || "PRODUCT")}
-              </p>
-            </div>
-            <div
-              className="p-4 rounded-lg bg-white/60 backdrop-blur-sm"
-              style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-            >
-              <div className="flex items-center gap-2 mb-2">
-                <Target size={14} style={{ color: "#993300" }} />
-                <span className="text-xs font-semibold uppercase text-[#6B7280]">
-                  Industry
-                </span>
-              </div>
-              <p className="font-semibold text-base text-[#111827]">
-                {charter.industry || "Not specified"}
-              </p>
-            </div>
-          </div>
-
-          {charter.projectAim || charter.aim ? (
-            <div
-              className="mb-6 p-5 rounded-lg bg-white/60 backdrop-blur-sm"
-              style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-            >
-              <div className="flex items-center gap-2 mb-3">
-                <Target size={18} style={{ color: "#CC4400" }} />
-                <span className="text-sm font-semibold uppercase text-[#4B5563]">
-                  Project Aim
-                </span>
-              </div>
-              <p className="text-base leading-relaxed text-[#4B5563]">
-                {charter.projectAim || charter.aim}
-              </p>
-            </div>
-          ) : null}
-
-          {charter.problemIdentified && (
-            <div
-              className="p-5 rounded-lg"
-              style={{
-                backgroundColor: "#FEF3C7",
-                border: `1px solid rgba(245, 158, 11, 0.4)`,
-              }}
-            >
-              <div className="flex items-center gap-2 mb-3">
-                <AlertTriangle size={16} style={{ color: "#F59E0B" }} />
-                <span className="text-sm font-semibold uppercase text-[#F59E0B]">
-                  Problem Identified
-                </span>
-              </div>
-              <p className="text-sm leading-relaxed text-[#4B5563]">
-                {charter.problemIdentified}
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-// ========== Charter Content Component ==========
-const CharterContent: React.FC<{ charter: CharterVersion }> = ({ charter }) => {
-  const totalWeight = (charter.successFactors || []).reduce(
-    (sum, csf) => sum + (csf.weight || 0),
-    0,
-  );
-  const risksArray =
-    (charter.risksAndAssumptions || charter.risksAndChallenges)?.split("\n").filter((r) => r.trim()) || [];
-
-  return (
-    <div className="space-y-6">
-      {/* Mission & Vision Row */}
-      {(charter.mission || charter.vision) && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {charter.mission && (
-            <div
-              className="bg-white rounded-lg overflow-hidden shadow-sm"
-              style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-            >
-              <div
-                className="px-5 py-4 border-b"
-                style={{
-                  borderColor: "rgba(139, 105, 73, 0.15)",
-                  backgroundColor: "#F9FAFB",
-                }}
-              >
-                <h3 className="text-sm font-semibold flex items-center gap-2 text-[#111827]">
-                  <Flag size={16} style={{ color: "#CC4400" }} />
-                  Mission
-                </h3>
-              </div>
-              <div className="p-5">
-                <p className="text-base leading-relaxed text-[#4B5563]">
-                  {charter.mission}
-                </p>
-              </div>
-            </div>
-          )}
-          {charter.vision && (
-            <div
-              className="bg-white rounded-lg overflow-hidden shadow-sm"
-              style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-            >
-              <div
-                className="px-5 py-4 border-b"
-                style={{
-                  borderColor: "rgba(139, 105, 73, 0.15)",
-                  backgroundColor: "#F9FAFB",
-                }}
-              >
-                <h3 className="text-sm font-semibold flex items-center gap-2 text-[#111827]">
-                  <EyeIcon size={16} style={{ color: "#662200" }} />
-                  Vision
-                </h3>
-              </div>
-              <div className="p-5">
-                <p className="text-base leading-relaxed text-[#4B5563]">
-                  {charter.vision}
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Timeline */}
-      {(charter.timeline?.startDate || charter.timeline?.endDate) && (
-        <div
-          className="bg-white rounded-lg overflow-hidden shadow-sm"
-          style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-        >
-          <div
-            className="px-5 py-4 border-b"
-            style={{
-              borderColor: "rgba(139, 105, 73, 0.15)",
-              backgroundColor: "#F9FAFB",
-            }}
-          >
-            <h3 className="text-sm font-semibold flex items-center gap-2 text-[#111827]">
-              <Calendar size={16} style={{ color: "#993300" }} />
-              Project Timeline
-            </h3>
-          </div>
-          <div className="p-5">
-            <TimelineSection timeline={charter.timeline} />
-          </div>
-        </div>
-      )}
-
-      {/* Roles & Responsibilities */}
-      <div
-        className="bg-white rounded-lg overflow-hidden shadow-sm"
-        style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-      >
-        <div
-          className="px-5 py-4 border-b"
-          style={{
-            borderColor: "rgba(139, 105, 73, 0.15)",
-            backgroundColor: "#F9FAFB",
-          }}
-        >
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold flex items-center gap-2 text-[#111827]">
-              <UserCheck size={16} style={{ color: "#CC4400" }} />
-              Roles & Responsibilities
-            </h3>
-            <span
-              className="text-xs px-2 py-1 rounded-md"
-              style={{
-                backgroundColor: "#E5E7EB",
-                color: "#6B7280",
-                border: `1px solid rgba(139, 105, 73, 0.2)`,
-              }}
-            >
-              {charter.rolesAndResponsibilities?.length || 0} Role
-              {(charter.rolesAndResponsibilities?.length || 0) !== 1 ? "s" : ""}
-            </span>
-          </div>
-        </div>
-        <div className="p-5">
-          {charter.rolesAndResponsibilities?.length > 0 ? (
-            <div className="space-y-1">
-              {charter.rolesAndResponsibilities.map((role, idx) => (
-                <StakeholderCard
-                  key={role.id}
-                  role={role}
-                  isLast={idx === charter.rolesAndResponsibilities.length - 1}
-                />
-              ))}
-            </div>
-          ) : (
-            <div
-              className="text-center py-8"
-              style={{
-                border: `1px solid rgba(139, 105, 73, 0.2)`,
-                borderRadius: "8px",
-                padding: "2rem",
-              }}
-            >
-              <UserCheck size={32} className="mx-auto mb-3 text-[#6B7280]" />
-              <p className="text-sm text-[#4B5563]">No roles defined yet</p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Risks & Assumptions */}
-      {risksArray.length > 0 && (
-        <div
-          className="bg-white rounded-lg overflow-hidden shadow-sm"
-          style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-        >
-          <div
-            className="px-5 py-4 border-b"
-            style={{
-              borderColor: "rgba(139, 105, 73, 0.15)",
-              backgroundColor: "#F9FAFB",
-            }}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold flex items-center gap-2 text-[#111827]">
-                <AlertCircle size={16} style={{ color: "#F59E0B" }} />
-                Risks & Assumptions
-              </h3>
-              <span
-                className="text-xs px-2 py-1 rounded-md"
-                style={{
-                  backgroundColor: "#E5E7EB",
-                  color: "#6B7280",
-                  border: `1px solid rgba(139, 105, 73, 0.2)`,
-                }}
-              >
-                {risksArray.length}
-              </span>
-            </div>
-          </div>
-          <div className="p-5">
-            <div className="space-y-2">
-              {risksArray.map((risk, i) => (
-                <div
-                  key={i}
-                  className="flex items-start gap-2 p-3 rounded-lg"
-                  style={{
-                    backgroundColor: "#F9FAFB",
-                    border: `1px solid rgba(139, 105, 73, 0.2)`,
-                  }}
-                >
-                  <div className="w-2 h-2 rounded-full mt-1.5 bg-[#F59E0B]" />
-                  <p className="text-sm flex-1 text-[#4B5563]">{risk}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* CSFs */}
-      <div
-        className="bg-white rounded-lg overflow-hidden shadow-sm"
-        style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-      >
-        <div
-          className="px-5 py-4 border-b"
-          style={{
-            borderColor: "rgba(139, 105, 73, 0.15)",
-            backgroundColor: "#F9FAFB",
-          }}
-        >
-          <div className="flex items-center justify-between flex-wrap gap-4">
-            <h3 className="text-sm font-semibold flex items-center gap-2 text-[#111827]">
-              <GitBranch size={16} style={{ color: "#993300" }} />
-              Critical Success Factors
-            </h3>
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <span className="text-xs block text-[#6B7280]">
-                  Total Weight
-                </span>
-                <span
-                  className={`text-lg font-bold ${totalWeight === 100 ? "text-green-600" : "text-red-600"}`}
-                >
-                  {totalWeight}%
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className="p-5 space-y-2">
-          {(charter.successFactors || []).map((csf, index) => (
-            <CSFItem
-              key={csf.id}
-              csf={csf}
-              index={index}
-              isLast={index === (charter.successFactors || []).length - 1}
-            />
-          ))}
-          {(charter.successFactors || []).length === 0 && (
-            <div
-              className="text-center py-8"
-              style={{
-                border: `1px solid rgba(139, 105, 73, 0.2)`,
-                borderRadius: "8px",
-                padding: "2rem",
-              }}
-            >
-              <Target size={32} className="mx-auto mb-3 text-[#6B7280]" />
-              <p className="text-sm text-[#4B5563]">
-                No critical success factors defined yet.
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-};
-
 // ========== Main View Mode Component ==========
 interface CharterViewModeProps {
   projectId: string;
@@ -1282,6 +783,7 @@ interface CharterViewModeProps {
 }
 
 export const CharterViewMode: React.FC<CharterViewModeProps> = ({
+  projectName,
   userRole,
   state,
   displayVersion,
@@ -1300,6 +802,7 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
   const isLeader = userRole === "LEADER" || userRole === "CO_LEADER";
   const isMentor = userRole === "MENTOR";
   const [showFeedbackModal, setShowFeedbackModal] = React.useState(false);
+  const [activeTab, setActiveTab] = React.useState<"strategic" | "metrics" | "team">("strategic");
 
   const handleAcceptCurrentVersion = () => {
     if (
@@ -1330,8 +833,16 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
     }
   };
 
+  const totalWeight = (displayVersion.successFactors || []).reduce(
+    (sum, csf) => sum + (csf.weight || 0),
+    0,
+  );
+
+  const risksArray =
+    (displayVersion.risksAndAssumptions || displayVersion.risksAndChallenges)?.split("\n").filter((r) => r.trim()) || [];
+
   return (
-    <div className="w-full">
+    <div className="w-full space-y-6">
       {/* Leader action bar */}
       {isLeader && (
         <div className="sticky top-0 z-20 pb-3 bg-white">
@@ -1386,42 +897,484 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {/* Premium Redesigned Header Panel */}
+      <div
+        className="bg-white rounded-2xl overflow-hidden border"
+        style={{ borderColor: "rgba(139, 105, 73, 0.2)" }}
+      >
+        <div
+          className="relative px-6 py-6"
+          style={{
+            background: `linear-gradient(135deg, #FDF6E9 0%, #FFFFFF 100%)`,
+          }}
+        >
+          <div className="absolute top-0 right-0 w-64 h-64 opacity-5 pointer-events-none">
+            <Award size={256} style={{ color: "#993300" }} />
+          </div>
+          <div className="relative">
+            <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
+              <div className="flex items-center gap-3">
+                <div
+                  className="p-2.5 rounded-xl bg-white shadow-sm border"
+                  style={{ borderColor: "rgba(139, 105, 73, 0.15)" }}
+                >
+                  <FileText size={24} style={{ color: "#993300" }} />
+                </div>
+                <div className="text-left">
+                  <h1 className="text-2xl font-black tracking-tight text-gray-900 leading-none">
+                    Project Charter
+                  </h1>
+                  <div className="flex items-center gap-2 mt-2">
+                    <StatusBadge
+                      status={displayVersion.status}
+                      isActive={displayVersion.isActive}
+                    />
+                    <span className="text-xs font-semibold text-gray-400">
+                      v{displayVersion.versionNumber} • Updated{" "}
+                      {new Date(displayVersion.updatedAt).toLocaleDateString()}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Metrics Counters */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div
+                className="bg-white rounded-xl p-4 border shadow-sm transition-all hover:shadow text-left"
+                style={{ borderColor: "rgba(139, 105, 73, 0.15)" }}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-amber-50 text-amber-800">
+                    <Target size={18} />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-black text-gray-900 leading-tight">
+                      {displayVersion.successFactors?.length || 0}
+                    </p>
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Success Factors</p>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                className="bg-white rounded-xl p-4 border shadow-sm transition-all hover:shadow text-left"
+                style={{ borderColor: "rgba(139, 105, 73, 0.15)" }}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-green-50 text-green-850">
+                    <Users size={18} />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-black text-gray-900 leading-tight">
+                      {displayVersion.rolesAndResponsibilities?.length || 0}
+                    </p>
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Roles Defined</p>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                className="bg-white rounded-xl p-4 border shadow-sm transition-all hover:shadow text-left"
+                style={{ borderColor: "rgba(139, 105, 73, 0.15)" }}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-orange-50 text-orange-800">
+                    <Calendar size={18} />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-black text-gray-900 leading-tight">
+                      {(() => {
+                        if (
+                          !displayVersion.timeline?.startDate ||
+                          !displayVersion.timeline?.endDate
+                        )
+                          return "—";
+                        const days = Math.ceil(
+                          (new Date(displayVersion.timeline.endDate).getTime() -
+                            new Date(displayVersion.timeline.startDate).getTime()) /
+                            (1000 * 60 * 60 * 24),
+                        );
+                        return days > 0 ? days : "—";
+                      })()}
+                    </p>
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Duration (Days)</p>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                className="bg-white rounded-xl p-4 border shadow-sm transition-all hover:shadow text-left"
+                style={{ borderColor: "rgba(139, 105, 73, 0.15)" }}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-rose-50 text-rose-805">
+                    <IndianRupee size={18} />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-black text-gray-900 leading-tight truncate max-w-[120px]" title={formatBudget(
+                      displayVersion.successFactors?.reduce(
+                        (sum, csf) => sum + (csf.budget || 0),
+                        0,
+                      ) || 0
+                    )}>
+                      {formatBudget(
+                        displayVersion.successFactors?.reduce(
+                          (sum, csf) => sum + (csf.budget || 0),
+                          0,
+                        ) || 0,
+                      )}
+                    </p>
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Total Budget</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Grid split */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        {/* Left Column: Tabbed Content Panel */}
         <div className="lg:col-span-2 space-y-6">
-          <CharterHeader charter={displayVersion} />
-          <CharterContent charter={displayVersion} />
+          
+          {/* Tab Navigation */}
+          <div className="flex border-b border-gray-200 mb-6 space-x-6">
+            <button
+              onClick={() => setActiveTab("strategic")}
+              className={`pb-4 text-sm font-bold transition-all border-b-2 relative ${
+                activeTab === "strategic"
+                  ? "text-[#993300] border-[#993300]"
+                  : "text-gray-400 border-transparent hover:text-gray-600"
+              }`}
+            >
+              Strategic Vision
+            </button>
+            <button
+              onClick={() => setActiveTab("metrics")}
+              className={`pb-4 text-sm font-bold transition-all border-b-2 relative ${
+                activeTab === "metrics"
+                  ? "text-[#993300] border-[#993300]"
+                  : "text-gray-400 border-transparent hover:text-gray-600"
+              }`}
+            >
+              Success Factors
+            </button>
+            <button
+              onClick={() => setActiveTab("team")}
+              className={`pb-4 text-sm font-bold transition-all border-b-2 relative ${
+                activeTab === "team"
+                  ? "text-[#993300] border-[#993300]"
+                  : "text-gray-400 border-transparent hover:text-gray-600"
+              }`}
+            >
+              Team Governance
+            </button>
+          </div>
+
+          <AnimatePresence mode="wait">
+            {activeTab === "strategic" && (
+              <motion.div
+                key="strategic"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.2 }}
+                className="space-y-6 text-left"
+              >
+                {/* Project Metadata Cards */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div
+                    className="p-4 rounded-xl bg-white border shadow-sm"
+                    style={{ borderColor: "rgba(139, 105, 73, 0.2)" }}
+                  >
+                    <div className="flex items-center gap-2 mb-2 text-gray-400">
+                      <Briefcase size={14} style={{ color: "#993300" }} />
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider">
+                        Project Name
+                      </span>
+                    </div>
+                    <p className="font-bold text-base text-gray-800">
+                      {displayVersion.projectName || projectName}
+                    </p>
+                  </div>
+                  <div
+                    className="p-4 rounded-xl bg-white border shadow-sm"
+                    style={{ borderColor: "rgba(139, 105, 73, 0.2)" }}
+                  >
+                    <div className="flex items-center gap-2 mb-2 text-gray-400">
+                      <Layers size={14} style={{ color: "#993300" }} />
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider">
+                        Project Type
+                      </span>
+                    </div>
+                    <p className="font-bold text-base text-gray-800">
+                      {getProjectTypeLabel(displayVersion.projectType || "PRODUCT")}
+                    </p>
+                  </div>
+                  <div
+                    className="p-4 rounded-xl bg-white border shadow-sm"
+                    style={{ borderColor: "rgba(139, 105, 73, 0.2)" }}
+                  >
+                    <div className="flex items-center gap-2 mb-2 text-gray-400">
+                      <Target size={14} style={{ color: "#993300" }} />
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider">
+                        Industry
+                      </span>
+                    </div>
+                    <p className="font-bold text-base text-gray-800">
+                      {displayVersion.industry || "Not specified"}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Problem statement */}
+                {displayVersion.problemIdentified && (
+                  <div
+                    className="p-5 rounded-2xl bg-amber-50/50 border shadow-inner"
+                    style={{
+                      borderColor: "rgba(245, 158, 11, 0.3)",
+                    }}
+                  >
+                    <div className="flex items-center gap-2 mb-3">
+                      <AlertTriangle size={16} className="text-amber-600" />
+                      <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                        Problem Identified
+                      </span>
+                    </div>
+                    <p className="text-sm leading-relaxed text-gray-700 italic">
+                      "{displayVersion.problemIdentified}"
+                    </p>
+                  </div>
+                )}
+
+                {/* Project Aim */}
+                {(displayVersion.projectAim || displayVersion.aim) && (
+                  <div
+                    className="p-5 rounded-2xl bg-white border shadow-sm"
+                    style={{ borderColor: "rgba(139, 105, 73, 0.2)" }}
+                  >
+                    <div className="flex items-center gap-2 mb-3">
+                      <Target size={18} style={{ color: "#CC4400" }} />
+                      <span className="text-xs font-bold uppercase tracking-wider text-gray-800">
+                        Project Aim
+                      </span>
+                    </div>
+                    <p className="text-sm leading-relaxed text-gray-700">
+                      {displayVersion.projectAim || displayVersion.aim}
+                    </p>
+                  </div>
+                )}
+
+                {/* Mission & Vision Row */}
+                {(displayVersion.mission || displayVersion.vision) && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {displayVersion.mission && (
+                      <div
+                        className="bg-white rounded-xl overflow-hidden border shadow-sm"
+                        style={{ borderColor: "rgba(139, 105, 73, 0.2)" }}
+                      >
+                        <div
+                          className="px-4 py-3 border-b bg-gray-50/50"
+                          style={{ borderColor: "rgba(139, 105, 73, 0.1)" }}
+                        >
+                          <h3 className="text-xs font-bold uppercase tracking-wider flex items-center gap-2 text-gray-800">
+                            <Flag size={14} style={{ color: "#CC4400" }} />
+                            Mission
+                          </h3>
+                        </div>
+                        <div className="p-4">
+                          <p className="text-sm leading-relaxed text-gray-700">
+                            {displayVersion.mission}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                    {displayVersion.vision && (
+                      <div
+                        className="bg-white rounded-xl overflow-hidden border shadow-sm"
+                        style={{ borderColor: "rgba(139, 105, 73, 0.2)" }}
+                      >
+                        <div
+                          className="px-4 py-3 border-b bg-gray-50/50"
+                          style={{ borderColor: "rgba(139, 105, 73, 0.1)" }}
+                        >
+                          <h3 className="text-xs font-bold uppercase tracking-wider flex items-center gap-2 text-gray-800">
+                            <EyeIcon size={14} style={{ color: "#662200" }} />
+                            Vision
+                          </h3>
+                        </div>
+                        <div className="p-4">
+                          <p className="text-sm leading-relaxed text-gray-700">
+                            {displayVersion.vision}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Timeline */}
+                {(displayVersion.timeline?.startDate || displayVersion.timeline?.endDate) && (
+                  <div
+                    className="bg-white rounded-xl overflow-hidden border shadow-sm"
+                    style={{ borderColor: "rgba(139, 105, 73, 0.2)" }}
+                  >
+                    <div
+                      className="px-4 py-3 border-b bg-gray-50/50"
+                      style={{ borderColor: "rgba(139, 105, 73, 0.1)" }}
+                    >
+                      <h3 className="text-xs font-bold uppercase tracking-wider flex items-center gap-2 text-gray-800">
+                        <Calendar size={14} style={{ color: "#993300" }} />
+                        Timeline Configuration
+                      </h3>
+                    </div>
+                    <div className="p-4">
+                      <TimelineSection timeline={displayVersion.timeline} />
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            )}
+
+            {activeTab === "metrics" && (
+              <motion.div
+                key="metrics"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.2 }}
+                className="space-y-6 text-left"
+              >
+                {/* CSFs List */}
+                <div
+                  className="bg-white rounded-xl overflow-hidden border shadow-sm"
+                  style={{ borderColor: "rgba(139, 105, 73, 0.2)" }}
+                >
+                  <div
+                    className="px-5 py-4 border-b bg-gray-50/50"
+                    style={{ borderColor: "rgba(139, 105, 73, 0.1)" }}
+                  >
+                    <div className="flex items-center justify-between flex-wrap gap-4">
+                      <h3 className="text-sm font-bold uppercase tracking-wider flex items-center gap-2 text-gray-850">
+                        <GitBranch size={16} style={{ color: "#993300" }} />
+                        Critical Success Factors (CSFs)
+                      </h3>
+                      <div className="text-right">
+                        <span className="text-[10px] font-bold text-gray-400 block uppercase tracking-widest">
+                          Total Weight
+                        </span>
+                        <span
+                          className={`text-lg font-black ${totalWeight === 100 ? "text-green-600" : "text-red-650"}`}
+                        >
+                          {totalWeight}%
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="p-5 space-y-2">
+                    {displayVersion.successFactors?.length > 0 ? (
+                      displayVersion.successFactors.map((csf, index) => (
+                        <CSFItem
+                          key={csf.id}
+                          csf={csf}
+                          index={index}
+                          isLast={index === (displayVersion.successFactors || []).length - 1}
+                        />
+                      ))
+                    ) : (
+                      <div className="text-center py-12">
+                        <Target size={32} className="mx-auto mb-3 text-gray-300" />
+                        <p className="text-sm text-gray-400 italic">No success factors defined yet.</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {activeTab === "team" && (
+              <motion.div
+                key="team"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.2 }}
+                className="space-y-6 text-left"
+              >
+                {/* Roles & Governance Collapsible List */}
+                <div
+                  className="bg-white rounded-xl overflow-hidden border shadow-sm"
+                  style={{ borderColor: "rgba(139, 105, 73, 0.2)" }}
+                >
+                  <div
+                    className="px-5 py-4 border-b bg-gray-50/50"
+                    style={{ borderColor: "rgba(139, 105, 73, 0.1)" }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-bold uppercase tracking-wider flex items-center gap-2 text-gray-850">
+                        <UserCheck size={16} style={{ color: "#CC4400" }} />
+                        Roles & Governance
+                      </h3>
+                      <span
+                        className="text-xs px-2.5 py-0.5 rounded-full font-bold bg-gray-100 text-gray-500 border border-gray-200"
+                      >
+                        {displayVersion.rolesAndResponsibilities?.length || 0} Defined Roles
+                      </span>
+                    </div>
+                  </div>
+                  <div className="p-5">
+                    {displayVersion.rolesAndResponsibilities?.length > 0 ? (
+                      <div className="space-y-1">
+                        {displayVersion.rolesAndResponsibilities.map((role, idx) => (
+                          <StakeholderCard
+                            key={role.id}
+                            role={role}
+                            isLast={idx === displayVersion.rolesAndResponsibilities.length - 1}
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-12">
+                        <UserCheck size={32} className="mx-auto mb-3 text-gray-300" />
+                        <p className="text-sm text-gray-400 italic">No roles defined yet.</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
+        {/* Right Column: Sticky Metadata, Risks & Version History */}
         <div className="space-y-6">
+          
+          {/* Version History Card */}
           <div
-            className="bg-white rounded-lg overflow-hidden shadow-sm"
-            style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
+            className="bg-white rounded-xl overflow-hidden border shadow-sm"
+            style={{ borderColor: "rgba(139, 105, 73, 0.2)" }}
           >
             <div
-              className="px-5 py-4 border-b"
+              className="px-5 py-4 border-b bg-gray-50/50"
               style={{
-                borderColor: "rgba(139, 105, 73, 0.15)",
-                backgroundColor: "#F9FAFB",
+                borderColor: "rgba(139, 105, 73, 0.1)",
               }}
             >
               <div className="flex items-center gap-2">
                 <History size={18} style={{ color: "#993300" }} />
-                <h3 className="text-base font-semibold text-[#111827]">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-gray-855">
                   Version History
                 </h3>
                 <span
-                  className="ml-auto text-xs px-2 py-0.5 rounded-full"
-                  style={{
-                    backgroundColor: "#99330015",
-                    color: "#993300",
-                    border: `1px solid rgba(139, 105, 73, 0.2)`,
-                  }}
+                  className="ml-auto text-xs px-2 py-0.5 rounded-full font-bold bg-[#993300]/10 text-[#993300] border border-[#993300]/20"
                 >
                   {state.versions.length} versions
                 </span>
               </div>
             </div>
-            <div className="p-4 max-h-[500px] overflow-y-auto">
+            <div className="p-4 max-h-[400px] overflow-y-auto">
               <VersionHistory
                 versions={state.versions}
                 activeVersionId={state.activeVersionId}
@@ -1435,17 +1388,56 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
             </div>
           </div>
 
+          {/* Risks & Assumptions Card */}
+          {risksArray.length > 0 && (
+            <div
+              className="bg-white rounded-xl overflow-hidden border shadow-sm text-left"
+              style={{ borderColor: "rgba(139, 105, 73, 0.2)" }}
+            >
+              <div
+                className="px-5 py-4 border-b bg-gray-50/50"
+                style={{
+                  borderColor: "rgba(139, 105, 73, 0.1)",
+                }}
+              >
+                <div className="flex items-center gap-2">
+                  <AlertCircle size={18} style={{ color: "#F59E0B" }} />
+                  <h3 className="text-sm font-bold uppercase tracking-wider text-gray-855">
+                    Risks & Assumptions
+                  </h3>
+                  <span
+                    className="ml-auto text-xs px-2 py-0.5 rounded-full font-bold bg-amber-50 text-amber-700 border border-amber-200"
+                  >
+                    {risksArray.length}
+                  </span>
+                </div>
+              </div>
+              <div className="p-4 space-y-2">
+                {risksArray.map((risk, i) => (
+                  <div
+                    key={i}
+                    className="flex items-start gap-2.5 p-3 rounded-lg bg-gray-50 border border-gray-150"
+                  >
+                    <div className="w-1.5 h-1.5 rounded-full mt-1.5 bg-[#F59E0B] flex-shrink-0" />
+                    <p className="text-xs text-gray-650 leading-relaxed font-semibold">{risk}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Guidelines Card */}
           <div
-            className="bg-[#F5F0E9] rounded-lg p-5 shadow-sm"
-            style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
+            className="bg-[#FDF6E9] rounded-xl p-5 border shadow-sm text-left"
+            style={{ borderColor: "rgba(139, 105, 73, 0.25)" }}
           >
             <div className="flex items-start gap-3">
-              <Shield size={18} className="text-[#993300] mt-0.5" />
+              <Shield size={18} className="text-[#993300] mt-0.5 flex-shrink-0" />
               <div>
-                <h4 className="text-base font-bold text-[#111827] mb-3">
+                <h4 className="text-sm font-bold uppercase tracking-wider text-gray-900 mb-3">
                   Guidelines
                 </h4>
-                <ul className="space-y-2.5">
+                <ul className="space-y-2 text-xs">
                   {[
                     "Only ACCEPTED versions can be active",
                     "CSF weights must total 100%",
@@ -1463,9 +1455,9 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
                   ].map((item, i) => (
                     <li
                       key={i}
-                      className="flex items-start text-sm text-[#4B5563]"
+                      className="flex items-start text-gray-600 font-semibold leading-relaxed"
                     >
-                      <div className="w-1.5 h-1.5 rounded-full mt-1.5 mr-2.5 bg-[#993300]" />
+                      <div className="w-1.5 h-1.5 rounded-full mt-1.5 mr-2 bg-[#993300] flex-shrink-0" />
                       <span>{item}</span>
                     </li>
                   ))}

@@ -3,52 +3,28 @@ import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Folder,
-  Filter,
   Search,
   FileText,
   Eye,
   Download,
   Trash2,
-  FilePlus,
   Upload,
   X,
-  ChevronDown,
-  Grid,
-  List,
-  Share2,
 } from "lucide-react";
 import { DocumentListProps } from "@/pages/ProjectMember/Dashboard/DocumentsVault/types";
 
-// Elegant brown color palette
+// Premium color palette matching the dashboard index
 const colors = {
-  primary: "rgb(139, 105, 73)",
-  primaryLight: "rgb(168, 135, 105)",
-  primaryDark: "rgb(109, 84, 60)",
-  secondary: "rgb(181, 153, 127)",
-  tertiary: "rgb(198, 175, 154)",
-  background: "rgb(245, 240, 233)",
-  surface: "rgb(255, 253, 250)",
-  cardBg: "rgb(251, 247, 242)",
-  textPrimary: "rgb(79, 60, 42)",
-  textSecondary: "rgb(124, 94, 66)",
-  textTertiary: "rgb(156, 133, 109)",
-  textLight: "rgb(198, 175, 154)",
-  accentWarm: "rgb(206, 158, 106)",
-  accentCool: "rgb(156, 141, 124)",
-  success: "rgb(135, 157, 115)",
-  warning: "rgb(204, 160, 85)",
-  danger: "rgb(200, 130, 120)",
-  info: "rgb(138, 158, 188)",
-  border: "rgba(139, 105, 73, 0.15)",
-  divider: "rgba(139, 105, 73, 0.08)",
-  shadow: "rgba(0, 0, 0, 0.04)",
-  shadowStrong: "rgba(0, 0, 0, 0.08)",
-  gradientPrimary:
-    "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
-  gradientSecondary:
-    "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
-  gradientSubtle:
-    "linear-gradient(135deg, rgba(139, 105, 73, 0.05), rgba(181, 153, 127, 0.05))",
+  primary: "#993300",
+  primaryLight: "#CC4400",
+  accentWarm: "#F59E0B",
+  success: "#10B981",
+  danger: "#EF4444",
+  info: "#3B82F6",
+  violet: "#8B5CF6",
+  border: "#E5E7EB",
+  textPrimary: "#111827",
+  textSecondary: "#6B7280",
 };
 
 // Helper function to format file size
@@ -64,27 +40,44 @@ const formatFileSize = (size: string): string => {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 };
 
-// Helper function to get file icon based on type
-const getFileIcon = (type: string) => {
+// Get color by file type for physical folders
+const getFolderColor = (type: string): string => {
   switch (type.toLowerCase()) {
     case "pdf":
-      return <FileText size={20} style={{ color: colors.danger }} />;
+      return colors.danger;
     case "docx":
     case "doc":
-      return <FileText size={20} style={{ color: colors.info }} />;
+    case "word":
+      return colors.info;
     case "xlsx":
     case "xls":
     case "csv":
-      return <FileText size={20} style={{ color: colors.success }} />;
+    case "excel":
+      return colors.success;
     case "jpg":
     case "jpeg":
     case "png":
     case "gif":
     case "svg":
-      return <FileText size={20} style={{ color: colors.accentWarm }} />;
+    case "image":
+      return colors.accentWarm;
+    case "contract":
+      return colors.accentWarm;
+    case "invoice":
+      return colors.success;
+    case "report":
+      return colors.info;
+    case "proposal":
+      return colors.violet;
     default:
-      return <FileText size={20} style={{ color: colors.textSecondary }} />;
+      return colors.textSecondary;
   }
+};
+
+// Helper function to get file icon
+const getFileIcon = (type: string, size = 18) => {
+  const color = getFolderColor(type);
+  return <FileText size={size} style={{ color }} />;
 };
 
 const DocumentList: React.FC<DocumentListProps> = ({
@@ -93,26 +86,21 @@ const DocumentList: React.FC<DocumentListProps> = ({
   searchQuery,
   setSearchQuery,
   setShowUploadDocumentModal,
-  setShowDocumentTemplateModal,
   setSelectedDocumentForSharing,
   handleDownloadDocument,
   handleDeleteDocument,
+  teamMembers,
 }) => {
-  const [viewMode, setViewMode] = useState<"grid" | "list">("list");
   const [showSearch, setShowSearch] = useState(false);
-  const [filterBy] = useState<string>("all");
   const [sortBy, setSortBy] = useState<"name" | "date" | "size">("date");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
 
+  // Sort and Filter logic
   const filteredDocuments = documents.filter((doc) => {
-    const matchesSearch =
+    return (
       doc.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      doc.type.toLowerCase().includes(searchQuery.toLowerCase());
-
-    if (filterBy === "all") return matchesSearch;
-    if (filterBy === "shared")
-      return matchesSearch && doc.sharedWith && doc.sharedWith.length > 0;
-    return matchesSearch && doc.type.toLowerCase() === filterBy;
+      doc.type.toLowerCase().includes(searchQuery.toLowerCase())
+    );
   });
 
   const sortedDocuments = [...filteredDocuments].sort((a, b) => {
@@ -126,7 +114,6 @@ const DocumentList: React.FC<DocumentListProps> = ({
       const sizeB = parseFloat(b.size) || 0;
       return sortOrder === "asc" ? sizeA - sizeB : sizeB - sizeA;
     }
-    // date
     return sortOrder === "asc"
       ? new Date(a.uploadedAt).getTime() - new Date(b.uploadedAt).getTime()
       : new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime();
@@ -146,582 +133,293 @@ const DocumentList: React.FC<DocumentListProps> = ({
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: [0.4, 0, 0.2, 1] }}
-      className="rounded-2xl overflow-hidden"
-      style={{
-        backgroundColor: colors.surface,
-        border: `1px solid ${colors.border}`,
-        boxShadow: `0 8px 30px ${colors.shadow}`,
-      }}
+      className="rounded-3xl overflow-hidden bg-white border border-gray-150 shadow-sm"
     >
-      {/* Header */}
-      <div className="p-6 border-b" style={{ borderColor: colors.divider }}>
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3">
-            <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center"
-              style={{
-                background: colors.gradientSubtle,
-                border: `1px solid ${colors.border}`,
-              }}
-            >
-              <Folder size={20} style={{ color: colors.primary }} />
-            </div>
-            <div>
-              <h3
-                className="text-lg font-semibold tracking-tight"
-                style={{ color: colors.textPrimary }}
-              >
-                Document Vault
-              </h3>
-              <p
-                className="text-xs mt-1"
-                style={{ color: colors.textTertiary }}
-              >
-                Manage and organize your documents
-              </p>
-            </div>
+      {/* Search and Sort Toolbar */}
+      <div className="p-5 border-b border-gray-100 flex items-center justify-between flex-wrap gap-4 bg-gray-50/20">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-orange-50 flex items-center justify-center text-[#993300] border border-orange-100/50">
+            <Folder size={20} />
           </div>
-
-          <div className="flex items-center gap-2">
-            {/* Document count badge */}
-            <div
-              className="px-3 py-1.5 rounded-lg text-sm font-medium"
-              style={{
-                backgroundColor: `${colors.primary}10`,
-                color: colors.primary,
-              }}
-            >
-              {documents.length} documents
-            </div>
-
-            {/* View mode toggle */}
-            <div
-              className="flex items-center gap-1 p-1 rounded-lg"
-              style={{ backgroundColor: colors.background }}
-            >
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => setViewMode("list")}
-                className="p-2 rounded-md transition-all"
-                style={{
-                  backgroundColor:
-                    viewMode === "list" ? colors.surface : "transparent",
-                  color:
-                    viewMode === "list" ? colors.primary : colors.textTertiary,
-                  boxShadow:
-                    viewMode === "list" ? `0 2px 8px ${colors.shadow}` : "none",
-                }}
-              >
-                <List size={16} />
-              </motion.button>
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => setViewMode("grid")}
-                className="p-2 rounded-md transition-all"
-                style={{
-                  backgroundColor:
-                    viewMode === "grid" ? colors.surface : "transparent",
-                  color:
-                    viewMode === "grid" ? colors.primary : colors.textTertiary,
-                  boxShadow:
-                    viewMode === "grid" ? `0 2px 8px ${colors.shadow}` : "none",
-                }}
-              >
-                <Grid size={16} />
-              </motion.button>
-            </div>
-
-            {/* Search toggle */}
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => setShowSearch(!showSearch)}
-              className="p-2 rounded-lg transition-all"
-              style={{
-                backgroundColor: showSearch
-                  ? `${colors.primary}10`
-                  : "transparent",
-                color: showSearch ? colors.primary : colors.textSecondary,
-                border: `1px solid ${showSearch ? colors.primary : colors.border}`,
-              }}
-            >
-              <Search size={16} />
-            </motion.button>
-
-            {/* Filter dropdown */}
-            <div className="relative">
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => {}}
-                className="p-2 rounded-lg transition-all flex items-center gap-1"
-                style={{
-                  backgroundColor:
-                    filterBy !== "all" ? `${colors.primary}10` : "transparent",
-                  color:
-                    filterBy !== "all" ? colors.primary : colors.textSecondary,
-                  border: `1px solid ${colors.border}`,
-                }}
-              >
-                <Filter size={16} />
-                {filterBy !== "all" && (
-                  <span className="text-xs font-medium">{filterBy}</span>
-                )}
-              </motion.button>
-            </div>
+          <div>
+            <h3 className="text-base font-black text-gray-900 tracking-tight">
+              Vault Documents Grid
+            </h3>
+            <p className="text-[11px] text-gray-500 font-bold uppercase tracking-wider">
+              Browse and Connect Shares
+            </p>
           </div>
         </div>
 
-        {/* Search bar */}
-        <AnimatePresence>
-          {showSearch && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden"
+        <div className="flex items-center gap-3">
+          {/* Sorting Dropdown Link / Indicators */}
+          <div className="flex items-center gap-1.5 p-1 bg-gray-100 rounded-2xl">
+            <button
+              onClick={() => toggleSort("date")}
+              className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${
+                sortBy === "date" ? "bg-white text-[#993300] shadow-sm" : "text-gray-400 hover:text-gray-600"
+              }`}
             >
-              <div className="relative mt-4">
-                <Search
-                  size={16}
-                  className="absolute left-3 top-1/2 transform -translate-y-1/2"
-                  style={{ color: colors.textTertiary }}
-                />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search documents by name or type..."
-                  className="w-full pl-9 pr-4 py-2.5 text-sm rounded-lg outline-none transition-all"
-                  style={{
-                    backgroundColor: colors.background,
-                    border: `1px solid ${colors.border}`,
-                    color: colors.textPrimary,
-                  }}
-                />
-                {searchQuery && (
-                  <button
-                    onClick={() => setSearchQuery("")}
-                    className="absolute right-3 top-1/2 transform -translate-y-1/2"
-                  >
-                    <X size={14} style={{ color: colors.textTertiary }} />
-                  </button>
-                )}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+              Date
+            </button>
+            <button
+              onClick={() => toggleSort("name")}
+              className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${
+                sortBy === "name" ? "bg-white text-[#993300] shadow-sm" : "text-gray-400 hover:text-gray-600"
+              }`}
+            >
+              Name
+            </button>
+            <button
+              onClick={() => toggleSort("size")}
+              className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${
+                sortBy === "size" ? "bg-white text-[#993300] shadow-sm" : "text-gray-400 hover:text-gray-600"
+              }`}
+            >
+              Size
+            </button>
+          </div>
+
+          {/* File Count Badge */}
+          <div className="px-3.5 py-1.5 rounded-2xl text-[10px] font-black uppercase tracking-wider bg-orange-50 text-[#993300] border border-orange-100/40">
+            {documents.length} Files
+          </div>
+
+          {/* Search Toggle */}
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => setShowSearch(!showSearch)}
+            className="p-2 rounded-xl border border-gray-200 transition-all text-gray-500 bg-white shadow-sm"
+            style={{
+              backgroundColor: showSearch ? "rgba(153, 51, 0, 0.05)" : undefined,
+              borderColor: showSearch ? "#993300" : undefined,
+              color: showSearch ? "#993300" : undefined,
+            }}
+          >
+            <Search size={14} />
+          </motion.button>
+        </div>
       </div>
 
-      {/* Content */}
-      {isLoading ? (
-        <div className="py-20 text-center">
+      {/* Expandable Search Input */}
+      <AnimatePresence>
+        {showSearch && (
           <motion.div
-            animate={{ rotate: 360 }}
-            transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
-            className="w-10 h-10 mx-auto mb-4 rounded-full border-2 border-t-transparent"
-            style={{
-              borderColor: `${colors.primary}40`,
-              borderTopColor: colors.primary,
-            }}
-          />
-          <p className="text-sm" style={{ color: colors.textSecondary }}>
-            Loading documents...
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden px-5 bg-gray-50/10"
+          >
+            <div className="relative mt-4">
+              <Search
+                size={14}
+                className="absolute left-3.5 top-1/2 transform -translate-y-1/2 text-gray-400"
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search documents by filename or extension type..."
+                className="w-full pl-10 pr-10 py-3 text-xs rounded-2xl outline-none transition-all border border-gray-250 bg-gray-50/30 focus:bg-white focus:border-[#993300] focus:ring-1 focus:ring-[#993300]/20"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 p-1 rounded-full hover:bg-gray-100"
+                >
+                  <X size={12} className="text-gray-400" />
+                </button>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Main Files Display */}
+      {isLoading ? (
+        <div className="py-24 text-center">
+          <div className="w-9 h-9 border-4 border-orange-100 border-t-[#993300] rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-xs text-gray-500 font-bold uppercase tracking-wider">
+            Accessing vault files...
           </p>
         </div>
-      ) : documents.length === 0 ? (
-        <div className="py-16 text-center">
-          <div
-            className="w-20 h-20 rounded-2xl flex items-center justify-center mx-auto mb-4"
-            style={{
-              background: colors.gradientSubtle,
-              border: `1px solid ${colors.border}`,
-            }}
-          >
-            <FileText size={32} style={{ color: colors.textTertiary }} />
+      ) : sortedDocuments.length === 0 ? (
+        <div className="py-20 text-center max-w-sm mx-auto">
+          <div className="w-16 h-16 rounded-3xl bg-orange-50 flex items-center justify-center mx-auto mb-5 border border-orange-100/40">
+            <FileText size={30} className="text-orange-400" />
           </div>
-          <h3
-            className="text-lg font-semibold mb-2"
-            style={{ color: colors.textPrimary }}
-          >
-            No Documents Found
+          <h3 className="text-sm font-black text-gray-800 tracking-tight">
+            Vault is Empty
           </h3>
-          <p className="text-sm mb-8" style={{ color: colors.textSecondary }}>
-            Upload your first document or create one from templates.
+          <p className="text-xs text-gray-500 mt-1.5 mb-6 leading-relaxed font-medium">
+            Upload external assets to begin organizing your workspace.
           </p>
-          <div className="flex gap-3 justify-center">
+          <div className="flex gap-2.5 justify-center">
             <motion.button
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               onClick={() => setShowUploadDocumentModal(true)}
-              className="px-5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2"
-              style={{
-                background: colors.gradientPrimary,
-                color: "white",
-                boxShadow: `0 4px 12px ${colors.primary}30`,
-              }}
+              className="px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm text-white"
+              style={{ background: `linear-gradient(135deg, #993300 0%, #CC4400 100%)` }}
             >
-              <Upload size={16} />
-              Upload Document
-            </motion.button>
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => setShowDocumentTemplateModal(true)}
-              className="px-5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2"
-              style={{
-                backgroundColor: colors.surface,
-                border: `1px solid ${colors.border}`,
-                color: colors.primary,
-              }}
-            >
-              <FilePlus size={16} />
-              Create Template
+              <Upload size={14} />
+              Upload Asset
             </motion.button>
           </div>
         </div>
-      ) : viewMode === "list" ? (
-        /* Table View */
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead>
-              <tr style={{ borderBottom: `1px solid ${colors.divider}` }}>
-                <th className="text-left py-4 px-6">
-                  <button
-                    onClick={() => toggleSort("name")}
-                    className="flex items-center gap-1 text-xs font-medium uppercase tracking-wider"
-                    style={{ color: colors.textSecondary }}
+      ) : (
+        /* Grid View: Tactile 3D Physical Folder Shape Explorer */
+        <div className="p-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {sortedDocuments.map((doc) => {
+              const currentFolderColor = getFolderColor(doc.type);
+              return (
+                <div key={doc.id} className="relative pt-6 group">
+                  {/* Stacking physical sheet layers */}
+                  <div className="absolute top-8 left-2 right-2 bottom-0 bg-gray-50 border border-gray-150 rounded-2xl transform rotate-2 opacity-50 z-0 pointer-events-none transition-transform duration-300 group-hover:rotate-4" />
+                  <div className="absolute top-7 left-1.5 right-1.5 bottom-0 bg-gray-50/80 border border-gray-150 rounded-2xl transform -rotate-2 opacity-60 z-0 pointer-events-none transition-transform duration-300 group-hover:-rotate-4" />
+
+                  {/* Folder Tab Shape */}
+                  <div
+                    className="absolute top-1 left-4 h-5 px-3.5 rounded-t-xl text-[9px] font-black uppercase text-white flex items-center justify-center shadow-sm z-25 transition-transform group-hover:-translate-y-0.5"
+                    style={{ backgroundColor: currentFolderColor }}
                   >
-                    Document Name
-                    {sortBy === "name" && (
-                      <ChevronDown
-                        size={14}
-                        className={`transition-transform ${sortOrder === "asc" ? "rotate-180" : ""}`}
-                      />
-                    )}
-                  </button>
-                </th>
-                <th className="text-left py-4 px-4">
-                  <span
-                    className="text-xs font-medium uppercase tracking-wider"
-                    style={{ color: colors.textSecondary }}
-                  >
-                    Type
-                  </span>
-                </th>
-                <th className="text-left py-4 px-4">
-                  <button
-                    onClick={() => toggleSort("size")}
-                    className="flex items-center gap-1 text-xs font-medium uppercase tracking-wider"
-                    style={{ color: colors.textSecondary }}
-                  >
-                    Size
-                    {sortBy === "size" && (
-                      <ChevronDown
-                        size={14}
-                        className={`transition-transform ${sortOrder === "asc" ? "rotate-180" : ""}`}
-                      />
-                    )}
-                  </button>
-                </th>
-                <th className="text-left py-4 px-4">
-                  <button
-                    onClick={() => toggleSort("date")}
-                    className="flex items-center gap-1 text-xs font-medium uppercase tracking-wider"
-                    style={{ color: colors.textSecondary }}
-                  >
-                    Uploaded
-                    {sortBy === "date" && (
-                      <ChevronDown
-                        size={14}
-                        className={`transition-transform ${sortOrder === "asc" ? "rotate-180" : ""}`}
-                      />
-                    )}
-                  </button>
-                </th>
-                <th className="text-left py-4 px-4">
-                  <span
-                    className="text-xs font-medium uppercase tracking-wider"
-                    style={{ color: colors.textSecondary }}
-                  >
-                    Uploaded By
-                  </span>
-                </th>
-                <th className="text-left py-4 px-4">
-                  <span
-                    className="text-xs font-medium uppercase tracking-wider"
-                    style={{ color: colors.textSecondary }}
-                  >
-                    Status
-                  </span>
-                </th>
-                <th className="text-left py-4 px-4">
-                  <span
-                    className="text-xs font-medium uppercase tracking-wider"
-                    style={{ color: colors.textSecondary }}
-                  >
-                    Actions
-                  </span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {sortedDocuments.map((doc, index) => (
-                <motion.tr
-                  key={doc.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.05 }}
-                  className="group"
-                  style={{
-                    borderBottom: `1px solid ${colors.divider}`,
-                  }}
-                  whileHover={{ backgroundColor: colors.cardBg }}
-                >
-                  <td className="py-4 px-6">
-                    <div className="flex items-center gap-3">
-                      <div
-                        className="w-8 h-8 rounded-lg flex items-center justify-center"
-                        style={{
-                          background: colors.gradientSubtle,
-                          border: `1px solid ${colors.border}`,
-                        }}
-                      >
-                        {getFileIcon(doc.type)}
-                      </div>
-                      <div>
-                        <p
-                          className="text-sm font-medium"
-                          style={{ color: colors.textPrimary }}
+                    {doc.type.toUpperCase()}
+                  </div>
+
+                  {/* Folder Main Body Card */}
+                  <div className="relative border border-gray-200 rounded-b-2xl rounded-tr-2xl rounded-tl-none p-4 bg-white shadow-sm hover:shadow-md transition-all flex flex-col justify-between h-40 group-hover:border-orange-200 z-20">
+                    <div className="z-10">
+                      {/* Card Header & floating tool actions */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div
+                          className="w-9 h-9 rounded-xl flex items-center justify-center transition-colors shadow-inner"
+                          style={{ backgroundColor: `${currentFolderColor}12` }}
                         >
-                          {doc.name}
-                        </p>
-                        {doc.sharedWith && doc.sharedWith.length > 0 && (
-                          <div className="flex items-center gap-1 mt-1">
-                            <Share2
-                              size={10}
-                              style={{ color: colors.textTertiary }}
-                            />
-                            <span
-                              className="text-xs"
-                              style={{ color: colors.textTertiary }}
-                            >
-                              Shared with {doc.sharedWith.length}{" "}
-                              {doc.sharedWith.length === 1
-                                ? "person"
-                                : "people"}
-                            </span>
+                          {getFileIcon(doc.type, 16)}
+                        </div>
+
+                        {/* Floating quick control panel */}
+                        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-all duration-200">
+                          <button
+                            onClick={() => setSelectedDocumentForSharing(doc)}
+                            className="p-1.5 hover:bg-blue-50 border border-transparent hover:border-blue-100 rounded-lg text-gray-400 hover:text-blue-600 transition-all"
+                            title="Sharing info"
+                          >
+                            <Eye size={12} />
+                          </button>
+                          <button
+                            onClick={() => handleDownloadDocument(doc)}
+                            className="p-1.5 hover:bg-orange-50 border border-transparent hover:border-orange-100 rounded-lg text-gray-400 hover:text-[#993300] transition-all"
+                            title="Download"
+                          >
+                            <Download size={12} />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteDocument(doc.id)}
+                            className="p-1.5 hover:bg-red-50 border border-transparent hover:border-red-100 rounded-lg text-gray-400 hover:text-red-600 transition-all"
+                            title="Delete"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Filename and details */}
+                      <h4
+                        className="text-xs font-black text-gray-800 mt-2.5 truncate pr-1 group-hover:text-[#993300] transition-colors"
+                        title={doc.name}
+                      >
+                        {doc.name}
+                      </h4>
+
+                      <div className="flex items-center gap-1.5 mt-1.5">
+                        <span className="text-[10px] text-gray-400 font-bold">
+                          {formatFileSize(doc.size)}
+                        </span>
+                        <span className="text-[9px] text-gray-300 font-bold">•</span>
+                        <span className="text-[9px] text-gray-400 font-bold">{doc.uploadedAt}</span>
+                      </div>
+                    </div>
+
+                    {/* Footer roadmap share node connector */}
+                    <div className="pt-2 border-t border-gray-100 flex items-center justify-between text-[10px] text-gray-400 font-semibold mt-auto z-10">
+                      <div className="flex flex-col">
+                        <span className="text-[7px] text-gray-400 font-black uppercase tracking-wider">Owner</span>
+                        <span className="text-[10px] font-black text-gray-700 truncate max-w-[70px]">
+                          {doc.uploadedByName?.split(" ")[0] || doc.uploadedBy}
+                        </span>
+                      </div>
+
+                      {/* SVG Share Node Connection path */}
+                      <div className="flex items-center">
+                        {doc.sharedWith && doc.sharedWith.length > 0 ? (
+                          <div className="flex items-center gap-1">
+                            <svg className="w-8 h-4 flex-shrink-0" viewBox="0 0 32 16">
+                              <line
+                                x1="0"
+                                y1="8"
+                                x2="28"
+                                y2="8"
+                                stroke="#CC4400"
+                                strokeWidth="1.5"
+                                strokeDasharray="2 2"
+                              />
+                              <circle cx="28" cy="8" r="3" fill="#CC4400" className="animate-pulse" />
+                            </svg>
+                            <div className="flex -space-x-1 overflow-hidden">
+                              {doc.sharedWith.slice(0, 2).map((memberId) => {
+                                const member = teamMembers?.find((m) => m.id === memberId);
+                                return (
+                                  <img
+                                    key={memberId}
+                                    className="h-4.5 w-4.5 rounded-full ring-1 ring-white"
+                                    src={
+                                      member?.avatar ||
+                                      `https://api.dicebear.com/7.x/initials/svg?seed=${member?.name || memberId}`
+                                    }
+                                    alt={member?.name}
+                                    title={member?.name}
+                                  />
+                                );
+                              })}
+                              {doc.sharedWith.length > 2 && (
+                                <span className="flex items-center justify-center w-4.5 h-4.5 rounded-full ring-1 ring-white bg-orange-50 text-[7px] font-black text-[#993300] border border-orange-100">
+                                  +{doc.sharedWith.length - 2}
+                                </span>
+                              )}
+                            </div>
                           </div>
+                        ) : (
+                          <button
+                            onClick={() => setSelectedDocumentForSharing(doc)}
+                            className="flex items-center gap-0.5 text-gray-400 hover:text-[#993300] transition-colors"
+                          >
+                            <svg className="w-8 h-4 flex-shrink-0" viewBox="0 0 32 16">
+                              <line
+                                x1="0"
+                                y1="8"
+                                x2="28"
+                                y2="8"
+                                stroke="#E5E7EB"
+                                strokeWidth="1.5"
+                                strokeDasharray="2 2"
+                              />
+                              <circle cx="28" cy="8" r="3" fill="#9CA3AF" />
+                            </svg>
+                            <span className="text-[9px] font-black uppercase tracking-wider text-gray-400 hover:underline">
+                              Share
+                            </span>
+                          </button>
                         )}
                       </div>
                     </div>
-                  </td>
-                  <td className="py-4 px-4">
-                    <span
-                      className="px-2.5 py-1 rounded-md text-xs font-medium"
-                      style={{
-                        backgroundColor: `${colors.primary}10`,
-                        color: colors.textSecondary,
-                        border: `1px solid ${colors.border}`,
-                      }}
-                    >
-                      {doc.type.toUpperCase()}
-                    </span>
-                  </td>
-                  <td className="py-4 px-4">
-                    <span
-                      className="text-sm"
-                      style={{ color: colors.textSecondary }}
-                    >
-                      {formatFileSize(doc.size)}
-                    </span>
-                  </td>
-                  <td className="py-4 px-4">
-                    <span
-                      className="text-sm"
-                      style={{ color: colors.textSecondary }}
-                    >
-                      {doc.uploadedAt}
-                    </span>
-                  </td>
-                  <td className="py-4 px-4">
-                    <span
-                      className="text-sm"
-                      style={{ color: colors.textSecondary }}
-                    >
-                      {doc.uploadedByName || doc.uploadedBy}
-                    </span>
-                  </td>
-                  <td className="py-4 px-4">
-                    <span
-                      className={`px-2.5 py-1 rounded-md text-xs font-medium ${
-                        doc.status === "uploaded"
-                          ? "bg-green-100 text-green-800"
-                          : doc.status === "processing"
-                            ? "bg-yellow-100 text-yellow-800"
-                            : doc.status === "failed"
-                              ? "bg-red-100 text-red-800"
-                              : "bg-gray-100 text-gray-800"
-                      }`}
-                    >
-                      {doc.status.charAt(0).toUpperCase() + doc.status.slice(1)}
-                    </span>
-                  </td>
-                  <td className="py-4 px-4">
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <motion.button
-                        whileHover={{ scale: 1.1 }}
-                        whileTap={{ scale: 0.9 }}
-                        onClick={() => setSelectedDocumentForSharing(doc)}
-                        className="p-2 rounded-lg transition-all"
-                        style={{
-                          backgroundColor: colors.surface,
-                          border: `1px solid ${colors.border}`,
-                        }}
-                        title="Share document"
-                      >
-                        <Eye size={14} style={{ color: colors.info }} />
-                      </motion.button>
-                      <motion.button
-                        whileHover={{ scale: 1.1 }}
-                        whileTap={{ scale: 0.9 }}
-                        onClick={() => handleDownloadDocument(doc)}
-                        className="p-2 rounded-lg transition-all"
-                        style={{
-                          backgroundColor: colors.surface,
-                          border: `1px solid ${colors.border}`,
-                        }}
-                        title="Download document"
-                      >
-                        <Download size={14} style={{ color: colors.primary }} />
-                      </motion.button>
-                      <motion.button
-                        whileHover={{ scale: 1.1 }}
-                        whileTap={{ scale: 0.9 }}
-                        onClick={() => handleDeleteDocument(doc.id)}
-                        className="p-2 rounded-lg transition-all"
-                        style={{
-                          backgroundColor: colors.surface,
-                          border: `1px solid ${colors.border}`,
-                        }}
-                        title="Delete document"
-                      >
-                        <Trash2 size={14} style={{ color: colors.danger }} />
-                      </motion.button>
-                    </div>
-                  </td>
-                </motion.tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        /* Grid View */
-        <div className="p-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {sortedDocuments.map((doc, index) => (
-              <motion.div
-                key={doc.id}
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: index * 0.05 }}
-                className="rounded-xl p-4 group"
-                style={{
-                  backgroundColor: colors.cardBg,
-                  border: `1px solid ${colors.border}`,
-                }}
-                whileHover={{
-                  y: -4,
-                  boxShadow: `0 12px 30px ${colors.shadowStrong}`,
-                }}
-              >
-                <div className="flex items-start justify-between mb-3">
-                  <div
-                    className="w-10 h-10 rounded-lg flex items-center justify-center"
-                    style={{
-                      background: colors.gradientSubtle,
-                      border: `1px solid ${colors.border}`,
-                    }}
-                  >
-                    {getFileIcon(doc.type)}
-                  </div>
-                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button
-                      onClick={() => setSelectedDocumentForSharing(doc)}
-                      className="p-1.5 rounded-lg"
-                      style={{ color: colors.info }}
-                    >
-                      <Eye size={14} />
-                    </button>
-                    <button
-                      onClick={() => handleDownloadDocument(doc)}
-                      className="p-1.5 rounded-lg"
-                      style={{ color: colors.primary }}
-                    >
-                      <Download size={14} />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteDocument(doc.id)}
-                      className="p-1.5 rounded-lg"
-                      style={{ color: colors.danger }}
-                    >
-                      <Trash2 size={14} />
-                    </button>
                   </div>
                 </div>
-
-                <h4
-                  className="text-sm font-medium mb-1 truncate"
-                  style={{ color: colors.textPrimary }}
-                >
-                  {doc.name}
-                </h4>
-
-                <div className="flex items-center gap-2 mb-2">
-                  <span
-                    className="px-2 py-0.5 rounded-md text-xs"
-                    style={{
-                      backgroundColor: `${colors.primary}10`,
-                      color: colors.textSecondary,
-                    }}
-                  >
-                    {doc.type.toUpperCase()}
-                  </span>
-                  <span
-                    className="text-xs"
-                    style={{ color: colors.textTertiary }}
-                  >
-                    {formatFileSize(doc.size)}
-                  </span>
-                </div>
-
-                <div
-                  className="flex items-center justify-between text-xs"
-                  style={{ color: colors.textTertiary }}
-                >
-                  <span>{doc.uploadedByName || doc.uploadedBy}</span>
-                  <span>{doc.uploadedAt}</span>
-                </div>
-
-                {doc.sharedWith && doc.sharedWith.length > 0 && (
-                  <div
-                    className="mt-2 pt-2"
-                    style={{ borderTop: `1px solid ${colors.divider}` }}
-                  >
-                    <div
-                      className="flex items-center gap-1 text-xs"
-                      style={{ color: colors.textTertiary }}
-                    >
-                      <Share2 size={12} />
-                      <span>Shared with {doc.sharedWith.length}</span>
-                    </div>
-                  </div>
-                )}
-              </motion.div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

@@ -391,6 +391,60 @@ const EmptyState: React.FC<EmptyStateProps> = ({
                 />
               </motion.div>
             </div>
+
+            {/* Onboarding Stepper Roadmap */}
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.6, duration: 0.6 }}
+              className="mt-12 p-6 rounded-2xl border bg-white/40 backdrop-blur-md max-w-4xl mx-auto text-left shadow-sm"
+              style={{ borderColor: colors.border }}
+            >
+              <h3 className="text-sm font-extrabold uppercase tracking-wider mb-6 text-amber-800 text-center">
+                Your Onboarding Roadmap
+              </h3>
+              
+              <div className="grid md:grid-cols-3 gap-6 relative">
+                {/* Step 1 */}
+                <div className="flex flex-col items-center text-center p-3">
+                  <div className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs bg-amber-100 border border-amber-200 text-[#8B5A2B] mb-3 shadow-sm">
+                    1
+                  </div>
+                  <h4 className="text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-1">
+                    Complete Profile
+                  </h4>
+                  <p className="text-[11px] text-gray-500 max-w-[200px]">
+                    Verify details under settings to activate full mentor, leading, and review capabilities.
+                  </p>
+                </div>
+
+                {/* Step 2 */}
+                <div className="flex flex-col items-center text-center p-3">
+                  <div className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs bg-amber-100 border border-amber-200 text-[#8B5A2B] mb-3 shadow-sm">
+                    2
+                  </div>
+                  <h4 className="text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-1">
+                    Launch or Join Project
+                  </h4>
+                  <p className="text-[11px] text-gray-500 max-w-[200px]">
+                    Create a fresh project studio above, or search by code to request access to a classmate's team.
+                  </p>
+                </div>
+
+                {/* Step 3 */}
+                <div className="flex flex-col items-center text-center p-3">
+                  <div className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs bg-amber-100 border border-amber-200 text-[#8B5A2B] mb-3 shadow-sm">
+                    3
+                  </div>
+                  <h4 className="text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-1">
+                    Accept Focus Tasks
+                  </h4>
+                  <p className="text-[11px] text-gray-500 max-w-[200px]">
+                    Once joined, check your personal backlog, click Accept, and collaborate towards milestones!
+                  </p>
+                </div>
+              </div>
+            </motion.div>
           </div>
         </div>
       </div>

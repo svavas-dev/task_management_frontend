@@ -317,12 +317,24 @@ const ProjectCharter: React.FC = () => {
         projectend?: string;
       }
 
-      const versions = (versionsRes.data.versions as BackendVersion[]).map(
+      let versions = (versionsRes.data.versions as BackendVersion[]).map(
         (v) => formatCharterVersion(v, projectName, projectIndustry)
       );
 
+      const activeVersionId = versionsRes.data.activeVersionId;
+
+      if (activeVersionId) {
+        try {
+          const activeDetailRes = await getCharterVersionById(activeVersionId);
+          const detailedActive = formatCharterVersion(activeDetailRes.data.version, projectName, projectIndustry);
+          versions = versions.map((v) => v.id === activeVersionId ? detailedActive : v);
+        } catch (detailErr) {
+          console.error("Failed to load detailed active version:", detailErr);
+        }
+      }
+
       setState({
-        activeVersionId: versionsRes.data.activeVersionId,
+        activeVersionId,
         versions,
         isLoading: false,
         error: null,

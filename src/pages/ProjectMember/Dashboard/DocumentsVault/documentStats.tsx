@@ -2,55 +2,39 @@
 import React, { useMemo } from "react";
 import { motion } from "framer-motion";
 import {
-  Folder,
   HardDrive,
   FileText,
   File,
   FileSpreadsheet,
   FileImage,
+  Layers,
 } from "lucide-react";
 import { DocumentStatsProps } from "@/pages/ProjectMember/Dashboard/DocumentsVault/types";
 
-// Elegant brown color palette
+// Premium dashboard colors matching the dashboard index
 const colors = {
-  primary: "rgb(139, 105, 73)",
-  primaryLight: "rgb(168, 135, 105)",
-  primaryDark: "rgb(109, 84, 60)",
-  secondary: "rgb(181, 153, 127)",
-  tertiary: "rgb(198, 175, 154)",
-  background: "rgb(245, 240, 233)",
-  surface: "rgb(255, 253, 250)",
-  cardBg: "rgb(251, 247, 242)",
-  textPrimary: "rgb(79, 60, 42)",
-  textSecondary: "rgb(124, 94, 66)",
-  textTertiary: "rgb(156, 133, 109)",
-  textLight: "rgb(198, 175, 154)",
-  accentWarm: "rgb(206, 158, 106)",
-  accentCool: "rgb(156, 141, 124)",
-  success: "rgb(135, 157, 115)",
-  warning: "rgb(204, 160, 85)",
-  danger: "rgb(200, 130, 120)",
-  info: "rgb(138, 158, 188)",
-  border: "rgba(139, 105, 73, 0.15)",
-  divider: "rgba(139, 105, 73, 0.08)",
-  shadow: "rgba(0, 0, 0, 0.04)",
-  shadowStrong: "rgba(0, 0, 0, 0.08)",
-  gradientPrimary:
-    "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
-  gradientSecondary:
-    "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
-  gradientSubtle:
-    "linear-gradient(135deg, rgba(139, 105, 73, 0.05), rgba(181, 153, 127, 0.05))",
+  primary: "#993300",
+  primaryLight: "#CC4400",
+  secondary: "#B45309",
+  background: "#F9FAFB",
+  surface: "#FFFFFF",
+  accentWarm: "#F59E0B",
+  success: "#10B981",
+  danger: "#EF4444",
+  info: "#3B82F6",
+  violet: "#8B5CF6",
+  border: "#E5E7EB",
+  textPrimary: "#111827",
+  textSecondary: "#6B7280",
 };
 
-// Helper function to get file type icon
 const getFileTypeIcon = (type: string, color: string) => {
-  if (type.includes("pdf")) return <FileText size={16} color={color} />;
-  if (type.includes("word")) return <FileText size={16} color={color} />;
+  if (type.includes("pdf")) return <FileText size={14} style={{ color }} />;
+  if (type.includes("word")) return <FileText size={14} style={{ color }} />;
   if (type.includes("excel") || type.includes("sheet"))
-    return <FileSpreadsheet size={16} color={color} />;
-  if (type.includes("image")) return <FileImage size={16} color={color} />;
-  return <File size={16} color={color} />;
+    return <FileSpreadsheet size={14} style={{ color }} />;
+  if (type.includes("image")) return <FileImage size={14} style={{ color }} />;
+  return <File size={14} className="text-gray-400" />;
 };
 
 const DocumentStats: React.FC<DocumentStatsProps> = ({ documents }) => {
@@ -75,26 +59,25 @@ const DocumentStats: React.FC<DocumentStatsProps> = ({ documents }) => {
   const storageUsedFormatted = formatStorage(storageUsed);
   const storageUsedMB = storageUsed / (1024 * 1024);
   const totalStorageMB = 3.2 * 1024; // 3.2 GB in MB
-  const storagePercentage = Math.min(
-    (storageUsedMB / totalStorageMB) * 100,
-    100,
-  );
+  const storagePercentage = Math.max(Math.min((storageUsedMB / totalStorageMB) * 100, 100), 0.5); // Min 0.5% for visibility
   const availableStorage = totalStorageMB - storageUsedMB;
 
-  // Calculate file type statistics
+  // File type stats config
   const stats = useMemo(
     () => [
       {
-        label: "Total Documents",
+        label: "Total Files",
         value: documents.length,
-        icon: <Folder size={16} color={colors.primary} />,
+        icon: <Layers size={14} style={{ color: colors.primary }} />,
         color: colors.primary,
+        borderColor: "rgba(153, 51, 0, 0.2)",
       },
       {
         label: "PDF Files",
         value: documents.filter((d) => d.mimeType === "application/pdf").length,
         icon: getFileTypeIcon("pdf", colors.danger),
         color: colors.danger,
+        borderColor: "rgba(239, 68, 68, 0.2)",
       },
       {
         label: "Word Docs",
@@ -106,6 +89,7 @@ const DocumentStats: React.FC<DocumentStatsProps> = ({ documents }) => {
         ).length,
         icon: getFileTypeIcon("word", colors.info),
         color: colors.info,
+        borderColor: "rgba(59, 130, 246, 0.2)",
       },
       {
         label: "Excel Files",
@@ -118,6 +102,7 @@ const DocumentStats: React.FC<DocumentStatsProps> = ({ documents }) => {
         ).length,
         icon: getFileTypeIcon("excel", colors.success),
         color: colors.success,
+        borderColor: "rgba(16, 185, 129, 0.2)",
       },
       {
         label: "Images",
@@ -128,9 +113,10 @@ const DocumentStats: React.FC<DocumentStatsProps> = ({ documents }) => {
         ).length,
         icon: getFileTypeIcon("image", colors.accentWarm),
         color: colors.accentWarm,
+        borderColor: "rgba(245, 158, 11, 0.2)",
       },
       {
-        label: "Other",
+        label: "Others",
         value: documents.filter((d) => {
           const type = d.mimeType || d.type;
           return (
@@ -141,250 +127,180 @@ const DocumentStats: React.FC<DocumentStatsProps> = ({ documents }) => {
             !type?.includes("image")
           );
         }).length,
-        icon: <File size={16} color={colors.textSecondary} />,
+        icon: <File size={14} className="text-gray-400" />,
         color: colors.textSecondary,
+        borderColor: "rgba(107, 114, 128, 0.2)",
       },
     ],
     [documents],
   );
+
+  // Gauge configurations
+  const radius = 46;
+  const strokeWidth = 8;
+  const circumference = 2 * Math.PI * radius;
+  const strokeDashoffset = circumference - (storagePercentage / 100) * circumference;
 
   return (
     <motion.div
       initial={{ opacity: 0, y: -20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: [0.4, 0, 0.2, 1] }}
-      className="rounded-2xl overflow-hidden h-full flex flex-col"
-      style={{
-        backgroundColor: colors.surface,
-        border: `1px solid ${colors.border}`,
-        boxShadow: `0 8px 30px ${colors.shadow}`,
-      }}
+      className="rounded-3xl p-6 bg-white border border-gray-150 shadow-sm flex flex-col justify-between h-full relative overflow-hidden group"
     >
-      {/* Header - Reduced padding */}
-      <div
-        className="p-3 border-b flex-shrink-0"
-        style={{ borderColor: colors.divider }}
-      >
-        <div className="flex items-center gap-2">
-          <div
-            className="w-8 h-8 rounded-xl flex items-center justify-center"
-            style={{
-              background: colors.gradientSubtle,
-              border: `1px solid ${colors.border}`,
-            }}
-          >
-            <HardDrive size={16} color={colors.primary} />
+      {/* Decorative background circle */}
+      <div className="absolute -left-20 -bottom-20 w-64 h-64 bg-orange-50/20 rounded-full blur-3xl pointer-events-none z-0" />
+
+      <div className="z-10 flex-grow">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-5">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-orange-50 flex items-center justify-center text-[#993300] shadow-inner border border-orange-100/40">
+              <HardDrive size={18} />
+            </div>
+            <div>
+              <h3 className="text-base font-black text-gray-900 tracking-tight">
+                Vault Health & Metrics
+              </h3>
+              <p className="text-[11px] text-gray-500 font-bold uppercase tracking-wider">
+                Storage Allocation Systems
+              </p>
+            </div>
           </div>
-          <div>
-            <h3
-              className="text-base font-semibold tracking-tight"
-              style={{ color: colors.textPrimary }}
-            >
-              Document Statistics
-            </h3>
-            <p className="text-xs" style={{ color: colors.textTertiary }}>
-              Overview of your document vault
-            </p>
+          <span className="px-2.5 py-1 rounded-full text-[9px] font-black tracking-wider uppercase bg-orange-50 text-[#993300] border border-orange-100">
+            Storage Gauge
+          </span>
+        </div>
+
+        {/* Circular Storage Burn Gauge section */}
+        <div className="flex flex-col sm:flex-row items-center gap-6 mb-6 p-4 rounded-2xl bg-gray-50/40 border border-gray-100 shadow-sm">
+          {/* SVG Circular Progress */}
+          <div className="relative w-28 h-28 flex-shrink-0 flex items-center justify-center">
+            <svg className="w-full h-full transform -rotate-90">
+              {/* Background circle */}
+              <circle
+                cx="56"
+                cy="56"
+                r={radius}
+                stroke="rgba(243, 244, 246, 1)"
+                strokeWidth={strokeWidth}
+                fill="none"
+              />
+              {/* Active track */}
+              <motion.circle
+                cx="56"
+                cy="56"
+                r={radius}
+                stroke="url(#storageBurnGradient)"
+                strokeWidth={strokeWidth}
+                strokeDasharray={circumference}
+                initial={{ strokeDashoffset: circumference }}
+                animate={{ strokeDashoffset }}
+                transition={{ duration: 1.2, ease: "easeOut" }}
+                strokeLinecap="round"
+                fill="none"
+              />
+              <defs>
+                <linearGradient id="storageBurnGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#993300" />
+                  <stop offset="100%" stopColor="#F59E0B" />
+                </linearGradient>
+              </defs>
+            </svg>
+            {/* Center Info Text */}
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-base font-black text-gray-900">
+                {storagePercentage < 0.1 ? "0.0%" : `${storagePercentage.toFixed(1)}%`}
+              </span>
+              <span className="text-[8px] text-gray-400 font-bold uppercase tracking-wider">
+                Allocated
+              </span>
+            </div>
+          </div>
+
+          {/* Details column */}
+          <div className="flex-grow space-y-2.5 w-full">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-1.5">
+              <span className="text-[10px] text-gray-400 font-bold uppercase">Used Capacity</span>
+              <span className="text-xs font-black text-[#993300]">{storageUsedFormatted}</span>
+            </div>
+            <div className="flex items-center justify-between border-b border-gray-100 pb-1.5">
+              <span className="text-[10px] text-gray-400 font-bold uppercase">Available Space</span>
+              <span className="text-xs font-bold text-gray-700">
+                {formatStorage(availableStorage * 1024 * 1024)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] text-gray-400 font-bold uppercase">Total Budget</span>
+              <span className="text-xs font-bold text-gray-500">3.2 GB</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Scrollable Content Area - Reduced padding */}
-      <div className="p-4 flex-grow overflow-y-auto">
-        {/* Stats Grid - Smaller boxes */}
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-1.5">
+        {/* Stats Grid of Category Cards */}
+        <div className="grid grid-cols-3 gap-2">
           {stats.map((stat, idx) => (
             <motion.div
               key={idx}
-              initial={{ opacity: 0, scale: 0.9 }}
+              initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: idx * 0.05 }}
-              className="rounded-xl p-2"
-              style={{
-                backgroundColor: colors.cardBg,
-                border: `1px solid ${colors.border}`,
-              }}
-              whileHover={{
-                y: -1,
-                boxShadow: `0 4px 12px ${colors.shadow}`,
-              }}
+              transition={{ delay: idx * 0.04 }}
+              whileHover={{ y: -1, scale: 1.01 }}
+              className="rounded-xl p-2.5 border bg-gray-50/35 hover:bg-white transition-all flex flex-col justify-between"
+              style={{ borderLeft: `3px solid ${stat.color}` }}
             >
-              <div className="flex items-center gap-1.5 mb-0.5">
-                <div
-                  className="w-6 h-6 rounded-lg flex items-center justify-center"
-                  style={{
-                    background: colors.gradientSubtle,
-                    border: `1px solid ${colors.border}`,
-                  }}
-                >
+              <div className="flex items-center justify-between gap-1 mb-1">
+                <span className="text-[9px] font-bold text-gray-400 truncate uppercase tracking-wider">
+                  {stat.label.split(" ")[0]}
+                </span>
+                <div className="p-0.5 rounded-lg flex-shrink-0 bg-gray-100/60">
                   {stat.icon}
                 </div>
-                <span
-                  className="text-[10px] font-medium truncate"
-                  style={{ color: colors.textSecondary }}
-                >
-                  {stat.label}
-                </span>
               </div>
-              <p
-                className="text-base font-semibold tracking-tight ml-[26px]"
-                style={{ color: colors.textPrimary }}
-              >
+              <p className="text-sm font-black text-gray-950 mt-1 leading-tight pl-0.5">
                 {stat.value}
               </p>
             </motion.div>
           ))}
         </div>
+      </div>
 
-        {/* Storage Usage - More compact */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.3 }}
-          className="mt-3 pt-3"
-          style={{ borderTop: `1px solid ${colors.divider}` }}
-        >
-          <div className="flex items-center justify-between mb-1.5">
-            <div className="flex items-center gap-1.5">
-              <HardDrive size={14} color={colors.textSecondary} />
-              <span
-                className="text-xs font-medium"
-                style={{ color: colors.textPrimary }}
-              >
-                Storage Usage
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span
-                className="text-xs font-medium"
-                style={{ color: colors.textPrimary }}
-              >
-                {storageUsedFormatted}
-              </span>
-              <span
-                className="text-[10px]"
-                style={{ color: colors.textTertiary }}
-              >
-                / 3.2 GB
-              </span>
-            </div>
-          </div>
-
-          {/* Progress Bar - Thinner */}
-          <div className="relative">
-            <div
-              className="w-full h-1 rounded-full overflow-hidden"
-              style={{ backgroundColor: `${colors.primary}10` }}
-            >
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${storagePercentage}%` }}
-                transition={{ duration: 1, delay: 0.5, ease: "easeOut" }}
-                className="h-full rounded-full"
-                style={{
-                  background: colors.gradientPrimary,
-                }}
-              />
-            </div>
-          </div>
-
-          {/* Storage Details - Compact */}
-          <div className="flex justify-between items-center mt-1.5">
-            <div className="flex items-center gap-1.5">
-              <div
-                className="w-1.5 h-1.5 rounded-full"
-                style={{ backgroundColor: colors.primary }}
-              />
-              <span
-                className="text-[10px]"
-                style={{ color: colors.textSecondary }}
-              >
-                Used ({Math.round(storagePercentage)}%)
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <div
-                className="w-1.5 h-1.5 rounded-full"
-                style={{ backgroundColor: colors.textLight }}
-              />
-              <span
-                className="text-[10px]"
-                style={{ color: colors.textSecondary }}
-              >
-                Available ({formatStorage(availableStorage * 1024 * 1024)})
-              </span>
-            </div>
-          </div>
-
-          {/* Quick Stats - More compact */}
-          <div className="grid grid-cols-3 gap-1 mt-2">
-            <div
-              className="rounded-lg p-1.5 text-center"
-              style={{ backgroundColor: colors.background }}
-            >
-              <p
-                className="text-[9px] mb-0.5"
-                style={{ color: colors.textTertiary }}
-              >
-                Avg. Size
-              </p>
-              <p
-                className="text-xs font-medium"
-                style={{ color: colors.textPrimary }}
-              >
-                {documents.length > 0
-                  ? formatStorage(storageUsed / documents.length)
-                  : "0 B"}
-              </p>
-            </div>
-            <div
-              className="rounded-lg p-1.5 text-center"
-              style={{ backgroundColor: colors.background }}
-            >
-              <p
-                className="text-[9px] mb-0.5"
-                style={{ color: colors.textTertiary }}
-              >
-                Largest
-              </p>
-              <p
-                className="text-xs font-medium truncate"
-                style={{ color: colors.textPrimary }}
-              >
-                {documents.length > 0
-                  ? formatStorage(
-                      Math.max(
-                        ...documents.map((d) => parseFloat(d.size) || 0),
-                      ),
-                    )
-                  : "0 B"}
-              </p>
-            </div>
-            <div
-              className="rounded-lg p-1.5 text-center"
-              style={{ backgroundColor: colors.background }}
-            >
-              <p
-                className="text-[9px] mb-0.5"
-                style={{ color: colors.textTertiary }}
-              >
-                Smallest
-              </p>
-              <p
-                className="text-xs font-medium truncate"
-                style={{ color: colors.textPrimary }}
-              >
-                {documents.length > 0
-                  ? formatStorage(
-                      Math.min(
-                        ...documents.map((d) => parseFloat(d.size) || Infinity),
-                      ),
-                    )
-                  : "0 B"}
-              </p>
-            </div>
-          </div>
-        </motion.div>
+      {/* Metric Detail Glass Cards */}
+      <div className="z-10 grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-gray-100">
+        <div className="rounded-xl p-2 bg-gray-50/50 border border-gray-100 text-center">
+          <p className="text-[8px] font-bold text-gray-400 uppercase tracking-wide">
+            Avg. Size
+          </p>
+          <p className="text-[10px] font-black text-gray-800 mt-0.5 truncate">
+            {documents.length > 0
+              ? formatStorage(storageUsed / documents.length)
+              : "0 B"}
+          </p>
+        </div>
+        <div className="rounded-xl p-2 bg-gray-50/50 border border-gray-100 text-center">
+          <p className="text-[8px] font-bold text-gray-400 uppercase tracking-wide">
+            Largest
+          </p>
+          <p className="text-[10px] font-black text-gray-800 mt-0.5 truncate">
+            {documents.length > 0
+              ? formatStorage(
+                  Math.max(...documents.map((d) => parseFloat(d.size) || 0))
+                )
+              : "0 B"}
+          </p>
+        </div>
+        <div className="rounded-xl p-2 bg-gray-50/50 border border-gray-100 text-center">
+          <p className="text-[8px] font-bold text-gray-400 uppercase tracking-wide">
+            Smallest
+          </p>
+          <p className="text-[10px] font-black text-gray-800 mt-0.5 truncate">
+            {documents.length > 0
+              ? formatStorage(
+                  Math.min(...documents.map((d) => parseFloat(d.size) || Infinity))
+                )
+              : "0 B"}
+          </p>
+        </div>
       </div>
     </motion.div>
   );

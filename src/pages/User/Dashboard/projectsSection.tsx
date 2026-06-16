@@ -9,36 +9,36 @@ import { getProjectProgress } from "@/services/tms.service";
 import { getallprojectmembers } from "@/services/pis.service";
 import { getUserRoleInProject } from "@/services/pis.service";
 
-// YOUR GORGEOUS cream/beige color palette
+// Clean White & Brand Theme (matching Project Member Dashboard)
 const colors = {
-  primary: "rgb(139, 105, 73)",
-  primaryLight: "rgb(168, 135, 105)",
-  primaryDark: "rgb(109, 84, 60)",
-  secondary: "rgb(181, 153, 127)",
-  tertiary: "rgb(198, 175, 154)",
-  background: "rgb(245, 240, 233)",
-  surface: "rgb(255, 253, 250)",
-  cardBg: "rgb(251, 247, 242)",
-  textPrimary: "rgb(79, 60, 42)",
-  textSecondary: "rgb(124, 94, 66)",
-  textTertiary: "rgb(156, 133, 109)",
-  textLight: "rgb(198, 175, 154)",
-  accentWarm: "rgb(206, 158, 106)",
-  accentCool: "rgb(156, 141, 124)",
-  success: "rgb(135, 157, 115)",
-  warning: "rgb(204, 160, 85)",
-  danger: "rgb(200, 130, 120)",
-  border: "rgba(139, 105, 73, 0.15)",
-  divider: "rgba(139, 105, 73, 0.08)",
-  shadow: "rgba(0, 0, 0, 0.03)",
-  shadowStrong: "rgba(0, 0, 0, 0.08)",
-  highlight: "rgba(245, 240, 233, 0.6)",
+  primary: "#993300",
+  primaryLight: "#CC4400",
+  primaryDark: "#662200",
+  secondary: "#B45309",
+  tertiary: "#D97706",
+  background: "#F9FAFB",
+  surface: "#FFFFFF",
+  cardBg: "#FFFFFF",
+  textPrimary: "#111827",
+  textSecondary: "#6B7280",
+  textTertiary: "#9CA3AF",
+  textLight: "#D1D5DB",
+  accentWarm: "#F59E0B",
+  accentCool: "#6B7280",
+  success: "#10B981",
+  warning: "#F59E0B",
+  danger: "#EF4444",
+  border: "#E5E7EB",
+  divider: "#F3F4F6",
+  shadow: "rgba(0, 0, 0, 0.05)",
+  shadowStrong: "rgba(0, 0, 0, 0.1)",
+  highlight: "rgba(153, 51, 0, 0.04)",
   gradientPrimary:
-    "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
+    "linear-gradient(135deg, #993300 0%, #CC4400 100%)",
   gradientSecondary:
-    "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
+    "linear-gradient(135deg, #CC4400 0%, #993300 100%)",
   gradientLight:
-    "linear-gradient(to right, rgba(251, 247, 242, 0.9), rgba(245, 240, 233, 0.7))",
+    "linear-gradient(to right, rgba(153, 51, 0, 0.03), rgba(204, 68, 0, 0.03))",
 };
 
 interface Member {
@@ -142,7 +142,7 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
     }
   }, [projects, currentUserId]);
 
-  const displayProjects = projects.slice(0, 3);
+  const displayProjects = projects;
 
   if (displayProjects.length === 0) {
     return (
@@ -199,25 +199,35 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
       transition={{ duration: 0.5 }}
       className="space-y-5"
     >
+      <style>{`
+        .carousel-no-scrollbar::-webkit-scrollbar {
+          display: none !important;
+        }
+        .carousel-no-scrollbar {
+          -ms-overflow-style: none !important;
+          scrollbar-width: none !important;
+        }
+      `}</style>
+
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4">
         <div>
           <h2
-            className="text-2xl font-bold"
+            className="text-xl md:text-2xl font-extrabold tracking-tight"
             style={{ color: colors.textPrimary }}
           >
             Active Projects
           </h2>
-          <p className="text-sm mt-1" style={{ color: colors.textSecondary }}>
-            {projects.length} project{projects.length !== 1 ? "s" : ""}
+          <p className="text-xs mt-0.5" style={{ color: colors.textSecondary }}>
+            {projects.length} active project{projects.length !== 1 ? "s" : ""}
           </p>
         </div>
 
-        {projects.length > 3 && (
+        <div className="flex items-center gap-3">
           <motion.button
             whileHover={{ x: 2 }}
             onClick={() => navigate(routes.projects)}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg transition-all text-sm"
+            className="flex items-center gap-1 px-3 py-1.5 rounded-xl transition-all text-xs font-bold shadow-sm"
             style={{
               backgroundColor: colors.surface,
               border: `1px solid ${colors.border}`,
@@ -226,15 +236,18 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
           >
             View All
             <ChevronRight
-              className="w-4 h-4"
+              className="w-3.5 h-3.5"
               style={{ color: colors.primary }}
             />
           </motion.button>
-        )}
+        </div>
       </div>
 
-      {/* Project Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      {/* Project Slider - Scrollbar-free */}
+      <div 
+        className="flex flex-row overflow-x-auto gap-5 pb-4 snap-x select-none carousel-no-scrollbar"
+        style={{ msOverflowStyle: "none", scrollbarWidth: "none" }}
+      >
         {displayProjects.map((project, index) => {
           const progress = projectProgress[project.id] ?? project.progress ?? 0;
           const members = projectMembers[project.id] || [];
@@ -244,79 +257,76 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
           const isLoadingRole = loading[project.id]?.role;
 
           return (
-            <ProjectCard
-              key={project.id || index}
-              project={project}
-              index={index}
-              progress={progress}
-              members={members}
-              role={role}
-              isLoadingProgress={isLoadingProgress}
-              isLoadingMembers={isLoadingMembers}
-              isLoadingRole={isLoadingRole}
-              onClick={() => onProjectClick(project)}
-            />
+            <div 
+              key={project.id || index} 
+              className="min-w-[300px] md:min-w-[340px] snap-start flex-shrink-0"
+            >
+              <ProjectCard
+                project={project}
+                index={index}
+                progress={progress}
+                members={members}
+                role={role}
+                isLoadingProgress={isLoadingProgress}
+                isLoadingMembers={isLoadingMembers}
+                isLoadingRole={isLoadingRole}
+                onClick={() => onProjectClick(project)}
+              />
+            </div>
           );
         })}
 
-        {/* Add Project Card */}
-        {displayProjects.length < 3 && (
+        {/* Unconditional Add Project Card at the end */}
+        <div className="min-w-[300px] md:min-w-[340px] snap-start flex-shrink-0">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: displayProjects.length * 0.05 }}
-            whileHover={{ y: -2 }}
+            whileHover={{ y: -4, scale: 1.01 }}
             onClick={() => setShowCreateModal(true)}
-            className="relative cursor-pointer"
+            className="relative cursor-pointer h-full"
           >
             <div
-              className="rounded-xl transition-all duration-300 flex flex-col items-center justify-center p-12"
+              className="rounded-2xl transition-all duration-300 flex flex-col items-center justify-center p-10 bg-white border border-dashed shadow-sm hover:shadow-md h-full min-h-[220px]"
               style={{
-                backgroundColor: colors.gradientLight,
-                border: `2px dashed ${colors.border}`,
-                boxShadow: `0 2px 8px ${colors.shadow}`,
+                borderColor: "rgba(139, 105, 73, 0.3)",
               }}
             >
               <motion.div
-                whileHover={{ zoom: 1.1 }}
+                whileHover={{ rotate: 90, scale: 1.1 }}
                 transition={{ duration: 0.3 }}
-                className="w-14 h-14 rounded-xl flex items-center justify-center mb-3"
-                style={{
-                  background: colors.gradientLight,
-                  border: `1px solid ${colors.border}`,
-                }}
+                className="w-12 h-12 rounded-full flex items-center justify-center mb-3 bg-orange-50 border border-orange-200 shadow-sm"
               >
                 <FolderPlus
-                  className="w-7 h-7"
+                  className="w-5 h-5"
                   style={{ color: colors.primary }}
                 />
               </motion.div>
               <h3
-                className="text-base font-bold mb-1.5"
+                className="text-sm font-extrabold mb-1"
                 style={{ color: colors.textPrimary }}
               >
                 New Project
               </h3>
               <p
-                className="text-sm text-center mb-4"
+                className="text-xs text-center mb-4"
                 style={{ color: colors.textSecondary }}
               >
                 Create & invite team
               </p>
               <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className="px-4 py-1.5 rounded-lg font-medium text-sm"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                className="px-4 py-1.5 rounded-xl font-bold text-xs text-white shadow-sm"
                 style={{
                   background: colors.gradientPrimary,
-                  color: "white",
                 }}
               >
-                Start
+                Start Studio
               </motion.button>
             </div>
           </motion.div>
-        )}
+        </div>
       </div>
     </motion.div>
   );

@@ -10,9 +10,7 @@ import {
   PieChart, 
   ArrowUpRight,
   Users,
-  Activity,
   AlertTriangle,
-  CheckCircle,
   Loader2,
   Mail,
   UserCheck,
@@ -23,7 +21,13 @@ import {
   Check,
   X,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Flag,
+  Target,
+  Lightbulb,
+  Coins,
+  TrendingUp,
+  Wrench
 } from 'lucide-react';
 import { routes } from '@/config/routes';
 import { useAuth } from '@/hooks/useAuth';
@@ -564,7 +568,7 @@ const MentorCharterWorkspace: React.FC<MentorCharterWorkspaceProps> = ({
                       <td className="p-3 font-semibold text-gray-800 leading-relaxed">{csf.csf}</td>
                       <td className="p-3 text-gray-700 font-bold">{csf.weight}%</td>
                       <td className="p-3 text-amber-800 font-bold">TRL {csf.trl}</td>
-                      <td className="p-3 text-green-700 font-bold">${Number(csf.budget).toLocaleString()}</td>
+                      <td className="p-3 text-green-700 font-bold">₹{Number(csf.budget).toLocaleString()}</td>
                       <td className="p-3 text-gray-600 font-semibold">{csf.deadline ? new Date(csf.deadline).toLocaleDateString() : "N/A"}</td>
                       <td className="p-3">
                         {csf.kras?.length > 0 ? (
@@ -652,10 +656,13 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
     : projects;
 
   // Charter loaders
-  const loadCharterData = async () => {
+  const loadCharterData = async (shouldResetViewing = true) => {
     if (!projectId) return;
     try {
       setCharterState(prev => ({ ...prev, isLoading: true }));
+      if (shouldResetViewing) {
+        setIsViewingSpecific(false);
+      }
       const versionsRes = await getProjectCharterVersions(projectId);
       const rawVersions = versionsRes.data?.versions || [];
       
@@ -678,10 +685,25 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
       const hasPending = pushedVersions.some((v: any) => v.status === "SUBMITTED");
       setHasPendingCharter(hasPending);
 
-      if (!isViewingSpecific) {
+      const targetViewing = !isViewingSpecific || shouldResetViewing;
+
+      if (targetViewing) {
         const submitted = pushedVersions.find((v: any) => v.status === "SUBMITTED");
         const active = pushedVersions.find((v: any) => v.id === activeId);
-        setViewingVersion(submitted || active || pushedVersions[0] || null);
+        const defaultVersion = submitted || active || pushedVersions[0] || null;
+        
+        if (defaultVersion) {
+          try {
+            const detailRes = await getCharterVersionById(defaultVersion.id);
+            const detailedVersion = formatCharterVersion(detailRes.data.version, currentProject?.projectTitle || "Project", "");
+            setViewingVersion(detailedVersion);
+          } catch (detailErr) {
+            console.error("Failed to load detailed default version:", detailErr);
+            setViewingVersion(defaultVersion);
+          }
+        } else {
+          setViewingVersion(null);
+        }
       }
     } catch (err) {
       console.error("Failed to load charter versions:", err);
@@ -708,7 +730,7 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
 
   React.useEffect(() => {
     if (projectId) {
-      loadCharterData();
+      loadCharterData(true);
       loadMembers();
     }
   }, [projectId, currentProject]);
@@ -765,10 +787,7 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
   };
 
   // Determine sub-role for single project metrics
-  const roleLower = displayRole.toLowerCase();
-  const isAdvisor = roleLower.includes("advisor");
-  const isIndustry = roleLower.includes("industry");
-  const isFunctional = roleLower.includes("functional") || (!isAdvisor && !isIndustry);
+
 
   return (
     <div className="min-h-screen">
@@ -924,192 +943,398 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
                         </button>
                       </motion.div>
                     )}
+                    {/* Project Canvas Section */}
+                    {(() => {
+                      const canvasVersion = viewingVersion || charterState.versions?.[0] || {
+                        aim: "No project aim defined in active charter.",
+                        problemIdentified: "No problem statement defined.",
+                        mission: "No mission statement defined.",
+                        vision: "No vision statement defined.",
+                        rolesAndResponsibilities: [],
+                        stakeholders: [],
+                        successFactors: [],
+                        timeline: { startDate: "", endDate: "", milestones: [] },
+                        risksAndAssumptions: "No risks logged.",
+                      };
 
-                    {/* Metadata-driven Metrics Grid */}
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                      <div className="p-6 bg-white rounded-3xl border border-gray-100 shadow-sm hover:shadow-md transition-all">
-                        <div className="flex items-center justify-between mb-4">
-                          <span className="p-2 rounded-xl bg-orange-50 text-orange-600"><UserCheck className="w-5.5 h-5.5" /></span>
-                          <span className="text-[10px] font-bold text-gray-400 uppercase">Assigned Role</span>
-                        </div>
-                        <p className="text-xl font-bold text-gray-800 leading-tight">{displayRole}</p>
-                        <p className="text-xs text-gray-500 mt-1">Your role in this project</p>
-                      </div>
+                      const sponsorRoles = canvasVersion.rolesAndResponsibilities?.filter((r: any) =>
+                        ["leader", "sponsor", "owner", "client", "co-leader"].some(s => r.role?.toLowerCase().includes(s))
+                      ) || [];
 
-                      <div className="p-6 bg-white rounded-3xl border border-gray-100 shadow-sm hover:shadow-md transition-all">
-                        <div className="flex items-center justify-between mb-4">
-                          <span className="p-2 rounded-xl bg-amber-50 text-amber-600"><FileText className="w-5.5 h-5.5" /></span>
-                          <span className="text-[10px] font-bold text-gray-400 uppercase">Charter Status</span>
-                        </div>
-                        <p className="text-xl font-bold text-gray-800 leading-tight">
-                          {hasPendingCharter ? "Review Required" : (charterState.versions[0]?.status || "No Charter")}
-                        </p>
-                        <p className="text-xs text-gray-500 mt-1">Status of current project proposal</p>
-                      </div>
+                      const resourceRoles = canvasVersion.rolesAndResponsibilities?.filter((r: any) =>
+                        ["member", "developer", "engineer", "designer", "tester", "analyst", "manager"].some(s => r.role?.toLowerCase().includes(s))
+                      ) || [];
 
-                      <div className="p-6 bg-white rounded-3xl border border-gray-100 shadow-sm hover:shadow-md transition-all">
-                        <div className="flex items-center justify-between mb-4">
-                          <span className="p-2 rounded-xl bg-green-50 text-green-600"><Users className="w-5.5 h-5.5" /></span>
-                          <span className="text-[10px] font-bold text-gray-400 uppercase">Team Size</span>
-                        </div>
-                        <p className="text-xl font-bold text-gray-800 leading-tight">
-                          {members.length > 0 ? members.length : (currentProject.memberCount || 1)} Members
-                        </p>
-                        <p className="text-xs text-gray-500 mt-1">Active contributors in project</p>
-                      </div>
+                      const stakeholdersList = canvasVersion.stakeholders || [];
+                      const successFactorsList = canvasVersion.successFactors || [];
+                      const totalBudget = canvasVersion.successFactors?.reduce(
+                        (sum: number, csf: any) => sum + (Number(csf.budget) || 0),
+                        0
+                      ) || 0;
 
-                      <div className="p-6 bg-white rounded-3xl border border-gray-100 shadow-sm hover:shadow-md transition-all">
-                        <div className="flex items-center justify-between mb-4">
-                          <span className="p-2 rounded-xl bg-blue-50 text-blue-600"><Activity className="w-5.5 h-5.5" /></span>
-                          <span className="text-[10px] font-bold text-gray-400 uppercase">Project Category</span>
-                        </div>
-                        <p className="text-xl font-bold text-gray-800 leading-tight truncate">{currentProject.projectCategory || "Technical Dev"}</p>
-                        <p className="text-xs text-gray-500 mt-1">Classification tags</p>
-                      </div>
-                    </div>
+                      const benefitsList = canvasVersion.successFactors?.flatMap((csf: any) => 
+                        csf.kras?.map((k: any) => k.description) || []
+                      ) || [];
 
-                    {/* Role Specific Sections */}
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                    <div className="lg:col-span-2 space-y-6">
-                      
-                      {isFunctional && (
-                        <div className="p-6 rounded-3xl bg-white border border-gray-100 shadow-sm">
-                          <h3 className="font-bold text-lg mb-4" style={{ color: colors.espresso }}>Technical Governance Checklist</h3>
-                          <div className="space-y-4">
-                            {[
-                              { label: "Architectural Compliance", desc: "Verify application architecture meets scalable guidelines", checked: true },
-                              { label: "Code Quality & Standards", desc: "Validate clean linting and code style standard metrics", checked: true },
-                              { label: "Automated Test Coverage", desc: "Check if code unit test coverage is above 80%", checked: true },
-                              { label: "Technical Debt & Refactoring", desc: "Ensure no deprecated endpoints or components remain", checked: false },
-                            ].map((item, idx) => (
-                              <div key={idx} className="flex items-start gap-3 p-3 rounded-2xl bg-gray-50/50 border border-gray-50">
-                                <span className={`p-1 rounded-lg mt-0.5 ${item.checked ? "bg-green-100 text-green-600" : "bg-orange-100 text-orange-600"}`}>
-                                  <CheckCircle className="w-4 h-4" />
-                                </span>
-                                <div>
-                                  <h4 className="text-sm font-bold text-gray-800">{item.label}</h4>
-                                  <p className="text-xs text-gray-500 mt-0.5">{item.desc}</p>
+                      return (
+                        <div className="space-y-6">
+                          {/* Canvas Grid */}
+                          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-left">
+                            
+                            {/* COLUMN 1: FOUNDATION */}
+                            <div className="lg:col-span-3 flex flex-col gap-4">
+                              <div className="bg-gradient-to-r from-[#2C1810] to-[#3d2217] text-[#FAF3E5] font-extrabold text-center py-2 px-3 text-[11px] rounded-xl uppercase tracking-widest shadow-sm select-none border border-[#2C1810]/20">
+                                Foundation
+                              </div>
+                              <motion.div 
+                                initial={{ opacity: 0, y: 12 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ duration: 0.35, delay: 0.1 }}
+                                whileHover={{ y: -3 }}
+                                className="bg-white border border-[#8B5A2B]/10 hover:border-[#C66B3D]/30 rounded-2xl p-5 flex flex-col flex-1 shadow-sm hover:shadow-md transition-all duration-300 min-h-[350px]"
+                              >
+                                <div className="flex items-center gap-2.5 mb-4 border-b border-gray-100 pb-3">
+                                  <div className="p-2 rounded-xl bg-orange-50 text-[#C66B3D] shrink-0">
+                                    <Flag className="w-4.5 h-4.5" />
+                                  </div>
+                                  <div>
+                                    <h3 className="font-extrabold text-xs text-gray-900 uppercase tracking-wide">Purpose</h3>
+                                    <p className="text-[10px] text-gray-400">Why are we doing the project?</p>
+                                  </div>
+                                </div>
+                                <div className="space-y-4 text-xs text-gray-750 leading-relaxed mt-1 flex-1 overflow-y-auto max-h-[260px] pr-1">
+                                  {canvasVersion.aim ? (
+                                    <div>
+                                      <h4 className="font-extrabold text-[9px] uppercase tracking-wider text-gray-400 mb-1.5">Project Aim</h4>
+                                      <p className="bg-orange-50/15 p-3.5 rounded-xl border border-[#FAF3E5] shadow-sm leading-relaxed text-gray-700 font-medium">{canvasVersion.aim}</p>
+                                    </div>
+                                  ) : (
+                                    <p className="text-gray-400 italic text-center py-4">No aim logged in active charter.</p>
+                                  )}
+                                  {canvasVersion.problemIdentified && (
+                                    <div>
+                                      <h4 className="font-extrabold text-[9px] uppercase tracking-wider text-gray-400 mb-1.5">Problem Statement</h4>
+                                      <p className="bg-orange-50/15 p-3.5 rounded-xl border border-[#FAF3E5] shadow-sm leading-relaxed text-gray-700 font-medium">{canvasVersion.problemIdentified}</p>
+                                    </div>
+                                  )}
+                                </div>
+                              </motion.div>
+                            </div>
+
+                            {/* COLUMN 2: PEOPLE */}
+                            <div className="lg:col-span-5 flex flex-col gap-4">
+                              <div className="bg-gradient-to-r from-[#8B5A2B] to-[#9e6732] text-[#FAF3E5] font-extrabold text-center py-2 px-3 text-[11px] rounded-xl uppercase tracking-widest shadow-sm select-none border border-[#8B5A2B]/20">
+                                People
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
+                                <div className="flex flex-col gap-4 h-full">
+                                  {/* Sponsorship */}
+                                  <motion.div 
+                                    initial={{ opacity: 0, y: 12 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ duration: 0.35, delay: 0.15 }}
+                                    whileHover={{ y: -3 }}
+                                    className="bg-white border border-[#8B5A2B]/10 hover:border-[#C66B3D]/30 rounded-2xl p-4 flex flex-col shadow-sm hover:shadow-md transition-all duration-300 flex-1 min-h-[167px]"
+                                  >
+                                    <div className="flex items-center gap-2 mb-3 border-b border-gray-100 pb-2.5">
+                                      <div className="p-1.5 rounded-lg bg-orange-50 text-[#C66B3D] shrink-0">
+                                        <UserCheck className="w-4 h-4" />
+                                      </div>
+                                      <div>
+                                        <h3 className="font-extrabold text-[11px] text-gray-900 uppercase tracking-wide">Sponsorship</h3>
+                                        <p className="text-[9px] text-gray-400">Who is accountable?</p>
+                                      </div>
+                                    </div>
+                                    <div className="text-xs text-gray-700 space-y-2 flex-1 overflow-y-auto max-h-[110px] pr-1">
+                                      {sponsorRoles.length > 0 ? (
+                                        sponsorRoles.map((role: any, i: number) => (
+                                          <div key={i} className="bg-gradient-to-r from-orange-50/5 to-white p-2.5 rounded-xl border border-gray-100 shadow-sm flex items-center gap-2.5">
+                                            <div className="w-6 h-6 rounded-full bg-orange-50 text-orange-700 flex items-center justify-center font-bold text-[9px] shrink-0 border border-orange-100">
+                                              {(role.stakeholderName || "S").charAt(0).toUpperCase()}
+                                            </div>
+                                            <div className="min-w-0">
+                                              <span className="font-extrabold block text-gray-800 text-[9px] uppercase tracking-wider truncate">{role.role}</span>
+                                              <span className="text-gray-500 text-[10px] font-semibold truncate block">{role.stakeholderName || "Unassigned"}</span>
+                                            </div>
+                                          </div>
+                                        ))
+                                      ) : (
+                                        <p className="text-gray-400 italic text-[10px] text-center py-2">No sponsors logged.</p>
+                                      )}
+                                    </div>
+                                  </motion.div>
+
+                                  {/* Resources */}
+                                  <motion.div 
+                                    initial={{ opacity: 0, y: 12 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ duration: 0.35, delay: 0.2 }}
+                                    whileHover={{ y: -3 }}
+                                    className="bg-white border border-[#8B5A2B]/10 hover:border-[#C66B3D]/30 rounded-2xl p-4 flex flex-col shadow-sm hover:shadow-md transition-all duration-300 flex-1 min-h-[167px]"
+                                  >
+                                    <div className="flex items-center gap-2 mb-3 border-b border-gray-100 pb-2.5">
+                                      <div className="p-1.5 rounded-lg bg-orange-50 text-[#C66B3D] shrink-0">
+                                        <Wrench className="w-4 h-4" />
+                                      </div>
+                                      <div>
+                                        <h3 className="font-extrabold text-[11px] text-gray-900 uppercase tracking-wide">Resources</h3>
+                                        <p className="text-[9px] text-gray-400">Who will manage/deliver?</p>
+                                      </div>
+                                    </div>
+                                    <div className="text-xs text-gray-700 space-y-2 flex-1 overflow-y-auto max-h-[110px] pr-1">
+                                      {resourceRoles.length > 0 ? (
+                                        resourceRoles.map((role: any, i: number) => (
+                                          <div key={i} className="bg-gradient-to-r from-orange-50/5 to-white p-2.5 rounded-xl border border-gray-100 shadow-sm flex items-center gap-2.5">
+                                            <div className="w-6 h-6 rounded-full bg-orange-50 text-orange-700 flex items-center justify-center font-bold text-[9px] shrink-0 border border-orange-100">
+                                              {(role.stakeholderName || "R").charAt(0).toUpperCase()}
+                                            </div>
+                                            <div className="min-w-0">
+                                              <span className="font-extrabold block text-gray-800 text-[9px] uppercase tracking-wider truncate">{role.role}</span>
+                                              <span className="text-gray-500 text-[10px] font-semibold truncate block">{role.stakeholderName || "Unassigned"}</span>
+                                            </div>
+                                          </div>
+                                        ))
+                                      ) : (
+                                        <p className="text-gray-400 italic text-[10px] text-center py-2">No resources logged.</p>
+                                      )}
+                                    </div>
+                                  </motion.div>
+                                </div>
+
+                                {/* Stakeholders */}
+                                <motion.div 
+                                  initial={{ opacity: 0, y: 12 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  transition={{ duration: 0.35, delay: 0.25 }}
+                                  whileHover={{ y: -3 }}
+                                  className="bg-white border border-[#8B5A2B]/10 hover:border-[#C66B3D]/30 rounded-2xl p-5 flex flex-col shadow-sm hover:shadow-md transition-all duration-300 min-h-[350px]"
+                                >
+                                  <div className="flex items-center gap-2.5 mb-4 border-b border-gray-100 pb-3">
+                                    <div className="p-2 rounded-xl bg-orange-50 text-[#C66B3D] shrink-0">
+                                      <Users className="w-4.5 h-4.5" />
+                                    </div>
+                                    <div>
+                                      <h3 className="font-extrabold text-xs text-gray-900 uppercase tracking-wide">Stakeholders</h3>
+                                      <p className="text-[10px] text-gray-400">Who is affected?</p>
+                                    </div>
+                                  </div>
+                                  <div className="text-xs text-gray-700 flex-1 overflow-y-auto max-h-[260px] space-y-2 pr-1">
+                                    {stakeholdersList.length > 0 ? (
+                                      stakeholdersList.map((st: any, i: number) => (
+                                        <div key={i} className="bg-gradient-to-r from-orange-50/5 to-white p-3 rounded-xl border border-gray-100 shadow-sm flex flex-col gap-1">
+                                          <span className="font-extrabold text-orange-850 text-[9px] uppercase tracking-wider">{st.role || "Stakeholder"}</span>
+                                          <p className="text-gray-700 font-semibold text-[11px] leading-relaxed">{st.stakeholderName}</p>
+                                        </div>
+                                      ))
+                                    ) : (
+                                      <p className="text-gray-400 italic text-center py-8">No stakeholders logged.</p>
+                                    )}
+                                  </div>
+                                </motion.div>
+                              </div>
+                            </div>
+
+                            {/* COLUMN 3: CREATION */}
+                            <div className="lg:col-span-4 flex flex-col gap-4">
+                              <div className="bg-gradient-to-r from-[#C66B3D] to-[#d47948] text-[#FAF3E5] font-extrabold text-center py-2 px-3 text-[11px] rounded-xl uppercase tracking-widest shadow-sm select-none border border-[#C66B3D]/20">
+                                Creation
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
+                                {/* Deliverables */}
+                                <motion.div 
+                                  initial={{ opacity: 0, y: 12 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  transition={{ duration: 0.35, delay: 0.3 }}
+                                  whileHover={{ y: -3 }}
+                                  className="bg-white border border-[#8B5A2B]/10 hover:border-[#C66B3D]/30 rounded-2xl p-5 flex flex-col shadow-sm hover:shadow-md transition-all duration-300 min-h-[350px]"
+                                >
+                                  <div className="flex items-center gap-2.5 mb-4 border-b border-gray-100 pb-3">
+                                    <div className="p-2 rounded-xl bg-orange-50 text-[#C66B3D] shrink-0">
+                                      <Target className="w-4.5 h-4.5" />
+                                    </div>
+                                    <div>
+                                      <h3 className="font-extrabold text-xs text-gray-900 uppercase tracking-wide">Deliverables</h3>
+                                      <p className="text-[10px] text-gray-400">What will it deliver?</p>
+                                    </div>
+                                  </div>
+                                  <div className="text-xs text-gray-750 flex-1 overflow-y-auto max-h-[260px] space-y-3.5 pr-1">
+                                    {successFactorsList.length > 0 ? (
+                                      successFactorsList.map((sf: any, i: number) => (
+                                        <div key={i} className="bg-gradient-to-br from-orange-50/5 to-white p-3.5 rounded-xl border border-gray-100 shadow-sm flex flex-col gap-2">
+                                          <div className="flex items-center justify-between">
+                                            <span className="font-extrabold text-[#2C1810] text-[9px] uppercase tracking-wider">CSF #{i + 1}</span>
+                                            {sf.trl && (
+                                              <span className="px-2 py-0.5 bg-orange-50 text-orange-700 border border-orange-100 rounded text-[9px] font-bold">
+                                                TRL {sf.trl}
+                                              </span>
+                                            )}
+                                          </div>
+                                          <p className="text-gray-700 text-[11px] leading-relaxed font-semibold">{sf.csf}</p>
+                                        </div>
+                                      ))
+                                    ) : (
+                                      <p className="text-gray-400 italic text-center py-8">No success factors logged.</p>
+                                    )}
+                                  </div>
+                                </motion.div>
+
+                                <div className="flex flex-col gap-4 h-full">
+                                  {/* Plan */}
+                                  <motion.div 
+                                    initial={{ opacity: 0, y: 12 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ duration: 0.35, delay: 0.35 }}
+                                    whileHover={{ y: -3 }}
+                                    className="bg-white border border-[#8B5A2B]/10 hover:border-[#C66B3D]/30 rounded-2xl p-4 flex flex-col shadow-sm hover:shadow-md transition-all duration-300 flex-1 min-h-[167px]"
+                                  >
+                                    <div className="flex items-center gap-2 mb-3 border-b border-gray-100 pb-2.5">
+                                      <div className="p-1.5 rounded-lg bg-orange-50 text-[#C66B3D] shrink-0">
+                                        <Lightbulb className="w-4 h-4" />
+                                      </div>
+                                      <div>
+                                        <h3 className="font-extrabold text-[11px] text-gray-900 uppercase tracking-wide">Plan</h3>
+                                        <p className="text-[9px] text-gray-400">How / when?</p>
+                                      </div>
+                                    </div>
+                                    <div className="text-xs text-gray-700 flex-1 overflow-y-auto max-h-[110px] space-y-2 pr-1">
+                                      {(canvasVersion.timeline?.startDate || canvasVersion.timeline?.endDate) && (
+                                        <div className="bg-gradient-to-r from-orange-50/5 to-white p-2.5 rounded-xl border border-gray-100 shadow-sm">
+                                          <span className="text-[9px] text-gray-400 font-bold block mb-0.5 uppercase tracking-wider">Timeline</span>
+                                          <p className="font-extrabold text-[#2C1810] text-[10px] leading-tight">
+                                            {canvasVersion.timeline.startDate ? new Date(canvasVersion.timeline.startDate).toLocaleDateString() : "TBD"} - {canvasVersion.timeline.endDate ? new Date(canvasVersion.timeline.endDate).toLocaleDateString() : "TBD"}
+                                          </p>
+                                        </div>
+                                      )}
+                                      {canvasVersion.timeline?.milestones?.length > 0 ? (
+                                        <div className="bg-gradient-to-r from-orange-50/5 to-white p-2.5 rounded-xl border border-gray-100 shadow-sm">
+                                          <span className="text-[9px] text-gray-400 font-bold block mb-1 uppercase tracking-wider">Milestones</span>
+                                          <ul className="space-y-1 list-disc list-inside text-[10px] leading-relaxed text-gray-650 font-semibold">
+                                            {canvasVersion.timeline.milestones.slice(0, 2).map((m: any, idx: number) => (
+                                              <li key={idx} className="truncate" title={m.title}>
+                                                {m.title}
+                                              </li>
+                                            ))}
+                                          </ul>
+                                        </div>
+                                      ) : (
+                                        <p className="text-gray-400 italic text-[10px] text-center py-2">No milestones.</p>
+                                      )}
+                                    </div>
+                                  </motion.div>
+
+                                  {/* Risks (Renamed from Change!) */}
+                                  <motion.div 
+                                    initial={{ opacity: 0, y: 12 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ duration: 0.35, delay: 0.4 }}
+                                    whileHover={{ y: -3 }}
+                                    className="bg-white border border-[#8B5A2B]/10 hover:border-[#C66B3D]/30 rounded-2xl p-4 flex flex-col shadow-sm hover:shadow-md transition-all duration-300 flex-1 min-h-[167px]"
+                                  >
+                                    <div className="flex items-center gap-2 mb-3 border-b border-gray-100 pb-2.5">
+                                      <div className="p-1.5 rounded-lg bg-orange-50 text-[#C66B3D] shrink-0">
+                                        <AlertTriangle className="w-4 h-4" />
+                                      </div>
+                                      <div>
+                                        <h3 className="font-extrabold text-[11px] text-gray-900 uppercase tracking-wide">Risks</h3>
+                                        <p className="text-[9px] text-gray-400">Manage risks?</p>
+                                      </div>
+                                    </div>
+                                    <div className="text-xs text-gray-750 flex-1 overflow-y-auto max-h-[110px] pr-1">
+                                      {canvasVersion.risksAndAssumptions ? (
+                                        <p className="bg-orange-50/15 p-2.5 rounded-xl border border-[#FAF3E5] shadow-sm leading-relaxed text-[11px] font-semibold text-gray-700">
+                                          {canvasVersion.risksAndAssumptions}
+                                        </p>
+                                      ) : (
+                                        <p className="text-gray-400 italic text-[10px] text-center py-2">No risks logged.</p>
+                                      )}
+                                    </div>
+                                  </motion.div>
                                 </div>
                               </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
+                            </div>
 
-                      {isIndustry && (
-                        <div className="p-6 rounded-3xl bg-white border border-gray-100 shadow-sm">
-                          <h3 className="font-bold text-lg mb-4" style={{ color: colors.espresso }}>Market Viability & Value Alignment</h3>
-                          <div className="space-y-4">
-                            {[
-                              { label: "Market Size Validation", desc: "Analyze TAM, SAM, SOM targets defined in proposal", checked: true },
-                              { label: "Target Audience Definition", desc: "Validate buyer personas and customer journey scope", checked: true },
-                              { label: "Commercialization Strategy", desc: "Check milestone checkpoints for launch readiness", checked: false },
-                              { label: "Value Proposition Strong", desc: "Verify clear alignment to target industry problems", checked: true },
-                            ].map((item, idx) => (
-                              <div key={idx} className="flex items-start gap-3 p-3 rounded-2xl bg-gray-50/50 border border-gray-50">
-                                <span className={`p-1 rounded-lg mt-0.5 ${item.checked ? "bg-green-100 text-green-600" : "bg-orange-100 text-orange-600"}`}>
-                                  <CheckCircle className="w-4 h-4" />
-                                </span>
+                          </div>
+
+                          {/* BOTTOM ROW: INVESTMENT & BENEFITS */}
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
+                            {/* Investment */}
+                            <motion.div 
+                              initial={{ opacity: 0, y: 12 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ duration: 0.35, delay: 0.45 }}
+                              whileHover={{ y: -3 }}
+                              className="bg-white border border-[#8B5A2B]/10 hover:border-[#C66B3D]/30 rounded-2xl p-5 hover:shadow-md transition-all duration-300 flex flex-col min-h-[130px] shadow-sm"
+                            >
+                              <div className="flex items-center gap-2.5 mb-2.5 border-b border-gray-100 pb-2">
+                                <div className="p-2 rounded-xl bg-orange-50 text-[#C66B3D] shrink-0">
+                                  <Coins className="w-4.5 h-4.5" />
+                                </div>
                                 <div>
-                                  <h4 className="text-sm font-bold text-gray-800">{item.label}</h4>
-                                  <p className="text-xs text-gray-500 mt-0.5">{item.desc}</p>
+                                  <h3 className="font-extrabold text-xs text-gray-900 uppercase tracking-wide">Investment</h3>
+                                  <p className="text-[10px] text-gray-400">How much will the project cost?</p>
                                 </div>
                               </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {isAdvisor && (
-                        <div className="p-6 rounded-3xl bg-white border border-gray-100 shadow-sm">
-                          <h3 className="font-bold text-lg mb-4" style={{ color: colors.espresso }}>Strategic Feedback & Compliance</h3>
-                          <div className="space-y-4">
-                            {[
-                              { label: "Strategic Guidance Note", desc: "Provide high-level growth directions for team leader", checked: true },
-                              { label: "Cross-functional Alignment", desc: "Verify core team and external advisors synchronizations", checked: true },
-                              { label: "External Stakeholder Signoff", desc: "Audit milestones to ensure compliance with external boards", checked: false },
-                            ].map((item, idx) => (
-                              <div key={idx} className="flex items-start gap-3 p-3 rounded-2xl bg-gray-50/50 border border-gray-50">
-                                <span className={`p-1 rounded-lg mt-0.5 ${item.checked ? "bg-green-100 text-green-600" : "bg-orange-100 text-orange-600"}`}>
-                                  <CheckCircle className="w-4 h-4" />
-                                </span>
+                              <div className="flex-1 flex items-center justify-start mt-2">
                                 <div>
-                                  <h4 className="text-sm font-bold text-gray-800">{item.label}</h4>
-                                  <p className="text-xs text-gray-500 mt-0.5">{item.desc}</p>
+                                  <span className="text-3xl font-black text-[#2C1810]">
+                                    {totalBudget > 0 ? `₹${totalBudget.toLocaleString()}` : "Budget TBD"}
+                                  </span>
+                                  <p className="text-[11px] text-gray-400 mt-1 font-semibold">Sum of projected budgets from successive deliverables</p>
                                 </div>
                               </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
+                            </motion.div>
 
-                    </div>
-
-                    <div className="space-y-6">
-                      
-                      {isFunctional && (
-                        <div className="p-6 rounded-3xl bg-white border border-gray-100 shadow-sm">
-                          <h3 className="font-bold text-base mb-4" style={{ color: colors.espresso }}>Project Category Detail</h3>
-                          <div className="p-4 rounded-2xl bg-[#FDF6E9]/60 border border-orange-100 space-y-3">
-                            <div>
-                              <p className="text-[10px] font-bold text-gray-400 uppercase">Category</p>
-                              <p className="text-sm font-bold text-amber-950 mt-0.5">{currentProject.projectCategory || "Technical Dev"}</p>
-                            </div>
-                            <div>
-                              <p className="text-[10px] font-bold text-gray-400 uppercase">Team Name</p>
-                              <p className="text-sm font-bold text-amber-950 mt-0.5">{currentProject.Teamname}</p>
-                            </div>
-                            <div>
-                              <p className="text-[10px] font-bold text-gray-400 uppercase">Assigned Mentors</p>
-                              <div className="flex items-center gap-1.5 mt-1">
-                                <UserCheck className="w-4 h-4 text-orange-500" />
-                                <span className="text-xs font-bold text-gray-700">{displayRole}</span>
+                            {/* Benefits */}
+                            <motion.div 
+                              initial={{ opacity: 0, y: 12 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ duration: 0.35, delay: 0.5 }}
+                              whileHover={{ y: -3 }}
+                              className="bg-white border border-[#8B5A2B]/10 hover:border-[#C66B3D]/30 rounded-2xl p-5 hover:shadow-md transition-all duration-300 flex flex-col min-h-[130px] shadow-sm"
+                            >
+                              <div className="flex items-center gap-2.5 mb-2.5 border-b border-gray-100 pb-2">
+                                <div className="p-2 rounded-xl bg-orange-50 text-[#C66B3D] shrink-0">
+                                  <TrendingUp className="w-4.5 h-4.5" />
+                                </div>
+                                <div>
+                                  <h3 className="font-extrabold text-xs text-gray-900 uppercase tracking-wide">Benefits</h3>
+                                  <p className="text-[10px] text-gray-400">What benefits / impact will it generate?</p>
+                                </div>
                               </div>
-                            </div>
+                              <div className="flex-1 overflow-y-auto max-h-[85px] text-xs text-gray-700 mt-2 pr-1">
+                                {benefitsList.length > 0 ? (
+                                  <ul className="list-disc list-inside space-y-1.5 text-[11px] leading-relaxed font-semibold">
+                                    {benefitsList.slice(0, 3).map((benefit: string, idx: number) => (
+                                      <li key={idx} className="truncate text-gray-750" title={benefit}>
+                                        {benefit}
+                                      </li>
+                                    ))}
+                                    {benefitsList.length > 3 && (
+                                      <li className="text-gray-400 text-[10px] list-none font-bold mt-1">
+                                        +{benefitsList.length - 3} more outcomes logged
+                                      </li>
+                                    )}
+                                  </ul>
+                                ) : successFactorsList.length > 0 ? (
+                                  <ul className="list-disc list-inside space-y-1.5 text-[11px] leading-relaxed font-semibold">
+                                    {successFactorsList.slice(0, 3).map((sf: any, idx: number) => (
+                                      <li key={idx} className="truncate text-gray-750" title={sf.csf}>
+                                        {sf.csf}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                ) : (
+                                  <p className="text-gray-400 italic text-[11px] mt-1 text-center py-2">No success criteria logged.</p>
+                                )}
+                              </div>
+                            </motion.div>
                           </div>
-                        </div>
-                      )}
 
-                      {isIndustry && (
-                        <div className="p-6 rounded-3xl bg-white border border-gray-100 shadow-sm">
-                          <h3 className="font-bold text-base mb-4" style={{ color: colors.espresso }}>Escalation & Risks Matrix</h3>
-                          <div className="space-y-3">
-                            <div className="flex justify-between items-center p-3 rounded-xl bg-gray-50 text-xs font-bold">
-                              <span className="text-gray-500">Market Risk</span>
-                              <span className="text-green-600 bg-green-50 px-2 py-0.5 rounded-full">Low</span>
-                            </div>
-                            <div className="flex justify-between items-center p-3 rounded-xl bg-gray-50 text-xs font-bold">
-                              <span className="text-gray-500">Execution Risk</span>
-                              <span className="text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">Medium</span>
-                            </div>
-                            <div className="flex justify-between items-center p-3 rounded-xl bg-gray-50 text-xs font-bold">
-                              <span className="text-gray-500">Resource Availability</span>
-                              <span className="text-green-600 bg-green-50 px-2 py-0.5 rounded-full">Healthy</span>
-                            </div>
-                          </div>
                         </div>
-                      )}
-
-                      {isAdvisor && (
-                        <div className="p-6 rounded-3xl bg-white border border-gray-100 shadow-sm">
-                          <h3 className="font-bold text-base mb-4" style={{ color: colors.espresso }}>Governance Audit Logs</h3>
-                          <div className="space-y-3 text-xs">
-                            <div className="p-3 rounded-xl bg-gray-50 border-l-2 border-emerald-500">
-                              <p className="font-bold text-gray-800">Proposal Approved</p>
-                              <p className="text-[10px] text-gray-400 mt-0.5">Approved by Advisor (Sarah Chen)</p>
-                            </div>
-                            <div className="p-3 rounded-xl bg-gray-50 border-l-2 border-amber-500">
-                              <p className="font-bold text-gray-800">Charter Version v1.0 Review</p>
-                              <p className="text-[10px] text-gray-400 mt-0.5">Awaiting Mentor Review decision</p>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                    </div>
-                  </div>
-                </motion.div>
-              )}
+                      );
+                    })()}
+                  </motion.div>
+                )}
 
               {/* Tab 2: Charter Approvals */}
               {activeTab === "charter" && (

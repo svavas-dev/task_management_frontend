@@ -31,44 +31,44 @@ import { toast } from "react-hot-toast";
 // Enhanced color theme
 const colors = {
   primary: {
-    DEFAULT: "rgb(139, 105, 73)",
-    light: "rgb(168, 135, 105)",
-    dark: "rgb(109, 84, 60)",
-    soft: "rgba(139, 105, 73, 0.1)",
-    medium: "rgba(139, 105, 73, 0.2)",
-    strong: "rgba(139, 105, 73, 0.3)",
+    DEFAULT: "#993300",
+    light: "#CC4400",
+    dark: "#662200",
+    soft: "rgba(153, 51, 0, 0.08)",
+    medium: "rgba(153, 51, 0, 0.15)",
+    strong: "rgba(153, 51, 0, 0.25)",
   },
   secondary: {
-    warm: "rgb(206, 158, 106)",
-    cool: "rgb(156, 141, 124)",
-    accent: "rgb(204, 160, 85)",
+    warm: "#B45309",
+    cool: "#6B7280",
+    accent: "#F59E0B",
   },
   surface: {
-    light: "rgb(255, 253, 250)",
-    DEFAULT: "rgb(251, 247, 242)",
-    dark: "rgb(245, 240, 233)",
+    light: "#FFFFFF",
+    DEFAULT: "#F9FAFB",
+    dark: "#F3F4F6",
   },
   text: {
-    primary: "rgb(79, 60, 42)",
-    secondary: "rgb(124, 94, 66)",
-    tertiary: "rgb(156, 133, 109)",
-    light: "rgb(198, 175, 154)",
+    primary: "#111827",
+    secondary: "#6B7280",
+    tertiary: "#9CA3AF",
+    light: "#D1D5DB",
   },
   status: {
-    success: "rgb(135, 157, 115)",
-    warning: "rgb(204, 160, 85)",
-    danger: "rgb(200, 130, 120)",
-    info: "rgb(156, 141, 124)",
+    success: "#10B981",
+    warning: "#F59E0B",
+    danger: "#EF4444",
+    info: "#6B7280",
   },
   gradients: {
-    primary: "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
-    secondary: "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
-    success: "linear-gradient(135deg, rgb(135, 157, 115), rgb(156, 141, 124))",
-    warm: "linear-gradient(135deg, rgb(206, 158, 106), rgb(204, 160, 85))",
-    cool: "linear-gradient(135deg, rgb(156, 141, 124), rgb(135, 157, 115))",
+    primary: "linear-gradient(135deg, #993300 0%, #CC4400 100%)",
+    secondary: "linear-gradient(135deg, #CC4400 0%, #993300 100%)",
+    success: "linear-gradient(135deg, #10B981 0%, #059669 100%)",
+    warm: "linear-gradient(135deg, #F59E0B 0%, #D97706 100%)",
+    cool: "linear-gradient(135deg, #6B7280 0%, #4B5563 100%)",
     glass: "linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05))",
   },
-  border: "rgba(139, 105, 73, 0.15)",
+  border: "rgba(153, 51, 0, 0.15)",
   shadow: "rgba(0, 0, 0, 0.05)",
 };
 
@@ -797,6 +797,34 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
   
   const modalContentRef = useRef<HTMLDivElement>(null);
 
+  const selectedPhaseObj = projectPhases.find(p => p.id === projectPhase);
+  const selectedPhaseName = selectedPhaseObj ? selectedPhaseObj.name : "Initiation";
+  const selectedPhaseGradient = selectedPhaseObj ? selectedPhaseObj.gradient : colors.gradients.primary;
+  const selectedPhaseColor = selectedPhaseObj ? selectedPhaseObj.color : colors.primary.DEFAULT;
+  const selectedPhaseDetails = selectedPhaseObj ? selectedPhaseObj.details : "Select a phase to see the roadmap details.";
+
+  const getCategoryDetails = () => {
+    if (!industryCode) return { name: "General Project", icon: Briefcase };
+    const popular = popularIndustries.find(p => p.code === industryCode || industryCode.startsWith(p.code));
+    if (popular) return { name: popular.name, icon: popular.icon };
+    return { name: "Specialized Industry", icon: Briefcase };
+  };
+
+  const categoryDetails = getCategoryDetails();
+  const CategoryIconPreview = categoryDetails.icon;
+
+  const getProgressPercentage = () => {
+    switch (projectPhase) {
+      case "initiation": return 10;
+      case "planning": return 30;
+      case "execution_phase1": return 55;
+      case "execution_phase2": return 75;
+      case "control_monitoring": return 90;
+      default: return 0;
+    }
+  };
+  const progressPercent = getProgressPercentage();
+
   useEffect(() => {
     setShowModal(isOpen);
   }, [isOpen]);
@@ -899,7 +927,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                 borderRadius: '1.5rem',
                 padding: '2rem',
                 width: '100%',
-                maxWidth: '48rem',
+                maxWidth: '64rem',
                 maxHeight: '90vh',
                 overflowY: 'auto',
                 border: `1px solid ${colors.border}`,
@@ -910,13 +938,13 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}
-              <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center justify-between mb-6 border-b pb-4" style={{ borderColor: colors.border }}>
                 <div>
                   <h3 className="text-2xl font-bold" style={{ color: colors.text.primary }}>
                     Launch a New Project
                   </h3>
                   <p className="text-sm mt-1" style={{ color: colors.text.tertiary }}>
-                    Tell us about your project - we'll help you track its journey
+                    Configure and launch your project with a premium roadmap tracker
                   </p>
                 </div>
                 <button
@@ -931,126 +959,243 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                 </button>
               </div>
 
-              {/* Form */}
-              <div className="space-y-6">
-                {/* Team & Project Names */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium mb-2" style={{ color: colors.text.secondary }}>
-                      <Users className="w-4 h-4 inline mr-2" />
-                      Team Name
-                    </label>
-                    <input
-                      type="text"
-                      value={teamName}
-                      onChange={(e) => setTeamName(e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl transition-all"
-                      style={{
-                        backgroundColor: colors.surface.dark,
-                        border: `1px solid ${colors.border}`,
-                        color: colors.text.primary,
-                      }}
-                      placeholder="e.g., Innovation Labs"
-                      disabled={isCreating}
-                    />
+              {/* Split Content Layout */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                
+                {/* Left Panel: Live Card Mockup (lg:col-span-5) */}
+                <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-0">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: colors.text.secondary }}>
+                      Live Project Card Mockup
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider animate-pulse text-white" style={{ background: colors.gradients.warm }}>
+                      Draft Preview
+                    </span>
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-medium mb-2" style={{ color: colors.text.secondary }}>
-                      <Target className="w-4 h-4 inline mr-2" />
-                      Project Title
-                    </label>
-                    <input
-                      type="text"
-                      value={projectTitle}
-                      onChange={(e) => setProjectTitle(e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl transition-all"
-                      style={{
-                        backgroundColor: colors.surface.dark,
-                        border: `1px solid ${colors.border}`,
-                        color: colors.text.primary,
-                      }}
-                      placeholder="What are you building?"
-                      disabled={isCreating}
-                    />
-                  </div>
-                </div>
-
-                {/* Industry Category */}
-                <div>
-                  <label className="block text-sm font-medium mb-2" style={{ color: colors.text.secondary }}>
-                    <Briefcase className="w-4 h-4 inline mr-2" />
-                    Industry Category
-                  </label>
-                  <IndustrySelector value={industryCode} onChange={setIndustryCode} />
-                  <p className="text-xs mt-2" style={{ color: colors.text.tertiary }}>
-                    Help us understand your project's focus area
-                  </p>
-                </div>
-
-                {/* Project Phase */}
-                <div>
-                  <label className="block text-sm font-medium mb-3" style={{ color: colors.text.secondary }}>
-                    <Map className="w-4 h-4 inline mr-2" />
-                    Current Project Phase
-                  </label>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {projectPhases.map((phase) => (
-                      <PhaseCard
-                        key={phase.id}
-                        phase={phase}
-                        isSelected={projectPhase === phase.id}
-                        onClick={() => setProjectPhase(phase.id)}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                {/* Action Buttons */}
-                <div className="flex gap-3 pt-4">
-                  <button
-                    onClick={handleClose}
-                    disabled={isCreating}
-                    className="flex-1 px-4 py-3 font-medium rounded-xl transition-all disabled:opacity-50"
+                  {/* Card Container */}
+                  <motion.div
+                    className="relative rounded-2xl p-6 transition-all duration-300 overflow-hidden"
                     style={{
-                      backgroundColor: colors.primary.soft,
-                      color: colors.text.primary,
+                      backgroundColor: colors.surface.light,
                       border: `1px solid ${colors.border}`,
+                      boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.05)',
                     }}
-                    onMouseEnter={(e) => !isCreating && (e.currentTarget.style.backgroundColor = colors.primary.medium)}
-                    onMouseLeave={(e) => !isCreating && (e.currentTarget.style.backgroundColor = colors.primary.soft)}
+                    layout
                   >
-                    Cancel
-                  </button>
-                  <motion.button
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                    onClick={handleCreateProjectSubmit}
-                    disabled={
-                      !teamName.trim() ||
-                      !projectTitle.trim() ||
-                      !industryCode ||
-                      !projectPhase ||
-                      isCreating
-                    }
-                    className="flex-1 px-4 py-3 text-white font-medium rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
-                    style={{
-                      background: colors.gradients.primary,
-                    }}
-                  >
-                    {isCreating ? (
-                      <>
-                        <Loader2 className="w-5 h-5 animate-spin" />
-                        Creating...
-                      </>
-                    ) : (
-                      <>
-                        Launch Project
-                        <ArrowRight className="w-4 h-4" />
-                      </>
-                    )}
-                  </motion.button>
+                    {/* Top Accent Line */}
+                    <div
+                      className="absolute top-0 left-0 right-0 h-1"
+                      style={{
+                        background: selectedPhaseGradient,
+                      }}
+                    />
+
+                    {/* Category Icon and Phase Badge */}
+                    <div className="flex items-start justify-between mb-4">
+                      <div
+                        className="w-12 h-12 rounded-xl flex items-center justify-center shadow-md transition-all duration-300"
+                        style={{
+                          background: selectedPhaseGradient,
+                          boxShadow: `0 8px 16px ${selectedPhaseColor}30`,
+                        }}
+                      >
+                        <CategoryIconPreview className="w-6 h-6 text-white" />
+                      </div>
+                      
+                      <div
+                        className="px-2.5 py-1 rounded-md text-xs font-semibold text-center"
+                        style={{
+                          backgroundColor: `${selectedPhaseColor}15`,
+                          color: selectedPhaseColor,
+                          border: `1px solid ${selectedPhaseColor}30`,
+                        }}
+                      >
+                        {selectedPhaseName}
+                      </div>
+                    </div>
+
+                    {/* Titles */}
+                    <div className="mb-6">
+                      <h4
+                        className="text-lg font-bold truncate transition-all duration-200"
+                        style={{ color: projectTitle ? colors.text.primary : colors.text.tertiary }}
+                      >
+                        {projectTitle.trim() || "Untitled Project"}
+                      </h4>
+                      <p className="text-xs truncate mt-1" style={{ color: colors.text.secondary }}>
+                        Team: <span className="font-medium">{teamName.trim() || "Unassigned Team"}</span>
+                      </p>
+                    </div>
+
+                    {/* Progress Bar Section */}
+                    <div className="space-y-2 mb-6">
+                      <div className="flex items-center justify-between text-xs font-medium">
+                        <span style={{ color: colors.text.tertiary }}>Progress Preview</span>
+                        <span style={{ color: selectedPhaseColor }}>{progressPercent}%</span>
+                      </div>
+                      <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: colors.surface.dark }}>
+                        <motion.div
+                          className="h-full rounded-full"
+                          animate={{ width: `${progressPercent}%` }}
+                          transition={{ duration: 0.5, ease: "easeOut" }}
+                          style={{ background: selectedPhaseGradient }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Preview Card Footer */}
+                    <div className="flex items-center justify-between pt-3 border-t" style={{ borderColor: colors.border }}>
+                      <div className="flex items-center gap-2">
+                        <div className="flex -space-x-1.5">
+                          <div className="w-6 h-6 rounded-full border-2 flex items-center justify-center text-[9px] font-bold text-white shadow-sm" style={{ backgroundColor: colors.primary.DEFAULT, borderColor: colors.surface.light }}>
+                            ME
+                          </div>
+                          <div className="w-6 h-6 rounded-full border-2 flex items-center justify-center text-[9px] font-bold text-white shadow-sm" style={{ backgroundColor: colors.secondary.warm, borderColor: colors.surface.light }}>
+                            JD
+                          </div>
+                        </div>
+                        <span className="text-[10px]" style={{ color: colors.text.tertiary }}>
+                          2 members initialized
+                        </span>
+                      </div>
+                      
+                      <div className="flex items-center gap-1.5 text-[10px] font-semibold" style={{ color: colors.status.success }}>
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
+                        Online
+                      </div>
+                    </div>
+                  </motion.div>
+
+                  {/* Context Helper Card */}
+                  <div className="p-4 rounded-xl border text-xs" style={{ backgroundColor: colors.surface.dark, borderColor: colors.border, color: colors.text.secondary }}>
+                    <h5 className="font-semibold mb-1" style={{ color: colors.text.primary }}>Phase Strategy</h5>
+                    <p className="leading-relaxed">{selectedPhaseDetails}</p>
+                  </div>
                 </div>
+
+                {/* Right Panel: Form Inputs (lg:col-span-7) */}
+                <div className="lg:col-span-7 space-y-6">
+                  {/* Team & Project Names */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium mb-2" style={{ color: colors.text.secondary }}>
+                        <Users className="w-4 h-4 inline mr-2" />
+                        Team Name
+                      </label>
+                      <input
+                        type="text"
+                        value={teamName}
+                        onChange={(e) => setTeamName(e.target.value)}
+                        className="w-full px-4 py-3 rounded-xl transition-all"
+                        style={{
+                          backgroundColor: colors.surface.dark,
+                          border: `1px solid ${colors.border}`,
+                          color: colors.text.primary,
+                        }}
+                        placeholder="e.g., Innovation Labs"
+                        disabled={isCreating}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium mb-2" style={{ color: colors.text.secondary }}>
+                        <Target className="w-4 h-4 inline mr-2" />
+                        Project Title
+                      </label>
+                      <input
+                        type="text"
+                        value={projectTitle}
+                        onChange={(e) => setProjectTitle(e.target.value)}
+                        className="w-full px-4 py-3 rounded-xl transition-all"
+                        style={{
+                          backgroundColor: colors.surface.dark,
+                          border: `1px solid ${colors.border}`,
+                          color: colors.text.primary,
+                        }}
+                        placeholder="What are you building?"
+                        disabled={isCreating}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Industry Category */}
+                  <div>
+                    <label className="block text-sm font-medium mb-2" style={{ color: colors.text.secondary }}>
+                      <Briefcase className="w-4 h-4 inline mr-2" />
+                      Industry Category
+                    </label>
+                    <IndustrySelector value={industryCode} onChange={setIndustryCode} />
+                    <p className="text-xs mt-2" style={{ color: colors.text.tertiary }}>
+                      Help us understand your project's focus area
+                    </p>
+                  </div>
+
+                  {/* Project Phase */}
+                  <div>
+                    <label className="block text-sm font-medium mb-3" style={{ color: colors.text.secondary }}>
+                      <Map className="w-4 h-4 inline mr-2" />
+                      Current Project Phase
+                    </label>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {projectPhases.map((phase) => (
+                        <PhaseCard
+                          key={phase.id}
+                          phase={phase}
+                          isSelected={projectPhase === phase.id}
+                          onClick={() => setProjectPhase(phase.id)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="flex gap-3 pt-4">
+                    <button
+                      onClick={handleClose}
+                      disabled={isCreating}
+                      className="flex-1 px-4 py-3 font-medium rounded-xl transition-all disabled:opacity-50"
+                      style={{
+                        backgroundColor: colors.primary.soft,
+                        color: colors.text.primary,
+                        border: `1px solid ${colors.border}`,
+                      }}
+                      onMouseEnter={(e) => !isCreating && (e.currentTarget.style.backgroundColor = colors.primary.medium)}
+                      onMouseLeave={(e) => !isCreating && (e.currentTarget.style.backgroundColor = colors.primary.soft)}
+                    >
+                      Cancel
+                    </button>
+                    <motion.button
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                      onClick={handleCreateProjectSubmit}
+                      disabled={
+                        !teamName.trim() ||
+                        !projectTitle.trim() ||
+                        !industryCode ||
+                        !projectPhase ||
+                        isCreating
+                      }
+                      className="flex-1 px-4 py-3 text-white font-medium rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
+                      style={{
+                        background: colors.gradients.primary,
+                      }}
+                    >
+                      {isCreating ? (
+                        <>
+                          <Loader2 className="w-5 h-5 animate-spin" />
+                          Creating...
+                        </>
+                      ) : (
+                        <>
+                          Launch Project
+                          <ArrowRight className="w-4 h-4" />
+                        </>
+                      )}
+                    </motion.button>
+                  </div>
+                </div>
+
               </div>
             </motion.div>
           </motion.div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -9,8 +9,6 @@ import {
   Loader2,
   Activity,
   Users,
-  FileText,
-  AlertCircle,
   BarChart3,
   Thermometer,
   Network,
@@ -55,6 +53,7 @@ import {
   getProjectHealth,
   getProjectRisk,
 } from "@/services/tms.service";
+import { getProjectCSFs } from "@/services/pis.service";
 
 // ============================================
 // TYPES
@@ -112,35 +111,10 @@ const themeColors = {
   gradientDanger: "linear-gradient(135deg, #EF4444, #F87171)",
 };
 
-// Single color gradient for heatmaps - darker = higher value, lighter = lower value
-const getHeatmapIntensity = (value: number, maxValue: number = 100) => {
-  const intensity = Math.min(value / maxValue, 1);
-  const r = 153 + (255 - 153) * (1 - intensity);
-  const g = 51 + (212 - 51) * (1 - intensity);
-  const b = 0 + (196 - 0) * (1 - intensity);
-  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
-};
 
-// Get color at specific intensity position (0-100)
-const getColorAtIntensity = (intensity: number) => {
-  const clampedIntensity = Math.min(Math.max(intensity, 0), 100) / 100;
-  const r = 153 + (255 - 153) * (1 - clampedIntensity);
-  const g = 51 + (212 - 51) * (1 - clampedIntensity);
-  const b = 0 + (196 - 0) * (1 - clampedIntensity);
-  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
-};
 
-// For CSF Risk Heatmap - darker = higher risk
-const getCSFRiskColor = (risk: number) => {
-  if (risk === 0) return "#F3F4F6";
-  return getHeatmapIntensity(risk, 100);
-};
 
-// For Cascade Risk Heatmap - darker = higher risk score
-const getCascadeRiskColor = (riskScore: number) => {
-  if (riskScore === 0) return "#F3F4F6";
-  return getHeatmapIntensity(riskScore, 100);
-};
+
 
 // Chart color palette for pie charts
 const chartColors = [
@@ -434,59 +408,6 @@ const getRiskStatusConfig = (score: number) => {
   }
 };
 
-// Custom Tooltip for heatmap boxes
-const HeatmapTooltip = ({ item }: { item: any; type: string }) => {
-  const riskLevel = item.riskScore !== undefined ? item.riskScore : item.risk;
-  let riskText = "";
-  if (riskLevel === 0) riskText = "No Data";
-  else if (riskLevel < 20) riskText = "Very Low Risk";
-  else if (riskLevel < 40) riskText = "Low Risk";
-  else if (riskLevel < 60) riskText = "Medium Risk";
-  else if (riskLevel < 80) riskText = "High Risk";
-  else riskText = "Critical Risk";
-
-  return (
-    <div
-      className="rounded-lg p-2 shadow-lg text-xs"
-      style={{
-        backgroundColor: themeColors.surface,
-        border: `1px solid ${themeColors.border}`,
-      }}
-    >
-      <p
-        className="font-semibold text-xs"
-        style={{ color: themeColors.textPrimary }}
-      >
-        {item.name}
-      </p>
-      <p className="mt-1" style={{ color: themeColors.textSecondary }}>
-        Risk Score:{" "}
-        <span
-          className="font-bold"
-          style={{ color: getCSFRiskColor(riskLevel) }}
-        >
-          {riskLevel}%
-        </span>
-      </p>
-      <p
-        className="text-xs mt-0.5"
-        style={{
-          color: riskLevel > 50 ? themeColors.danger : themeColors.warning,
-        }}
-      >
-        {riskText}
-      </p>
-      {item.affected !== undefined && (
-        <p
-          className="text-xs mt-0.5"
-          style={{ color: themeColors.textSecondary }}
-        >
-          Affected Tasks: {item.affected}
-        </p>
-      )}
-    </div>
-  );
-};
 
 // Custom Tooltip for pie charts
 const CustomTooltip = ({ active, payload, label }: any) => {
@@ -516,90 +437,27 @@ const CustomTooltip = ({ active, payload, label }: any) => {
   return null;
 };
 
-// Gradient Marker Component
-const GradientMarker = ({
-  value,
-  onPositionChange,
-  label,
-}: {
-  value: number;
-  onPositionChange: (position: number) => void;
-  label: string;
-}) => {
-  const markerRef = useRef<HTMLDivElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [isDragging, setIsDragging] = useState(false);
 
-  const updatePosition = useCallback(
-    (clientX: number) => {
-      if (containerRef.current) {
-        const rect = containerRef.current.getBoundingClientRect();
-        let position = ((clientX - rect.left) / rect.width) * 100;
-        position = Math.min(Math.max(position, 0), 100);
-        onPositionChange(position);
-      }
-    },
-    [onPositionChange],
-  );
+// Map risk score to likelihood and impact coordinates (5x5 grid)
+const mapScoreToCoordinates = (score: number, index: number) => {
+  const base = score / 20; // 0 to 5
+  const offset = (index % 3) - 1; // -1, 0, 1
 
-  const handleMouseMove = useCallback(
-    (e: MouseEvent) => {
-      if (isDragging) {
-        updatePosition(e.clientX);
-      }
-    },
-    [isDragging, updatePosition],
-  );
+  let likelihood = Math.round(base + offset * 0.5);
+  let impact = Math.round(base - offset * 0.5);
 
-  const handleMouseUp = useCallback(() => {
-    setIsDragging(false);
-    document.removeEventListener("mousemove", handleMouseMove);
-    document.removeEventListener("mouseup", handleMouseUp);
-  }, [handleMouseMove]);
+  likelihood = Math.min(5, Math.max(1, likelihood));
+  impact = Math.min(5, Math.max(1, impact));
 
-  const handleMouseDown = (e: React.MouseEvent) => {
-    setIsDragging(true);
-    updatePosition(e.clientX);
-    document.addEventListener("mousemove", handleMouseMove);
-    document.addEventListener("mouseup", handleMouseUp);
-  };
+  return { likelihood, impact };
+};
 
-  const leftPosition = `${value}%`;
-
-  return (
-    <div className="relative w-full" ref={containerRef}>
-      <div
-        className="h-3 rounded-full cursor-pointer relative overflow-hidden"
-        style={{ background: "linear-gradient(90deg, #FFD4C4, #993300)" }}
-        onClick={(e) => updatePosition(e.clientX)}
-      >
-        <div
-          ref={markerRef}
-          className="absolute top-1/2 -translate-y-1/2 w-4 h-5 bg-white rounded-sm shadow-md cursor-grab active:cursor-grabbing"
-          style={{
-            left: leftPosition,
-            transform: `translateX(-50%) translateY(-50%)`,
-          }}
-          onMouseDown={handleMouseDown}
-        >
-          <div
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full"
-            style={{ backgroundColor: getColorAtIntensity(value) }}
-          ></div>
-        </div>
-      </div>
-      <div className="flex justify-between text-[10px] mt-1">
-        <span style={{ color: themeColors.textTertiary }}>0%</span>
-        <span
-          className="font-medium"
-          style={{ color: getColorAtIntensity(value) }}
-        >
-          {label}: {Math.round(value)}%
-        </span>
-        <span style={{ color: themeColors.textTertiary }}>100%</span>
-      </div>
-    </div>
-  );
+const getCellBgColor = (likelihood: number, impact: number) => {
+  const score = likelihood * impact;
+  if (score >= 15) return { bg: "#FEE2E2", border: "#FCA5A5", text: "#991B1B" }; // Red (Critical Risk)
+  if (score >= 9) return { bg: "#FFEDD5", border: "#FDBA74", text: "#C2410C" }; // Orange (High Risk)
+  if (score >= 4) return { bg: "#FEF3C7", border: "#FCD34D", text: "#B45309" }; // Yellow (Medium Risk)
+  return { bg: "#D1FAE5", border: "#6EE7B7", text: "#065F46" }; // Green (Low Risk)
 };
 
 // ============================================
@@ -613,22 +471,12 @@ const AnalyticsTab: React.FC = () => {
   const [timeRange, setTimeRange] = useState<"week" | "month" | "quarter">(
     "month",
   );
-  const [outcomePage, setOutcomePage] = useState(1);
-  const [outcomeItemsPerPage] = useState(6);
 
-  // Pagination for heatmaps
-  const [csfRiskPage, setCsfRiskPage] = useState(1);
-  const [cascadeRiskPage, setCascadeRiskPage] = useState(1);
-  const itemsPerHeatmapPage = 12;
-
-  // Marker positions
-  const [csfMarkerPosition, setCsfMarkerPosition] = useState(0);
-  const [cascadeMarkerPosition, setCascadeMarkerPosition] = useState(0);
 
   // Health and Risk States
   const [subTab, setSubTab] = useState<"performance" | "health" | "risk">("performance");
-  const [projectHealth, setProjectHealth] = useState<any>(null);
-  const [projectRisk, setProjectRisk] = useState<any>(null);
+  const [, setProjectHealth] = useState<any>(null);
+  const [, setProjectRisk] = useState<any>(null);
 
   const [data, setData] = useState<AnalyticsData>({
     taskStateDistribution: [],
@@ -653,9 +501,362 @@ const AnalyticsTab: React.FC = () => {
     lastMinuteSubmissions: [],
   });
 
-  // State for real task status distribution from API
-  const [taskStatusData, setTaskStatusData] = useState<any[]>([]);
+  // State for raw tasks
+  const [rawTasks, setRawTasks] = useState<any[]>([]);
   const [loadingTasks, setLoadingTasks] = useState(false);
+  const [csfs, setCsfs] = useState<any[]>([]);
+
+  // Filter tasks client-side based on timeRange
+  const filteredTasks = React.useMemo(() => {
+    if (!rawTasks || rawTasks.length === 0) return [];
+    const now = new Date();
+    return rawTasks.filter((task: any) => {
+      const taskDate = task.updatedAt || task.createdAt || task.submittedAt || task.dueDate;
+      if (!taskDate) return true;
+      const date = new Date(taskDate);
+      const diffMs = Math.abs(now.getTime() - date.getTime());
+      const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+      if (timeRange === "week") return diffDays <= 7;
+      if (timeRange === "month") return diffDays <= 30;
+      if (timeRange === "quarter") return diffDays <= 90;
+      return true;
+    });
+  }, [rawTasks, timeRange]);
+
+  // Dynamically compute taskStatusData based on filteredTasks
+  const taskStatusData = React.useMemo(() => {
+    if (filteredTasks.length === 0) return [];
+    const statusCounts: Record<string, number> = {};
+
+    filteredTasks.forEach((task: any) => {
+      let rawStatus = task.status?.toLowerCase().replace(/_/g, "-") || "assigned";
+      let normalizedStatus = rawStatus;
+      if (rawStatus === "not-started") normalizedStatus = "assigned";
+      if (rawStatus === "in-progress") normalizedStatus = "in-progress";
+      if (rawStatus === "under-review") normalizedStatus = "under-review";
+
+      statusCounts[normalizedStatus] = (statusCounts[normalizedStatus] || 0) + 1;
+    });
+
+    return Object.entries(statusCounts).map(([status, count]) => ({
+      name: status.replace(/-/g, " ").replace(/\b\w/g, (l) => l.toUpperCase()),
+      value: count,
+      color: taskStatusColors[status] || themeColors.primary,
+    }));
+  }, [filteredTasks]);
+
+  // Dynamically compute KPI metrics based on filteredTasks
+  const computedMetrics = React.useMemo(() => {
+    const totalTasksCount = filteredTasks.length;
+    
+    const completedTasks = filteredTasks.filter((t: any) => {
+      const status = t.status?.toLowerCase() || "";
+      return status === "completed" || status === "done";
+    });
+
+    const efficiency = totalTasksCount > 0
+      ? Math.round((completedTasks.length / totalTasksCount) * 100)
+      : 0;
+
+    const reworkTasksCount = filteredTasks.filter((t: any) => (t.reworkCount && t.reworkCount > 0) || t.status?.toLowerCase() === "rejected").length;
+    const reworkRate = totalTasksCount > 0
+      ? (reworkTasksCount / totalTasksCount)
+      : 0;
+
+    // Calculate actual average acceptance hours
+    let acceptHoursSum = 0;
+    let acceptHoursCount = 0;
+    
+    completedTasks.forEach((t: any) => {
+      const end = t.completedAt ? new Date(t.completedAt) : (t.updatedAt ? new Date(t.updatedAt) : null);
+      const start = t.submittedAt ? new Date(t.submittedAt) : (t.acceptedAt ? new Date(t.acceptedAt) : null);
+      if (end && start && !isNaN(end.getTime()) && !isNaN(start.getTime())) {
+        const diffHours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
+        if (diffHours >= 0) {
+          acceptHoursSum += diffHours;
+          acceptHoursCount++;
+        }
+      }
+    });
+    
+    const acceptHours = acceptHoursCount > 0 ? Math.round(acceptHoursSum / acceptHoursCount) : 0;
+
+    // Calculate actual average start delay hours
+    let startDelaySum = 0;
+    let startDelayCount = 0;
+    filteredTasks.forEach((t: any) => {
+      const started = t.startedAt ? new Date(t.startedAt) : null;
+      const plannedStart = t.startDate ? new Date(t.startDate) : null;
+      if (started && plannedStart && !isNaN(started.getTime()) && !isNaN(plannedStart.getTime())) {
+        const diffHours = (started.getTime() - plannedStart.getTime()) / (1000 * 60 * 60);
+        if (diffHours >= 0) {
+          startDelaySum += diffHours;
+          startDelayCount++;
+        }
+      }
+    });
+    const startDelayHours = startDelayCount > 0 ? Math.round(startDelaySum / startDelayCount) : 0;
+
+    // Calculate actual total hours lost to blockers
+    let totalBlockedHours = 0;
+    const now = new Date();
+    filteredTasks.forEach((t: any) => {
+      if (t.status?.toLowerCase() === "blocked" && t.blockedAt) {
+        const blockedAt = new Date(t.blockedAt);
+        if (!isNaN(blockedAt.getTime())) {
+          totalBlockedHours += (now.getTime() - blockedAt.getTime()) / (1000 * 60 * 60);
+        }
+      }
+      if (t.resolvedAt && t.blockedAt) {
+        const blockedAt = new Date(t.blockedAt);
+        const resolvedAt = new Date(t.resolvedAt);
+        if (!isNaN(blockedAt.getTime()) && !isNaN(resolvedAt.getTime())) {
+          const diff = (resolvedAt.getTime() - blockedAt.getTime()) / (1000 * 60 * 60);
+          if (diff >= 0) {
+            totalBlockedHours += diff;
+          }
+        }
+      }
+    });
+    const lostHours = Math.round(totalBlockedHours);
+
+    return {
+      efficiency,
+      reworkRate,
+      acceptHours,
+      startDelayHours,
+      lostHours
+    };
+  }, [filteredTasks]);
+
+  const computedHealth = React.useMemo(() => {
+    if (rawTasks.length === 0) {
+      return {
+        overallHealth: 100,
+        status: "EXCELLENT",
+        metrics: {
+          csfCompletion: 100,
+          subKraCompletion: 100,
+          deliverableCompletion: 100,
+          qualityScore: 100,
+          onTimeDelivery: 100,
+          riskHealth: 100,
+          workloadBalance: 100,
+          collaborationScore: 100,
+          documentationScore: 100,
+          granularityScore: 100,
+        },
+        pillars: {
+          strategicExecution: 100,
+          deliveryPerformance: 100,
+          operationalHealth: 100,
+          governance: 100,
+        },
+        impacts: {
+          topPositiveContributors: [],
+          topNegativeContributors: [],
+        },
+        overallRisk: 0,
+        dimensions: {
+          strategic: { score: 0, metrics: { overdueCSF: 0, subKraDelay: 0 } },
+          execution: { score: 0, metrics: { scheduleVariance: 0, deliverableDelay: 0, qualityRework: 0 } },
+          operational: { score: 0, metrics: { blockedDependencies: 0, workloadImbalance: 0, collaborationIssues: 0 } },
+          governance: { score: 0, metrics: { documentationGaps: 0 } },
+        },
+        metadata: {
+          framework: "PROJECT_HEALTH_V1_NO_BUDGET",
+          version: "1.1",
+        }
+      };
+    }
+
+    const totalTasks = rawTasks.length;
+    const completedTasks = rawTasks.filter((t) => {
+      const s = t.status?.toLowerCase() || "";
+      return s === "completed" || s === "done";
+    }).length;
+    
+    // 1. CSF Completion Rate
+    const csfIds = Array.from(new Set(rawTasks.map((t) => t.csfId).filter(Boolean)));
+    let csfCompletion = 100;
+    if (csfIds.length > 0) {
+      let completedCsfs = 0;
+      csfIds.forEach((id) => {
+        const tasksForCsf = rawTasks.filter((t) => t.csfId === id);
+        const allCompleted = tasksForCsf.every((t) => {
+          const s = t.status?.toLowerCase() || "";
+          return s === "completed" || s === "done";
+        });
+        if (allCompleted) completedCsfs++;
+      });
+      csfCompletion = Math.round((completedCsfs / csfIds.length) * 100);
+    }
+
+    // 2. Sub-KRA Completion Rate
+    const subKraCompletion = Math.round((completedTasks / totalTasks) * 100);
+
+    // 3. Deliverable Completion
+    const deliverableCompletion = Math.round((completedTasks / totalTasks) * 100);
+
+    // 4. Quality Score
+    const tasksWithRework = rawTasks.filter((t) => (t.reworkCount && t.reworkCount > 0) || t.status?.toLowerCase() === "rejected").length;
+    const qualityScore = Math.max(0, Math.round((1 - tasksWithRework / totalTasks) * 100));
+
+    // 5. On-Time Delivery
+    const completedOnTime = rawTasks.filter((t) => {
+      const s = t.status?.toLowerCase() || "";
+      if (s !== "completed" && s !== "done") return false;
+      if (!t.completedAt) return true; // Assume on-time if no completedAt but marked complete
+      return new Date(t.completedAt) <= new Date(t.deadline || t.dueDate);
+    }).length;
+    const onTimeDelivery = completedTasks > 0 ? Math.round((completedOnTime / completedTasks) * 100) : 100;
+
+    // 6. Risk Health: We'll calculate overallRisk first, and set riskHealth = 100 - overallRisk
+    
+    // 7. Workload Balance
+    const assigneeCounts: Record<string, number> = {};
+    rawTasks.forEach((t) => {
+      t.assigneeIds?.forEach((id: string) => {
+        assigneeCounts[id] = (assigneeCounts[id] || 0) + 1;
+      });
+    });
+    const counts = Object.values(assigneeCounts);
+    let workloadBalance = 100;
+    if (counts.length > 1) {
+      const mean = counts.reduce((a, b) => a + b, 0) / counts.length;
+      const variance = counts.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / counts.length;
+      const stdDev = Math.sqrt(variance);
+      workloadBalance = Math.max(0, Math.min(100, Math.round(100 - (stdDev / (mean || 1)) * 30)));
+    }
+
+    // 8. Collaboration Score
+    const collaborativeTasks = rawTasks.filter((t) => (t.assigneeIds?.length || 0) > 1 || t.comments > 0).length;
+    const collaborationScore = Math.round((collaborativeTasks / totalTasks) * 100);
+
+    // 9. Documentation Score
+    const documentedTasks = rawTasks.filter((t) => t.description && t.description.trim().length > 10).length;
+    const documentationScore = Math.round((documentedTasks / totalTasks) * 100);
+
+    // 10. Granularity Score
+    const granularTasks = rawTasks.filter((t) => (t.expectedOutcome?.length || 0) > 0).length;
+    const granularityScore = Math.round((granularTasks / totalTasks) * 100);
+
+    // Calculate Risk Scorecard dimensions dynamically
+    const strategicRisk = Math.round(100 - (csfCompletion * 0.6 + subKraCompletion * 0.4));
+    
+    const overdueTasks = rawTasks.filter((t) => {
+      const s = t.status?.toLowerCase() || "";
+      return s !== "completed" && s !== "done" && new Date(t.deadline || t.dueDate) < new Date();
+    }).length;
+    const delayRatio = overdueTasks / totalTasks;
+    const executionRisk = Math.min(100, Math.round((delayRatio * 60) + (100 - qualityScore) * 0.4));
+    
+    const blockedTasks = rawTasks.filter((t) => t.status?.toLowerCase() === "blocked").length;
+    const blockedRatio = blockedTasks / totalTasks;
+    const operationalRisk = Math.min(100, Math.round((blockedRatio * 70) + (100 - workloadBalance) * 0.3));
+    
+    const governanceRisk = Math.round(100 - (documentationScore * 0.6 + granularityScore * 0.4));
+
+    const overallRisk = Math.min(100, Math.round(
+      strategicRisk * 0.4 +
+      executionRisk * 0.3 +
+      operationalRisk * 0.25 +
+      governanceRisk * 0.05
+    ));
+
+    const riskHealth = 100 - overallRisk;
+
+    const metrics: Record<string, number> = {
+      csfCompletion,
+      subKraCompletion,
+      deliverableCompletion,
+      qualityScore,
+      onTimeDelivery,
+      riskHealth,
+      workloadBalance,
+      collaborationScore,
+      documentationScore,
+      granularityScore,
+    };
+
+    // Calculate Pillars
+    const strategicExecution = Math.round(csfCompletion * 0.625 + subKraCompletion * 0.375);
+    const deliveryPerformance = Math.round(deliverableCompletion * 0.33 + qualityScore * 0.33 + onTimeDelivery * 0.34);
+    const operationalHealth = Math.round(riskHealth * 0.5 + workloadBalance * 0.25 + collaborationScore * 0.25);
+    const governance = Math.round(documentationScore * 0.6 + granularityScore * 0.4);
+
+    const overallHealth = Math.round(
+      strategicExecution * 0.4 +
+      deliveryPerformance * 0.3 +
+      operationalHealth * 0.2 +
+      governance * 0.1
+    );
+
+    let status = "STABLE";
+    if (overallHealth >= 90) status = "EXCELLENT";
+    else if (overallHealth >= 75) status = "HEALTHY";
+    else if (overallHealth >= 60) status = "STABLE";
+    else if (overallHealth >= 45) status = "ATTENTION_NEEDED";
+    else if (overallHealth >= 30) status = "AT_RISK";
+    else status = "CRITICAL";
+
+    // Calculate Impacts
+    const list = Object.entries(metrics).map(([key, score]) => {
+      const row = healthTableData.find((r) => r.key === key);
+      const weight = row ? row.metricWeight : 10;
+      return {
+        key,
+        label: row ? row.metric : key,
+        score,
+        contribution: round((score / 100) * weight),
+        weight,
+      };
+    });
+
+    const topPositiveContributors = list
+      .filter((item) => item.score >= 75)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3);
+
+    const topNegativeContributors = list
+      .filter((item) => item.score < 75)
+      .map((item) => ({
+        ...item,
+        impact: round((1 - item.score / 100) * item.weight),
+      }))
+      .sort((a, b) => b.impact - a.impact)
+      .slice(0, 3);
+
+    return {
+      overallHealth,
+      status,
+      metrics,
+      pillars: {
+        strategicExecution,
+        deliveryPerformance,
+        operationalHealth,
+        governance,
+      },
+      impacts: {
+        topPositiveContributors,
+        topNegativeContributors,
+      },
+      overallRisk,
+      dimensions: {
+        strategic: { score: strategicRisk, metrics: { overdueCSF: 100 - csfCompletion, subKraDelay: 100 - subKraCompletion } },
+        execution: { score: executionRisk, metrics: { scheduleVariance: 100 - onTimeDelivery, deliverableDelay: Math.round(delayRatio * 100), qualityRework: 100 - qualityScore } },
+        operational: { score: operationalRisk, metrics: { blockedDependencies: Math.round(blockedRatio * 100), workloadImbalance: 100 - workloadBalance, collaborationIssues: 100 - collaborationScore } },
+        governance: { score: governanceRisk, metrics: { documentationGaps: 100 - documentationScore } },
+      },
+      metadata: {
+        framework: "PROJECT_HEALTH_V1_NO_BUDGET",
+        version: "1.1",
+      }
+    };
+  }, [rawTasks, csfs]);
+
+  const projectHealth = computedHealth;
+  const projectRisk = computedHealth;
 
   const safeExtract = (response: any, defaultValue: any = []) => {
     try {
@@ -693,39 +894,10 @@ const AnalyticsTab: React.FC = () => {
         }
       }
 
-      if (Array.isArray(apiTasks) && apiTasks.length > 0) {
-        const statusCounts: Record<string, number> = {};
-
-        apiTasks.forEach((task: any) => {
-          let rawStatus =
-            task.status?.toLowerCase().replace(/_/g, "-") || "assigned";
-
-          let normalizedStatus = rawStatus;
-          if (rawStatus === "not-started") normalizedStatus = "assigned";
-          if (rawStatus === "in-progress") normalizedStatus = "in-progress";
-          if (rawStatus === "under-review") normalizedStatus = "under-review";
-
-          statusCounts[normalizedStatus] =
-            (statusCounts[normalizedStatus] || 0) + 1;
-        });
-
-        const transformedData = Object.entries(statusCounts).map(
-          ([status, count]) => ({
-            name: status
-              .replace(/-/g, " ")
-              .replace(/\b\w/g, (l) => l.toUpperCase()),
-            value: count,
-            color: taskStatusColors[status] || themeColors.primary,
-          }),
-        );
-
-        setTaskStatusData(transformedData);
-      } else {
-        setTaskStatusData([]);
-      }
+      setRawTasks(Array.isArray(apiTasks) ? apiTasks : []);
     } catch (err) {
       console.error("Failed to fetch tasks for status:", err);
-      setTaskStatusData([]);
+      setRawTasks([]);
     } finally {
       setLoadingTasks(false);
     }
@@ -765,6 +937,7 @@ const AnalyticsTab: React.FC = () => {
         getLastMinuteSubmissions(projectId),
         getProjectHealth(projectId),
         getProjectRisk(projectId),
+        getProjectCSFs(projectId),
       ]);
 
       const [
@@ -790,6 +963,7 @@ const AnalyticsTab: React.FC = () => {
         lastMinute,
         healthRes,
         riskRes,
+        csfsRes,
       ] = results.map((result) =>
         result.status === "fulfilled" ? safeExtract(result.value, {}) : {},
       );
@@ -821,6 +995,7 @@ const AnalyticsTab: React.FC = () => {
 
       setProjectHealth(healthRes);
       setProjectRisk(riskRes);
+      setCsfs(Array.isArray(csfsRes) ? csfsRes : []);
     } catch (error) {
       console.error("Failed to fetch analytics:", error);
       setError("Failed to load analytics data. Please refresh the page.");
@@ -852,83 +1027,259 @@ const AnalyticsTab: React.FC = () => {
       EXTERNAL_DEPENDENCY: "External",
       OTHER: "Other",
     };
-    return data.blockerDistribution.map((item: any) => ({
-      name: labels[item.blockerType] || item.blockerType,
-      value: item.count || 0,
+    const counts: Record<string, number> = {};
+    rawTasks.forEach((task: any) => {
+      const status = task.status?.toLowerCase().replace(/_/g, "-") || "";
+      if (status === "blocked") {
+        const type = task.blockerType || "OTHER";
+        counts[type] = (counts[type] || 0) + 1;
+      }
+    });
+
+    return Object.entries(counts).map(([type, count]) => ({
+      name: labels[type] || type,
+      value: count,
     }));
   };
 
-  // Prepare CSF Risk Heatmap data - dynamic number of boxes
   const prepareAllRiskHeatmapData = () => {
-    return Object.entries(data.riskHeatmap).map(([id, csf]: [string, any]) => ({
-      id: id.slice(0, 8),
-      name: `CSF ${id.slice(0, 6)}`,
-      risk: csf?.averageRisk || 0,
-    }));
+    if (csfs.length === 0) return [];
+    
+    return csfs.map((csf: any) => {
+      const id = csf.id || csf._id;
+      const name = csf.objective || csf.name || `CSF ${id.slice(0, 6)}`;
+      
+      const csfTasks = rawTasks.filter((t) => t.csfId === id);
+      let riskScore = 10;
+      if (csfTasks.length > 0) {
+        const blockedTasks = csfTasks.filter((t) => t.status?.toLowerCase() === "blocked").length;
+        const highPriorityTasks = csfTasks.filter((t) => t.priority?.toLowerCase() === "high" || t.priority?.toLowerCase() === "critical").length;
+        const overdueTasks = csfTasks.filter((t) => {
+          return t.status?.toLowerCase() !== "completed" && t.status?.toLowerCase() !== "done" && new Date(t.deadline || t.dueDate) < new Date();
+        }).length;
+        const rawScore = (blockedTasks * 45 + overdueTasks * 40 + highPriorityTasks * 15) / csfTasks.length;
+        riskScore = Math.max(10, Math.min(100, Math.round(rawScore)));
+      }
+      return {
+        id,
+        name,
+        risk: riskScore,
+      };
+    });
   };
 
-  // Prepare Cascade Risk data - dynamic number of boxes
   const prepareAllCascadeRiskData = () => {
-    return (data.cascadeRisk || []).map((risk: any, idx: number) => ({
-      id: risk.taskId?.slice(0, 8) || `Task${idx + 1}`,
-      name: risk.taskId?.slice(0, 8) || `Task ${idx + 1}`,
-      affected: risk.affectedTasks || 0,
-      riskScore: risk.cascadeRisk || 0,
-    }));
+    const relevantTasks = rawTasks.filter((t) => t.level === 0 || t.status === "blocked" || t.priority === "high");
+    
+    if (relevantTasks.length === 0) return [];
+
+    return relevantTasks.map((task: any) => {
+      const id = task.id || task._id;
+      const name = task.title || `Task ${id.slice(0, 6)}`;
+      
+      const isBlocked = task.status?.toLowerCase() === "blocked";
+      const isOverdue = task.status?.toLowerCase() !== "completed" && task.status?.toLowerCase() !== "done" && new Date(task.deadline || task.dueDate) < new Date();
+      const isHigh = task.priority?.toLowerCase() === "high" || task.priority?.toLowerCase() === "critical";
+      
+      const score = (isBlocked ? 50 : 0) + (isOverdue ? 30 : 0) + (isHigh ? 20 : 0);
+      const affectedTasksCount = rawTasks.filter((t) => t.parentTaskId === id).length;
+
+      return {
+        id,
+        name,
+        affected: affectedTasksCount,
+        riskScore: Math.max(10, Math.min(100, score)),
+      };
+    });
   };
-
-  // Handle click on CSF Risk box
-  const handleCsfBoxClick = (risk: number) => {
-    setCsfMarkerPosition(risk);
-  };
-
-  // Handle click on Cascade Risk box
-  const handleCascadeBoxClick = (riskScore: number) => {
-    setCascadeMarkerPosition(riskScore);
-  };
-
-  // Paginated data for CSF Risk Heatmap
-  const totalCsfRiskPages = Math.ceil(
-    prepareAllRiskHeatmapData().length / itemsPerHeatmapPage,
-  );
-  const paginatedCsfRiskData = prepareAllRiskHeatmapData().slice(
-    (csfRiskPage - 1) * itemsPerHeatmapPage,
-    csfRiskPage * itemsPerHeatmapPage,
-  );
-
-  // Paginated data for Cascade Risk Heatmap
-  const totalCascadeRiskPages = Math.ceil(
-    prepareAllCascadeRiskData().length / itemsPerHeatmapPage,
-  );
-  const paginatedCascadeRiskData = prepareAllCascadeRiskData().slice(
-    (cascadeRiskPage - 1) * itemsPerHeatmapPage,
-    cascadeRiskPage * itemsPerHeatmapPage,
-  );
 
   const prepareTimelineData = () => {
-    return (data.timelineVariance || []).slice(0, 12).map((item: any) => ({
-      name: item.title?.slice(0, 15) || "Unknown",
-      variance: item.variance?.varianceDays || 0,
-    }));
+    const now = new Date();
+    return rawTasks
+      .map((task: any) => {
+        const deadline = new Date(task.deadline || task.dueDate);
+        const refDate = (task.status === "completed" || task.status === "done") && task.completedAt ? new Date(task.completedAt) : now;
+        const diffTime = refDate.getTime() - deadline.getTime();
+        const varianceDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+        return {
+          name: task.title?.slice(0, 15) || "Unnamed",
+          variance: Math.max(0, varianceDays),
+        };
+      })
+      .filter((item) => item.variance > 0)
+      .slice(0, 12);
   };
 
-  // Prepare Outcome Granularity data with pagination
-  const prepareOutcomeGranularityData = () => {
-    return (data.outcomeGranularity || []).map((item: any) => ({
-      title: item.title?.slice(0, 40) || "Unknown",
-      outcomeCount: item.outcomeCount || 0,
-      category: item.category || "NORMAL",
-    }));
+  const prepareNegotiators = () => {
+    const counts: Record<string, number> = {};
+    rawTasks.forEach((task: any) => {
+      const s = task.status?.toLowerCase() || "";
+      if (s === "negotiation" || (task.negotiationCount && task.negotiationCount > 0)) {
+        const name = task.assignee || "Unassigned";
+        counts[name] = (counts[name] || 0) + (task.negotiationCount || 1);
+      }
+    });
+    return Object.entries(counts).map(([name, negotiations]) => ({
+      userId: name,
+      negotiations,
+    })).sort((a, b) => b.negotiations - a.negotiations);
   };
 
-  // Pagination for Outcome Granularity
-  const totalOutcomePages = Math.ceil(
-    prepareOutcomeGranularityData().length / outcomeItemsPerPage,
-  );
-  const paginatedOutcomes = prepareOutcomeGranularityData().slice(
-    (outcomePage - 1) * outcomeItemsPerPage,
-    outcomePage * outcomeItemsPerPage,
-  );
+  const renderRiskMatrix = (type: "csf" | "cascade") => {
+    const dataItems = type === "csf" ? prepareAllRiskHeatmapData() : prepareAllCascadeRiskData();
+    const matrixCells = Array(5).fill(null).map(() => Array(5).fill(null).map(() => [] as any[]));
+
+    (dataItems as any[]).forEach((item: any, idx) => {
+      const score = type === "csf" ? item.risk : item.riskScore;
+      const { likelihood, impact } = mapScoreToCoordinates(score, idx);
+      const rIdx = 5 - likelihood;
+      const cIdx = impact - 1;
+      matrixCells[rIdx][cIdx].push(item);
+    });
+
+    return (
+      <div className="flex flex-col h-[320px] justify-between">
+        <div className="flex flex-1">
+          {/* Y Axis Label */}
+          <div className="flex items-center justify-center w-6">
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider -rotate-90 whitespace-nowrap">
+              Likelihood
+            </p>
+          </div>
+
+          {/* Matrix Grid */}
+          <div className="flex-1 flex flex-col border border-gray-200 rounded-lg overflow-hidden bg-gray-50">
+            {/* 5 Rows */}
+            {Array(5).fill(null).map((_, rIdx) => {
+              const likelihood = 5 - rIdx;
+              const rowLabels = ["Almost Certain", "Likely", "Possible", "Unlikely", "Rare"];
+              const rowLabel = rowLabels[rIdx];
+
+              return (
+                <div key={rIdx} className="flex flex-1 border-b last:border-b-0 border-gray-200">
+                  {/* Row Header */}
+                  <div className="w-20 flex-shrink-0 flex items-center justify-end pr-2 bg-gray-100 border-r border-gray-200 text-right">
+                    <span className="text-[8px] text-gray-505 font-semibold leading-tight">
+                      {likelihood} - {rowLabel}
+                    </span>
+                  </div>
+
+                  {/* 5 Cells */}
+                  <div className="flex-1 grid grid-cols-5 h-full">
+                    {Array(5).fill(null).map((_, cIdx) => {
+                      const impact = cIdx + 1;
+                      const cellColor = getCellBgColor(likelihood, impact);
+                      const itemsInCell = matrixCells[rIdx][cIdx];
+                      const impactLabels = ["Negligible", "Minor", "Moderate", "Major", "Critical"];
+                      const impactLabel = impactLabels[cIdx];
+
+                      return (
+                        <div
+                          key={cIdx}
+                          className="border-r last:border-r-0 border-gray-200 flex flex-col justify-center items-center relative overflow-hidden hover:overflow-visible hover:z-50 transition-all group/cell"
+                          style={{
+                            backgroundColor: cellColor.bg,
+                            borderColor: cellColor.border,
+                          }}
+                        >
+                          {itemsInCell.length > 0 ? (
+                            <div className="flex flex-wrap gap-1 justify-center items-center h-full max-h-full overflow-y-auto group-hover/cell:overflow-visible p-1">
+                              {itemsInCell.map((item: any, idx) => {
+                                const score = type === "csf" ? item.risk : item.riskScore;
+                                const displayName = item.name.length > 12 ? `${item.name.slice(0, 9)}...` : item.name;
+
+                                const scoreVal = likelihood * impact;
+                                let riskLevel = "";
+                                let positionInsight = "";
+                                if (scoreVal >= 15) {
+                                  riskLevel = "Critical";
+                                  positionInsight = "Critical risk location. Requires immediate containment action.";
+                                } else if (scoreVal >= 9) {
+                                  riskLevel = "High";
+                                  positionInsight = "High risk location. Regular status reviews and mitigation needed.";
+                                } else if (scoreVal >= 4) {
+                                  riskLevel = "Medium";
+                                  positionInsight = "Medium risk location. Monitor progress to prevent worsening.";
+                                } else {
+                                  riskLevel = "Low";
+                                  positionInsight = "Low risk location. Acceptable risk level; standard tracking.";
+                                }
+
+                                return (
+                                  <div
+                                    key={idx}
+                                    className="text-[9px] font-bold px-1.5 py-0.5 rounded cursor-pointer relative group flex items-center justify-center bg-white shadow-sm hover:scale-110 transition-transform whitespace-nowrap"
+                                    style={{
+                                      color: cellColor.text,
+                                      border: `1px solid ${cellColor.border}`,
+                                    }}
+                                  >
+                                    {displayName}
+
+                                    {/* Hover Tooltip */}
+                                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block z-50 pointer-events-none">
+                                      <div className="bg-gray-900 text-white text-[10px] rounded-lg p-2 shadow-lg w-44 text-left leading-tight whitespace-normal">
+                                        <p className="font-bold text-[10px] border-b border-gray-700 pb-1.5 mb-1">{item.name}</p>
+                                        <p className="text-[9px] text-gray-300">
+                                          <span className="font-medium">Grid Position:</span> L{likelihood} &times; I{impact} ({rowLabel} &times; {impactLabel})
+                                        </p>
+                                        <p className="text-[9px] text-gray-300">
+                                          <span className="font-medium">Risk Score:</span> {score}% ({riskLevel})
+                                        </p>
+                                        <p className="text-[8px] text-amber-400 font-light mt-1 pt-1 border-t border-gray-800">
+                                          {positionInsight}
+                                        </p>
+                                        {item.affected !== undefined && (
+                                          <p className="text-[8px] text-blue-300 mt-0.5">Affects {item.affected} tasks</p>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : null}
+
+                          <span className="absolute bottom-0.5 right-1 text-[8px] text-gray-400 opacity-0 group-hover/cell:opacity-100 pointer-events-none font-mono">
+                            {likelihood},{impact}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* X Axis Impact Header */}
+            <div className="flex h-8 border-t border-gray-200 bg-gray-100 flex-shrink-0">
+              <div className="w-20 border-r border-gray-200 flex-shrink-0" />
+              <div className="flex-1 grid grid-cols-5">
+                {["Negligible", "Minor", "Moderate", "Major", "Critical"].map((label, cIdx) => (
+                  <div
+                    key={cIdx}
+                    className="border-r last:border-r-0 border-gray-200 flex flex-col justify-center items-center text-center p-0.5"
+                  >
+                    <span className="text-[8px] font-bold text-gray-600 font-mono leading-tight">
+                      {cIdx + 1}
+                    </span>
+                    <span className="text-[8px] text-gray-500 leading-tight truncate w-full">
+                      {label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* X Axis Label */}
+        <div className="text-center font-bold text-[10px] text-gray-400 uppercase tracking-wider mt-2">
+          Impact
+        </div>
+      </div>
+    );
+  };
 
   if (loading) {
     return (
@@ -978,9 +1329,16 @@ const AnalyticsTab: React.FC = () => {
     }
 
     const statusConfig = getHealthStatusConfig(projectHealth.status, projectHealth.overallHealth);
+    const healthScoreStr = projectHealth.overallHealth?.toString() || "0";
+    const healthFontSize = healthScoreStr.length >= 6 ? "text-xl" : healthScoreStr.length >= 5 ? "text-2xl" : "text-3xl";
 
     return (
-      <div className="space-y-4">
+      <motion.div
+        initial={{ opacity: 0, y: 15 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: "easeOut" }}
+        className="space-y-4"
+      >
         {/* Overall Health Card */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div
@@ -993,7 +1351,7 @@ const AnalyticsTab: React.FC = () => {
             <h3 className="text-xs font-bold uppercase tracking-wider mb-4" style={{ color: themeColors.textPrimary }}>
               Overall Health
             </h3>
-            
+
             <div className="relative w-32 h-32 flex items-center justify-center">
               <svg className="w-full h-full transform -rotate-90">
                 <circle
@@ -1020,7 +1378,7 @@ const AnalyticsTab: React.FC = () => {
                 />
               </svg>
               <div className="absolute flex flex-col items-center">
-                <span className="text-3xl font-extrabold" style={{ color: themeColors.textPrimary }}>
+                <span className={`font-extrabold ${healthFontSize}`} style={{ color: themeColors.textPrimary }}>
                   {projectHealth.overallHealth}
                 </span>
                 <span className="text-[10px] uppercase font-bold" style={{ color: themeColors.textTertiary }}>
@@ -1175,14 +1533,14 @@ const AnalyticsTab: React.FC = () => {
                   return healthTableData.map((item, idx) => {
                     const score = projectHealth.metrics?.[item.key] ?? 100;
                     const contribution = ((score / 100) * item.metricWeight);
-                    
+
                     const isFirstInPillar = !renderedPillars.has(item.pillar);
                     if (isFirstInPillar) renderedPillars.add(item.pillar);
-                    
-                    const rowSpan = item.pillar === "Strategic Execution" ? 2 
+
+                    const rowSpan = item.pillar === "Strategic Execution" ? 2
                       : item.pillar === "Delivery Performance" ? 3
-                      : item.pillar === "Operational Health" ? 3
-                      : 2;
+                        : item.pillar === "Operational Health" ? 3
+                          : 2;
 
                     return (
                       <tr key={idx} className="border-b border-gray-100 hover:bg-gray-50/50 transition-colors">
@@ -1206,12 +1564,11 @@ const AnalyticsTab: React.FC = () => {
                           {item.metricWeight}%
                         </td>
                         <td className="p-3 text-center border-r border-gray-100">
-                          <span className={`font-bold px-2 py-0.5 rounded-full ${
-                            score >= 85 ? "text-green-600 bg-green-50" :
-                            score >= 70 ? "text-blue-600 bg-blue-50" :
-                            score >= 50 ? "text-amber-600 bg-amber-50" :
-                            "text-red-600 bg-red-50"
-                          }`}>
+                          <span className={`font-bold px-2 py-0.5 rounded-full ${score >= 85 ? "text-green-600 bg-green-50" :
+                              score >= 70 ? "text-blue-600 bg-blue-50" :
+                                score >= 50 ? "text-amber-600 bg-amber-50" :
+                                  "text-red-600 bg-red-50"
+                            }`}>
                             {score}%
                           </span>
                         </td>
@@ -1232,7 +1589,7 @@ const AnalyticsTab: React.FC = () => {
             </table>
           </div>
         </div>
-      </div>
+      </motion.div>
     );
   };
 
@@ -1247,9 +1604,16 @@ const AnalyticsTab: React.FC = () => {
     }
 
     const riskConfig = getRiskStatusConfig(projectRisk.overallRisk);
+    const riskScoreStr = `${projectRisk.overallRisk || 0}%`;
+    const riskFontSize = riskScoreStr.length >= 6 ? "text-xl" : riskScoreStr.length >= 5 ? "text-2xl" : "text-3xl";
 
     return (
-      <div className="space-y-4">
+      <motion.div
+        initial={{ opacity: 0, y: 15 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: "easeOut" }}
+        className="space-y-4"
+      >
         {/* Overall Risk Card */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div
@@ -1262,7 +1626,7 @@ const AnalyticsTab: React.FC = () => {
             <h3 className="text-xs font-bold uppercase tracking-wider mb-4" style={{ color: themeColors.textPrimary }}>
               Overall Risk Score
             </h3>
-            
+
             <div className="relative w-32 h-32 flex items-center justify-center">
               <svg className="w-full h-full transform -rotate-90">
                 <circle
@@ -1289,7 +1653,7 @@ const AnalyticsTab: React.FC = () => {
                 />
               </svg>
               <div className="absolute flex flex-col items-center">
-                <span className="text-3xl font-extrabold" style={{ color: themeColors.textPrimary }}>
+                <span className={`font-extrabold ${riskFontSize}`} style={{ color: themeColors.textPrimary }}>
                   {projectRisk.overallRisk}%
                 </span>
                 <span className="text-[10px] uppercase font-bold" style={{ color: themeColors.textTertiary }}>
@@ -1377,17 +1741,17 @@ const AnalyticsTab: React.FC = () => {
                   let renderedPillars = new Set();
                   return riskTableData.map((item, idx) => {
                     // Try to get specific metric risk level, fall back to dimension score
-                    const dimensionObj = projectRisk.dimensions?.[item.dimension];
+                    const dimensionObj = (projectRisk.dimensions as any)?.[item.dimension];
                     const score = dimensionObj?.metrics?.[item.key] ?? dimensionObj?.score ?? 0;
                     const contribution = ((score / 100) * item.metricWeight);
-                    
+
                     const isFirstInPillar = !renderedPillars.has(item.pillar);
                     if (isFirstInPillar) renderedPillars.add(item.pillar);
-                    
-                    const rowSpan = item.pillar === "Strategic Risk" ? 2 
+
+                    const rowSpan = item.pillar === "Strategic Risk" ? 2
                       : item.pillar === "Execution Risk" ? 3
-                      : item.pillar === "Operational Risk" ? 3
-                      : 1;
+                        : item.pillar === "Operational Risk" ? 3
+                          : 1;
 
                     return (
                       <tr key={idx} className="border-b border-gray-100 hover:bg-gray-50/50 transition-colors">
@@ -1411,12 +1775,11 @@ const AnalyticsTab: React.FC = () => {
                           {item.metricWeight}%
                         </td>
                         <td className="p-3 text-center border-r border-gray-100">
-                          <span className={`font-bold px-2 py-0.5 rounded-full ${
-                            score >= 75 ? "text-red-600 bg-red-50" :
-                            score >= 50 ? "text-amber-600 bg-amber-50" :
-                            score >= 25 ? "text-blue-600 bg-blue-50" :
-                            "text-green-600 bg-green-50"
-                          }`}>
+                          <span className={`font-bold px-2 py-0.5 rounded-full ${score >= 75 ? "text-red-600 bg-red-50" :
+                              score >= 50 ? "text-amber-600 bg-amber-50" :
+                                score >= 25 ? "text-blue-600 bg-blue-50" :
+                                  "text-green-600 bg-green-50"
+                            }`}>
                             {score}%
                           </span>
                         </td>
@@ -1437,7 +1800,7 @@ const AnalyticsTab: React.FC = () => {
             </table>
           </div>
         </div>
-      </div>
+      </motion.div>
     );
   };
 
@@ -1497,7 +1860,7 @@ const AnalyticsTab: React.FC = () => {
       </motion.div>
 
       {/* Sub-tab Selection */}
-      <div 
+      <div
         className="flex gap-1.5 p-1.5 rounded-2xl w-fit"
         style={{
           backgroundColor: "#F5F0E9",
@@ -1529,783 +1892,357 @@ const AnalyticsTab: React.FC = () => {
         <>
           {/* KPI Cards - Row 1 - 5 cards */}
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        {[
-          {
-            label: "Execution Efficiency",
-            value: `${data.executionEfficiency?.efficiency || 0}%`,
-            color: themeColors.success,
-          },
-          {
-            label: "Rework Rate",
-            value: `${((data.reworkRate?.reworkRate || 0) * 100).toFixed(1)}%`,
-            color: themeColors.danger,
-          },
-          {
-            label: "Avg Acceptance Speed",
-            value: formatHours(
-              data.avgAcceptanceTime?.averageAcceptanceHours || 0,
-            ),
-            color: themeColors.primary,
-          },
-          {
-            label: "Avg Start Delay",
-            value: formatHours(data.avgStartDelay?.averageStartDelayHours || 0),
-            color: themeColors.warning,
-          },
-          {
-            label: "Time Lost to Blockers",
-            value: formatHours(data.totalBlockedTime?.lostHours || 0),
-            color: themeColors.info,
-          },
-        ].map((metric, idx) => (
-          <motion.div
-            key={idx}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: idx * 0.05 }}
-            className="rounded-xl p-3"
-            style={{
-              backgroundColor: themeColors.surface,
-              border: `1px solid ${themeColors.border}`,
-            }}
-          >
-            <p className="text-lg font-bold" style={{ color: metric.color }}>
-              {metric.value}
-            </p>
-            <p
-              className="text-xs mt-0.5"
-              style={{ color: themeColors.textSecondary }}
-            >
-              {metric.label}
-            </p>
-          </motion.div>
-        ))}
-      </div>
-
-      {/* Row 2: Task State Pie Chart + Blocker Distribution */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {/* Task State Pie Chart */}
-        <div
-          className="rounded-xl p-3"
-          style={{
-            backgroundColor: themeColors.surface,
-            border: `1px solid ${themeColors.border}`,
-          }}
-        >
-          <div className="flex items-center gap-1.5 mb-2">
-            <Activity size={14} style={{ color: themeColors.primary }} />
-            <h3
-              className="text-sm font-semibold"
-              style={{ color: themeColors.textPrimary }}
-            >
-              Task Status Distribution
-            </h3>
-          </div>
-
-          {loadingTasks ? (
-            <div className="text-center py-6">
-              <Loader2
-                className="w-6 h-6 animate-spin mx-auto"
-                style={{ color: themeColors.primary }}
-              />
-              <p
-                className="text-xs mt-2"
-                style={{ color: themeColors.textTertiary }}
+            {[
+              {
+                label: "Execution Efficiency",
+                value: `${computedMetrics.efficiency}%`,
+                color: themeColors.success,
+              },
+              {
+                label: "Rework Rate",
+                value: `${(computedMetrics.reworkRate * 100).toFixed(1)}%`,
+                color: themeColors.danger,
+              },
+              {
+                label: "Avg Acceptance Speed",
+                value: formatHours(computedMetrics.acceptHours),
+                color: themeColors.primary,
+              },
+              {
+                label: "Avg Start Delay",
+                value: formatHours(computedMetrics.startDelayHours),
+                color: themeColors.warning,
+              },
+              {
+                label: "Time Lost to Blockers",
+                value: formatHours(computedMetrics.lostHours),
+                color: themeColors.info,
+              },
+            ].map((metric, idx) => (
+              <motion.div
+                key={idx}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: idx * 0.05 }}
+                className="rounded-xl p-3"
+                style={{
+                  backgroundColor: themeColors.surface,
+                  border: `1px solid ${themeColors.border}`,
+                }}
               >
-                Loading tasks...
-              </p>
-            </div>
-          ) : taskStatusData.length === 0 ? (
-            <div className="text-center py-6">
-              <Activity size={32} style={{ color: themeColors.textTertiary }} />
-              <p
-                className="text-xs mt-2"
-                style={{ color: themeColors.textTertiary }}
-              >
-                No tasks available
-              </p>
-            </div>
-          ) : (
-            <>
-              <ResponsiveContainer width="100%" height={200}>
-                <PieChart>
-                  <Pie
-                    data={taskStatusData}
-                    cx="50%"
-                    cy="50%"
-                    outerRadius={70}
-                    dataKey="value"
-                    label={({ percent }) =>
-                      percent ? `${(percent * 100).toFixed(0)}%` : "0%"
-                    }
-                    fontSize={10}
-                  >
-                    {taskStatusData.map((entry, idx) => (
-                      <Cell
-                        key={`cell-${idx}`}
-                        fill={
-                          entry.color || chartColors[idx % chartColors.length]
-                        }
-                      />
-                    ))}
-                  </Pie>
-                  <Tooltip content={<CustomTooltip />} />
-                </PieChart>
-              </ResponsiveContainer>
-
-              <div className="grid grid-cols-2 gap-1 mt-2">
-                {taskStatusData.map((item, idx) => (
-                  <div key={idx} className="flex items-center gap-1.5">
-                    <div
-                      className="w-2 h-2 rounded-full"
-                      style={{
-                        backgroundColor:
-                          item.color || chartColors[idx % chartColors.length],
-                      }}
-                    />
-                    <span
-                      className="text-xs truncate"
-                      style={{ color: themeColors.textSecondary }}
-                    >
-                      {item.name}: {item.value}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Blocker Distribution Pie Chart */}
-        {prepareBlockerData().length > 0 && (
-          <div
-            className="rounded-xl p-3"
-            style={{
-              backgroundColor: themeColors.surface,
-              border: `1px solid ${themeColors.border}`,
-            }}
-          >
-            <div className="flex items-center gap-1.5 mb-2">
-              <Shield size={14} style={{ color: themeColors.primary }} />
-              <h3
-                className="text-sm font-semibold"
-                style={{ color: themeColors.textPrimary }}
-              >
-                Blocker Distribution
-              </h3>
-            </div>
-            <ResponsiveContainer width="100%" height={200}>
-              <PieChart>
-                <Pie
-                  data={prepareBlockerData()}
-                  cx="50%"
-                  cy="50%"
-                  outerRadius={70}
-                  dataKey="value"
-                  label={({ percent }) =>
-                    percent ? `${(percent * 100).toFixed(0)}%` : "0%"
-                  }
-                  fontSize={10}
-                >
-                  {prepareBlockerData().map((_, idx) => (
-                    <Cell
-                      key={`cell-${idx}`}
-                      fill={chartColors[idx % chartColors.length]}
-                    />
-                  ))}
-                </Pie>
-                <Tooltip content={<CustomTooltip />} />
-              </PieChart>
-            </ResponsiveContainer>
-            <p
-              className="text-center text-xs mt-1"
-              style={{ color: themeColors.textTertiary }}
-            >
-              Avg Resolution:{" "}
-              {formatHours(data.avgBlockResolution?.averageHours || 0)}
-            </p>
-          </div>
-        )}
-      </div>
-
-      {/* Row 3: Both Heatmaps Side by Side with Pagination and Markers */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        {/* CSF Risk Heatmap */}
-        {prepareAllRiskHeatmapData().length > 0 && (
-          <div
-            className="rounded-xl p-3"
-            style={{
-              backgroundColor: themeColors.surface,
-              border: `1px solid ${themeColors.border}`,
-            }}
-          >
-            <div className="flex items-center gap-1.5 mb-3">
-              <Thermometer size={14} style={{ color: themeColors.primary }} />
-              <h3
-                className="text-sm font-semibold"
-                style={{ color: themeColors.textPrimary }}
-              >
-                CSF Risk Heatmap
-              </h3>
-            </div>
-
-            {/* Gradient Bar with Moving Marker */}
-            <div className="mb-4">
-              <GradientMarker
-                value={csfMarkerPosition}
-                onPositionChange={setCsfMarkerPosition}
-                label="Risk Level"
-              />
-            </div>
-
-            {/* Dynamic Grid */}
-            <div className="grid grid-cols-3 gap-2">
-              {paginatedCsfRiskData.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-lg p-2 text-center transition-all hover:scale-105 cursor-pointer"
-                  style={{
-                    backgroundColor: getCSFRiskColor(item.risk),
-                    border: `1px solid ${item.risk > 0 ? themeColors.primary : themeColors.border}`,
-                  }}
-                  onClick={() => handleCsfBoxClick(item.risk)}
-                  title={`Risk: ${item.risk}% - Click to set marker`}
-                >
-                  <div className="relative group">
-                    <p
-                      className="text-xs font-medium truncate"
-                      style={{
-                        color:
-                          item.risk > 50 ? "white" : themeColors.textPrimary,
-                        textShadow:
-                          item.risk > 50 ? "0 1px 1px rgba(0,0,0,0.2)" : "none",
-                      }}
-                    >
-                      {item.name}
-                    </p>
-                    <p
-                      className="text-sm font-bold"
-                      style={{
-                        color:
-                          item.risk > 50 ? "white" : themeColors.primaryDark,
-                      }}
-                    >
-                      {item.risk}%
-                    </p>
-                    {/* Hover Tooltip */}
-                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block z-10">
-                      <HeatmapTooltip item={item} type="csf" />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Pagination Controls */}
-            {totalCsfRiskPages > 1 && (
-              <div
-                className="flex justify-center items-center gap-2 mt-4 pt-3 border-t"
-                style={{ borderColor: themeColors.divider }}
-              >
-                <button
-                  onClick={() => setCsfRiskPage((p) => Math.max(1, p - 1))}
-                  disabled={csfRiskPage === 1}
-                  className="px-3 py-1 rounded-lg text-xs transition-all disabled:opacity-40"
-                  style={{
-                    backgroundColor: themeColors.primaryBg,
-                    color: themeColors.primary,
-                    border: `1px solid ${themeColors.border}`,
-                  }}
-                >
-                  Previous
-                </button>
-                <span
-                  className="text-xs"
+                <p className="text-lg font-bold" style={{ color: metric.color }}>
+                  {metric.value}
+                </p>
+                <p
+                  className="text-xs mt-0.5"
                   style={{ color: themeColors.textSecondary }}
                 >
-                  Page {csfRiskPage} of {totalCsfRiskPages}
-                </span>
-                <button
-                  onClick={() =>
-                    setCsfRiskPage((p) => Math.min(totalCsfRiskPages, p + 1))
-                  }
-                  disabled={csfRiskPage === totalCsfRiskPages}
-                  className="px-3 py-1 rounded-lg text-xs transition-all disabled:opacity-40"
-                  style={{
-                    backgroundColor: themeColors.primaryBg,
-                    color: themeColors.primary,
-                    border: `1px solid ${themeColors.border}`,
-                  }}
-                >
-                  Next
-                </button>
-              </div>
-            )}
+                  {metric.label}
+                </p>
+              </motion.div>
+            ))}
           </div>
-        )}
 
-        {/* Cascade Risk Heatmap */}
-        {prepareAllCascadeRiskData().length > 0 && (
-          <div
-            className="rounded-xl p-3"
-            style={{
-              backgroundColor: themeColors.surface,
-              border: `1px solid ${themeColors.border}`,
-            }}
-          >
-            <div className="flex items-center gap-1.5 mb-3">
-              <Network size={14} style={{ color: themeColors.primary }} />
-              <h3
-                className="text-sm font-semibold"
-                style={{ color: themeColors.textPrimary }}
-              >
-                Cascade Risk Heatmap
-              </h3>
-            </div>
-
-            {/* Gradient Bar with Moving Marker */}
-            <div className="mb-4">
-              <GradientMarker
-                value={cascadeMarkerPosition}
-                onPositionChange={setCascadeMarkerPosition}
-                label="Risk Level"
-              />
-            </div>
-
-            {/* Dynamic Grid */}
-            <div className="grid grid-cols-4 gap-2">
-              {paginatedCascadeRiskData.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-lg p-2 text-center transition-all hover:scale-105 cursor-pointer"
-                  style={{
-                    backgroundColor: getCascadeRiskColor(item.riskScore),
-                    border: `1px solid ${item.riskScore > 0 ? themeColors.primary : themeColors.border}`,
-                  }}
-                  onClick={() => handleCascadeBoxClick(item.riskScore)}
-                  title={`Risk Score: ${item.riskScore}% - Click to set marker`}
-                >
-                  <div className="relative group">
-                    <p
-                      className="text-xs font-medium truncate"
-                      style={{
-                        color:
-                          item.riskScore > 50
-                            ? "white"
-                            : themeColors.textPrimary,
-                        textShadow:
-                          item.riskScore > 50
-                            ? "0 1px 1px rgba(0,0,0,0.2)"
-                            : "none",
-                      }}
-                    >
-                      {item.name}
-                    </p>
-                    <p
-                      className="text-xs"
-                      style={{
-                        color:
-                          item.riskScore > 50
-                            ? "white"
-                            : themeColors.textSecondary,
-                      }}
-                    >
-                      Affects: {item.affected}
-                    </p>
-                    <p
-                      className="text-xs font-bold"
-                      style={{
-                        color:
-                          item.riskScore > 50
-                            ? "white"
-                            : themeColors.primaryDark,
-                      }}
-                    >
-                      {item.riskScore}%
-                    </p>
-                    {/* Hover Tooltip */}
-                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block z-10">
-                      <HeatmapTooltip item={item} type="cascade" />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Pagination Controls */}
-            {totalCascadeRiskPages > 1 && (
-              <div
-                className="flex justify-center items-center gap-2 mt-4 pt-3 border-t"
-                style={{ borderColor: themeColors.divider }}
-              >
-                <button
-                  onClick={() => setCascadeRiskPage((p) => Math.max(1, p - 1))}
-                  disabled={cascadeRiskPage === 1}
-                  className="px-3 py-1 rounded-lg text-xs transition-all disabled:opacity-40"
-                  style={{
-                    backgroundColor: themeColors.primaryBg,
-                    color: themeColors.primary,
-                    border: `1px solid ${themeColors.border}`,
-                  }}
-                >
-                  Previous
-                </button>
-                <span
-                  className="text-xs"
-                  style={{ color: themeColors.textSecondary }}
-                >
-                  Page {cascadeRiskPage} of {totalCascadeRiskPages}
-                </span>
-                <button
-                  onClick={() =>
-                    setCascadeRiskPage((p) =>
-                      Math.min(totalCascadeRiskPages, p + 1),
-                    )
-                  }
-                  disabled={cascadeRiskPage === totalCascadeRiskPages}
-                  className="px-3 py-1 rounded-lg text-xs transition-all disabled:opacity-40"
-                  style={{
-                    backgroundColor: themeColors.primaryBg,
-                    color: themeColors.primary,
-                    border: `1px solid ${themeColors.border}`,
-                  }}
-                >
-                  Next
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Row 4: Timeline Section - Schedule Variance */}
-      <div className="grid grid-cols-1 gap-3">
-        {prepareTimelineData().length > 0 && (
-          <div
-            className="rounded-xl p-3"
-            style={{
-              backgroundColor: themeColors.surface,
-              border: `1px solid ${themeColors.border}`,
-            }}
-          >
-            <div className="flex items-center gap-1.5 mb-2">
-              <BarChart3 size={14} style={{ color: themeColors.primary }} />
-              <h3
-                className="text-sm font-semibold"
-                style={{ color: themeColors.textPrimary }}
-              >
-                Schedule Variance
-              </h3>
-            </div>
-            <ResponsiveContainer width="100%" height={250}>
-              <ComposedChart data={prepareTimelineData()}>
-                <CartesianGrid
-                  strokeDasharray="2 2"
-                  stroke={themeColors.divider}
-                />
-                <XAxis
-                  dataKey="name"
-                  tick={{ fontSize: 9, fill: themeColors.textSecondary }}
-                  angle={-35}
-                  textAnchor="end"
-                  height={50}
-                />
-                <YAxis
-                  tick={{ fontSize: 9, fill: themeColors.textSecondary }}
-                />
-                <Tooltip content={<CustomTooltip />} />
-                <Area
-                  type="monotone"
-                  dataKey="variance"
-                  fill={`${themeColors.primary}20`}
-                  stroke={themeColors.primary}
-                  strokeWidth={2}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="variance"
-                  stroke={themeColors.primary}
-                  strokeWidth={2}
-                  dot={{ fill: themeColors.primary, r: 3 }}
-                />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
-        )}
-      </div>
-
-      {/* Row 5: Outcome Granularity with Pagination */}
-      {prepareOutcomeGranularityData().length > 0 && (
-        <div
-          className="rounded-xl p-3"
-          style={{
-            backgroundColor: themeColors.surface,
-            border: `1px solid ${themeColors.border}`,
-          }}
-        >
-          <div className="flex items-center gap-1.5 mb-3">
-            <FileText size={14} style={{ color: themeColors.primary }} />
-            <h3
-              className="text-sm font-semibold"
-              style={{ color: themeColors.textPrimary }}
+          {/* Row 2: Task State Pie Chart + Blocker Distribution */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {/* Task State Pie Chart */}
+            <div
+              className="rounded-xl p-3"
+              style={{
+                backgroundColor: themeColors.surface,
+                border: `1px solid ${themeColors.border}`,
+              }}
             >
-              Outcome Granularity Analysis
-            </h3>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {paginatedOutcomes.map((item, idx) => {
-              const categoryColors: Record<
-                string,
-                { bg: string; text: string; label: string }
-              > = {
-                TOO_VAGUE: {
-                  bg: `${themeColors.danger}15`,
-                  text: themeColors.danger,
-                  label: "Too Vague",
-                },
-                NORMAL: {
-                  bg: `${themeColors.success}15`,
-                  text: themeColors.success,
-                  label: "Normal",
-                },
-                OVER_FRAGMENTED: {
-                  bg: `${themeColors.warning}15`,
-                  text: themeColors.warning,
-                  label: "Over Fragmented",
-                },
-              };
-              const config = categoryColors[item.category] || {
-                bg: `${themeColors.info}15`,
-                text: themeColors.info,
-                label: item.category?.replace("_", " ") || "Unknown",
-              };
-
-              return (
-                <div
-                  key={idx}
-                  className="p-3 rounded-lg"
-                  style={{
-                    backgroundColor: themeColors.cardBg,
-                    border: `1px solid ${themeColors.border}`,
-                  }}
+              <div className="flex items-center gap-1.5 mb-2">
+                <Activity size={14} style={{ color: themeColors.primary }} />
+                <h3
+                  className="text-sm font-semibold"
+                  style={{ color: themeColors.textPrimary }}
                 >
+                  Task Status Distribution
+                </h3>
+              </div>
+
+              {loadingTasks ? (
+                <div className="text-center py-6">
+                  <Loader2
+                    className="w-6 h-6 animate-spin mx-auto"
+                    style={{ color: themeColors.primary }}
+                  />
                   <p
-                    className="text-sm font-medium mb-2 line-clamp-2"
+                    className="text-xs mt-2"
+                    style={{ color: themeColors.textTertiary }}
+                  >
+                    Loading tasks...
+                  </p>
+                </div>
+              ) : taskStatusData.length === 0 ? (
+                <div className="text-center py-6">
+                  <Activity size={32} style={{ color: themeColors.textTertiary }} />
+                  <p
+                    className="text-xs mt-2"
+                    style={{ color: themeColors.textTertiary }}
+                  >
+                    No tasks available
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <ResponsiveContainer width="100%" height={200}>
+                    <PieChart>
+                      <Pie
+                        data={taskStatusData}
+                        cx="50%"
+                        cy="50%"
+                        outerRadius={70}
+                        dataKey="value"
+                        label={({ percent }) =>
+                          percent ? `${(percent * 100).toFixed(0)}%` : "0%"
+                        }
+                        fontSize={10}
+                      >
+                        {taskStatusData.map((entry, idx) => (
+                          <Cell
+                            key={`cell-${idx}`}
+                            fill={
+                              entry.color || chartColors[idx % chartColors.length]
+                            }
+                          />
+                        ))}
+                      </Pie>
+                      <Tooltip content={<CustomTooltip />} />
+                    </PieChart>
+                  </ResponsiveContainer>
+
+                  <div className="grid grid-cols-2 gap-1 mt-2">
+                    {taskStatusData.map((item, idx) => (
+                      <div key={idx} className="flex items-center gap-1.5">
+                        <div
+                          className="w-2 h-2 rounded-full"
+                          style={{
+                            backgroundColor:
+                              item.color || chartColors[idx % chartColors.length],
+                          }}
+                        />
+                        <span
+                          className="text-xs truncate"
+                          style={{ color: themeColors.textSecondary }}
+                        >
+                          {item.name}: {item.value}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Blocker Distribution Pie Chart */}
+            {prepareBlockerData().length > 0 && (
+              <div
+                className="rounded-xl p-3"
+                style={{
+                  backgroundColor: themeColors.surface,
+                  border: `1px solid ${themeColors.border}`,
+                }}
+              >
+                <div className="flex items-center gap-1.5 mb-2">
+                  <Shield size={14} style={{ color: themeColors.primary }} />
+                  <h3
+                    className="text-sm font-semibold"
                     style={{ color: themeColors.textPrimary }}
                   >
-                    {item.title}
-                  </p>
-                  <div className="flex justify-between items-center">
-                    <span
-                      className="text-xs"
-                      style={{ color: themeColors.textSecondary }}
-                    >
-                      {item.outcomeCount} outcomes
-                    </span>
-                    <span
-                      className="text-xs px-2 py-0.5 rounded-full"
-                      style={{ backgroundColor: config.bg, color: config.text }}
-                    >
-                      {config.label}
-                    </span>
-                  </div>
+                    Blocker Distribution
+                  </h3>
                 </div>
-              );
-            })}
+                <ResponsiveContainer width="100%" height={200}>
+                  <PieChart>
+                    <Pie
+                      data={prepareBlockerData()}
+                      cx="50%"
+                      cy="50%"
+                      outerRadius={70}
+                      dataKey="value"
+                      label={({ percent }) =>
+                        percent ? `${(percent * 100).toFixed(0)}%` : "0%"
+                      }
+                      fontSize={10}
+                    >
+                      {prepareBlockerData().map((_, idx) => (
+                        <Cell
+                          key={`cell-${idx}`}
+                          fill={chartColors[idx % chartColors.length]}
+                        />
+                      ))}
+                    </Pie>
+                    <Tooltip content={<CustomTooltip />} />
+                  </PieChart>
+                </ResponsiveContainer>
+                <p
+                  className="text-center text-xs mt-1"
+                  style={{ color: themeColors.textTertiary }}
+                >
+                  Avg Resolution:{" "}
+                  {formatHours(data.avgBlockResolution?.averageHours || 0)}
+                </p>
+              </div>
+            )}
           </div>
 
-          {/* Pagination Controls */}
-          {totalOutcomePages > 1 && (
+          {/* Row 3: Stacked Heatmaps (one per row) for more space */}
+          <div className="grid grid-cols-1 gap-6">
+            {/* CSF Risk Heatmap */}
+            {prepareAllRiskHeatmapData().length > 0 && (
+              <div
+                className="rounded-xl p-3"
+                style={{
+                  backgroundColor: themeColors.surface,
+                  border: `1px solid ${themeColors.border}`,
+                }}
+              >
+                <div className="flex items-center gap-1.5 mb-3">
+                  <Thermometer size={14} style={{ color: themeColors.primary }} />
+                  <h3
+                    className="text-sm font-semibold"
+                    style={{ color: themeColors.textPrimary }}
+                  >
+                    CSF Risk Matrix (Likelihood vs Impact)
+                  </h3>
+                </div>
+                {renderRiskMatrix("csf")}
+              </div>
+            )}
+
+            {/* Cascade Risk Heatmap */}
+            {prepareAllCascadeRiskData().length > 0 && (
+              <div
+                className="rounded-xl p-3"
+                style={{
+                  backgroundColor: themeColors.surface,
+                  border: `1px solid ${themeColors.border}`,
+                }}
+              >
+                <div className="flex items-center gap-1.5 mb-3">
+                  <Network size={14} style={{ color: themeColors.primary }} />
+                  <h3
+                    className="text-sm font-semibold"
+                    style={{ color: themeColors.textPrimary }}
+                  >
+                    Cascade Risk Matrix (Likelihood vs Impact)
+                  </h3>
+                </div>
+                {renderRiskMatrix("cascade")}
+              </div>
+            )}
+          </div>
+
+          {/* Row 4: Timeline Section - Schedule Variance */}
+          <div className="grid grid-cols-1 gap-3">
+            {prepareTimelineData().length > 0 && (
+              <div
+                className="rounded-xl p-3"
+                style={{
+                  backgroundColor: themeColors.surface,
+                  border: `1px solid ${themeColors.border}`,
+                }}
+              >
+                <div className="flex items-center gap-1.5 mb-2">
+                  <BarChart3 size={14} style={{ color: themeColors.primary }} />
+                  <h3
+                    className="text-sm font-semibold"
+                    style={{ color: themeColors.textPrimary }}
+                  >
+                    Schedule Variance
+                  </h3>
+                </div>
+                <ResponsiveContainer width="100%" height={250}>
+                  <ComposedChart data={prepareTimelineData()}>
+                    <CartesianGrid
+                      strokeDasharray="2 2"
+                      stroke={themeColors.divider}
+                    />
+                    <XAxis
+                      dataKey="name"
+                      tick={{ fontSize: 9, fill: themeColors.textSecondary }}
+                      angle={-35}
+                      textAnchor="end"
+                      height={50}
+                    />
+                    <YAxis
+                      tick={{ fontSize: 9, fill: themeColors.textSecondary }}
+                    />
+                    <Tooltip content={<CustomTooltip />} />
+                    <Area
+                      type="monotone"
+                      dataKey="variance"
+                      fill={`${themeColors.primary}20`}
+                      stroke={themeColors.primary}
+                      strokeWidth={2}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="variance"
+                      stroke={themeColors.primary}
+                      strokeWidth={2}
+                      dot={{ fill: themeColors.primary, r: 3 }}
+                    />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+
+          {/* Row 5: Top Negotiators (Expanded to full width) */}
+          {prepareNegotiators().length > 0 && (
             <div
-              className="flex justify-center items-center gap-2 mt-4 pt-3 border-t"
-              style={{ borderColor: themeColors.divider }}
+              className="rounded-xl p-3"
+              style={{
+                backgroundColor: themeColors.surface,
+                border: `1px solid ${themeColors.border}`,
+              }}
             >
-              <button
-                onClick={() => setOutcomePage((p) => Math.max(1, p - 1))}
-                disabled={outcomePage === 1}
-                className="px-3 py-1 rounded-lg text-xs transition-all disabled:opacity-40"
-                style={{
-                  backgroundColor: themeColors.primaryBg,
-                  color: themeColors.primary,
-                  border: `1px solid ${themeColors.border}`,
-                }}
-              >
-                Previous
-              </button>
-              <span
-                className="text-xs"
-                style={{ color: themeColors.textSecondary }}
-              >
-                Page {outcomePage} of {totalOutcomePages}
-              </span>
-              <button
-                onClick={() =>
-                  setOutcomePage((p) => Math.min(totalOutcomePages, p + 1))
-                }
-                disabled={outcomePage === totalOutcomePages}
-                className="px-3 py-1 rounded-lg text-xs transition-all disabled:opacity-40"
-                style={{
-                  backgroundColor: themeColors.primaryBg,
-                  color: themeColors.primary,
-                  border: `1px solid ${themeColors.border}`,
-                }}
-              >
-                Next
-              </button>
+              <div className="flex items-center gap-1.5 mb-3">
+                <Users size={14} style={{ color: themeColors.primary }} />
+                <h3
+                  className="text-sm font-semibold"
+                  style={{ color: themeColors.textPrimary }}
+                >
+                  Top Negotiators
+                </h3>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                {prepareNegotiators()
+                  .slice(0, 8)
+                  .map((item: any, idx: number) => (
+                    <div
+                      key={idx}
+                      className="flex justify-between items-center py-2 px-3 rounded-lg border"
+                      style={{
+                        backgroundColor: `${themeColors.warning}05`,
+                        borderColor: `${themeColors.warning}20`,
+                      }}
+                    >
+                      <span
+                        className="text-xs truncate max-w-[120px] font-semibold text-gray-700"
+                      >
+                        User {item.userId?.slice(0, 8)}
+                      </span>
+                      <span
+                        className="text-xs font-bold px-2 py-0.5 rounded-full"
+                        style={{
+                          backgroundColor: `${themeColors.warning}15`,
+                          color: themeColors.warning,
+                        }}
+                      >
+                        {item.negotiations} negotiations
+                      </span>
+                    </div>
+                  ))}
+              </div>
             </div>
           )}
-        </div>
+        </>
       )}
-
-      {/* Row 6: Top Negotiators + Missing Requirements + Critical Blocking Tasks */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {/* Top Negotiators */}
-        {data.negotiationFrequency.length > 0 && (
-          <div
-            className="rounded-xl p-3"
-            style={{
-              backgroundColor: themeColors.surface,
-              border: `1px solid ${themeColors.border}`,
-            }}
-          >
-            <div className="flex items-center gap-1.5 mb-2">
-              <Users size={14} style={{ color: themeColors.primary }} />
-              <h3
-                className="text-sm font-semibold"
-                style={{ color: themeColors.textPrimary }}
-              >
-                Top Negotiators
-              </h3>
-            </div>
-            <div className="space-y-1.5">
-              {data.negotiationFrequency
-                .slice(0, 8)
-                .map((item: any, idx: number) => (
-                  <div
-                    key={idx}
-                    className="flex justify-between items-center py-1.5 px-2 rounded-lg"
-                    style={{ backgroundColor: `${themeColors.warning}05` }}
-                  >
-                    <span
-                      className="text-xs truncate max-w-[100px]"
-                      style={{ color: themeColors.textSecondary }}
-                    >
-                      User {item.userId?.slice(0, 8)}
-                    </span>
-                    <span
-                      className="text-xs font-medium px-2 py-0.5 rounded-full"
-                      style={{
-                        backgroundColor: `${themeColors.warning}15`,
-                        color: themeColors.warning,
-                      }}
-                    >
-                      {item.negotiations} negotiations
-                    </span>
-                  </div>
-                ))}
-            </div>
-          </div>
-        )}
-
-        {/* Missing Requirements */}
-        {Object.keys(data.missingRequirements).length > 0 && (
-          <div
-            className="rounded-xl p-3"
-            style={{
-              backgroundColor: themeColors.surface,
-              border: `1px solid ${themeColors.border}`,
-            }}
-          >
-            <div className="flex items-center gap-1.5 mb-2">
-              <AlertCircle size={14} style={{ color: themeColors.primary }} />
-              <h3
-                className="text-sm font-semibold"
-                style={{ color: themeColors.textPrimary }}
-              >
-                Missing Requirements
-              </h3>
-            </div>
-            <div className="space-y-1.5">
-              {Object.entries(data.missingRequirements)
-                .slice(0, 8)
-                .map(([req, count]: [string, any], idx: number) => (
-                  <div
-                    key={idx}
-                    className="flex justify-between items-center py-1.5 px-2 rounded-lg"
-                    style={{ backgroundColor: `${themeColors.danger}05` }}
-                  >
-                    <span
-                      className="text-xs truncate max-w-[120px]"
-                      style={{ color: themeColors.textSecondary }}
-                    >
-                      {req}
-                    </span>
-                    <span
-                      className="text-xs font-medium px-2 py-0.5 rounded-full"
-                      style={{
-                        backgroundColor: `${themeColors.danger}15`,
-                        color: themeColors.danger,
-                      }}
-                    >
-                      {count} tasks
-                    </span>
-                  </div>
-                ))}
-            </div>
-          </div>
-        )}
-
-        {/* Critical Blocking Tasks */}
-        {data.criticalBlockingTasks.length > 0 && (
-          <div
-            className="rounded-xl p-3"
-            style={{
-              backgroundColor: themeColors.surface,
-              border: `1px solid ${themeColors.border}`,
-            }}
-          >
-            <div className="flex items-center gap-1.5 mb-2">
-              <AlertTriangle size={14} style={{ color: themeColors.primary }} />
-              <h3
-                className="text-sm font-semibold"
-                style={{ color: themeColors.textPrimary }}
-              >
-                Critical Blocking Tasks
-              </h3>
-            </div>
-            <div className="space-y-1.5">
-              {data.criticalBlockingTasks
-                .slice(0, 8)
-                .map((task: any, idx: number) => (
-                  <div
-                    key={idx}
-                    className="flex justify-between items-center py-1.5 px-2 rounded-lg"
-                    style={{ backgroundColor: `${themeColors.danger}05` }}
-                  >
-                    <span
-                      className="text-xs truncate max-w-[100px]"
-                      style={{ color: themeColors.textSecondary }}
-                    >
-                      Task {task.blockedByTaskId?.slice(0, 8) || "Unknown"}
-                    </span>
-                    <span
-                      className="text-xs font-medium px-2 py-0.5 rounded-full"
-                      style={{
-                        backgroundColor: `${themeColors.danger}15`,
-                        color: themeColors.danger,
-                      }}
-                    >
-                      Blocks {task.blockedCount} tasks
-                    </span>
-                  </div>
-                ))}
-            </div>
-          </div>
-        )}
-      </div>
-    </>
-  )}
 
       {subTab === "health" && renderHealthScorecard()}
 

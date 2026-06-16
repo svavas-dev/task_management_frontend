@@ -29,8 +29,6 @@ import {
   ChevronsRight,
   Calendar as CalendarIcon,
   Plus,
-  Filter,
-  Download,
   Grid,
   List,
   Clock,
@@ -42,39 +40,19 @@ import {
 } from "@/components/Calendar/types";
 import { EVENT_TYPES } from "@/components/Calendar/eventTypes";
 
-// Color palette
 const colors = {
-  primary: "rgb(139, 105, 73)",
-  primaryLight: "rgb(168, 135, 105)",
-  primaryDark: "rgb(109, 84, 60)",
-  secondary: "rgb(181, 153, 127)",
-  tertiary: "rgb(198, 175, 154)",
-  background: "rgb(245, 240, 233)",
-  surface: "rgb(255, 253, 250)",
-  cardBg: "rgb(251, 247, 242)",
-  textPrimary: "rgb(79, 60, 42)",
-  textSecondary: "rgb(124, 94, 66)",
-  textTertiary: "rgb(156, 133, 109)",
-  textLight: "rgb(198, 175, 154)",
-  accentWarm: "rgb(206, 158, 106)",
-  accentCool: "rgb(156, 141, 124)",
-  success: "rgb(135, 157, 115)",
-  warning: "rgb(204, 160, 85)",
-  danger: "rgb(200, 130, 120)",
-  info: "rgb(138, 158, 188)",
-  border: "rgba(139, 105, 73, 0.15)",
-  divider: "rgba(139, 105, 73, 0.08)",
-  shadow: "rgba(0, 0, 0, 0.03)",
-  shadowStrong: "rgba(0, 0, 0, 0.08)",
-  highlight: "rgba(245, 240, 233, 0.6)",
-  gradientPrimary:
-    "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
-  gradientSecondary:
-    "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
-  gradientSuccess:
-    "linear-gradient(135deg, rgb(135, 157, 115), rgb(156, 141, 124))",
-  gradientLight:
-    "linear-gradient(to right, rgba(251, 247, 242, 0.9), rgba(245, 240, 233, 0.7))",
+  primary: "#993300", // brand reddish-brown
+  surface: "#FFFFFF", // pure white
+  border: "#E5E7EB", // light gray border
+  divider: "#F3F4F6", // light gray divider
+  textPrimary: "#111827", // gray-900
+  textSecondary: "#4B5563", // gray-700
+  textTertiary: "#9CA3AF", // gray-400
+  success: "#10B981", // green
+  warning: "#F59E0B", // amber
+  danger: "#EF4444", // red
+  gradientPrimary: "linear-gradient(135deg, #993300, #CC4400)",
+  gradientSuccess: "linear-gradient(135deg, #10B981, #34D399)",
 };
 
 interface CalendarGridProps {
@@ -118,7 +96,6 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
   const [showYearPicker, setShowYearPicker] = useState(false);
   const [hoveredDate, setHoveredDate] = useState<Date | null>(null);
 
-  // Navigation functions with smooth transitions
   const nextPeriod = () => {
     if (view === "month") setCurrentDate(addMonths(currentDate, 1));
     if (view === "week") setCurrentDate(addWeeks(currentDate, 1));
@@ -137,7 +114,6 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
   const prevYear = () => setCurrentDate(subMonths(currentDate, 12));
   const goToToday = () => setCurrentDate(new Date());
 
-  // Get days based on view
   const getDaysToDisplay = (): CalendarDay[] => {
     if (view === "month") {
       const monthStart = startOfMonth(currentDate);
@@ -189,287 +165,185 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
   };
 
   const days = getDaysToDisplay();
-
-  // Years for year picker
   const currentYear = getYear(currentDate);
   const years = Array.from({ length: 21 }, (_, i) => currentYear - 10 + i);
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Calendar Header - More Compact */}
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          {/* Navigation buttons - Smaller */}
-          <div className="flex items-center gap-1">
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
+    <div className="flex flex-col h-full bg-white rounded-2xl p-6 shadow-sm border border-gray-200">
+      
+      {/* Calendar Control Header */}
+      <div className="flex items-center justify-between mb-4 pb-4 border-b border-gray-100 shrink-0">
+        <div className="flex items-center gap-3">
+          
+          {/* Nav Controls */}
+          <div className="flex items-center gap-0.5 bg-gray-100 p-0.5 rounded-lg border border-gray-200">
+            <button
               onClick={prevYear}
-              className="p-1.5 rounded-lg transition-colors"
-              style={{
-                color: colors.textSecondary,
-                backgroundColor: `${colors.primary}08`,
-              }}
+              className="p-1 rounded text-gray-600 hover:bg-white hover:text-gray-900 transition-all"
+              title="Previous Year"
             >
               <ChevronsLeft className="w-4 h-4" />
-            </motion.button>
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
+            </button>
+            <button
               onClick={prevPeriod}
-              className="p-1.5 rounded-lg transition-colors"
-              style={{
-                color: colors.textSecondary,
-                backgroundColor: `${colors.primary}08`,
-              }}
+              className="p-1 rounded text-gray-600 hover:bg-white hover:text-gray-900 transition-all"
+              title="Previous"
             >
               <ChevronLeft className="w-4 h-4" />
-            </motion.button>
+            </button>
+            <button
+              onClick={goToToday}
+              className="px-2.5 py-1 text-xs font-semibold text-gray-700 hover:bg-white rounded hover:text-gray-900 transition-all"
+            >
+              Today
+            </button>
+            <button
+              onClick={nextPeriod}
+              className="p-1 rounded text-gray-600 hover:bg-white hover:text-gray-900 transition-all"
+              title="Next"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+            <button
+              onClick={nextYear}
+              className="p-1 rounded text-gray-600 hover:bg-white hover:text-gray-900 transition-all"
+              title="Next Year"
+            >
+              <ChevronsRight className="w-4 h-4" />
+            </button>
           </div>
 
-          {/* Date Display - Refined Typography */}
-          <div className="flex items-center gap-2 ml-1">
-            <motion.button
-              whileHover={{ y: -1 }}
-              className="text-xl font-semibold tracking-tight cursor-pointer"
-              style={{ color: colors.textPrimary }}
-              onClick={() => setShowMonthPicker(!showMonthPicker)}
+          {/* Date Picker Header */}
+          <div className="flex items-center gap-1.5 ml-1">
+            <button
+              className="text-lg font-bold text-gray-900 hover:text-[#993300] transition-colors cursor-pointer select-none"
+              onClick={() => {
+                setShowMonthPicker(!showMonthPicker);
+                setShowYearPicker(false);
+              }}
             >
               {view === "year"
                 ? format(currentDate, "yyyy")
                 : format(currentDate, "MMMM")}
-            </motion.button>
+            </button>
             {view !== "year" && (
-              <motion.button
-                whileHover={{ y: -1 }}
-                className="text-base font-medium cursor-pointer"
-                style={{ color: colors.textSecondary }}
-                onClick={(e) => {
-                  e.stopPropagation();
+              <button
+                className="text-sm font-medium text-gray-500 hover:text-[#993300] transition-colors cursor-pointer select-none"
+                onClick={() => {
                   setShowYearPicker(!showYearPicker);
+                  setShowMonthPicker(false);
                 }}
               >
                 {format(currentDate, "yyyy")}
-              </motion.button>
+              </button>
             )}
           </div>
-
-          <div className="flex items-center gap-1 ml-1">
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={nextPeriod}
-              className="p-1.5 rounded-lg transition-colors"
-              style={{
-                color: colors.textSecondary,
-                backgroundColor: `${colors.primary}08`,
-              }}
-            >
-              <ChevronRight className="w-4 h-4" />
-            </motion.button>
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={nextYear}
-              className="p-1.5 rounded-lg transition-colors"
-              style={{
-                color: colors.textSecondary,
-                backgroundColor: `${colors.primary}08`,
-              }}
-            >
-              <ChevronsRight className="w-4 h-4" />
-            </motion.button>
-          </div>
-
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={goToToday}
-            className="px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
-            style={{
-              background: colors.gradientSuccess,
-              color: "white",
-              boxShadow: `0 2px 6px ${colors.success}40`,
-            }}
-          >
-            Today
-          </motion.button>
         </div>
 
-        <div className="flex items-center gap-2">
-          {/* View Toggle - More Compact */}
-          <div
-            className="flex p-0.5 rounded-lg"
-            style={{ backgroundColor: colors.cardBg }}
-          >
+        <div className="flex items-center gap-3">
+          
+          {/* View Toggle Tabs */}
+          <div className="flex p-0.5 rounded-lg bg-gray-100 border border-gray-200">
             {[
-              { value: "month", icon: Grid },
-              { value: "week", icon: List },
-              { value: "day", icon: Clock },
-              { value: "year", icon: CalendarIcon },
+              { value: "month", label: "Month", icon: Grid },
+              { value: "week", label: "Week", icon: List },
+              { value: "day", label: "Day", icon: Clock },
+              { value: "year", label: "Year", icon: CalendarIcon },
             ].map((v) => (
-              <motion.button
+              <button
                 key={v.value}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
                 onClick={() => setView(v.value as CalendarView)}
-                className={`p-1.5 rounded-md transition-all ${
-                  view === v.value ? "shadow-sm" : ""
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                  view === v.value
+                    ? "bg-white text-gray-900 shadow-sm"
+                    : "text-gray-500 hover:text-gray-800 hover:bg-white/40"
                 }`}
-                style={{
-                  color:
-                    view === v.value
-                      ? colors.primaryDark
-                      : colors.textSecondary,
-                  backgroundColor:
-                    view === v.value ? colors.surface : "transparent",
-                  boxShadow:
-                    view === v.value ? `0 1px 3px ${colors.shadow}` : "none",
-                }}
-                title={v.value.charAt(0).toUpperCase() + v.value.slice(1)}
               >
                 <v.icon className="w-3.5 h-3.5" />
-              </motion.button>
+                <span>{v.label}</span>
+              </button>
             ))}
           </div>
 
-          {/* Actions - Smaller */}
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
+          {/* Direct Actions */}
+          <button
             onClick={() => onAddEvent(currentDate)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
-            style={{
-              background: colors.gradientPrimary,
-              color: "white",
-              boxShadow: `0 2px 6px ${colors.primary}40`,
-            }}
+            className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold text-white transition-all shadow-sm hover:shadow-md bg-[#993300] hover:bg-[#802B00]"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Add</span>
-          </motion.button>
-
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            className="p-1.5 rounded-lg transition-colors"
-            style={{
-              color: colors.textSecondary,
-              backgroundColor: `${colors.primary}08`,
-            }}
-          >
-            <Filter className="w-4 h-4" />
-          </motion.button>
-
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            className="p-1.5 rounded-lg transition-colors"
-            style={{
-              color: colors.textSecondary,
-              backgroundColor: `${colors.primary}08`,
-            }}
-          >
-            <Download className="w-4 h-4" />
-          </motion.button>
+            <span>Create Event</span>
+          </button>
         </div>
       </div>
 
-      {/* Month/Year Pickers - Better positioned */}
-      <AnimatePresence>
-        {showMonthPicker && view !== "year" && (
-          <motion.div
-            initial={{ opacity: 0, y: -5, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -5, scale: 0.95 }}
-            transition={{ duration: 0.15 }}
-            className="absolute top-20 left-64 w-64 p-3 rounded-xl z-50"
-            style={{
-              backgroundColor: colors.surface,
-              border: `1px solid ${colors.border}`,
-              boxShadow: `0 8px 16px ${colors.shadowStrong}`,
-            }}
-          >
-            <div className="grid grid-cols-4 gap-1.5">
-              {MONTHS.map((month, index) => (
-                <motion.button
-                  key={month}
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={() => {
-                    setCurrentDate(setMonth(currentDate, index));
-                    setShowMonthPicker(false);
-                  }}
-                  className="py-2 px-1 rounded-lg text-xs font-medium transition-all"
-                  style={{
-                    backgroundColor:
+      {/* Month/Year Selection Popovers */}
+      <div className="relative shrink-0">
+        <AnimatePresence>
+          {showMonthPicker && view !== "year" && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="absolute left-16 top-0 w-64 p-3 rounded-xl z-20 bg-white border border-gray-200 shadow-xl"
+            >
+              <div className="grid grid-cols-4 gap-1">
+                {MONTHS.map((month, index) => (
+                  <button
+                    key={month}
+                    onClick={() => {
+                      setCurrentDate(setMonth(currentDate, index));
+                      setShowMonthPicker(false);
+                    }}
+                    className={`py-2 px-1 rounded-lg text-xs font-semibold transition-all ${
                       getMonth(currentDate) === index
-                        ? colors.gradientSuccess
-                        : "transparent",
-                    color:
-                      getMonth(currentDate) === index
-                        ? "white"
-                        : colors.textPrimary,
-                  }}
-                >
-                  {month}
-                </motion.button>
-              ))}
-            </div>
-          </motion.div>
-        )}
+                        ? "bg-[#993300] text-white"
+                        : "text-gray-700 hover:bg-gray-100"
+                    }`}
+                  >
+                    {month}
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          )}
 
-        {showYearPicker && (
-          <motion.div
-            initial={{ opacity: 0, y: -5, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -5, scale: 0.95 }}
-            transition={{ duration: 0.15 }}
-            className="absolute top-20 left-96 w-64 p-3 rounded-xl z-50 max-h-64 overflow-y-auto"
-            style={{
-              backgroundColor: colors.surface,
-              border: `1px solid ${colors.border}`,
-              boxShadow: `0 8px 16px ${colors.shadowStrong}`,
-            }}
-          >
-            <div className="grid grid-cols-4 gap-1.5">
-              {years.map((year) => (
-                <motion.button
-                  key={year}
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={() => {
-                    setCurrentDate(setYear(currentDate, year));
-                    setShowYearPicker(false);
-                  }}
-                  className="py-2 px-1 rounded-lg text-xs font-medium transition-all"
-                  style={{
-                    backgroundColor:
+          {showYearPicker && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="absolute left-36 top-0 w-64 p-3 rounded-xl z-20 bg-white border border-gray-200 shadow-xl max-h-56 overflow-y-auto"
+            >
+              <div className="grid grid-cols-4 gap-1">
+                {years.map((year) => (
+                  <button
+                    key={year}
+                    onClick={() => {
+                      setCurrentDate(setYear(currentDate, year));
+                      setShowYearPicker(false);
+                    }}
+                    className={`py-2 px-1 rounded-lg text-xs font-semibold transition-all ${
                       getYear(currentDate) === year
-                        ? colors.gradientSuccess
-                        : "transparent",
-                    color:
-                      getYear(currentDate) === year
-                        ? "white"
-                        : colors.textPrimary,
-                  }}
-                >
-                  {year}
-                </motion.button>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+                        ? "bg-[#993300] text-white"
+                        : "text-gray-700 hover:bg-gray-100"
+                    }`}
+                  >
+                    {year}
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
-      {/* Week Days Header - More Compact */}
+      {/* Weekday Labels Header */}
       {(view === "month" || view === "week") && (
-        <div className="grid grid-cols-7 gap-1 mb-1">
+        <div className="grid grid-cols-7 gap-px bg-gray-100 border border-gray-100 rounded-t-xl shrink-0">
           {WEEK_DAYS.map((day) => (
             <div
               key={day}
-              className="text-center text-xs font-medium py-2"
-              style={{ color: colors.textSecondary }}
+              className="text-center text-xs font-bold py-3 text-gray-500 uppercase tracking-wider bg-gray-50"
             >
               {day}
             </div>
@@ -477,16 +351,16 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
         </div>
       )}
 
-      {/* Calendar Grid - Squeezed to fit */}
+      {/* Main Grid View Container */}
       <div
-        className={`flex-1 grid gap-1 ${
+        className={`flex-1 grid gap-px bg-gray-200 border-l border-r border-b border-gray-200 rounded-b-xl overflow-hidden min-h-0 ${
           view === "month"
             ? "grid-cols-7 grid-rows-6"
             : view === "week"
               ? "grid-cols-7 grid-rows-1"
               : view === "day"
-                ? "grid-cols-1"
-                : "grid-cols-4 grid-rows-3 gap-2"
+                ? "grid-cols-1 border-t rounded-xl"
+                : "grid-cols-4 grid-rows-3 gap-2 border-t rounded-xl p-2 bg-gray-50"
         }`}
       >
         {view === "year"
@@ -499,212 +373,142 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
               );
 
               return (
-                <motion.button
+                <button
                   key={month}
-                  whileHover={{ y: -2, scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
                   onClick={() => {
                     setCurrentDate(monthDate);
                     setView("month");
                   }}
-                  className="relative p-2 rounded-xl flex flex-col items-start transition-all"
-                  style={{
-                    backgroundColor: colors.cardBg,
-                    border: `1px solid ${colors.border}`,
-                  }}
+                  className="relative p-3 rounded-xl flex flex-col items-start justify-between bg-white border border-gray-100 hover:shadow-sm hover:border-[#993300]/20 transition-all text-left"
                 >
-                  <span
-                    className="text-base font-semibold"
-                    style={{ color: colors.textPrimary }}
-                  >
-                    {month}
-                  </span>
-                  <span
-                    className="text-[10px] mt-0.5"
-                    style={{ color: colors.textSecondary }}
-                  >
-                    {monthEvents.length} events
-                  </span>
+                  <div>
+                    <span className="text-sm font-bold text-gray-800">{month}</span>
+                    <span className="block text-[10px] text-gray-400 mt-0.5">{monthEvents.length} events</span>
+                  </div>
                   {monthEvents.length > 0 && (
-                    <div className="absolute bottom-2 right-2 flex gap-0.5">
+                    <div className="flex gap-1 mt-2">
                       {Array.from(new Set(monthEvents.map((e) => e.type)))
                         .slice(0, 3)
-                        .map((type, i) => {
-                          const EventIcon =
-                            EVENT_TYPES[type]?.icon || CalendarIcon;
-                          const eventColor =
-                            EVENT_TYPES[type]?.color || colors.primary;
-                          return (
-                            <div
-                              key={i}
-                              className="w-5 h-5 rounded-full flex items-center justify-center"
-                              style={{ backgroundColor: `${eventColor}15` }}
-                            >
-                              <div style={{ color: eventColor }}>
-                                <EventIcon className="w-3 h-3 flex-shrink-0" />
-                              </div>
-                            </div>
-                          );
-                        })}
+                        .map((type, i) => (
+                          <div
+                            key={i}
+                            className="w-2.5 h-2.5 rounded-full"
+                            style={{ backgroundColor: EVENT_TYPES[type]?.color }}
+                          />
+                        ))}
                     </div>
                   )}
-                </motion.button>
+                </button>
               );
             })
-          : days.map((day, index) => (
-              <motion.div
+          : days.map((day) => (
+              <div
                 key={day.date.toString()}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: index * 0.005 }}
-                className={`relative rounded-lg p-1.5 transition-all ${
-                  view === "day" ? "col-span-1" : "min-h-[90px]"
-                } ${day.isCurrentMonth ? "" : "opacity-40"}`}
-                style={{
-                  backgroundColor: day.isSelected
-                    ? `${colors.primary}04`
-                    : colors.cardBg,
-                  border: `1px solid ${day.isSelected ? colors.primary : colors.border}`,
-                  boxShadow: day.isSelected
-                    ? `0 0 0 1px ${colors.primary}20`
-                    : "none",
-                }}
+                onClick={() => onDateClick(day.date)}
+                className={`relative p-2 flex flex-col justify-between hover:bg-gray-50/50 transition-colors cursor-pointer select-none overflow-hidden ${
+                  day.isCurrentMonth ? "bg-white" : "bg-gray-50/60"
+                }`}
                 onMouseEnter={() => setHoveredDate(day.date)}
                 onMouseLeave={() => setHoveredDate(null)}
               >
-                {/* Date Header */}
-                <div className="flex items-center justify-between mb-1">
-                  <motion.div
-                    whileHover={{ scale: 1.1 }}
-                    className={`text-xs font-medium ${
+                {/* Cell Header */}
+                <div className="flex items-center justify-between shrink-0 mb-1">
+                  <div
+                    className={`text-xs font-semibold w-6 h-6 rounded-full flex items-center justify-center ${
                       day.isToday
-                        ? "w-5 h-5 rounded-full flex items-center justify-center"
-                        : ""
-                    }`}
-                    style={{
-                      color: day.isToday
-                        ? "white"
+                        ? "bg-[#993300] text-white font-bold"
                         : day.isSelected
-                          ? colors.primary
-                          : colors.textPrimary,
-                      backgroundColor: day.isToday
-                        ? colors.gradientSuccess
-                        : "transparent",
-                    }}
+                          ? "bg-[#993300]/10 text-[#993300] border border-[#993300]/20 font-bold"
+                          : day.isCurrentMonth
+                            ? "text-gray-900"
+                            : "text-gray-400"
+                    }`}
                   >
                     {format(day.date, "d")}
-                  </motion.div>
+                  </div>
 
-                  {/* Quick Add Button */}
+                  {/* Cell Hover Plus Trigger */}
                   {hoveredDate && isSameDay(hoveredDate, day.date) && (
-                    <motion.button
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
-                      exit={{ scale: 0 }}
+                    <button
                       onClick={(e) => {
                         e.stopPropagation();
                         onAddEvent(day.date);
                       }}
-                      className="w-5 h-5 rounded-full flex items-center justify-center"
-                      style={{
-                        backgroundColor: colors.primary,
-                        color: "white",
-                      }}
+                      className="w-5 h-5 rounded-full bg-[#993300]/10 text-[#993300] hover:bg-[#993300] hover:text-white flex items-center justify-center transition-all border border-[#993300]/20"
                     >
-                      <Plus className="w-2.5 h-2.5" />
-                    </motion.button>
+                      <Plus className="w-3 h-3" />
+                    </button>
                   )}
                 </div>
 
-                {/* Events - Compact */}
-                <div className="space-y-0.5">
+                {/* Event badging list */}
+                <div className="flex-1 overflow-y-auto space-y-1 mt-0.5 max-h-[85px] scrollbar-thin">
                   {day.events.slice(0, view === "day" ? undefined : 2).map((event) => {
-                    const EventIcon =
-                      EVENT_TYPES[event.type]?.icon || CalendarIcon;
-                    const eventColor =
-                      EVENT_TYPES[event.type]?.color || colors.primary;
+                    const EventIcon = EVENT_TYPES[event.type]?.icon || CalendarIcon;
+                    const eventColor = EVENT_TYPES[event.type]?.color || colors.primary;
 
                     return (
-                      <motion.button
+                      <button
                         key={event.id}
-                        whileHover={{ x: 1 }}
                         onClick={(e) => {
                           e.stopPropagation();
                           onEventClick(event);
                         }}
-                        className="w-full flex items-center gap-1 p-1 rounded transition-all"
+                        className="w-full flex items-center gap-1 px-1.5 py-1 rounded text-left truncate transition-all border-l-4"
                         style={{
-                          backgroundColor: `${eventColor}08`,
-                          borderLeft: `2px solid ${eventColor}`,
+                          backgroundColor: `${eventColor}10`,
+                          borderColor: eventColor,
                         }}
                       >
-                        <div style={{ color: eventColor }}>
-                          <EventIcon className="w-2.5 h-2.5 flex-shrink-0" />
-                        </div>
+                        <span style={{ color: eventColor }} className="flex items-center shrink-0">
+                        <EventIcon className="w-2.5 h-2.5" />
+                      </span>
                         <span
-                          className="text-[10px] font-medium truncate flex-1 text-left"
-                          style={{ color: colors.textPrimary }}
+                          className="text-[9px] font-semibold truncate flex-1"
+                          style={{ color: "#111827" }}
                         >
                           {event.title}
                         </span>
-                        {event.priority === "high" && (
-                          <span
-                            className="w-1 h-1 rounded-full flex-shrink-0"
-                            style={{ backgroundColor: colors.danger }}
-                          />
-                        )}
-                      </motion.button>
+                      </button>
                     );
                   })}
 
                   {day.events.length > 2 && view !== "day" && (
-                    <motion.button
-                      whileHover={{ x: 1 }}
-                      onClick={() => onDateClick(day.date)}
-                      className="text-[9px] font-medium px-1 py-0.5 rounded transition-colors w-full text-left"
-                      style={{ color: colors.textSecondary }}
+                    <div
+                      className="text-[9px] font-bold text-gray-500 pl-1.5"
                     >
                       +{day.events.length - 2} more
-                    </motion.button>
+                    </div>
                   )}
                 </div>
-              </motion.div>
+              </div>
             ))}
       </div>
 
-      {/* Legend - More Compact */}
+      {/* Legend Indicator Footer */}
       <div
-        className="mt-2 pt-2 flex items-center justify-between text-[10px]"
-        style={{ borderTop: `1px solid ${colors.divider}` }}
+        className="mt-4 pt-4 flex items-center justify-between text-[10px] shrink-0 border-t border-gray-100"
       >
-        <div className="flex items-center gap-2">
-          <span style={{ color: colors.textTertiary }}>Types:</span>
+        <div className="flex items-center gap-3">
+          <span className="font-bold text-gray-400 uppercase tracking-wider">Legend:</span>
           {Object.entries(EVENT_TYPES).map(([key, config]) => (
-            <div key={key} className="flex items-center gap-1">
+            <div key={key} className="flex items-center gap-1 bg-gray-50 px-2 py-0.5 rounded border border-gray-100">
               <div
                 className="w-2 h-2 rounded-full"
                 style={{ backgroundColor: config.color }}
               />
-              <span style={{ color: colors.textSecondary }}>
-                {config.label}
-              </span>
+              <span className="font-semibold text-gray-600">{config.label}</span>
             </div>
           ))}
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1">
-            <div
-              className="w-2 h-2 rounded-full"
-              style={{ backgroundColor: colors.success }}
-            />
-            <span style={{ color: colors.textSecondary }}>Today</span>
+          <div className="flex items-center gap-1.5">
+            <div className="w-2 h-2 rounded-full bg-[#993300]" />
+            <span className="font-semibold text-gray-600">Today</span>
           </div>
-          <div className="flex items-center gap-1">
-            <div
-              className="w-2 h-2 rounded-full"
-              style={{ backgroundColor: colors.primary }}
-            />
-            <span style={{ color: colors.textSecondary }}>Selected</span>
+          <div className="flex items-center gap-1.5">
+            <div className="w-2.5 h-2.5 rounded-full border border-[#993300]/20 bg-[#993300]/10" />
+            <span className="font-semibold text-gray-600">Selected</span>
           </div>
         </div>
       </div>

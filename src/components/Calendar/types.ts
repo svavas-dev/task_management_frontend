@@ -47,6 +47,7 @@ export interface CalendarEvent {
   // Custom fields
   color?: string;
   icon?: string;
+  scope?: 'team' | 'mentor' | 'personal';
 }
 
 export interface NotificationSetting {

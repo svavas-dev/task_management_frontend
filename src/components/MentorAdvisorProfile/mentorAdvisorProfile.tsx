@@ -14,20 +14,20 @@ import {
 import { getMyProfile, updateMyProfile } from "@/services/auth.service";
 import { toast } from "react-hot-toast";
 
-// Savanna Earthy Palette
+// Savanna Earthy Palette - updated to burnt orange
 const colors = {
-  espresso: "#2C1810",
-  weatheredSaddle: "#8B5A2B",
-  desertSaddle: "#C66B3D",
-  cream: "#FDF6E9",
-  beige: "#FAF3E5",
+  espresso: "#993300",
+  weatheredSaddle: "#B45309",
+  desertSaddle: "#CC4400",
+  cream: "#FFF9F6",
+  beige: "#FAF7F5",
   surface: "#FFFFFF",
-  border: "rgba(139, 105, 73, 0.15)",
-  borderDark: "rgba(139, 105, 73, 0.3)",
-  textPrimary: "#2C1810",
-  textSecondary: "#5A5046",
-  accent: "#879D73",
-  danger: "#C88278",
+  border: "rgba(153, 51, 0, 0.15)",
+  borderDark: "rgba(153, 51, 0, 0.3)",
+  textPrimary: "#111827",
+  textSecondary: "#6B7280",
+  accent: "#10B981",
+  danger: "#EF4444",
 };
 
 const MentorAdvisorProfile: React.FC = () => {
@@ -290,15 +290,15 @@ const MentorAdvisorProfile: React.FC = () => {
 
             <div className="mt-6 pt-6 border-t space-y-3 text-left" style={{ borderColor: colors.border }}>
               <div className="flex items-center space-x-2 text-xs" style={{ color: colors.textSecondary }}>
-                <MapPin className="w-4 h-4 text-[#8B5A2B]" />
+                <MapPin className="w-4 h-4 text-[#CC4400]" />
                 <span>{formData.country || "Country not set"}</span>
               </div>
               <div className="flex items-center space-x-2 text-xs" style={{ color: colors.textSecondary }}>
-                <Calendar className="w-4 h-4 text-[#8B5A2B]" />
+                <Calendar className="w-4 h-4 text-[#CC4400]" />
                 <span>Gender: {formData.gender}</span>
               </div>
               <div className="flex items-center space-x-2 text-xs" style={{ color: colors.textSecondary }}>
-                <BookOpen className="w-4 h-4 text-[#8B5A2B]" />
+                <BookOpen className="w-4 h-4 text-[#CC4400]" />
                 <span>Exp: {formData.yearsInIndustry} Years</span>
               </div>
             </div>
@@ -319,7 +319,7 @@ const MentorAdvisorProfile: React.FC = () => {
                     onChange={handleInputChange}
                     disabled={!isEditing}
                     placeholder="https://linkedin.com/in/username"
-                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border focus:outline-none focus:border-[#C66B3D] disabled:bg-gray-100"
+                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border focus:outline-none focus:border-[#CC4400] disabled:bg-gray-100"
                     style={{ backgroundColor: "#FFFFFF", borderColor: colors.border }}
                   />
                 </div>
@@ -335,7 +335,7 @@ const MentorAdvisorProfile: React.FC = () => {
                     onChange={handleInputChange}
                     disabled={!isEditing}
                     placeholder="https://github.com/username"
-                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border focus:outline-none focus:border-[#C66B3D] disabled:bg-gray-100"
+                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border focus:outline-none focus:border-[#CC4400] disabled:bg-gray-100"
                     style={{ backgroundColor: "#FFFFFF", borderColor: colors.border }}
                   />
                 </div>
@@ -351,7 +351,7 @@ const MentorAdvisorProfile: React.FC = () => {
                     onChange={handleInputChange}
                     disabled={!isEditing}
                     placeholder="https://yourwebsite.com"
-                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border focus:outline-none focus:border-[#C66B3D] disabled:bg-gray-100"
+                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border focus:outline-none focus:border-[#CC4400] disabled:bg-gray-100"
                     style={{ backgroundColor: "#FFFFFF", borderColor: colors.border }}
                   />
                 </div>

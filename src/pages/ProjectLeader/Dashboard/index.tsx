@@ -10,7 +10,6 @@ import OverviewTab from "@/pages/ProjectLeader/Dashboard/overviewTab";
 import TasksTab from "@/pages/ProjectLeader/Dashboard/TasksTab/index";
 import ResourcesTab from "@/pages/ProjectLeader/Dashboard/ResourcesTab/index";
 import TeamTab from "@/pages/ProjectLeader/Dashboard/TeamTab/index";
-import CollaborationTab from "@/pages/ProjectLeader/Dashboard/collaborationTab";
 import AnalyticsTab from "@/pages/ProjectLeader/Dashboard/analyticsTab";
 import { useParams, useSearchParams, useNavigate } from "react-router-dom";
 import {
@@ -19,7 +18,6 @@ import {
   Target,
   TrendingUp,
   Settings,
-  MessageSquare,
   Sprout,
   Plus,
 } from "lucide-react";
@@ -80,7 +78,6 @@ const DashboardIndex: React.FC = () => {
       "tasks",
       "resources",
       "team",
-      "collaboration",
       "analytics",
     ];
     if (tabFromUrl && validTabs.includes(tabFromUrl)) {
@@ -152,6 +149,14 @@ const DashboardIndex: React.FC = () => {
   }, [projectId, fetchProjectName, checkActiveCharter]);
 
   useEffect(() => {
+    const taskIdFromUrl = searchParams.get("taskId");
+    if (taskIdFromUrl) {
+      setActiveTab("tasks");
+      setInitialOpenTaskId(taskIdFromUrl);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
     const params = new URLSearchParams(searchParams);
     if (activeTab === "overview") {
       params.delete("tab");
@@ -166,11 +171,6 @@ const DashboardIndex: React.FC = () => {
     { id: "tasks", label: "Tasks", icon: <CheckCircle size={16} /> },
     { id: "resources", label: "Resources", icon: <Settings size={16} /> },
     { id: "team", label: "Team", icon: <Users size={16} /> },
-    {
-      id: "collaboration",
-      label: "Collaboration",
-      icon: <MessageSquare size={16} />,
-    },
     { id: "analytics", label: "Analytics", icon: <TrendingUp size={16} /> },
   ];
 
@@ -216,15 +216,20 @@ const DashboardIndex: React.FC = () => {
             showTaskModal={showTaskModal}
             onCloseCreateModal={() => setShowTaskModal(false)}
             initialOpenTaskId={initialOpenTaskId}
-            onInitialTaskOpened={() => setInitialOpenTaskId(null)}
+            onInitialTaskOpened={() => {
+              setInitialOpenTaskId(null);
+              const params = new URLSearchParams(searchParams);
+              if (params.has("taskId")) {
+                params.delete("taskId");
+                setSearchParams(params, { replace: true });
+              }
+            }}
           />
         );
       case "resources":
         return projectId ? <ResourcesTab projectId={projectId} /> : null;
       case "team":
         return <TeamTab projectId={projectId!} />;
-      case "collaboration":
-        return <CollaborationTab />;
       case "analytics":
         return <AnalyticsTab />;
       default:

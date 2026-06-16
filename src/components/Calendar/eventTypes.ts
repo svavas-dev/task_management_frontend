@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { EventType } from '@/components/Calendar/types';
 
-// Event type configurations with colors, icons, and labels
+// Event type configurations with colorful palettes
 export const EVENT_TYPES: Record<EventType, {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -22,57 +22,57 @@ export const EVENT_TYPES: Record<EventType, {
   meeting: {
     label: 'Meeting',
     icon: Users,
-    color: 'rgb(139, 105, 73)',
-    lightColor: 'rgba(139, 105, 73, 0.1)',
-    gradient: 'linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))',
+    color: '#993300', // brand reddish-brown
+    lightColor: 'rgba(153, 51, 0, 0.1)',
+    gradient: 'linear-gradient(135deg, #993300, #CC4400)',
     description: 'Team meetings, client calls, sync-ups'
   },
   task: {
     label: 'Task',
     icon: CheckCircle,
-    color: 'rgb(135, 157, 115)',
-    lightColor: 'rgba(135, 157, 115, 0.1)',
-    gradient: 'linear-gradient(135deg, rgb(135, 157, 115), rgb(156, 141, 124))',
+    color: '#10B981', // emerald green
+    lightColor: 'rgba(16, 185, 129, 0.1)',
+    gradient: 'linear-gradient(135deg, #10B981, #34D399)',
     description: 'Project tasks and assignments'
   },
   deadline: {
     label: 'Deadline',
     icon: Clock,
-    color: 'rgb(200, 130, 120)',
-    lightColor: 'rgba(200, 130, 120, 0.1)',
-    gradient: 'linear-gradient(135deg, rgb(200, 130, 120), rgb(181, 153, 127))',
+    color: '#EF4444', // vibrant red
+    lightColor: 'rgba(239, 68, 68, 0.1)',
+    gradient: 'linear-gradient(135deg, #EF4444, #F87171)',
     description: 'Project milestones and due dates'
   },
   invitation: {
     label: 'Invitation',
     icon: UserPlus,
-    color: 'rgb(204, 160, 85)',
-    lightColor: 'rgba(204, 160, 85, 0.1)',
-    gradient: 'linear-gradient(135deg, rgb(204, 160, 85), rgb(206, 158, 106))',
+    color: '#EC4899', // pink
+    lightColor: 'rgba(236, 72, 153, 0.1)',
+    gradient: 'linear-gradient(135deg, #EC4899, #F472B6)',
     description: 'Event invitations from others'
   },
   personal: {
     label: 'Personal',
     icon: Star,
-    color: 'rgb(156, 141, 124)',
-    lightColor: 'rgba(156, 141, 124, 0.1)',
-    gradient: 'linear-gradient(135deg, rgb(156, 141, 124), rgb(181, 153, 127))',
+    color: '#8B5CF6', // purple
+    lightColor: 'rgba(139, 92, 246, 0.1)',
+    gradient: 'linear-gradient(135deg, #8B5CF6, #A78BFA)',
     description: 'Personal appointments and events'
   },
   reminder: {
     label: 'Reminder',
     icon: Bell,
-    color: 'rgb(138, 158, 188)',
-    lightColor: 'rgba(138, 158, 188, 0.1)',
-    gradient: 'linear-gradient(135deg, rgb(138, 158, 188), rgb(156, 141, 124))',
+    color: '#F59E0B', // amber
+    lightColor: 'rgba(245, 158, 11, 0.1)',
+    gradient: 'linear-gradient(135deg, #F59E0B, #FBBF24)',
     description: 'Reminders and notifications'
   },
   feedback: {
     label: 'Feedback',
     icon: AlertCircle,
-    color: 'rgb(168, 135, 105)',
-    lightColor: 'rgba(168, 135, 105, 0.1)',
-    gradient: 'linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))',
+    color: '#06B6D4', // cyan
+    lightColor: 'rgba(6, 182, 212, 0.1)',
+    gradient: 'linear-gradient(135deg, #06B6D4, #22D3EE)',
     description: 'Review sessions and feedback meetings'
   }
 };
@@ -80,18 +80,18 @@ export const EVENT_TYPES: Record<EventType, {
 // Priority colors
 export const PRIORITY_COLORS = {
   low: {
-    color: 'rgb(135, 157, 115)',
-    light: 'rgba(135, 157, 115, 0.1)',
+    color: '#10B981',
+    light: 'rgba(16, 185, 129, 0.1)',
     label: 'Low'
   },
   medium: {
-    color: 'rgb(204, 160, 85)',
-    light: 'rgba(204, 160, 85, 0.1)',
+    color: '#F59E0B',
+    light: 'rgba(245, 158, 11, 0.1)',
     label: 'Medium'
   },
   high: {
-    color: 'rgb(200, 130, 120)',
-    light: 'rgba(200, 130, 120, 0.1)',
+    color: '#EF4444',
+    light: 'rgba(239, 68, 68, 0.1)',
     label: 'High'
   }
 };
@@ -99,23 +99,23 @@ export const PRIORITY_COLORS = {
 // Status colors
 export const STATUS_COLORS = {
   pending: {
-    color: 'rgb(204, 160, 85)',
-    light: 'rgba(204, 160, 85, 0.1)',
+    color: '#F59E0B',
+    light: 'rgba(245, 158, 11, 0.1)',
     label: 'Pending'
   },
   confirmed: {
-    color: 'rgb(135, 157, 115)',
-    light: 'rgba(135, 157, 115, 0.1)',
+    color: '#8B5CF6',
+    light: 'rgba(139, 92, 246, 0.1)',
     label: 'Confirmed'
   },
   cancelled: {
-    color: 'rgb(200, 130, 120)',
-    light: 'rgba(200, 130, 120, 0.1)',
+    color: '#EF4444',
+    light: 'rgba(239, 68, 68, 0.1)',
     label: 'Cancelled'
   },
   completed: {
-    color: 'rgb(139, 105, 73)',
-    light: 'rgba(139, 105, 73, 0.1)',
+    color: '#10B981',
+    light: 'rgba(16, 185, 129, 0.1)',
     label: 'Completed'
   }
 };

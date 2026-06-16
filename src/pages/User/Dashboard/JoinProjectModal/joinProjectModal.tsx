@@ -13,6 +13,9 @@ import {
   Folder,
   ChevronRight,
   CheckCircle,
+  Target,
+  Compass,
+  HelpCircle,
 } from "lucide-react";
 import ReactDOM from "react-dom";
 import {
@@ -20,47 +23,69 @@ import {
   getProjectById,
   sendProjectRequest,
 } from "@/services/pis.service";
-import { JoinProjectModalProps, SearchResult, ProjectDetails } from "../types";
+import { JoinProjectModalProps, SearchResult, ProjectDetails } from "./types";
 
 // Your elegant cream/beige color palette (updated to match createProjectModal)
 const colors = {
-  primary: "rgb(139, 105, 73)",
-  primaryLight: "rgb(168, 135, 105)",
-  primaryDark: "rgb(109, 84, 60)",
-  secondary: "rgb(181, 153, 127)",
-  tertiary: "rgb(198, 175, 154)",
-  background: "rgb(245, 240, 233)",
-  surface: "rgb(255, 253, 250)",
-  cardBg: "rgb(251, 247, 242)",
-  textPrimary: "rgb(79, 60, 42)",
-  textSecondary: "rgb(124, 94, 66)",
-  textTertiary: "rgb(156, 133, 109)",
-  textLight: "rgb(198, 175, 154)",
-  accentWarm: "rgb(206, 158, 106)",
-  accentCool: "rgb(156, 141, 124)",
-  success: "rgb(135, 157, 115)",
-  successLight: "rgb(155, 177, 135)",
-  successDark: "rgb(115, 137, 95)",
-  warning: "rgb(204, 160, 85)",
-  danger: "rgb(200, 130, 120)",
-  border: "rgba(139, 105, 73, 0.15)",
-  divider: "rgba(139, 105, 73, 0.08)",
+  primary: "#993300",
+  primaryLight: "#CC4400",
+  primaryDark: "#662200",
+  secondary: "#B45309",
+  tertiary: "#D97706",
+  background: "#F9FAFB",
+  surface: "#FFFFFF",
+  cardBg: "#FFFFFF",
+  textPrimary: "#111827",
+  textSecondary: "#6B7280",
+  textTertiary: "#9CA3AF",
+  textLight: "#D1D5DB",
+  accentWarm: "#F59E0B",
+  accentCool: "#6B7280",
+  success: "#10B981",
+  successLight: "#34D399",
+  successDark: "#059669",
+  warning: "#F59E0B",
+  danger: "#EF4444",
+  border: "rgba(153, 51, 0, 0.15)",
+  divider: "rgba(153, 51, 0, 0.08)",
   shadow: "rgba(0, 0, 0, 0.03)",
   shadowStrong: "rgba(0, 0, 0, 0.08)",
-  highlight: "rgba(245, 240, 233, 0.6)",
-  activeHighlight: "rgba(139, 105, 73, 0.15)",
+  highlight: "rgba(153, 51, 0, 0.04)",
+  activeHighlight: "rgba(153, 51, 0, 0.15)",
   gradientPrimary:
-    "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
+    "linear-gradient(135deg, #993300 0%, #CC4400 100%)",
   gradientSecondary:
-    "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
+    "linear-gradient(135deg, #CC4400 0%, #993300 100%)",
   gradientLight:
-    "linear-gradient(to right, rgba(251, 247, 242, 0.9), rgba(245, 240, 233, 0.7))",
+    "linear-gradient(to right, rgba(153, 51, 0, 0.03), rgba(204, 68, 0, 0.03))",
   gradientSuccess:
-    "linear-gradient(135deg, rgb(135, 157, 115), rgb(156, 141, 124))",
+    "linear-gradient(135deg, #10B981 0%, #059669 100%)",
   gradientWarning:
-    "linear-gradient(135deg, rgb(204, 160, 85), rgb(206, 158, 106))",
+    "linear-gradient(135deg, #F59E0B 0%, #D97706 100%)",
   gradientDanger:
-    "linear-gradient(135deg, rgb(200, 130, 120), rgb(181, 153, 127))",
+    "linear-gradient(135deg, #EF4444 0%, #CC4400 100%)",
+};
+
+const formatProjectPhase = (phase?: string) => {
+  if (!phase) return "";
+  switch (phase.toLowerCase()) {
+    case "initiation": return "Initiation";
+    case "planning": return "Planning";
+    case "execution_phase1": return "Early Execution";
+    case "execution_phase2": return "Active Development";
+    case "control_monitoring": return "Monitoring & Control";
+    default: return phase.charAt(0).toUpperCase() + phase.slice(1);
+  }
+};
+
+const formatProjectType = (type?: string) => {
+  if (!type) return "";
+  switch (type.toUpperCase()) {
+    case "PRODUCT": return "Product Development";
+    case "SERVICE": return "Service Delivery";
+    case "RESEARCH_INNOVATION": return "Research & Innovation";
+    default: return type;
+  }
 };
 
 const JoinProjectModal: React.FC<JoinProjectModalProps> = ({
@@ -102,32 +127,94 @@ const JoinProjectModal: React.FC<JoinProjectModalProps> = ({
   };
 
   const handleViewProject = async (projectId: string) => {
+    setIsLoadingProject(true);
+
+    const searchProj = searchResults.find((p: any) => p.id === projectId) as any;
+    
+    let formattedDate = "Unknown";
+    if (searchProj?.createdAt) {
+      try {
+        formattedDate = new Date(searchProj.createdAt).toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        });
+      } catch (e) {
+        formattedDate = String(searchProj.createdAt);
+      }
+    }
+
+    const fallbackDetails: ProjectDetails = searchProj
+      ? {
+          id: searchProj.id,
+          projectTitle: searchProj.projectTitle || searchProj.Teamname || "Unnamed Project",
+          Teamname: searchProj.Teamname || "No Team Name",
+          projectCategory: searchProj.projectCategory || "Uncategorized",
+          createdAt: formattedDate,
+          description: searchProj.description || searchProj.aim || "No description available.",
+          members: searchProj.members || [],
+          technologies: searchProj.technologies || [],
+          projectType: searchProj.projectType || "",
+          projectPhase: searchProj.projectPhase || "",
+          aim: searchProj.aim || searchProj.projectAim || "",
+          mission: searchProj.mission || "",
+          vision: searchProj.vision || "",
+          problemIdentified: searchProj.problemIdentified || "",
+        }
+      : {
+          id: projectId,
+          projectTitle: "Loading Project...",
+          Teamname: "No Team Name",
+          projectCategory: "Uncategorized",
+          createdAt: "Unknown",
+          description: "No description available.",
+          members: [],
+          technologies: [],
+          projectType: "",
+          projectPhase: "",
+          aim: "",
+          mission: "",
+          vision: "",
+          problemIdentified: "",
+        };
+
+    // Set fallback details immediately to transition UI or have it ready
+    setSelectedProject(fallbackDetails);
+
     try {
-      setIsLoadingProject(true);
       const res = await getProjectById(projectId);
-      const projectData = res.data.data;
+      const projectData = res?.data?.data || res?.data;
 
-      const projectDetails: ProjectDetails = {
-        id: projectData.id || projectId,
-        projectTitle:
-          projectData.projectTitle || projectData.Teamname || "Unnamed Project",
-        Teamname: projectData.Teamname || "No Team Name",
-        projectCategory: projectData.projectCategory || "Uncategorized",
-        createdAt: projectData.createdAt
-          ? new Date(projectData.createdAt).toLocaleDateString("en-US", {
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-            })
-          : "Unknown",
-        description: projectData.description || "No description available.",
-        members: projectData.members || [],
-        technologies: projectData.technologies || [],
-      };
+      if (projectData) {
+        const projectDetails: ProjectDetails = {
+          id: projectData.id || projectData._id || projectId,
+          projectTitle:
+            projectData.projectTitle || projectData.title || projectData.projectName || projectData.Teamname || "Unnamed Project",
+          Teamname: projectData.Teamname || projectData.teamName || "No Team Name",
+          projectCategory: projectData.projectCategory || projectData.category || "Uncategorized",
+          createdAt: projectData.createdAt
+            ? new Date(projectData.createdAt).toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+              })
+            : formattedDate,
+          description: projectData.description || projectData.aim || projectData.projectAim || "No description available.",
+          members: projectData.members || [],
+          technologies: projectData.technologies || [],
+          projectType: projectData.projectType || searchProj?.projectType || "",
+          projectPhase: projectData.projectPhase || searchProj?.projectPhase || "",
+          aim: projectData.aim || projectData.projectAim || searchProj?.aim || searchProj?.projectAim || "",
+          mission: projectData.mission || searchProj?.mission || "",
+          vision: projectData.vision || searchProj?.vision || "",
+          problemIdentified: projectData.problemIdentified || searchProj?.problemIdentified || "",
+        };
 
-      setSelectedProject(projectDetails);
+        setSelectedProject(projectDetails);
+      }
     } catch (err) {
-      console.error("Failed to load project details", err);
+      console.warn("Failed to load full project details via API, using search result details:", err);
+      // Fallback is already set
     } finally {
       setIsLoadingProject(false);
     }
@@ -209,7 +296,7 @@ const JoinProjectModal: React.FC<JoinProjectModalProps> = ({
               borderRadius: "1rem",
               overflow: "hidden",
               transition: "all 300ms",
-              maxWidth: selectedProject ? "48rem" : "42rem",
+              maxWidth: selectedProject ? "56rem" : "42rem",
               width: "100%",
               backgroundColor: colors.surface,
               backgroundImage: `linear-gradient(to bottom right, ${colors.surface}, ${colors.background})`, // Match createProjectModal gradient
@@ -812,14 +899,8 @@ const JoinProjectModal: React.FC<JoinProjectModalProps> = ({
                   </div>
                 </div>
               ) : (
-                /* Project Details View - Keep existing JSX but update background colors */
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "1.25rem",
-                  }}
-                >
+                /* Project Details View - Redesigned premium split layout */
+                <div className="w-full">
                   {isLoadingProject ? (
                     <div
                       style={{
@@ -830,20 +911,19 @@ const JoinProjectModal: React.FC<JoinProjectModalProps> = ({
                         padding: "4rem 0",
                       }}
                     >
-                      <div style={{ position: "relative" }}>
-                        <Loader2
-                          style={{
-                            width: "3rem",
-                            height: "3rem",
-                            animation: "spin 1s linear infinite",
-                            color: colors.primary,
-                          }}
-                        />
-                      </div>
+                      <Loader2
+                        style={{
+                          width: "3rem",
+                          height: "3rem",
+                          animation: "spin 1s linear infinite",
+                          color: colors.primary,
+                        }}
+                      />
                       <p
                         style={{
                           fontSize: "0.875rem",
-                          marginTop: "1rem",
+                          marginTop: "1.25rem",
+                          fontWeight: 500,
                           color: colors.textSecondary,
                         }}
                       >
@@ -851,485 +931,480 @@ const JoinProjectModal: React.FC<JoinProjectModalProps> = ({
                       </p>
                     </div>
                   ) : (
-                    <>
-                      {/* Keep all the project details JSX exactly as before */}
-                      {/* Project Header Card */}
-                      <div
-                        style={{
-                          position: "relative",
-                          borderRadius: "0.75rem",
-                          padding: "1.25rem",
-                          overflow: "hidden",
-                          background: `linear-gradient(135deg, ${colors.surface}, ${colors.cardBg})`,
-                          border: `1px solid ${colors.border}`,
-                        }}
-                      >
-                        {/* Decorative Pattern */}
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                      
+                      {/* Column 1: Project Identity & Tech Profile (lg:col-span-7) */}
+                      <div className="lg:col-span-7 space-y-5">
+                        
+                        {/* Project Identity Card */}
                         <div
+                          className="relative rounded-2xl p-5 overflow-hidden transition-all duration-300"
                           style={{
-                            position: "absolute",
-                            inset: 0,
-                            opacity: 0.1,
-                            backgroundImage: `radial-gradient(${colors.primary}20 1px, transparent 1px)`,
-                            backgroundSize: "20px 20px",
+                            background: `linear-gradient(135deg, ${colors.surface}, ${colors.cardBg})`,
+                            border: `1px solid ${colors.border}`,
+                            boxShadow: '0 4px 15px rgba(0, 0, 0, 0.02)',
                           }}
-                        />
-
-                        <div style={{ position: "relative" }}>
+                        >
                           <div
                             style={{
-                              display: "flex",
-                              alignItems: "flex-start",
-                              justifyContent: "space-between",
+                              position: "absolute",
+                              inset: 0,
+                              opacity: 0.05,
+                              backgroundImage: `radial-gradient(${colors.primary} 1px, transparent 1px)`,
+                              backgroundSize: "16px 16px",
                             }}
-                          >
+                          />
+
+                          <div className="relative flex items-start gap-4">
                             <div
                               style={{
+                                width: "3.5rem",
+                                height: "3.5rem",
+                                borderRadius: "0.75rem",
                                 display: "flex",
-                                alignItems: "flex-start",
-                                gap: "1rem",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                boxShadow: `0 8px 16px rgba(139, 105, 73, 0.15)`,
+                                background: colors.gradientPrimary,
                               }}
+                              className="flex-shrink-0"
                             >
-                              <div
+                              <Folder style={{ width: "1.75rem", height: "1.75rem", color: "white" }} />
+                            </div>
+
+                            <div className="flex-1 min-w-0">
+                              <h4
                                 style={{
-                                  width: "4rem",
-                                  height: "4rem",
-                                  borderRadius: "0.75rem",
-                                  display: "flex",
-                                  alignItems: "center",
-                                  justifyContent: "center",
-                                  boxShadow: `0 8px 16px ${colors.primary}30`,
-                                  background: colors.gradientPrimary,
+                                  fontSize: "1.25rem",
+                                  fontWeight: 700,
+                                  color: colors.textPrimary,
+                                  margin: "0 0 0.375rem 0",
+                                  lineHeight: 1.2,
                                 }}
+                                className="truncate"
                               >
-                                <Folder
-                                  style={{
-                                    width: "2rem",
-                                    height: "2rem",
-                                    color: "white",
-                                  }}
-                                />
-                              </div>
-
-                              <div>
-                                <h2
-                                  style={{
-                                    fontSize: "1.5rem",
-                                    fontWeight: 700,
-                                    marginBottom: "0.5rem",
-                                    color: colors.textPrimary,
-                                  }}
-                                >
-                                  {selectedProject.projectTitle}
-                                </h2>
-
-                                <div
-                                  style={{
-                                    display: "flex",
-                                    flexWrap: "wrap",
-                                    alignItems: "center",
-                                    gap: "0.75rem",
-                                  }}
-                                >
-                                  <div
-                                    style={{
-                                      display: "flex",
-                                      alignItems: "center",
-                                      gap: "0.375rem",
-                                    }}
-                                  >
-                                    <Users
-                                      style={{
-                                        width: "1rem",
-                                        height: "1rem",
-                                        color: colors.primary,
-                                      }}
-                                    />
-                                    <span
-                                      style={{
-                                        fontSize: "0.875rem",
-                                        color: colors.textSecondary,
-                                      }}
-                                    >
-                                      {selectedProject.Teamname}
-                                    </span>
-                                  </div>
-                                  <span
-                                    style={{
-                                      width: "0.25rem",
-                                      height: "0.25rem",
-                                      borderRadius: "50%",
-                                      backgroundColor: colors.divider,
-                                    }}
-                                  />
-                                  <div
-                                    style={{
-                                      display: "flex",
-                                      alignItems: "center",
-                                      gap: "0.375rem",
-                                    }}
-                                  >
-                                    <Calendar
-                                      style={{
-                                        width: "1rem",
-                                        height: "1rem",
-                                        color: colors.primary,
-                                      }}
-                                    />
-                                    <span
-                                      style={{
-                                        fontSize: "0.875rem",
-                                        color: colors.textSecondary,
-                                      }}
-                                    >
-                                      {selectedProject.createdAt}
-                                    </span>
-                                  </div>
-                                </div>
+                                {selectedProject.projectTitle}
+                              </h4>
+                              
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[rgb(124,94,66)]">
+                                <span className="flex items-center gap-1">
+                                  <Users style={{ width: "0.875rem", height: "0.875rem", color: colors.primary }} />
+                                  {selectedProject.Teamname}
+                                </span>
+                                <span className="w-1 h-1 rounded-full" style={{ backgroundColor: colors.divider }} />
+                                <span className="flex items-center gap-1">
+                                  <Calendar style={{ width: "0.875rem", height: "0.875rem", color: colors.primary }} />
+                                  {selectedProject.createdAt}
+                                </span>
                               </div>
                             </div>
 
-                            <span
+                            <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
+                              <span
+                                className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider text-center"
+                                style={{
+                                  backgroundColor: `${colors.primary}12`,
+                                  color: colors.primary,
+                                  border: `1px solid ${colors.border}`,
+                                }}
+                              >
+                                {selectedProject.projectCategory}
+                              </span>
+                              {selectedProject.projectType && (
+                                <span
+                                  className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider text-center"
+                                  style={{
+                                    backgroundColor: `${colors.secondary}12`,
+                                    color: colors.secondary,
+                                    border: `1px solid rgba(180, 83, 9, 0.25)`,
+                                  }}
+                                >
+                                  {formatProjectType(selectedProject.projectType)}
+                                </span>
+                              )}
+                              {selectedProject.projectPhase && (
+                                <span
+                                  className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider text-center"
+                                  style={{
+                                    backgroundColor: `${colors.success}12`,
+                                    color: colors.success,
+                                    border: `1px solid rgba(16, 185, 129, 0.25)`,
+                                  }}
+                                >
+                                  {formatProjectPhase(selectedProject.projectPhase)}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* About Project Block */}
+                        <div
+                          className="rounded-2xl p-5"
+                          style={{
+                            backgroundColor: colors.cardBg,
+                            border: `1px solid ${colors.border}`,
+                          }}
+                        >
+                          <h5
+                            className="text-xs font-bold uppercase tracking-wider mb-3 flex items-center gap-1.5"
+                            style={{ color: colors.textPrimary }}
+                          >
+                            <FileText style={{ width: "1rem", height: "1rem", color: colors.primary }} />
+                            About the Project
+                          </h5>
+                          <p
+                            style={{
+                              fontSize: "0.875rem",
+                              lineHeight: "1.6",
+                              margin: 0,
+                              color: colors.textSecondary,
+                            }}
+                          >
+                            {selectedProject.description}
+                          </p>
+                        </div>
+
+                        {/* Project Aim Block */}
+                        {selectedProject.aim && (
+                          <div
+                            className="rounded-2xl p-5"
+                            style={{
+                              backgroundColor: colors.cardBg,
+                              border: `1px solid ${colors.border}`,
+                            }}
+                          >
+                            <h5
+                              className="text-xs font-bold uppercase tracking-wider mb-3 flex items-center gap-1.5"
+                              style={{ color: colors.textPrimary }}
+                            >
+                              <Target style={{ width: "1rem", height: "1rem", color: colors.primary }} />
+                              Project Aim & Objectives
+                            </h5>
+                            <p
                               style={{
-                                padding: "0.375rem 0.75rem",
-                                borderRadius: "9999px",
-                                fontSize: "0.75rem",
-                                fontWeight: 600,
-                                backgroundColor: `${colors.primary}12`,
-                                color: colors.primary,
-                                border: `1px solid ${colors.border}`,
+                                fontSize: "0.875rem",
+                                lineHeight: "1.6",
+                                margin: 0,
+                                color: colors.textSecondary,
                               }}
                             >
-                              {selectedProject.projectCategory}
-                            </span>
+                              {selectedProject.aim}
+                            </p>
                           </div>
+                        )}
+
+                        {/* Problem Statement Block */}
+                        {selectedProject.problemIdentified && (
+                          <div
+                            className="rounded-2xl p-5"
+                            style={{
+                              backgroundColor: colors.cardBg,
+                              border: `1px solid ${colors.border}`,
+                            }}
+                          >
+                            <h5
+                              className="text-xs font-bold uppercase tracking-wider mb-3 flex items-center gap-1.5"
+                              style={{ color: colors.textPrimary }}
+                            >
+                              <HelpCircle style={{ width: "1rem", height: "1rem", color: colors.primary }} />
+                              Problem Statement
+                            </h5>
+                            <p
+                              style={{
+                                fontSize: "0.875rem",
+                                lineHeight: "1.6",
+                                margin: 0,
+                                color: colors.textSecondary,
+                              }}
+                            >
+                              {selectedProject.problemIdentified}
+                            </p>
+                          </div>
+                        )}
+
+                        {/* Vision & Mission Block */}
+                        {(selectedProject.vision || selectedProject.mission) && (
+                          <div
+                            className="rounded-2xl p-5 grid grid-cols-1 md:grid-cols-2 gap-4"
+                            style={{
+                              backgroundColor: colors.cardBg,
+                              border: `1px solid ${colors.border}`,
+                            }}
+                          >
+                            {selectedProject.vision && (
+                              <div>
+                                <h5
+                                  className="text-xs font-bold uppercase tracking-wider mb-2 flex items-center gap-1.5"
+                                  style={{ color: colors.textPrimary }}
+                                >
+                                  <Compass style={{ width: "0.875rem", height: "0.875rem", color: colors.primary }} />
+                                  Vision
+                                </h5>
+                                <p
+                                  style={{
+                                    fontSize: "0.8125rem",
+                                    lineHeight: "1.5",
+                                    margin: 0,
+                                    color: colors.textSecondary,
+                                  }}
+                                >
+                                  {selectedProject.vision}
+                                </p>
+                              </div>
+                            )}
+                            {selectedProject.mission && (
+                              <div>
+                                <h5
+                                  className="text-xs font-bold uppercase tracking-wider mb-2 flex items-center gap-1.5"
+                                  style={{ color: colors.textPrimary }}
+                                >
+                                  <Compass style={{ width: "0.875rem", height: "0.875rem", color: colors.primary }} />
+                                  Mission
+                                </h5>
+                                <p
+                                  style={{
+                                    fontSize: "0.8125rem",
+                                    lineHeight: "1.5",
+                                    margin: 0,
+                                    color: colors.textSecondary,
+                                  }}
+                                >
+                                  {selectedProject.mission}
+                                </p>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Technologies Tags */}
+                        {selectedProject.technologies && selectedProject.technologies.length > 0 && (
+                          <div
+                            className="rounded-2xl p-5"
+                            style={{
+                              backgroundColor: colors.cardBg,
+                              border: `1px solid ${colors.border}`,
+                            }}
+                          >
+                            <h5
+                              className="text-xs font-bold uppercase tracking-wider mb-3 flex items-center gap-1.5"
+                              style={{ color: colors.textPrimary }}
+                            >
+                              <Tag style={{ width: "1rem", height: "1rem", color: colors.primary }} />
+                              Tech Stack
+                            </h5>
+                            <div className="flex flex-wrap gap-2">
+                              {selectedProject.technologies.map((tech, index) => (
+                                <span
+                                  key={index}
+                                  className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+                                  style={{
+                                    backgroundColor: `${colors.primary}08`,
+                                    color: colors.primary,
+                                    border: `1px solid ${colors.border}`,
+                                  }}
+                                >
+                                  {tech}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Column 2: Team Roster & Request Drawer (lg:col-span-5) */}
+                      <div className="lg:col-span-5 space-y-5">
+                        
+                        {/* Members Roster Card */}
+                        {selectedProject.members && selectedProject.members.length > 0 && (
+                          <div
+                            className="rounded-2xl p-5"
+                            style={{
+                              backgroundColor: colors.cardBg,
+                              border: `1px solid ${colors.border}`,
+                            }}
+                          >
+                            <h5
+                              className="text-xs font-bold uppercase tracking-wider mb-4 flex items-center justify-between"
+                              style={{ color: colors.textPrimary }}
+                            >
+                              <span className="flex items-center gap-1.5">
+                                <Users style={{ width: "1rem", height: "1rem", color: colors.primary }} />
+                                Active Roster
+                              </span>
+                              <span
+                                className="px-2 py-0.5 rounded-full text-[10px]"
+                                style={{ backgroundColor: `${colors.primary}12`, color: colors.primary }}
+                              >
+                                {selectedProject.members.length} member{selectedProject.members.length !== 1 ? 's' : ''}
+                              </span>
+                            </h5>
+
+                            <div className="space-y-3">
+                              {selectedProject.members.slice(0, 4).map((member, index) => (
+                                <div
+                                  key={index}
+                                  className="flex items-center gap-3 p-2.5 rounded-xl transition-all"
+                                  style={{
+                                    backgroundColor: colors.surface,
+                                    border: `1px solid ${colors.border}`,
+                                  }}
+                                >
+                                  <div
+                                    style={{
+                                      width: "2.25rem",
+                                      height: "2.25rem",
+                                      borderRadius: "0.5rem",
+                                      display: "flex",
+                                      alignItems: "center",
+                                      justifyContent: "center",
+                                      fontSize: "0.875rem",
+                                      fontWeight: 700,
+                                      background: colors.gradientSecondary,
+                                      color: "white",
+                                    }}
+                                  >
+                                    {member.name?.charAt(0) || "U"}
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <p
+                                      style={{
+                                        fontSize: "0.875rem",
+                                        fontWeight: 600,
+                                        margin: 0,
+                                        color: colors.textPrimary,
+                                      }}
+                                      className="truncate"
+                                    >
+                                      {member.name}
+                                    </p>
+                                    <p
+                                      style={{
+                                        fontSize: "0.75rem",
+                                        margin: 0,
+                                        color: colors.textTertiary,
+                                      }}
+                                      className="truncate"
+                                    >
+                                      {member.role || "Team Member"}
+                                    </p>
+                                  </div>
+                                </div>
+                              ))}
+
+                              {selectedProject.members.length > 4 && (
+                                <p
+                                  style={{
+                                    fontSize: "0.75rem",
+                                    textAlign: "center",
+                                    margin: "0.5rem 0 0 0",
+                                    color: colors.textTertiary,
+                                    fontWeight: 500,
+                                  }}
+                                >
+                                  +{selectedProject.members.length - 4} more team members
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Request Deck Action box */}
+                        <div
+                          className="rounded-2xl p-5 text-center space-y-4"
+                          style={{
+                            background: `linear-gradient(135deg, ${colors.surface}, ${colors.cardBg})`,
+                            border: `2px dashed ${colors.border}`,
+                          }}
+                        >
+                          <div className="space-y-1.5">
+                            <h6 className="text-sm font-bold" style={{ color: colors.textPrimary }}>
+                              Ready to join this project?
+                            </h6>
+                            <p className="text-xs" style={{ color: colors.textTertiary }}>
+                              Sending a request will notify the project leader for approval.
+                            </p>
+                          </div>
+
+                          <div className="space-y-2">
+                            <motion.button
+                              whileHover={{ scale: 1.02, y: -1 }}
+                              whileTap={{ scale: 0.98 }}
+                              onClick={() => handleJoinProject(selectedProject.id)}
+                              disabled={isJoining}
+                              style={{
+                                width: "100%",
+                                padding: "0.75rem 1rem",
+                                borderRadius: "0.75rem",
+                                fontSize: "0.875rem",
+                                fontWeight: 600,
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                gap: "0.5rem",
+                                background: colors.gradientPrimary,
+                                color: "white",
+                                boxShadow: `0 8px 16px ${colors.primary}25`,
+                                border: "none",
+                                cursor: isJoining ? "not-allowed" : "pointer",
+                              }}
+                            >
+                              {isJoining ? (
+                                <>
+                                  <Loader2
+                                    style={{
+                                      width: "1rem",
+                                      height: "1rem",
+                                      animation: "spin 1s linear infinite",
+                                    }}
+                                  />
+                                  Sending Request...
+                                </>
+                              ) : (
+                                <>
+                                  <CheckCircle style={{ width: "1rem", height: "1rem" }} />
+                                  Send Join Request
+                                </>
+                              )}
+                            </motion.button>
+
+                            <button
+                              onClick={() => setSelectedProject(null)}
+                              className="text-xs font-semibold transition-all hover:underline"
+                              style={{
+                                color: colors.textSecondary,
+                                background: "none",
+                                border: "none",
+                                cursor: "pointer",
+                                padding: "0.5rem 0",
+                              }}
+                            >
+                              Back to Search
+                            </button>
+                          </div>
+
+                          {/* Success alert inside execution box */}
+                          {isJoining && (
+                            <motion.div
+                              initial={{ opacity: 0, y: 10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              style={{
+                                padding: "0.625rem",
+                                borderRadius: "0.5rem",
+                                fontSize: "0.75rem",
+                                fontWeight: 500,
+                                backgroundColor: `${colors.success}12`,
+                                color: colors.success,
+                                border: `1px solid ${colors.success}25`,
+                              }}
+                            >
+                              Join request sent successfully!
+                            </motion.div>
+                          )}
                         </div>
                       </div>
 
-                      {/* Description */}
-                      <div
-                        style={{
-                          padding: "1.25rem",
-                          borderRadius: "0.75rem",
-                          backgroundColor: colors.cardBg,
-                          border: `1px solid ${colors.border}`,
-                        }}
-                      >
-                        <h4
-                          style={{
-                            fontSize: "0.875rem",
-                            fontWeight: 600,
-                            marginBottom: "0.75rem",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "0.375rem",
-                            color: colors.textPrimary,
-                          }}
-                        >
-                          <FileText
-                            style={{
-                              width: "1rem",
-                              height: "1rem",
-                              color: colors.primary,
-                            }}
-                          />
-                          About the Project
-                        </h4>
-                        <p
-                          style={{
-                            fontSize: "0.875rem",
-                            lineHeight: "1.5",
-                            margin: 0,
-                            color: colors.textSecondary,
-                          }}
-                        >
-                          {selectedProject.description}
-                        </p>
-                      </div>
-
-                      {/* Technologies & Members Grid */}
-                      <div
-                        style={{
-                          display: "grid",
-                          gridTemplateColumns: "1fr 1fr",
-                          gap: "1rem",
-                        }}
-                      >
-                        {selectedProject.technologies &&
-                          selectedProject.technologies.length > 0 && (
-                            <div
-                              style={{
-                                padding: "1.25rem",
-                                borderRadius: "0.75rem",
-                                backgroundColor: colors.cardBg,
-                                border: `1px solid ${colors.border}`,
-                              }}
-                            >
-                              <h4
-                                style={{
-                                  fontSize: "0.875rem",
-                                  fontWeight: 600,
-                                  marginBottom: "0.75rem",
-                                  display: "flex",
-                                  alignItems: "center",
-                                  gap: "0.375rem",
-                                  color: colors.textPrimary,
-                                }}
-                              >
-                                <Tag
-                                  style={{
-                                    width: "1rem",
-                                    height: "1rem",
-                                    color: colors.primary,
-                                  }}
-                                />
-                                Technologies
-                              </h4>
-                              <div
-                                style={{
-                                  display: "flex",
-                                  flexWrap: "wrap",
-                                  gap: "0.5rem",
-                                }}
-                              >
-                                {selectedProject.technologies.map(
-                                  (tech, index) => (
-                                    <span
-                                      key={index}
-                                      style={{
-                                        padding: "0.375rem 0.75rem",
-                                        borderRadius: "0.5rem",
-                                        fontSize: "0.75rem",
-                                        fontWeight: 500,
-                                        backgroundColor: `${colors.primary}08`,
-                                        color: colors.primary,
-                                        border: `1px solid ${colors.border}`,
-                                      }}
-                                    >
-                                      {tech}
-                                    </span>
-                                  ),
-                                )}
-                              </div>
-                            </div>
-                          )}
-
-                        {selectedProject.members &&
-                          selectedProject.members.length > 0 && (
-                            <div
-                              style={{
-                                padding: "1.25rem",
-                                borderRadius: "0.75rem",
-                                backgroundColor: colors.cardBg,
-                                border: `1px solid ${colors.border}`,
-                              }}
-                            >
-                              <h4
-                                style={{
-                                  fontSize: "0.875rem",
-                                  fontWeight: 600,
-                                  marginBottom: "0.75rem",
-                                  display: "flex",
-                                  alignItems: "center",
-                                  gap: "0.375rem",
-                                  color: colors.textPrimary,
-                                }}
-                              >
-                                <Users
-                                  style={{
-                                    width: "1rem",
-                                    height: "1rem",
-                                    color: colors.primary,
-                                  }}
-                                />
-                                Team Members ({selectedProject.members.length})
-                              </h4>
-                              <div
-                                style={{
-                                  display: "flex",
-                                  flexDirection: "column",
-                                  gap: "0.5rem",
-                                }}
-                              >
-                                {selectedProject.members
-                                  .slice(0, 3)
-                                  .map((member, index) => (
-                                    <div
-                                      key={index}
-                                      style={{
-                                        display: "flex",
-                                        alignItems: "center",
-                                        gap: "0.75rem",
-                                        padding: "0.5rem",
-                                        borderRadius: "0.5rem",
-                                        backgroundColor: colors.surface,
-                                      }}
-                                    >
-                                      <div
-                                        style={{
-                                          width: "2rem",
-                                          height: "2rem",
-                                          borderRadius: "0.5rem",
-                                          display: "flex",
-                                          alignItems: "center",
-                                          justifyContent: "center",
-                                          fontSize: "0.75rem",
-                                          fontWeight: 700,
-                                          background: colors.gradientSecondary,
-                                          color: "white",
-                                        }}
-                                      >
-                                        {member.name?.charAt(0) || "U"}
-                                      </div>
-                                      <div>
-                                        <p
-                                          style={{
-                                            fontSize: "0.875rem",
-                                            fontWeight: 500,
-                                            margin: 0,
-                                            color: colors.textPrimary,
-                                          }}
-                                        >
-                                          {member.name}
-                                        </p>
-                                        <p
-                                          style={{
-                                            fontSize: "0.75rem",
-                                            margin: 0,
-                                            color: colors.textTertiary,
-                                          }}
-                                        >
-                                          {member.role || "Member"}
-                                        </p>
-                                      </div>
-                                    </div>
-                                  ))}
-                                {selectedProject.members.length > 3 && (
-                                  <p
-                                    style={{
-                                      fontSize: "0.75rem",
-                                      textAlign: "center",
-                                      marginTop: "0.5rem",
-                                      color: colors.textTertiary,
-                                    }}
-                                  >
-                                    +{selectedProject.members.length - 3} more
-                                    members
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                          )}
-                      </div>
-
-                      {/* Action Buttons */}
-                      <div
-                        style={{
-                          display: "flex",
-                          gap: "0.75rem",
-                          paddingTop: "0.5rem",
-                        }}
-                      >
-                        <motion.button
-                          whileHover={{ scale: 1.02, y: -1 }}
-                          whileTap={{ scale: 0.98 }}
-                          onClick={() => setSelectedProject(null)}
-                          style={{
-                            flex: 1,
-                            padding: "0.75rem 1rem",
-                            borderRadius: "0.75rem",
-                            fontSize: "0.875rem",
-                            fontWeight: 500,
-                            transition: "all 150ms",
-                            backgroundColor: colors.highlight,
-                            border: `1px solid ${colors.border}`,
-                            color: colors.textPrimary,
-                            cursor: "pointer",
-                          }}
-                          onMouseEnter={(e) =>
-                            (e.currentTarget.style.backgroundColor =
-                              colors.activeHighlight)
-                          }
-                          onMouseLeave={(e) =>
-                            (e.currentTarget.style.backgroundColor =
-                              colors.highlight)
-                          }
-                        >
-                          Back to Search
-                        </motion.button>
-
-                        <motion.button
-                          whileHover={{ scale: 1.02, y: -1 }}
-                          whileTap={{ scale: 0.98 }}
-                          onClick={() => handleJoinProject(selectedProject.id)}
-                          disabled={isJoining}
-                          style={{
-                            flex: 1,
-                            padding: "0.75rem 1rem",
-                            borderRadius: "0.75rem",
-                            fontSize: "0.875rem",
-                            fontWeight: 500,
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: "0.5rem",
-                            background: colors.gradientPrimary,
-                            color: "white",
-                            boxShadow: `0 8px 16px ${colors.primary}30`,
-                            opacity: isJoining ? 0.8 : 1,
-                            border: "none",
-                            cursor: isJoining ? "not-allowed" : "pointer",
-                          }}
-                        >
-                          {isJoining ? (
-                            <>
-                              <Loader2
-                                style={{
-                                  width: "1rem",
-                                  height: "1rem",
-                                  animation: "spin 1s linear infinite",
-                                }}
-                              />
-                              Sending Request...
-                            </>
-                          ) : (
-                            <>
-                              <CheckCircle
-                                style={{ width: "1rem", height: "1rem" }}
-                              />
-                              Send Join Request
-                              <ChevronRight
-                                style={{
-                                  width: "1rem",
-                                  height: "1rem",
-                                  marginLeft: "auto",
-                                }}
-                              />
-                            </>
-                          )}
-                        </motion.button>
-                      </div>
-
-                      {/* Success Message */}
-                      {isJoining && (
-                        <motion.div
-                          initial={{ opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          style={{
-                            marginTop: "0.75rem",
-                            padding: "0.75rem",
-                            borderRadius: "0.5rem",
-                            textAlign: "center",
-                            fontSize: "0.875rem",
-                            backgroundColor: `${colors.success}12`,
-                            color: colors.success,
-                            border: `1px solid ${colors.success}30`,
-                          }}
-                        >
-                          Request sent! Closing...
-                        </motion.div>
-                      )}
-                    </>
+                    </div>
                   )}
                 </div>
               )}
