@@ -151,6 +151,9 @@ export interface TaskDetails {
   blockDetails?: string;
   blockType?: string;
   rejectionReason?: string;
+  proposedDeadline?: string;
+  negotiationReason?: string;
+  negotiationDetails?: string;
   timeSummary?: {
     totalEstimatedHours: number;
     totalActualHours: number;

@@ -11,7 +11,6 @@ import {
   AlertTriangle,
   CheckCircle,
   X,
-  Shield,
 } from "lucide-react";
 import {
   performTaskAction,
@@ -666,7 +665,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  (paginatedData as PendingBlocker[]).map((task, idx) => (
+                  (paginatedData as PendingBlocker[]).map((task) => (
                     <tr 
                       key={task.id} 
                       className="border-b border-gray-150 hover:bg-[#F5F0E9]/20 transition-colors cursor-pointer group"
@@ -762,7 +761,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  (paginatedData as ActiveBlocker[]).map((task, idx) => (
+                  (paginatedData as ActiveBlocker[]).map((task) => (
                     <tr 
                       key={task.id} 
                       className="border-b border-gray-150 hover:bg-[#F5F0E9]/20 transition-colors cursor-pointer group"
@@ -885,7 +884,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {otherPaginatedTasks.map((task, idx) => (
+              {otherPaginatedTasks.map((task) => (
                 <tr 
                   key={task.id} 
                   className="border-b border-gray-150 hover:bg-[#F5F0E9]/20 transition-colors cursor-pointer group"
