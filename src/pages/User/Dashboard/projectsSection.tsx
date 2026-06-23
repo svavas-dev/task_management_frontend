@@ -322,7 +322,7 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                   background: colors.gradientPrimary,
                 }}
               >
-                Start Studio
+                Create Project
               </motion.button>
             </div>
           </motion.div>

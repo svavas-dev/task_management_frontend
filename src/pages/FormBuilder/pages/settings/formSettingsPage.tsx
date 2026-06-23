@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { formApi, responseApi } from "@/services/formBuilder.service";
 import { routes } from "@/config/routes";
-import LoadingSpinner from "@/components/loadingSpinner";
+import { TableSkeleton } from "@/components/skeleton";
 import {
   ArrowLeft,
   Save,
@@ -208,7 +208,7 @@ export default function FormSettingsPage() {
     }
   };
 
-  if (loading) return <LoadingSpinner />;
+  if (loading) return <div className="p-8"><TableSkeleton /></div>;
   if (!form) return null;
 
   return (

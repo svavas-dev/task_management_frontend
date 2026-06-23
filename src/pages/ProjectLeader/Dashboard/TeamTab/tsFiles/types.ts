@@ -137,6 +137,7 @@ export interface ApiJoinRequest {
 
 export interface ApiInvitation {
   id: string;
+  email?: string;
   profile?: {
     Firstname?: string;
     lastname?: string;

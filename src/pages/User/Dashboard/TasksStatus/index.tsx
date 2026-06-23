@@ -29,6 +29,7 @@ import { toast } from "react-hot-toast";
 import { performTaskAction } from "@/services/tms.service";
 import { TaskStatsProps, Task } from "@/pages/User/Dashboard/types";
 import BlockerDetailsModal from "@/pages/ProjectLeader/Dashboard/TasksTab/blockerDetailsModal";
+import { TableSkeleton } from "@/components/skeleton";
 
 // Your elegant cream/beige color palette
 const colors = {
@@ -97,8 +98,8 @@ const statusConfig = {
   "in-progress": {
     title: "In Progress",
     subtitle: "Active development",
-    color: "rgb(206, 158, 106)",
-    bgColor: "rgba(206, 158, 106, 0.15)",
+    color: "rgb(156, 141, 124)", // Matching other columns
+    bgColor: "rgba(156, 141, 124, 0.15)",
     icon: <PlayCircle size={16} />,
     urgency: "medium" as const,
   },
@@ -113,8 +114,8 @@ const statusConfig = {
   negotiation: {
     title: "Negotiation",
     subtitle: "Deadline/Scope negotiation",
-    color: "rgb(156, 141, 124)", // Matching other columns
-    bgColor: "rgba(156, 141, 124, 0.15)",
+    color: "rgb(206, 158, 106)",
+    bgColor: "rgba(206, 158, 106, 0.15)",
     icon: <RefreshCw size={16} />,
     urgency: "medium" as const,
   },
@@ -329,9 +330,8 @@ const StatusTabViews: React.FC<{
   const renderBlockedTasksContent = () => {
     if (isLoading) {
       return (
-        <div className="h-48 flex flex-col items-center justify-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2" style={{ borderColor: colors.primary }} />
-          <p className="mt-3 text-sm" style={{ color: colors.textSecondary }}>Loading...</p>
+        <div className="py-4">
+          <TableSkeleton />
         </div>
       );
     }
@@ -453,7 +453,7 @@ const StatusTabViews: React.FC<{
                             <>
                               {(() => {
                                 const bType = ((task as any).blockerType || "").toUpperCase().replace(/\s+/g, "_");
-                                if (bType === "DEPENDENCY_TASK") {
+                                if (bType === "DEPENDENCY_TASK" || bType === "EXTERNAL_DEPENDENCY") {
                                   return (
                                     <div className="flex flex-col gap-0.5 items-center justify-center">
                                       <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold border flex items-center gap-1" style={{ backgroundColor: `${colors.info}15`, color: colors.info, borderColor: `${colors.info}30` }}>
@@ -494,7 +494,9 @@ const StatusTabViews: React.FC<{
                               <h4 className="text-xs font-extrabold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
                                 <AlertTriangle size={14} className="text-amber-600" /> Blocker Analysis / Resolution Notes
                               </h4>
-                              {blockedSubTab === "active" && (
+                              {blockedSubTab === "active" && 
+                             ((task as any).blockerType || "").toUpperCase().replace(/\s+/g, "_") !== "DEPENDENCY_TASK" && 
+                             ((task as any).blockerType || "").toUpperCase().replace(/\s+/g, "_") !== "EXTERNAL_DEPENDENCY" && (
                                 <button
                                   onClick={(e) => { e.stopPropagation(); setResolveTask(task); setShowResolveBlockerModal(true); }}
                                   className="text-xs text-emerald-600 hover:text-emerald-700 font-bold flex items-center gap-1"

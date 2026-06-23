@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { DocumentListProps } from "@/pages/ProjectMember/Dashboard/DocumentsVault/types";
+import { TableSkeleton } from "@/components/skeleton";
 
 // Premium color palette matching the dashboard index
 const colors = {
@@ -239,12 +240,7 @@ const DocumentList: React.FC<DocumentListProps> = ({
 
       {/* Main Files Display */}
       {isLoading ? (
-        <div className="py-24 text-center">
-          <div className="w-9 h-9 border-4 border-orange-100 border-t-[#993300] rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-xs text-gray-500 font-bold uppercase tracking-wider">
-            Accessing vault files...
-          </p>
-        </div>
+        <TableSkeleton />
       ) : sortedDocuments.length === 0 ? (
         <div className="py-20 text-center max-w-sm mx-auto">
           <div className="w-16 h-16 rounded-3xl bg-orange-50 flex items-center justify-center mx-auto mb-5 border border-orange-100/40">

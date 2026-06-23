@@ -21,7 +21,7 @@ import type { FormData, FormField, FieldType } from "@/pages/FormBuilder/types/f
 import FieldPalette from "@/pages/FormBuilder/pages/builder/fieldPalette";
 
 import SortableField from "@/pages/FormBuilder/pages/builder/sortableField";
-import LoadingSpinner from "@/components/loadingSpinner";
+import { TableSkeleton } from "@/components/skeleton";
 import EmptyState from "@/pages/FormBuilder/components/emptyState";
 import { Save, Send, Eye, ArrowLeft, Check } from "lucide-react";
 import toast from "react-hot-toast";
@@ -171,7 +171,7 @@ export default function FormBuilderPage() {
     setFields(arrayMove(fields, oldIndex, newIndex));
   };
 
-  if (loading) return <LoadingSpinner />;
+  if (loading) return <div className="p-8"><TableSkeleton /></div>;
 
   return (
     <div className="flex h-[calc(100vh-0px)] animate-fade-in">

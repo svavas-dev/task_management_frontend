@@ -21,18 +21,29 @@ export const getTaskId = (task: TaskDetails | null): string | undefined => {
 };
 
 export const mapBackendStatusToState = (status: string): TaskState => {
+  if (!status) return "ASSIGNED";
+  const normalized = status.toUpperCase().replace(/-/g, "_").trim();
   const statusMap: Record<string, TaskState> = {
     "ASSIGNED": "ASSIGNED",
+    "ACCEPTED": "ACCEPTED",
     "TO_DO": "TO_DO",
     "TODO": "TO_DO",
     "IN_PROGRESS": "IN_PROGRESS",
     "INPROGRESS": "IN_PROGRESS",
     "UNDER_REVIEW": "UNDER_REVIEW",
     "UNDERREVIEW": "UNDER_REVIEW",
+    "READY_FOR_REVIEW": "UNDER_REVIEW",
+    "SUBMITTED": "UNDER_REVIEW",
     "COMPLETED": "COMPLETED",
+    "BLOCKED": "BLOCKED",
+    "BLOCKER_PENDING_APPROVAL": "BLOCKER_PENDING_APPROVAL",
+    "NEGOTIATION": "NEGOTIATION",
+    "REJECTED": "REJECTED",
+    "MISSED": "MISSED",
+    "FAILED": "FAILED",
   };
   
-  return statusMap[status] || "ASSIGNED";
+  return statusMap[normalized] || "ASSIGNED";
 };
 
 export const mapBackendSubtaskStatus = (status: string): Subtask["status"] => {

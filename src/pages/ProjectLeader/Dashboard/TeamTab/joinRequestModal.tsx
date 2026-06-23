@@ -16,7 +16,6 @@ import {
   GraduationCap,
   Check,
   Send,
-  Loader2,
 } from "lucide-react";
 import { JoinRequest } from "@/pages/ProjectLeader/Dashboard/TeamTab/tsFiles/types";
 import { getInitials } from "@/pages/ProjectLeader/Dashboard/TeamTab/tsFiles/utils";
@@ -584,14 +583,20 @@ export const JoinRequestModal: React.FC<JoinRequestModalProps> = ({
                   </label>
 
                   {roleType === "TEAM" && isLoadingRoles ? (
-                    <div className="text-center py-8">
-                      <Loader2 className="w-8 h-8 animate-spin mx-auto" style={{ color: modalColors.primary }} />
-                      <p
-                        className="text-xs mt-3"
-                        style={{ color: modalColors.textTertiary }}
-                      >
-                        Loading roles from charter...
-                      </p>
+                    <div className="space-y-2">
+                      {[1, 2].map((i) => (
+                        <div
+                          key={i}
+                          className="w-full p-4 rounded-xl flex flex-col gap-2 animate-pulse"
+                          style={{
+                            backgroundColor: modalColors.background,
+                            border: `1px solid ${modalColors.border}`,
+                          }}
+                        >
+                          <div className="h-4 bg-gray-200 rounded w-1/3" />
+                          <div className="h-3 bg-gray-200 rounded w-2/3" />
+                        </div>
+                      ))}
                     </div>
                   ) : roleType === "TEAM" && rolesError ? (
                     <div

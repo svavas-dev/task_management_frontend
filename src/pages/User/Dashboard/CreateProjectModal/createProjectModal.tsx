@@ -506,15 +506,13 @@ useEffect(() => {
   if (loading) {
     return (
       <div 
-        className="w-full px-4 py-3 rounded-xl flex items-center justify-center gap-2"
+        className="w-full px-4 py-3 rounded-xl flex items-center justify-center gap-2 animate-pulse"
         style={{
           backgroundColor: colors.surface.dark,
           border: `1px solid ${colors.border}`,
-          color: colors.text.tertiary,
         }}
       >
-        <Loader2 className="w-5 h-5 animate-spin" />
-        <span>Loading industries...</span>
+        <div className="h-4 bg-gray-200 rounded w-1/3" />
       </div>
     );
   }

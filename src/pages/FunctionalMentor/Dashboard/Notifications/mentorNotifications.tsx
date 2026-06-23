@@ -26,6 +26,7 @@ import {
 import { getMyProfile } from '@/services/auth.service';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'react-hot-toast';
+import { TableSkeleton } from '@/components/skeleton';
 
 const colors = {
   espresso: "#2C1810",
@@ -369,8 +370,8 @@ const MentorNotifications: React.FC = () => {
 
         {/* Loading Spinner */}
         {loading ? (
-          <div className="flex justify-center items-center py-20">
-            <Loader2 className="w-8 h-8 animate-spin" style={{ color: colors.desertSaddle }} />
+          <div className="py-6">
+            <TableSkeleton />
           </div>
         ) : filteredNotifications.length === 0 ? (
           /* Empty State */

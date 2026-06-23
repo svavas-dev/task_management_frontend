@@ -44,6 +44,20 @@ const OverviewContent: React.FC<OverviewContentProps> = ({
 
   // Helper to render assignee safely
   const renderAssignee = () => {
+    // Try to resolve using assigneeIds array first
+    if (task.assigneeIds && Array.isArray(task.assigneeIds) && task.assigneeIds.length > 0) {
+      if (resolveMemberName) {
+        const resolvedNames = task.assigneeIds
+          .map(id => resolveMemberName(id))
+          .filter(name => name && (name.split('-').length - 1) < 3 && !name.startsWith("User-"));
+        if (resolvedNames.length > 0) {
+          return resolvedNames.length > 1
+            ? `${resolvedNames[0]} +${resolvedNames.length - 1} others`
+            : resolvedNames[0];
+        }
+      }
+    }
+
     if (!task.assignee) return 'Unassigned';
     
     let rawAssignee = 'Unassigned';
@@ -133,7 +147,7 @@ const OverviewContent: React.FC<OverviewContentProps> = ({
                         {subtask.title}
                       </p>
                       <p className="text-xs" style={{ color: colors.textTertiary }}>
-                        Status: {subtask.status.replace('-', ' ')} • Assignee: {resolveMemberName ? resolveMemberName(subtask.assignee) : subtask.assignee}
+                        Status: {subtask.status.replace(/-/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase())} • Assignee: {resolveMemberName ? resolveMemberName(subtask.assignee) : subtask.assignee}
                       </p>
                     </div>
                   </div>

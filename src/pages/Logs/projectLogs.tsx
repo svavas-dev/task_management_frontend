@@ -31,6 +31,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { format, formatDistanceToNow } from "date-fns";
 import { toast } from "react-hot-toast";
 import { useParams } from "react-router-dom";
+import { ProjectLogsSkeleton } from "@/components/skeleton";
 
 // Import API
 import { getProjectActivity } from "@/services/tms.service";
@@ -128,24 +129,24 @@ interface ActionConfig {
 // ==================== Color Palette ====================
 
 const colors = {
-  primary: "rgb(139, 105, 73)",
-  primaryLight: "rgb(168, 135, 105)",
+  primary: "#993300",
+  primaryLight: "#CC4400",
   background: "#F9FAFB",
   surface: "#FFFFFF",
-  cardBg: "rgb(251, 247, 242)",
-  textPrimary: "rgb(79, 60, 42)",
-  textSecondary: "rgb(124, 94, 66)",
-  textTertiary: "rgb(156, 133, 109)",
-  accentWarm: "rgb(206, 158, 106)",
-  accentCool: "rgb(156, 141, 124)",
-  success: "rgb(135, 157, 115)",
-  warning: "rgb(204, 160, 85)",
-  danger: "rgb(200, 130, 120)",
-  info: "rgb(141, 162, 182)",
-  border: "rgba(139, 105, 73, 0.15)",
-  divider: "rgba(139, 105, 73, 0.08)",
-  highlight: "rgba(139, 105, 73, 0.08)",
-  gradientPrimary: "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
+  cardBg: "#FFFFFF",
+  textPrimary: "#111827",
+  textSecondary: "#4B5563",
+  textTertiary: "#9CA3AF",
+  accentWarm: "#F59E0B",
+  accentCool: "#6B7280",
+  success: "#10B981",
+  warning: "#F59E0B",
+  danger: "#EF4444",
+  info: "#3B82F6",
+  border: "#E5E7EB",
+  divider: "#F3F4F6",
+  highlight: "rgba(153, 51, 0, 0.05)",
+  gradientPrimary: "linear-gradient(135deg, #993300, #CC4400)",
 } as const;
 
 // ==================== Action Type Configuration ====================
@@ -630,13 +631,7 @@ const formatDate = (dateString?: string): string => {
           {/* Timeline */}
           <div className="space-y-2">
             {isLoading ? (
-              <div
-                className="text-center py-12 rounded-xl"
-                style={{ backgroundColor: colors.surface }}
-              >
-                <RefreshCw className="w-12 h-12 mx-auto mb-3 animate-spin" style={{ color: colors.primary }} />
-                <p className="text-sm" style={{ color: colors.textSecondary }}>Loading activities...</p>
-              </div>
+              <ProjectLogsSkeleton />
             ) : currentLogs.length === 0 ? (
               <div
                 className="text-center py-12 rounded-xl"
@@ -725,7 +720,7 @@ const formatDate = (dateString?: string): string => {
                             {/* Quick Preview - Show status/priority changes */}
                             {!isExpanded && log.previousState?.status && log.newState?.status && 
                              log.previousState.status !== log.newState.status && (
-                              <div className="mt-2 flex items-center space-x-2">
+                              <div className="mt-2 flex flex-wrap items-center gap-1.5">
                                 <span
                                   className="px-2 py-0.5 text-xs rounded"
                                   style={{
@@ -764,7 +759,7 @@ const formatDate = (dateString?: string): string => {
                               className="px-4 pb-4 pt-2 border-t"
                               style={{ borderColor: colors.divider }}
                             >
-                              <div className="ml-11 space-y-3">
+                              <div className="ml-2 sm:ml-11 space-y-3">
                                 {/* Reason (if any) */}
                                 {log.metadata?.reason && (
                                   <div className="text-sm">
@@ -796,7 +791,7 @@ const formatDate = (dateString?: string): string => {
                                     <span className="text-xs font-medium" style={{ color: colors.textTertiary }}>
                                       Status Change:
                                     </span>
-                                    <div className="flex items-center space-x-2 mt-1">
+                                    <div className="flex flex-wrap items-center gap-1.5 mt-1">
                                       <span
                                         className="px-2 py-1 text-xs rounded"
                                         style={{
@@ -827,7 +822,7 @@ const formatDate = (dateString?: string): string => {
                                     <span className="text-xs font-medium" style={{ color: colors.textTertiary }}>
                                       Priority Change:
                                     </span>
-                                    <div className="flex items-center space-x-2 mt-1">
+                                    <div className="flex flex-wrap items-center gap-1.5 mt-1">
                                       <span
                                         className="px-2 py-1 text-xs rounded"
                                         style={{
@@ -858,7 +853,7 @@ const formatDate = (dateString?: string): string => {
                                     <span className="text-xs font-medium" style={{ color: colors.textTertiary }}>
                                       Deadline Change:
                                     </span>
-                                    <div className="flex items-center space-x-2 mt-1">
+                                    <div className="flex flex-wrap items-center gap-1.5 mt-1">
                                       <span className="text-sm" style={{ color: colors.textSecondary }}>
                                         {format(new Date(log.previousState.deadline), "dd-MM-yyyy")}
                                       </span>

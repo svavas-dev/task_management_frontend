@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { formApi, responseApi } from "@/services/formBuilder.service";
 import { formRoutes, routes } from "@/config/routes";
 import type { FormData, FormResponseData, FormField } from "@/pages/FormBuilder/types/form.types";
-import LoadingSpinner from "@/components/loadingSpinner";
+import { TableSkeleton } from "@/components/skeleton";
 import EmptyState from "@/pages/FormBuilder/components/emptyState";
 import {
   ArrowLeft,
@@ -124,7 +124,7 @@ export default function ResponsesPage() {
     return String(val);
   };
 
-  if (loading) return <LoadingSpinner />;
+  if (loading) return <div className="p-8"><TableSkeleton /></div>;
   if (!form) return <EmptyState title="Form not found" />;
 
   return (

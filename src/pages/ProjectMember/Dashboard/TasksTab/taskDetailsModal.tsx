@@ -67,6 +67,15 @@ const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
   const blockReason = getBlockReason(task);
   const allSubtasksCompleted = areAllSubtasksCompleted(task);
 
+  const formatStatus = (statusStr: string) => {
+    if (!statusStr) return "";
+    return statusStr
+      .toLowerCase()
+      .split(/[_-]/)
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" ");
+  };
+
 
   const subtasksToRender = (task as any).subtasks && (task as any).subtasks.length > 0
     ? (task as any).subtasks
@@ -275,10 +284,9 @@ const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                   {priorityBadge.label}
                 </span>
                 <span
-                  className="px-2 py-0.5 rounded-full text-xs font-medium"
-                  style={{ backgroundColor: getStatusColor(task.status).replace(")", ", 0.1)").replace("rgb", "rgba"), color: getStatusColor(task.status) }}
+                  className={`px-2 py-0.5 rounded-full text-xs font-medium ${getStatusColor(task.status)}`}
                 >
-                  {task.status.replace(/_/g, " ")}
+                  {formatStatus(task.status)}
                 </span>
                 {task.isAtRisk && (
                   <span className="px-2 py-0.5 rounded-full text-xs bg-red-100 text-red-700 flex items-center gap-1">

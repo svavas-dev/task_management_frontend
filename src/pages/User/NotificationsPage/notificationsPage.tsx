@@ -29,7 +29,7 @@ import {
 } from "@/services/pis.service";
 import { ProjectRequestsNotificationsModal } from "@/pages/User/NotificationsPage/projectRequestsNotifcationsModal";
 
-// Modern professional color palette with #993300 as primary
+// Colorful palette matching project member dashboard
 const colors = {
   primary: "#993300",
   primaryLight: "#CC4400",
@@ -38,18 +38,18 @@ const colors = {
 
   background: "#F9FAFB",
   surface: "#FFFFFF",
-  border: "rgba(153, 51, 0, 0.15)",
-  divider: "rgba(153, 51, 0, 0.08)",
+  border: "#E5E7EB",
+  divider: "#F3F4F6",
 
-  textPrimary: "rgb(79, 60, 42)",
-  textSecondary: "rgb(124, 94, 66)",
-  textTertiary: "rgb(156, 133, 109)",
-  textDisabled: "rgb(198, 175, 154)",
+  textPrimary: "#111827",
+  textSecondary: "#4B5563",
+  textTertiary: "#9CA3AF",
+  textDisabled: "#D1D5DB",
 
-  success: "rgb(135, 157, 115)",
-  warning: "rgb(204, 160, 85)",
-  danger: "rgb(200, 130, 120)",
-  info: "rgb(138, 158, 188)",
+  success: "#10B981",
+  warning: "#F59E0B",
+  danger: "#EF4444",
+  info: "#3B82F6",
 
   gradientPrimary: "linear-gradient(135deg, #993300, #CC4400)",
 };
@@ -972,16 +972,15 @@ const NotificationsPage: React.FC = () => {
           )}
         </AnimatePresence>
 
-        {/* Main Content - Two Column Layout without Overview */}
-        <div style={{ display: "flex", gap: "24px" }}>
+        {/* Main Content - Two Column Layout - Stacks on Mobile */}
+        <div className="flex flex-col md:flex-row gap-6">
           {/* Left Sidebar - Only Tabs */}
-          <div style={{ width: "200px", flexShrink: 0 }}>
+          <div className="w-full md:w-[200px] flex-shrink-0">
             <div
+              className="flex flex-row md:flex-col overflow-x-auto md:overflow-visible gap-1.5 p-1.5 rounded-xl border scrollbar-none"
               style={{
                 backgroundColor: colors.surface,
-                border: `1px solid ${colors.border}`,
-                borderRadius: "12px",
-                padding: "8px",
+                borderColor: colors.border,
               }}
             >
               {[
@@ -1009,22 +1008,15 @@ const NotificationsPage: React.FC = () => {
                   <button
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id)}
+                    className="flex items-center justify-between gap-4 w-auto md:w-full px-3.5 py-2.5 rounded-lg whitespace-nowrap flex-shrink-0 md:mb-1 transition-colors cursor-pointer border-none"
                     style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      width: "100%",
-                      padding: "10px 12px",
-                      borderRadius: "8px",
-                      marginBottom: "4px",
+                      minWidth: "100px",
                       backgroundColor:
                         activeTab === tab.id ? colors.primaryBg : "transparent",
                       color:
                         activeTab === tab.id
                           ? colors.primary
                           : colors.textSecondary,
-                      border: "none",
-                      cursor: "pointer",
                     }}
                   >
                     <div

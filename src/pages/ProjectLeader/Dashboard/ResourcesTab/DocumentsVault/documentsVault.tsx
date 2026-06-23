@@ -14,6 +14,7 @@ import {
   getProjectDocuments,
   getProjectTeamMembers 
 } from '@/services/pis.service';
+import { TableSkeleton } from '@/components/skeleton';
 
 // ============================================================================
 // TYPES
@@ -454,17 +455,7 @@ const DocumentList: React.FC<DocumentListProps> = ({
   };
 
   if (isLoading) {
-    return (
-      <div className="rounded-2xl p-20 text-center" style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
-          className="w-10 h-10 mx-auto mb-4 rounded-full border-2 border-t-transparent"
-          style={{ borderColor: `${colors.primary}40`, borderTopColor: colors.primary }}
-        />
-        <p className="text-sm" style={{ color: colors.textSecondary }}>Loading documents...</p>
-      </div>
-    );
+    return <TableSkeleton />;
   }
 
   if (documents.length === 0) {

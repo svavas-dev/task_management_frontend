@@ -542,35 +542,35 @@ const TeamMemberDashboard: React.FC = () => {
   const getStatusColor = (status: Task["status"]): string => {
     switch (status) {
       case "ASSIGNED":
-        return "bg-blue-50 text-blue-700 border border-blue-100";
+        return "bg-[#E3C565] text-[#2C1810] border border-[#E3C565]/30";
       case "ACCEPTED":
-        return "bg-purple-50 text-purple-700 border border-purple-100";
+        return "bg-[#BDB76B] text-[#2C1810] border border-[#BDB76B]/30";
       case "IN_PROGRESS":
-        return "bg-amber-50 text-amber-700 border border-amber-100";
+        return "bg-[#8FA4B3] text-[#2C1810] border border-[#8FA4B3]/30";
       case "SUBMITTED":
-        return "bg-emerald-50 text-emerald-700 border border-emerald-100";
+        return "bg-[#D99B82] text-[#2C1810] border border-[#D99B82]/30";
       case "READY_FOR_REVIEW":
-        return "bg-yellow-50 text-yellow-700 border border-yellow-100";
+        return "bg-[#D99B82] text-[#2C1810] border border-[#D99B82]/30";
       case "UNDER_REVIEW":
-        return "bg-yellow-50 text-yellow-700 border border-yellow-100";
+        return "bg-[#D99B82] text-[#2C1810] border border-[#D99B82]/30";
       case "MARK_AS_DONE":
-        return "bg-blue-50 text-blue-700 border border-blue-100";
+        return "bg-emerald-50 text-emerald-700 border border-emerald-200";
       case "BLOCKER_PENDING_APPROVAL":
-        return "bg-amber-50 text-amber-700 border border-amber-200";
+        return "bg-[#FA9D5A] text-[#2C1810] border border-[#FA9D5A]/30";
       case "BLOCKED":
-        return "bg-red-50 text-red-700 border border-red-100";
+        return "bg-red-50 text-red-700 border border-red-200";
       case "NEGOTIATION":
-        return "bg-orange-50 text-orange-700 border border-orange-100";
+        return "bg-[#FA9D5A] text-[#2C1810] border border-[#FA9D5A]/30";
       case "REJECTED":
-        return "bg-red-50 text-red-700 border border-red-100";
+        return "bg-red-50 text-red-700 border border-red-200";
       case "COMPLETED":
-        return "bg-emerald-50 text-emerald-700 border border-emerald-100";
+        return "bg-emerald-50 text-emerald-700 border border-emerald-200";
       case "MISSED":
-        return "bg-gray-50 text-gray-700 border border-gray-100";
+        return "bg-stone-50 text-stone-700 border border-stone-200";
       case "FAILED":
-        return "bg-red-50 text-red-700 border border-red-100";
+        return "bg-red-50 text-red-700 border border-red-200";
       default:
-        return "bg-gray-50 text-gray-700 border border-gray-100";
+        return "bg-gray-50 text-gray-700 border border-gray-200";
     }
   };
 
@@ -610,7 +610,12 @@ const TeamMemberDashboard: React.FC = () => {
   };
 
   const getStatusLabel = (status: Task["status"]): string => {
-    return status.replace(/_/g, " ");
+    if (!status) return "";
+    return status
+      .toLowerCase()
+      .split("_")
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" ");
   };
 
   const getPriorityColor = (priority: Task["priority"]): string => {
@@ -1048,7 +1053,13 @@ const TeamMemberDashboard: React.FC = () => {
           break;
       }
     } else if (action === "NEGOTIATE") {
-      payload.reason = blockNegotiateData.reason;
+      // Backend creates a TaskComment message format:
+      // `🤝 NEGOTIATION REQUEST\n` +
+      // `Reason: ${payload.reason.trim()}\n` +
+      // `Code: ${payload.code || "DEADLINE_CHANGE"}\n` +
+      // `Proposed Deadline: ${payload.proposedDeadline || "Not Provided"}`
+      // We append Detailed Explanation inside `payload.reason` so the backend saves it.
+      payload.reason = `${blockNegotiateData.reason?.trim() || ""}\nDetailed Explanation: ${blockNegotiateData.details?.trim() || ""}`;
       payload.details = blockNegotiateData.details;
       payload.proposedDeadline =
         blockNegotiateData.suggestedDeadline || selectedTask.deadline;
@@ -1148,18 +1159,18 @@ const TeamMemberDashboard: React.FC = () => {
       className="min-h-screen"
       style={{ backgroundColor: colors.background }}
     >
-      {/* Floating Navigation - Restored original styling */}
+      {/* Tab Switcher - Compact w-fit container */}
       <motion.div
-        initial={{ y: 10, opacity: 0 }}
+        initial={{ y: -10, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ delay: 0.1 }}
-        className="px-3 pt-3 pb-2"
+        className="px-4 pt-4 pb-2 flex justify-start"
       >
         <div
-          className="flex items-center gap-1 p-1.5 rounded-2xl max-w-fit"
+          className="flex items-center gap-1 p-1 rounded-xl w-fit overflow-x-auto scrollbar-none"
           style={{
-            backgroundColor: colors.background,
-            border: `1px solid ${colors.border}`,
+            backgroundColor: "#F5F0E9",
+            border: `1px solid rgba(153, 51, 0, 0.15)`,
           }}
         >
           {tabsConfig.map((tab) => (
@@ -1171,19 +1182,23 @@ const TeamMemberDashboard: React.FC = () => {
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               className={`
-                relative px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2
-                transition-all duration-200
+                relative px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2
+                transition-all duration-200 flex-shrink-0
               `}
               style={{
                 backgroundColor:
-                  activeTab === tab.id ? colors.surface : "transparent",
+                  activeTab === tab.id ? "#FFFFFF" : "transparent",
                 color:
-                  activeTab === tab.id ? colors.primary : colors.textSecondary,
+                  activeTab === tab.id ? "#993300" : "rgb(124, 94, 66)",
                 boxShadow:
-                  activeTab === tab.id ? `0 2px 8px ${colors.shadow}` : "none",
+                  activeTab === tab.id ? `0 2px 8px rgba(153, 51, 0, 0.08)` : "none",
+                border:
+                  activeTab === tab.id ? `1px solid rgba(153, 51, 0, 0.15)` : "1px solid transparent",
               }}
             >
-              {tab.icon}
+              <div style={{ color: activeTab === tab.id ? "#993300" : "rgb(124, 94, 66)" }}>
+                {tab.icon}
+              </div>
               <span>{tab.label}</span>
             </motion.button>
           ))}

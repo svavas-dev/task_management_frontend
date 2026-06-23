@@ -11,7 +11,6 @@ import {
   ArrowUpRight,
   Users,
   AlertTriangle,
-  Loader2,
   Mail,
   UserCheck,
   BookOpen,
@@ -33,6 +32,7 @@ import { routes } from '@/config/routes';
 import { useAuth } from '@/hooks/useAuth';
 import { useMentorProjects } from '@/hooks/useMentorProjects';
 import { toast } from 'react-hot-toast';
+import { TableSkeleton, TeamMemberSkeleton } from '@/components/skeleton';
 
 // Components
 import OverviewTab from '@/pages/FunctionalMentor/Dashboard/overviewTab';
@@ -246,18 +246,12 @@ const MentorCharterWorkspace: React.FC<MentorCharterWorkspaceProps> = ({
   onViewVersion,
   onReviewDecision,
   isLoading,
-  colors,
 }) => {
   const [showFeedback, setShowFeedback] = React.useState(false);
   const [comments, setComments] = React.useState("");
 
   if (isLoading) {
-    return (
-      <div className="flex flex-col justify-center items-center py-20 space-y-4">
-        <Loader2 className="w-8 h-8 animate-spin" style={{ color: colors.desertSaddle }} />
-        <p className="text-sm font-semibold" style={{ color: colors.weatheredSaddle }}>Loading charter details...</p>
-      </div>
-    );
+    return <TableSkeleton />;
   }
 
   if (versions.length === 0) {
@@ -1345,10 +1339,7 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
                   exit={{ opacity: 0, y: -15 }}
                 >
                   {charterState.isLoading && charterState.versions.length === 0 ? (
-                    <div className="flex flex-col justify-center items-center py-20 space-y-4">
-                      <Loader2 className="w-8 h-8 animate-spin" style={{ color: colors.desertSaddle }} />
-                      <p className="text-sm font-semibold" style={{ color: colors.weatheredSaddle }}>Loading charter details...</p>
-                    </div>
+                    <TableSkeleton />
                   ) : (
                     <MentorCharterWorkspace
                       projectName={currentProject?.projectTitle || "Project"}
@@ -1372,10 +1363,7 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
                   exit={{ opacity: 0, y: -15 }}
                 >
                   {loadingMembers ? (
-                    <div className="flex flex-col justify-center items-center py-20 space-y-4">
-                      <Loader2 className="w-8 h-8 animate-spin" style={{ color: colors.desertSaddle }} />
-                      <p className="text-sm font-semibold" style={{ color: colors.weatheredSaddle }}>Loading team members...</p>
-                    </div>
+                    <TeamMemberSkeleton />
                   ) : members.length === 0 ? (
                     <div className="text-center py-20 bg-white rounded-3xl border border-gray-100">
                       <Users className="w-12 h-12 mx-auto text-gray-300 mb-3" />

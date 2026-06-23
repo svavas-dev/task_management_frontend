@@ -66,7 +66,7 @@ const BudgetPlansSection: React.FC<BudgetPlansSectionProps> = ({
                     <p className="text-xs text-[#8B4513] truncate mt-0.5">{plan.category}</p>
                   </div>
                   <span className={`px-2 py-0.5 rounded text-xs font-medium ${getStatusColor(plan.status)} whitespace-nowrap ml-2`}>
-                    {plan.status.replace('_', ' ')}
+                    {plan.status.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase())}
                   </span>
                 </div>
                 

@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import ReactDOM from "react-dom";
 import { motion } from "framer-motion";
-import { X, Calendar, AlertCircle, Edit2, Loader2 } from "lucide-react";
+import { X, Calendar, AlertCircle, Edit2, Loader2, FileText } from "lucide-react";
 import { useParams } from "react-router-dom";
 import { Task } from "@/pages/ProjectLeader/Dashboard/TasksTab/types";
-import { getTaskNegotiations } from "@/services/tms.service";
+import { getTaskNegotiations, getTaskComments } from "@/services/tms.service";
 import { getallprojectmembers } from "@/services/pis.service";
 
 interface NegotiationDetailsModalProps {
@@ -36,6 +36,8 @@ interface NegotiationDetailsModalProps {
     gradientPrimary: string;
     warning: string;
     danger: string;
+    statusInProgress?: string;
+    [key: string]: any;
   };
   projectId?: string;
   projectMembers?: any[];
@@ -44,22 +46,91 @@ interface NegotiationDetailsModalProps {
 interface NegotiationDetail {
   id: string;
   actionType: string;
-  performedBy: string;
+  performedBy?: string;
+  proposedBy?: string;
+  createdBy?: string;
   reason?: string;
   details?: string;
   proposedDeadline?: string;
+  suggestedDeadline?: string;
+  blockReason?: string;
+  blockDetails?: string;
+  deadline?: string;
+  notes?: string;
+  description?: string;
+  message?: string;
+  comment?: string;
+  attachments?: any[];
   payload?: {
     reason?: string;
     details?: string;
     proposedDeadline?: string;
+    suggestedDeadline?: string;
+    blockReason?: string;
+    blockDetails?: string;
+    deadline?: string;
+    performedBy?: string;
+    proposedBy?: string;
+    createdBy?: string;
+    createdAt?: string;
+    proposedAt?: string;
+    timestamp?: string;
+    notes?: string;
+    description?: string;
+    message?: string;
+    comment?: string;
+    attachments?: any[];
   };
   metadata?: {
     reason?: string;
     details?: string;
     proposedDeadline?: string;
+    suggestedDeadline?: string;
+    blockReason?: string;
+    blockDetails?: string;
+    deadline?: string;
+    performedBy?: string;
+    proposedBy?: string;
+    createdBy?: string;
+    createdAt?: string;
+    proposedAt?: string;
+    timestamp?: string;
+    notes?: string;
+    description?: string;
+    message?: string;
+    comment?: string;
+    attachments?: any[];
   };
-  createdAt: string;
+  createdAt?: string;
+  proposedAt?: string;
+  timestamp?: string;
 }
+
+const parseNegotiationReasonAndDetails = (rawReason?: string, rawDetails?: string) => {
+  if (!rawReason) {
+    return { 
+      reason: "No summary provided", 
+      details: rawDetails || "" 
+    };
+  }
+
+  const detailedExplanationMarker = "Detailed Explanation:";
+  const idx = rawReason.indexOf(detailedExplanationMarker);
+
+  if (idx !== -1) {
+    const reason = rawReason.substring(0, idx).replace(/\\n/g, '\n').trim();
+    const details = rawReason.substring(idx + detailedExplanationMarker.length).trim();
+    return { 
+      reason: reason || "No summary provided", 
+      details: details || rawDetails || "" 
+    };
+  }
+
+  return { 
+    reason: rawReason || "No summary provided", 
+    details: rawDetails || "" 
+  };
+};
 
 const NegotiationDetailsModal: React.FC<NegotiationDetailsModalProps> = ({
   task,
@@ -69,12 +140,18 @@ const NegotiationDetailsModal: React.FC<NegotiationDetailsModalProps> = ({
   projectId: propProjectId,
   projectMembers = []
 }) => {
+  const negotiationColor = colors.statusInProgress || "#8FA4B3";
   const params = useParams<{ projectId: string }>();
   const projectId = propProjectId || params.projectId;
   const [localProjectMembers, setLocalProjectMembers] = useState<any[]>([]);
   const [negotiation, setNegotiation] = useState<NegotiationDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [parsedNegData, setParsedNegData] = useState<{
+    reason?: string;
+    details?: string;
+    proposedDeadline?: string;
+  } | null>(null);
   
   // Ref for modal content to prevent closing when clicking inside
   const modalContentRef = useRef<HTMLDivElement>(null);
@@ -168,8 +245,68 @@ const NegotiationDetailsModal: React.FC<NegotiationDetailsModalProps> = ({
       try {
         setLoading(true);
         setError(null);
-        const response = await getTaskNegotiations(task.id);
+        
+        // Fetch negotiations and comments in parallel
+        const [response, commentsResponse] = await Promise.all([
+          getTaskNegotiations(task.id).catch(() => null),
+          getTaskComments(task.id).catch(() => null)
+        ]);
 
+        // 1. Parse comments to find negotiation request details
+        if (commentsResponse && commentsResponse.data) {
+          const commentsList = Array.isArray(commentsResponse.data) 
+            ? commentsResponse.data 
+            : Array.isArray(commentsResponse.data.data) 
+              ? commentsResponse.data.data 
+              : [];
+
+          const negComment = [...commentsList].reverse().find((c: any) => 
+            c && typeof c.message === "string" && (c.message.includes("NEGOTIATION REQUEST") || c.message.includes("🤝"))
+          );
+
+          if (negComment) {
+            const msg = negComment.message;
+            let parsedReason = "";
+            let parsedDetails = "";
+            let parsedDeadline = "";
+
+            const reasonIdx = msg.indexOf("Reason:");
+            const detailedExpIdx = msg.indexOf("Detailed Explanation:");
+            const codeIdx = msg.indexOf("Code:");
+            const proposedDeadlineIdx = msg.indexOf("Proposed Deadline:");
+
+            // 1. Extract Reason (Negotiation Summary)
+            if (reasonIdx !== -1) {
+              const endIdx = detailedExpIdx !== -1 ? detailedExpIdx : (codeIdx !== -1 ? codeIdx : (proposedDeadlineIdx !== -1 ? proposedDeadlineIdx : msg.length));
+              parsedReason = msg.substring(reasonIdx + 7, endIdx).trim();
+            }
+
+            // 2. Extract Detailed Explanation
+            if (detailedExpIdx !== -1) {
+              const endIdx = codeIdx !== -1 ? codeIdx : (proposedDeadlineIdx !== -1 ? proposedDeadlineIdx : msg.length);
+              parsedDetails = msg.substring(detailedExpIdx + 21, endIdx).trim();
+            }
+
+            // 3. Extract Code (bounds only, code not used in UI)
+
+            // 4. Extract Proposed Deadline
+            if (proposedDeadlineIdx !== -1) {
+              parsedDeadline = msg.substring(proposedDeadlineIdx + 18).trim();
+            }
+
+            if (parsedDeadline === "Not Provided") {
+              parsedDeadline = "";
+            }
+
+            setParsedNegData({
+              reason: parsedReason,
+              details: parsedDetails,
+              proposedDeadline: parsedDeadline
+            });
+          }
+        }
+
+        // 2. Parse negotiations array
         let negotiations: any[] = [];
         if (response) {
           if (Array.isArray(response)) {
@@ -177,12 +314,20 @@ const NegotiationDetailsModal: React.FC<NegotiationDetailsModalProps> = ({
           } else if (response.data) {
             if (Array.isArray(response.data)) {
               negotiations = response.data;
-            } else if (response.data.data && Array.isArray(response.data.data)) {
-              negotiations = response.data.data;
+            } else if (response.data.data) {
+              if (Array.isArray(response.data.data)) {
+                negotiations = response.data.data;
+              } else if (Array.isArray(response.data.data.negotiations)) {
+                negotiations = response.data.data.negotiations;
+              } else if (typeof response.data.data === 'object' && response.data.data !== null) {
+                negotiations = [response.data.data];
+              }
             } else if (response.data.negotiations && Array.isArray(response.data.negotiations)) {
               negotiations = response.data.negotiations;
             } else if (typeof response.data === 'object' && response.data !== null) {
-              negotiations = [response.data];
+              if (response.data.reason || response.data.blockReason || response.data.details || response.data.proposedDeadline || response.data.suggestedDeadline) {
+                negotiations = [response.data];
+              }
             }
           }
         }
@@ -190,11 +335,31 @@ const NegotiationDetailsModal: React.FC<NegotiationDetailsModalProps> = ({
         if (negotiations.length > 0) {
           setNegotiation(negotiations[0]);
         } else {
-          setError("No negotiation details found for this task");
+          // Fallback to task details if negotiations array is empty
+          const fallbackNeg: NegotiationDetail = {
+            id: task.id,
+            actionType: "PENDING",
+            performedBy: task.assigneeIds?.[0] || "Unknown User",
+            reason: (task as any).blockReason || (task as any).blockers || (task as any).reason || (task as any).negotiationReason || (task as any).negotiation?.reason || (task as any).negotiation?.blockReason || "No reason provided",
+            details: (task as any).blockDetails || (task as any).details || (task as any).negotiationDetails || (task as any).negotiation?.details || (task as any).negotiation?.blockDetails || "",
+            proposedDeadline: (task as any).suggestedDeadline || (task as any).proposedDeadline || (task as any).negotiation?.proposedDeadline || (task as any).negotiation?.suggestedDeadline || task.deadline,
+            createdAt: task.createdAt,
+          };
+          setNegotiation(fallbackNeg);
         }
       } catch (err) {
         console.error("Failed to fetch negotiation details:", err);
-        setError("Failed to load negotiation details. Please try again.");
+        // Fallback to task details if fetch fails
+        const fallbackNeg: NegotiationDetail = {
+          id: task.id,
+          actionType: "PENDING",
+          performedBy: task.assigneeIds?.[0] || "Unknown User",
+          reason: (task as any).blockReason || (task as any).blockers || (task as any).reason || (task as any).negotiationReason || (task as any).negotiation?.reason || (task as any).negotiation?.blockReason || "No reason provided",
+          details: (task as any).blockDetails || (task as any).details || (task as any).negotiationDetails || (task as any).negotiation?.details || (task as any).negotiation?.blockDetails || "",
+          proposedDeadline: (task as any).suggestedDeadline || (task as any).proposedDeadline || (task as any).negotiation?.proposedDeadline || (task as any).negotiation?.suggestedDeadline || task.deadline,
+          createdAt: task.createdAt,
+        };
+        setNegotiation(fallbackNeg);
       } finally {
         setLoading(false);
       }
@@ -239,9 +404,9 @@ const NegotiationDetailsModal: React.FC<NegotiationDetailsModalProps> = ({
       case 'reject':
         return colors.danger;
       case 'pending':
-        return colors.warning;
+        return negotiationColor;
       default:
-        return colors.warning;
+        return negotiationColor;
     }
   };
 
@@ -250,26 +415,77 @@ const NegotiationDetailsModal: React.FC<NegotiationDetailsModalProps> = ({
     return actionType.charAt(0).toUpperCase() + actionType.slice(1).toLowerCase();
   };
 
-  const negotiationReason = negotiation
+  const rawNegotiationReason = parsedNegData?.reason || (negotiation
     ? (negotiation.reason || 
        negotiation.payload?.reason || 
        negotiation.metadata?.reason || 
-       "No reason provided")
-    : "No reason provided";
+       task.negotiationReason ||
+       (task as any).negotiation?.reason ||
+       "")
+    : (task.negotiationReason ||
+       (task as any).negotiation?.reason ||
+       ""));
 
-  const negotiationDetails = negotiation
+  const rawNegotiationDetails = parsedNegData?.details || (negotiation
     ? (negotiation.details || 
        negotiation.payload?.details || 
        negotiation.metadata?.details || 
+       task.negotiationDetails ||
+       (task as any).negotiation?.details ||
        "")
-    : "";
+    : (task.negotiationDetails ||
+       (task as any).negotiation?.details ||
+       ""));
 
-  const proposedDeadline = negotiation
+  const { reason: negotiationReason, details: negotiationDetails } = 
+    parseNegotiationReasonAndDetails(rawNegotiationReason, rawNegotiationDetails);
+
+  const proposedDeadline = parsedNegData?.proposedDeadline || (negotiation
     ? (negotiation.proposedDeadline || 
+       negotiation.suggestedDeadline ||
        negotiation.payload?.proposedDeadline || 
-       negotiation.metadata?.proposedDeadline || 
+       task.proposedDeadline ||
+       (task as any).negotiation?.proposedDeadline ||
        null)
-    : null;
+    : (task.proposedDeadline || 
+       (task as any).negotiation?.proposedDeadline ||
+       null));
+
+  const performedBy = negotiation
+    ? (negotiation.performedBy ||
+       negotiation.proposedBy ||
+       negotiation.createdBy ||
+       negotiation.payload?.performedBy ||
+       negotiation.payload?.proposedBy ||
+       negotiation.payload?.createdBy ||
+       task.assignee ||
+       "Unknown User")
+    : (task.assignee || "Unknown User");
+
+  const createdAt = negotiation
+    ? (negotiation.createdAt ||
+       negotiation.proposedAt ||
+       negotiation.timestamp ||
+       negotiation.payload?.createdAt ||
+       negotiation.payload?.proposedAt ||
+       negotiation.payload?.timestamp ||
+       task.createdAt ||
+       "")
+    : (task.createdAt || "");
+
+  const attachments = negotiation
+    ? (negotiation.attachments || 
+       negotiation.payload?.attachments || 
+       negotiation.metadata?.attachments || 
+       (task as any).attachments || 
+       [])
+    : ((task as any).attachments || []);
+
+  const resolvedAttachments = (attachments || []).map((att: any, idx: number) => {
+    const name = att.name || att.fileName || `Attachment-${idx + 1}`;
+    const url = att.url || att.fileUrl || "";
+    return { name, url };
+  }).filter((att: any) => att.url);
 
   const modalContent = (
     <>
@@ -315,8 +531,8 @@ const NegotiationDetailsModal: React.FC<NegotiationDetailsModalProps> = ({
                 <div 
                   className="p-2 rounded-lg"
                   style={{ 
-                    backgroundColor: `${colors.warning}15`,
-                    color: colors.warning
+                    backgroundColor: `${negotiationColor}15`,
+                    color: negotiationColor
                   }}
                 >
                   <AlertCircle size={20} />
@@ -369,82 +585,110 @@ const NegotiationDetailsModal: React.FC<NegotiationDetailsModalProps> = ({
                   </div>
                 )}
 
-                 {/* Reason for Negotiation */}
-                 <div>
-                   <label className="block text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: colors.textSecondary }}>
-                     Reason for Negotiation
-                   </label>
+                  {/* Reason for Negotiation */}
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: colors.textSecondary }}>
+                      Negotiation Summary
+                    </label>
+                    <div 
+                      className="p-4 rounded-lg"
+                      style={{ 
+                        backgroundColor: colors.cardBg,
+                        border: `1px solid ${colors.border}`,
+                      }}
+                    >
+                      <p className="text-sm leading-relaxed" style={{ color: colors.textPrimary }}>
+                        {negotiationReason}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Detailed Explanation */}
+                  {negotiationDetails && (
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: colors.textSecondary }}>
+                        Detailed Explanation
+                      </label>
+                      <div 
+                        className="p-4 rounded-lg"
+                        style={{ 
+                          backgroundColor: colors.cardBg,
+                          border: `1px solid ${colors.border}`,
+                        }}
+                      >
+                        <p className="text-sm leading-relaxed" style={{ color: colors.textPrimary }}>
+                          {negotiationDetails}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Suggested Deadline */}
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: colors.textSecondary }}>
+                      Suggested Deadline
+                    </label>
+                    <div 
+                      className="flex items-center gap-3 p-4 rounded-lg"
+                      style={{ 
+                        backgroundColor: colors.cardBg,
+                        border: `1px solid ${colors.border}`,
+                      }}
+                    >
+                      <Calendar size={18} style={{ color: negotiationColor }} />
+                      <span className="text-sm font-medium" style={{ color: colors.textPrimary }}>
+                        {proposedDeadline
+                          ? formatDate(proposedDeadline)
+                          : "No suggested deadline proposed"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Supporting Documents */}
+                  {resolvedAttachments.length > 0 && (
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: colors.textSecondary }}>
+                        Supporting Documents
+                      </label>
+                      <div className="grid grid-cols-1 gap-2">
+                        {resolvedAttachments.map((file: any, fIdx: number) => (
+                          <a
+                            key={fIdx}
+                            href={file.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center justify-between p-3 rounded-lg border text-xs bg-white hover:bg-gray-50 transition-colors shadow-sm pointer-events-auto"
+                            style={{ borderColor: colors.border }}
+                          >
+                            <div className="flex items-center gap-2 flex-1 min-w-0">
+                              <FileText size={14} style={{ color: colors.primary }} />
+                              <span className="truncate font-medium text-gray-700 text-xs" style={{ color: colors.primary }}>
+                                {file.name}
+                              </span>
+                            </div>
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Metadata */}
                    <div 
                      className="p-4 rounded-lg"
                      style={{ 
-                       backgroundColor: colors.cardBg,
+                       backgroundColor: `${colors.highlight}`,
                        border: `1px solid ${colors.border}`,
                      }}
                    >
-                     <p className="text-sm leading-relaxed" style={{ color: colors.textPrimary }}>
-                       {negotiationReason}
-                     </p>
-                   </div>
-                 </div>
-
-                 {/* Detailed Explanation */}
-                 {negotiationDetails && (
-                   <div>
-                     <label className="block text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: colors.textSecondary }}>
-                       Detailed Explanation
-                     </label>
-                     <div 
-                       className="p-4 rounded-lg"
-                       style={{ 
-                         backgroundColor: colors.cardBg,
-                         border: `1px solid ${colors.border}`,
-                       }}
-                     >
-                       <p className="text-sm leading-relaxed" style={{ color: colors.textPrimary }}>
-                         {negotiationDetails}
-                       </p>
+                     <div className="flex items-center gap-3 mb-2">
+                       <span className="text-xs" style={{ color: colors.textSecondary }}>
+                         Submitted by {resolveMemberName(performedBy)}
+                       </span>
+                     </div>
+                     <div className="text-xs" style={{ color: colors.textTertiary }}>
+                       {formatDateTime(createdAt)}
                      </div>
                    </div>
-                 )}
-
-                 {/* Suggested Deadline */}
-                 <div>
-                   <label className="block text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: colors.textSecondary }}>
-                     Suggested New Deadline
-                   </label>
-                   <div 
-                     className="flex items-center gap-3 p-4 rounded-lg"
-                     style={{ 
-                       backgroundColor: colors.cardBg,
-                       border: `1px solid ${colors.border}`,
-                     }}
-                   >
-                     <Calendar size={18} style={{ color: colors.primary }} />
-                     <span className="text-sm font-medium" style={{ color: colors.textPrimary }}>
-                       {proposedDeadline
-                         ? formatDate(proposedDeadline)
-                         : "No new deadline proposed"}
-                     </span>
-                   </div>
-                 </div>
-
-                 {/* Metadata */}
-                 <div 
-                   className="p-4 rounded-lg"
-                   style={{ 
-                     backgroundColor: `${colors.highlight}`,
-                     border: `1px solid ${colors.border}`,
-                   }}
-                 >
-                   <div className="flex items-center gap-3 mb-2">
-                     <span className="text-xs" style={{ color: colors.textSecondary }}>
-                       Submitted by {resolveMemberName(negotiation.performedBy)}
-                     </span>
-                   </div>
-                   <div className="text-xs" style={{ color: colors.textTertiary }}>
-                     {formatDateTime(negotiation.createdAt)}
-                   </div>
-                 </div>
               </div>
             ) : (
               <div className="text-center py-12">

@@ -113,7 +113,7 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
               <CategoryIcon className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <p className="text-[8px] text-gray-400 font-extrabold">Category</p>
+              <p className="text-[8px] text-gray-400 font-extrabold">NIC Code</p>
               <p className="text-[10px] truncate text-gray-700 font-bold">{project.projectCategory || "General"}</p>
             </div>
           </div>

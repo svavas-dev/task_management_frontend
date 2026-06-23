@@ -40,31 +40,18 @@ const EmptyState: React.FC<EmptyStateProps> = ({
   setShowJoinModal,
   setShowCreateModal,
   isProfileComplete = true,
+  setUserHasProjects,
+  refreshProjects,
 }) => {
   const navigate = useNavigate();
   const [showProfileBanner, setShowProfileBanner] = useState<boolean>(true);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isJoinModalOpen, setIsJoinModalOpen] = useState(false);
 
-  const [teamName, setTeamName] = useState("");
-  const [projectTitle, setProjectTitle] = useState("");
-  const [projectCategory, setProjectCategory] = useState("");
-  const [isCreating, setIsCreating] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
-
-  const handleCreateProjectSubmit = async () => {
-    setIsCreateModalOpen(false);
-    setTeamName("");
-    setProjectTitle("");
-    setProjectCategory("");
-    setShowCreateModal(false);
-  };
 
   const handleCloseCreateModal = () => {
     setIsCreateModalOpen(false);
-    setTeamName("");
-    setProjectTitle("");
-    setProjectCategory("");
     setShowCreateModal(false);
   };
 
@@ -453,15 +440,8 @@ const EmptyState: React.FC<EmptyStateProps> = ({
       <CreateProjectModal
         isOpen={isCreateModalOpen}
         onClose={handleCloseCreateModal}
-        teamName={teamName}
-        setTeamName={setTeamName}
-        projectTitle={projectTitle}
-        setProjectTitle={setProjectTitle}
-        projectCategory={projectCategory}
-        setProjectCategory={setProjectCategory}
-        isCreating={isCreating}
-        setIsCreating={setIsCreating}
-        handleCreateProjectSubmit={handleCreateProjectSubmit}
+        setUserHasProjects={setUserHasProjects}
+        refreshProjects={refreshProjects}
       />
 
       <JoinProjectModal
@@ -469,6 +449,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
         onClose={handleCloseJoinModal}
         isJoining={isJoining}
         setIsJoining={setIsJoining}
+        setUserHasProjects={setUserHasProjects}
       />
     </div>
   );

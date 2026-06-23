@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { getMyProfile, updateMyProfile } from "@/services/auth.service";
 import { toast } from "react-hot-toast";
+import { ProfilePageSkeleton } from "@/components/skeleton";
 
 // Savanna Earthy Palette - updated to burnt orange
 const colors = {
@@ -216,12 +217,7 @@ const MentorAdvisorProfile: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center py-24">
-        <div className="w-10 h-10 border-4 border-t-transparent rounded-full animate-spin"
-             style={{ borderColor: `${colors.desertSaddle}20`, borderTopColor: colors.desertSaddle }} />
-      </div>
-    );
+    return <ProfilePageSkeleton />;
   }
 
   const fullName = [formData.Firstname, formData.middlename, formData.lastname]

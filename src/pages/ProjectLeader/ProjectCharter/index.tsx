@@ -17,6 +17,7 @@ import {
   KRA,
   ProjectMentor,
 } from "@/pages/ProjectLeader/ProjectCharter/types";
+import { TableSkeleton } from "@/components/skeleton";
 import { ProjectCharterView } from "@/pages/ProjectLeader/ProjectCharter/projectCharterView";
 import { CharterEditMode } from "@/pages/ProjectLeader/ProjectCharter/charterEditMode";
 import {
@@ -114,23 +115,8 @@ interface LoadingSpinnerProps {
 }
 
 const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({ containerStyle }) => (
-  <div style={containerStyle}>
-    <div className="flex items-center justify-center min-h-[400px]">
-      <div className="text-center">
-        <div className="relative">
-          <div
-            className="w-16 h-16 border-3 rounded-full animate-spin"
-            style={{
-              borderColor: "rgba(139, 105, 73, 0.2)",
-              borderTopColor: "#993300",
-            }}
-          />
-        </div>
-        <p className="mt-4 text-sm" style={{ color: "#6B7280" }}>
-          Loading charter...
-        </p>
-      </div>
-    </div>
+  <div style={containerStyle} className="p-6">
+    <TableSkeleton />
   </div>
 );
 

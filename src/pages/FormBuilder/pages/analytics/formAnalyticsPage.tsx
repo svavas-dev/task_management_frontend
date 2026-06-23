@@ -21,7 +21,7 @@ import type {
   FormData,
   FieldAnalytics,
 } from "@/pages/FormBuilder/types/form.types";
-import LoadingSpinner from "@/components/loadingSpinner";
+import { TableSkeleton } from "@/components/skeleton";
 import EmptyState from "@/pages/FormBuilder/components/emptyState";
 import {
   ArrowLeft,
@@ -81,7 +81,7 @@ export default function FormAnalyticsPage() {
       .finally(() => setLoading(false));
   }, [id]);
 
-  if (loading) return <LoadingSpinner />;
+  if (loading) return <div className="p-8"><TableSkeleton /></div>;
   if (!form || !analytics) return <EmptyState title="Form not found" />;
 
   return (

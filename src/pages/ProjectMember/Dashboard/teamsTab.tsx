@@ -10,7 +10,6 @@ import {
   Phone,
   MapPin,
   Calendar,
-  Loader2,
   Linkedin,
   Github,
   Globe,
@@ -22,6 +21,7 @@ import {
 } from "lucide-react";
 import { getProjectTeamMembers } from "@/services/pis.service";
 import { getProfileByUserId } from "@/services/auth.service";
+import { TeamMemberSkeleton, ProfilePageSkeleton } from "@/components/skeleton";
 
 // Clean premium theme matching other tabs
 const colors = {
@@ -204,11 +204,8 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20">
-        <div className="text-center">
-          <Loader2 className="w-8 h-8 animate-spin mx-auto mb-3" style={{ color: colors.primary }} />
-          <p className="text-sm" style={{ color: colors.textSecondary }}>Loading team details...</p>
-        </div>
+      <div className="py-6 w-full">
+        <TeamMemberSkeleton />
       </div>
     );
   }
@@ -282,9 +279,8 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
                 onClick={(e) => e.stopPropagation()}
               >
                 {profileLoading ? (
-                  <div className="flex flex-col items-center justify-center py-24 px-6">
-                    <Loader2 className="w-8 h-8 animate-spin text-orange-700 mb-3" />
-                    <p className="text-sm text-gray-500">Fetching profile details...</p>
+                  <div className="p-4 w-full">
+                    <ProfilePageSkeleton />
                   </div>
                 ) : selectedMemberProfile ? (
                   <>

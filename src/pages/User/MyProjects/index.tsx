@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Loader2, Plus, LogIn } from "lucide-react";
+import { Plus, LogIn } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { getMyProjects, registerProject } from "@/services/pis.service";
 import { DashboardProject } from "@/pages/User/Dashboard/types";
@@ -13,6 +13,7 @@ import { colors } from "@/pages/User/MyProjects/constants/colours";
 import { useProjectData } from "@/hooks/useProjectData";
 import ProjectCard from "@/pages/User/MyProjects/projectCard";
 import EmptyState from "@/pages/User/MyProjects/emptyState";
+import { ProjectsPageSkeleton } from "@/components/skeleton";
 
 const MyProjects: React.FC = () => {
   const navigate = useNavigate();
@@ -127,12 +128,7 @@ const MyProjects: React.FC = () => {
           className="mt-4 space-y-10"
         >
           {isLoading ? (
-            <div className="flex justify-center items-center py-20">
-              <Loader2
-                className="w-8 h-8 animate-spin"
-                style={{ color: colors.primary }}
-              />
-            </div>
+            <ProjectsPageSkeleton />
           ) : projects.length === 0 ? (
             <EmptyState
               onCreateClick={() => setShowCreateModal(true)}

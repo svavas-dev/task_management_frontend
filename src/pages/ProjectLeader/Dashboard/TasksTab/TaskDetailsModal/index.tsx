@@ -132,7 +132,20 @@ const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
     // Check project members for match
     const member = projectMembers.find((m: any) => {
       const mId = m.userId || m.id || m.user_id || m._id;
-      return mId && String(mId).toLowerCase() === queryId.toLowerCase();
+      if (!mId) return false;
+      const strId = String(mId).toLowerCase();
+      const qId = queryId.toLowerCase();
+
+      // Exact match
+      if (strId === qId) return true;
+
+      // If queryId is in "User-xxxx" format, match prefix of mId
+      if (qId.startsWith("user-")) {
+        const prefix = qId.substring(5);
+        if (prefix && strId.startsWith(prefix)) return true;
+      }
+
+      return false;
     });
 
     if (member) {
@@ -629,7 +642,7 @@ const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
                   cursor: isApproving ? "not-allowed" : "pointer",
                 }}
               >
-                Approve Milestone
+                Approve
               </button>
             </div>
           )}

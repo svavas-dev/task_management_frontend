@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -12,57 +13,70 @@ import Layout from "@/components/layout";
 import { routes } from "@/config/routes";
 import ProtectedRoute from "@/components/RoutesProtection/protectedRoute";
 import PublicOnlyRoute from "@/components/RoutesProtection/publicOnlyRoute";
+import MentorAdvisorLayout from "@/components/mentorAdvisorLayout";
+import {
+  DashboardSkeleton,
+  ProjectsPageSkeleton,
+  CalendarPageSkeleton,
+  TasksPageSkeleton,
+  SettingsPageSkeleton,
+  ProfilePageSkeleton,
+  TaskDetailPageSkeleton,
+  ProjectLogsSkeleton,
+  SprintManagerSkeleton,
+  TeamMemberSkeleton,
+  TableSkeleton
+} from "@/components/skeleton";
 
 // Auth Pages
-import Login from "@/pages/User/Login/login";
-import Signup from "@/pages/User/Signup/signup";
-import MentorDashboardContent from "@/pages/FunctionalMentor/Dashboard/index";
-import IndustryMentorDashboard from "@/pages/IndustryMentor/Dashboard/index";
-import TechnicalMentorDashboard from "@/pages/TechnicalMentor/Dashboard/index";
-import MentorSettings from "@/pages/FunctionalMentor/Dashboard/Settings/mentorSettings";
-import MentorNotifications from "@/pages/FunctionalMentor/Dashboard/Notifications/mentorNotifications";
-import MentorAnalytics from "@/pages/FunctionalMentor/Dashboard/Analytics/mentorAnalytics";
-import MentorGovernance from "@/pages/FunctionalMentor/Dashboard/Governance/mentorGovernance";
-import MentorProfilePage from "@/pages/FunctionalMentor/Profile/mentorProfilePage";
-import MentorAdvisory from "@/pages/Advisor/mentorAdvisory";
-import DesignReview from "@/pages/Advisor/designReview";
-import MentorDirectives from "@/pages/Advisor/directives";
-import AdvisorDashboard from "@/pages/Advisor/Dashboard/index";
-import MentorAdvisorLayout from "@/components/mentorAdvisorLayout";
-import TechnicalMentorProfilePage from "@/pages/TechnicalMentor/Profile/technicalMentorProfilePage";
-import IndustryMentorProfilePage from "@/pages/IndustryMentor/Profile/industryMentorProfilePage";
-import AdvisorProfilePage from "@/pages/Advisor/Profile/advisorProfilePage";
+const Login = lazy(() => import("@/pages/User/Login/login"));
+const Signup = lazy(() => import("@/pages/User/Signup/signup"));
+const MentorDashboardContent = lazy(() => import("@/pages/FunctionalMentor/Dashboard/index"));
+const IndustryMentorDashboard = lazy(() => import("@/pages/IndustryMentor/Dashboard/index"));
+const TechnicalMentorDashboard = lazy(() => import("@/pages/TechnicalMentor/Dashboard/index"));
+const MentorSettings = lazy(() => import("@/pages/FunctionalMentor/Dashboard/Settings/mentorSettings"));
+const MentorNotifications = lazy(() => import("@/pages/FunctionalMentor/Dashboard/Notifications/mentorNotifications"));
+const MentorAnalytics = lazy(() => import("@/pages/FunctionalMentor/Dashboard/Analytics/mentorAnalytics"));
+const MentorGovernance = lazy(() => import("@/pages/FunctionalMentor/Dashboard/Governance/mentorGovernance"));
+const MentorProfilePage = lazy(() => import("@/pages/FunctionalMentor/Profile/mentorProfilePage"));
+const MentorAdvisory = lazy(() => import("@/pages/Advisor/mentorAdvisory"));
+const DesignReview = lazy(() => import("@/pages/Advisor/designReview"));
+const MentorDirectives = lazy(() => import("@/pages/Advisor/directives"));
+const AdvisorDashboard = lazy(() => import("@/pages/Advisor/Dashboard/index"));
+const TechnicalMentorProfilePage = lazy(() => import("@/pages/TechnicalMentor/Profile/technicalMentorProfilePage"));
+const IndustryMentorProfilePage = lazy(() => import("@/pages/IndustryMentor/Profile/industryMentorProfilePage"));
+const AdvisorProfilePage = lazy(() => import("@/pages/Advisor/Profile/advisorProfilePage"));
 
 // Invite Component
-import AcceptInvite from "@/components/acceptInvite";
+const AcceptInvite = lazy(() => import("@/components/acceptInvite"));
 
 // Main Pages
-import Dashboard from "@/pages/User/Dashboard/index";
-import ProjectDashboard from "@/Dashboards/ProjectDashboard/projectDashboard";
-import ProjectCharterPage from "@/pages/ProjectLeader/ProjectCharter/index";
-import Tasks from "@/pages/Tasks/tasks";
-import TaskDetail from "@/pages/TaskDetails/taskDetails";
-import Projects from "@/pages/User/MyProjects/index";
-import Profile from "@/pages/User/Profile/profile";
-import Settings from "@/pages/User/Settings/settings";
-import Help from "@/pages/User/Help/help";
-import NotFound from "@/pages/User/NotFound/notFound";
-import CalendarPage from "@/components/Calendar/index";
-import ProjectLogs from "@/pages/Logs/projectLogs";
-import SprintManager from "@/pages/SprintManager/sprintManager";
-import NotificationsPage from "@/pages/User/NotificationsPage/notificationsPage";
+const Dashboard = lazy(() => import("@/pages/User/Dashboard/index"));
+const ProjectDashboard = lazy(() => import("@/Dashboards/ProjectDashboard/projectDashboard"));
+const ProjectCharterPage = lazy(() => import("@/pages/ProjectLeader/ProjectCharter/index"));
+const Tasks = lazy(() => import("@/pages/Tasks/tasks"));
+const TaskDetail = lazy(() => import("@/pages/TaskDetails/taskDetails"));
+const Projects = lazy(() => import("@/pages/User/MyProjects/index"));
+const Profile = lazy(() => import("@/pages/User/Profile/profile"));
+const Settings = lazy(() => import("@/pages/User/Settings/settings"));
+const Help = lazy(() => import("@/pages/User/Help/help"));
+const NotFound = lazy(() => import("@/pages/User/NotFound/notFound"));
+const CalendarPage = lazy(() => import("@/components/Calendar/index"));
+const ProjectLogs = lazy(() => import("@/pages/Logs/projectLogs"));
+const SprintManager = lazy(() => import("@/pages/SprintManager/sprintManager"));
+const NotificationsPage = lazy(() => import("@/pages/User/NotificationsPage/notificationsPage"));
 
 // Form Builder Pages
-import FormBuilderDashboard from "@/pages/FormBuilder/pages/dashboard/dashboardPage";
-import FormBuilderPage from "@/pages/FormBuilder/pages/builder/formBuilderPage";
-import FormAnalyticsPage from "@/pages/FormBuilder/pages/analytics/formAnalyticsPage";
-import ResponsesPage from "@/pages/FormBuilder/pages/responses/responsesPage";
-import FormSettingsPage from "@/pages/FormBuilder/pages/settings/formSettingsPage";
-import PublicFormPage from "@/pages/FormBuilder/pages/public-form/publicFormPage";
+const FormBuilderDashboard = lazy(() => import("@/pages/FormBuilder/pages/dashboard/dashboardPage"));
+const FormBuilderPage = lazy(() => import("@/pages/FormBuilder/pages/builder/formBuilderPage"));
+const FormAnalyticsPage = lazy(() => import("@/pages/FormBuilder/pages/analytics/formAnalyticsPage"));
+const ResponsesPage = lazy(() => import("@/pages/FormBuilder/pages/responses/responsesPage"));
+const FormSettingsPage = lazy(() => import("@/pages/FormBuilder/pages/settings/formSettingsPage"));
+const PublicFormPage = lazy(() => import("@/pages/FormBuilder/pages/public-form/publicFormPage"));
 
 // Import FormsTab component
-import FormsTab from "@/pages/ProjectLeader/Dashboard/ResourcesTab/FormsTab/formsTab";
-import MemberPerformanceDashboard from "@/pages/ProjectLeader/Dashboard/TeamTab/memberPerformanceDashboard";
+const FormsTab = lazy(() => import("@/pages/ProjectLeader/Dashboard/ResourcesTab/FormsTab/formsTab"));
+const MemberPerformanceDashboard = lazy(() => import("@/pages/ProjectLeader/Dashboard/TeamTab/memberPerformanceDashboard"));
 
 // Create a properly configured QueryClient to prevent auto-refreshes
 const queryClient = new QueryClient({
@@ -83,8 +97,12 @@ const queryClient = new QueryClient({
 
 // Create a wrapper component to extract projectId from URL params
 const FormsTabWrapper = () => {
-  const { projectId } = useParams<{ projectId: string }>();
-  return <FormsTab projectId={projectId || ""} />;
+  const { projectId } = useParams();
+  return (
+    <Suspense fallback={<TableSkeleton />}>
+      <FormsTab projectId={projectId || ""} />
+    </Suspense>
+  );
 };
 
 function App() {
@@ -94,6 +112,7 @@ function App() {
         <AuthProvider>
           <Toaster
             position="top-right"
+            containerStyle={{ zIndex: 10000 }}
             toastOptions={{
               className: "text-sm font-medium",
               style: {
@@ -118,501 +137,583 @@ function App() {
               },
             }}
           />
-          <Routes>
-            {/* Public Routes - Only accessible when NOT logged in */}
-            <Route
-              path={routes.login}
-              element={
-                <PublicOnlyRoute>
-                  <Login />
-                </PublicOnlyRoute>
-              }
-            />
+          <Suspense fallback={<DashboardSkeleton />}>
+            <Routes>
+              {/* Public Routes - Only accessible when NOT logged in */}
+              <Route
+                path={routes.login}
+                element={
+                  <PublicOnlyRoute>
+                    <Login />
+                  </PublicOnlyRoute>
+                }
+              />
 
-            <Route
-              path={routes.register}
-              element={
-                <PublicOnlyRoute>
-                  <Signup />
-                </PublicOnlyRoute>
-              }
-            />
+              <Route
+                path={routes.register}
+                element={
+                  <PublicOnlyRoute>
+                    <Signup />
+                  </PublicOnlyRoute>
+                }
+              />
 
-            <Route
-              path={routes.mentorLogin}
-              element={<Navigate to={routes.login} replace />}
-            />
+              <Route
+                path={routes.mentorLogin}
+                element={<Navigate to={routes.login} replace />}
+              />
 
-            {/* Public Respondent View (No Auth Required) */}
-            <Route path={routes.publicForm} element={<PublicFormPage />} />
-            <Route path={routes.publicSuccess} element={<PublicFormPage />} />
+              {/* Public Respondent View (No Auth Required) */}
+              <Route path={routes.publicForm} element={<PublicFormPage />} />
+              <Route path={routes.publicSuccess} element={<PublicFormPage />} />
 
-            {/* Invite Route - Public (no auth required initially) */}
-            <Route path={routes.acceptInvite} element={<AcceptInvite />} />
+              {/* Invite Route - Public (no auth required initially) */}
+              <Route path={routes.acceptInvite} element={<AcceptInvite />} />
 
-            {/* Mentor Routes */}
-            <Route
-              path={routes.mentorDashboard}
-              element={
-                <ProtectedRoute>
-                  <MentorAdvisorLayout>
-                    <MentorDashboardContent />
-                  </MentorAdvisorLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path={routes.industryMentorDashboard}
-              element={
-                <ProtectedRoute>
-                  <MentorAdvisorLayout>
-                    <IndustryMentorDashboard />
-                  </MentorAdvisorLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path={routes.technicalMentorDashboard}
-              element={
-                <ProtectedRoute>
-                  <MentorAdvisorLayout>
-                    <TechnicalMentorDashboard />
-                  </MentorAdvisorLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path={routes.advisorDashboard}
-              element={
-                <ProtectedRoute>
-                  <MentorAdvisorLayout>
-                    <AdvisorDashboard />
-                  </MentorAdvisorLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path={routes.mentorProfile}
-              element={
-                <ProtectedRoute>
-                  <MentorAdvisorLayout>
-                    <MentorProfilePage />
-                  </MentorAdvisorLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/technical-mentor-dashboard/profile"
-              element={
-                <ProtectedRoute>
-                  <MentorAdvisorLayout>
-                    <TechnicalMentorProfilePage />
-                  </MentorAdvisorLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/industry-mentor-dashboard/profile"
-              element={
-                <ProtectedRoute>
-                  <MentorAdvisorLayout>
-                    <IndustryMentorProfilePage />
-                  </MentorAdvisorLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/advisor-dashboard/profile"
-              element={
-                <ProtectedRoute>
-                  <MentorAdvisorLayout>
-                    <AdvisorProfilePage />
-                  </MentorAdvisorLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path={routes.mentorGovernance}
-              element={
-                <ProtectedRoute>
-                  <MentorAdvisorLayout>
-                    <MentorGovernance />
-                  </MentorAdvisorLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path={routes.mentorSettings}
-              element={
-                <ProtectedRoute>
-                  <MentorAdvisorLayout>
-                    <MentorSettings />
-                  </MentorAdvisorLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path={routes.mentorNotifications}
-              element={
-                <ProtectedRoute>
-                  <MentorAdvisorLayout>
-                    <MentorNotifications />
-                  </MentorAdvisorLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path={routes.mentorAdvisory}
-              element={
-                <ProtectedRoute>
-                  <MentorAdvisorLayout>
-                    <MentorAdvisory />
-                  </MentorAdvisorLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path={routes.mentorDesignReview}
-              element={
-                <ProtectedRoute>
-                  <MentorAdvisorLayout>
-                    <DesignReview />
-                  </MentorAdvisorLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path={routes.mentorDirectives}
-              element={
-                <ProtectedRoute>
-                  <MentorAdvisorLayout>
-                    <MentorDirectives />
-                  </MentorAdvisorLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path={routes.mentorDashboard + "/analytics"}
-              element={
-                <ProtectedRoute>
-                  <MentorAdvisorLayout>
-                    <MentorAnalytics />
-                  </MentorAdvisorLayout>
-                </ProtectedRoute>
-              }
-            />
+              {/* Mentor Routes */}
+              <Route
+                path={routes.mentorDashboard}
+                element={
+                  <ProtectedRoute>
+                    <MentorAdvisorLayout>
+                      <Suspense fallback={<DashboardSkeleton />}>
+                        <MentorDashboardContent />
+                      </Suspense>
+                    </MentorAdvisorLayout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={routes.industryMentorDashboard}
+                element={
+                  <ProtectedRoute>
+                    <MentorAdvisorLayout>
+                      <Suspense fallback={<DashboardSkeleton />}>
+                        <IndustryMentorDashboard />
+                      </Suspense>
+                    </MentorAdvisorLayout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={routes.technicalMentorDashboard}
+                element={
+                  <ProtectedRoute>
+                    <MentorAdvisorLayout>
+                      <Suspense fallback={<DashboardSkeleton />}>
+                        <TechnicalMentorDashboard />
+                      </Suspense>
+                    </MentorAdvisorLayout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={routes.advisorDashboard}
+                element={
+                  <ProtectedRoute>
+                    <MentorAdvisorLayout>
+                      <Suspense fallback={<DashboardSkeleton />}>
+                        <AdvisorDashboard />
+                      </Suspense>
+                    </MentorAdvisorLayout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={routes.mentorProfile}
+                element={
+                  <ProtectedRoute>
+                    <MentorAdvisorLayout>
+                      <Suspense fallback={<ProfilePageSkeleton />}>
+                        <MentorProfilePage />
+                      </Suspense>
+                    </MentorAdvisorLayout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/technical-mentor-dashboard/profile"
+                element={
+                  <ProtectedRoute>
+                    <MentorAdvisorLayout>
+                      <Suspense fallback={<ProfilePageSkeleton />}>
+                        <TechnicalMentorProfilePage />
+                      </Suspense>
+                    </MentorAdvisorLayout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/industry-mentor-dashboard/profile"
+                element={
+                  <ProtectedRoute>
+                    <MentorAdvisorLayout>
+                      <Suspense fallback={<ProfilePageSkeleton />}>
+                        <IndustryMentorProfilePage />
+                      </Suspense>
+                    </MentorAdvisorLayout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/advisor-dashboard/profile"
+                element={
+                  <ProtectedRoute>
+                    <MentorAdvisorLayout>
+                      <Suspense fallback={<ProfilePageSkeleton />}>
+                        <AdvisorProfilePage />
+                      </Suspense>
+                    </MentorAdvisorLayout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={routes.mentorGovernance}
+                element={
+                  <ProtectedRoute>
+                    <MentorAdvisorLayout>
+                      <Suspense fallback={<TableSkeleton />}>
+                        <MentorGovernance />
+                      </Suspense>
+                    </MentorAdvisorLayout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={routes.mentorSettings}
+                element={
+                  <ProtectedRoute>
+                    <MentorAdvisorLayout>
+                      <Suspense fallback={<SettingsPageSkeleton />}>
+                        <MentorSettings />
+                      </Suspense>
+                    </MentorAdvisorLayout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={routes.mentorNotifications}
+                element={
+                  <ProtectedRoute>
+                    <MentorAdvisorLayout>
+                      <Suspense fallback={<DashboardSkeleton />}>
+                        <MentorNotifications />
+                      </Suspense>
+                    </MentorAdvisorLayout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={routes.mentorAdvisory}
+                element={
+                  <ProtectedRoute>
+                    <MentorAdvisorLayout>
+                      <Suspense fallback={<TableSkeleton />}>
+                        <MentorAdvisory />
+                      </Suspense>
+                    </MentorAdvisorLayout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={routes.mentorDesignReview}
+                element={
+                  <ProtectedRoute>
+                    <MentorAdvisorLayout>
+                      <Suspense fallback={<TableSkeleton />}>
+                        <DesignReview />
+                      </Suspense>
+                    </MentorAdvisorLayout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={routes.mentorDirectives}
+                element={
+                  <ProtectedRoute>
+                    <MentorAdvisorLayout>
+                      <Suspense fallback={<TableSkeleton />}>
+                        <MentorDirectives />
+                      </Suspense>
+                    </MentorAdvisorLayout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={routes.mentorDashboard + "/analytics"}
+                element={
+                  <ProtectedRoute>
+                    <MentorAdvisorLayout>
+                      <Suspense fallback={<TableSkeleton />}>
+                        <MentorAnalytics />
+                      </Suspense>
+                    </MentorAdvisorLayout>
+                  </ProtectedRoute>
+                }
+              />
 
-            {/* Protected Routes with Main Layout */}
-            <Route
-              path={routes.dashboard}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <Dashboard />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              {/* Protected Routes with Main Layout */}
+              <Route
+                path={routes.dashboard}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<DashboardSkeleton />}>
+                        <Dashboard />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path={routes.calendar}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <CalendarPage />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path={routes.calendar}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<CalendarPageSkeleton />}>
+                        <CalendarPage />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path="/projects/:projectId"
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <ProjectDashboard />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path="/projects/:projectId"
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<DashboardSkeleton />}>
+                        <ProjectDashboard />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path="/projects/:projectId/charter"
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <ProjectCharterPage />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path="/projects/:projectId/charter"
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<TableSkeleton />}>
+                        <ProjectCharterPage />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path="/projects/:projectId/charter/create"
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <ProjectCharterPage />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path="/projects/:projectId/charter/create"
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<TableSkeleton />}>
+                        <ProjectCharterPage />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path="/projects/:projectId/charter/edit/:versionId"
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <ProjectCharterPage />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path="/projects/:projectId/charter/edit/:versionId"
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<TableSkeleton />}>
+                        <ProjectCharterPage />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path={routes.sprintManager}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <SprintManager />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path={routes.sprintManager}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<SprintManagerSkeleton />}>
+                        <SprintManager />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path={routes.projectLogs}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <ProjectLogs />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path={routes.projectLogs}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<ProjectLogsSkeleton />}>
+                        <ProjectLogs />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path={routes.memberPerformance}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <MemberPerformanceDashboard />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path={routes.memberPerformance}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<TeamMemberSkeleton />}>
+                        <MemberPerformanceDashboard />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path={routes.tasks}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <Tasks />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path={routes.tasks}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<TasksPageSkeleton />}>
+                        <Tasks />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path={routes.taskDetail}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <TaskDetail />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path={routes.taskDetail}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<TaskDetailPageSkeleton />}>
+                        <TaskDetail />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path={routes.taskCreate}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <TaskDetail />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path={routes.taskCreate}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<TaskDetailPageSkeleton />}>
+                        <TaskDetail />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path={routes.projects}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <Projects />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path={routes.projects}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<ProjectsPageSkeleton />}>
+                        <Projects />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path={routes.profile}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <Profile />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path={routes.profile}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<ProfilePageSkeleton />}>
+                        <Profile />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path={routes.settings}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <Settings />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path={routes.settings}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<SettingsPageSkeleton />}>
+                        <Settings />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path={routes.help}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <Help />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path={routes.help}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<SettingsPageSkeleton />}>
+                        <Help />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path={routes.notifications}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <NotificationsPage />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path={routes.notifications}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<DashboardSkeleton />}>
+                        <NotificationsPage />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            {/* Project-specific Forms Route */}
-            <Route
-              path={routes.projectForms}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <FormsTabWrapper />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              {/* Project-specific Forms Route */}
+              <Route
+                path={routes.projectForms}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <FormsTabWrapper />
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            {/* Form Builder Routes - Protected with Main Layout */}
-            <Route
-              path={routes.formBuilder}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <FormBuilderDashboard />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              {/* Form Builder Routes - Protected with Main Layout */}
+              <Route
+                path={routes.formBuilder}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormBuilderDashboard />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path={routes.formCreate}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <FormBuilderPage />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path={routes.formCreate}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormBuilderPage />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path={routes.formEdit}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <FormBuilderPage />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path={routes.formEdit}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormBuilderPage />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path={routes.builderNew}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <FormBuilderPage />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path={routes.builderNew}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormBuilderPage />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path={routes.builderEdit}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <FormBuilderPage />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path={routes.builderEdit}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormBuilderPage />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path={routes.formAnalytics}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <FormAnalyticsPage />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path={routes.formAnalytics}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormAnalyticsPage />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path={routes.formResponses}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <ResponsesPage />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path={routes.formResponses}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<TableSkeleton />}>
+                        <ResponsesPage />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path={routes.formSettings}
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <FormSettingsPage />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path={routes.formSettings}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormSettingsPage />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
-            {/* Default redirects */}
-            <Route
-              path="/"
-              element={
-                <ProtectedRoute>
-                  <Navigate to={routes.dashboard} replace />
-                </ProtectedRoute>
-              }
-            />
+              {/* Default redirects */}
+              <Route
+                path="/"
+                element={
+                  <ProtectedRoute>
+                    <Navigate to={routes.dashboard} replace />
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path="/home"
-              element={
-                <ProtectedRoute>
-                  <Navigate to={routes.dashboard} replace />
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path="/home"
+                element={
+                  <ProtectedRoute>
+                    <Navigate to={routes.dashboard} replace />
+                  </ProtectedRoute>
+                }
+              />
 
-            {/* 404 - Public route */}
-            <Route path="*" element={<NotFound />} />
-          </Routes>
+              {/* 404 - Public route */}
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
         </AuthProvider>
       </Router>
     </QueryClientProvider>

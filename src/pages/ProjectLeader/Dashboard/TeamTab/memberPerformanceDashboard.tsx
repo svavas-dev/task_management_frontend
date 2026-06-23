@@ -15,13 +15,14 @@ import {
   AlertCircle,
   ArrowLeft
 } from 'lucide-react';
+import { TeamMemberSkeleton } from '@/components/skeleton';
 import {
   LineChart, Line, PieChart as RePieChart, Pie, Cell,
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
   ResponsiveContainer, ComposedChart
 } from 'recharts';
 import { motion } from 'framer-motion';
-import { getMemberPerformance } from '@/services/tms.service';
+import { getAllProjectTasks } from '@/services/tms.service';
 import { getProjectTeamMembers } from '@/services/pis.service';
 
 // ==================== LOCAL TYPES ====================
@@ -119,12 +120,6 @@ const colors = {
 };
 
 // ==================== HELPER FUNCTIONS ====================
-const formatMonthKey = (monthKey: string): string => {
-  if (!monthKey) return '';
-  const [year, month] = monthKey.split('-');
-  const date = new Date(parseInt(year), parseInt(month));
-  return date.toLocaleString('default', { month: 'short' });
-};
 
 const generateCollaborationTrendData = (baseScore: number) => {
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
@@ -207,67 +202,102 @@ const generateRecommendationFromMetrics = (completion: number, quality: number, 
 };
 
 // ==================== TRANSFORM API DATA ====================
-const transformAPIData = (apiData: any, memberName: string, memberRole: string, memberDept: string, memberAvatar: string): MemberPerformanceData => {
-  const { metrics, trends, workload, user } = apiData;
+const calculatePerformanceMetrics = (
+  memberTasks: any[],
+  memberName: string,
+  memberRole: string,
+  memberDept: string,
+  memberAvatar: string,
+  memberId: string
+): MemberPerformanceData => {
+  const totalAssigned = memberTasks.length;
+  const completed = memberTasks.filter(t => t.status?.toLowerCase() === 'completed').length;
+  
+  const inProgress = memberTasks.filter(t => {
+    const s = t.status?.toLowerCase().replace(/_/g, '-');
+    return s === 'in-progress' || s === 'accepted';
+  }).length;
+  
+  const blocked = memberTasks.filter(t => {
+    const s = t.status?.toLowerCase().replace(/_/g, '-');
+    return s === 'blocked' || s === 'blocker-pending-approval';
+  }).length;
+  
+  const underReview = memberTasks.filter(t => t.status?.toLowerCase().replace(/_/g, '-') === 'under-review').length;
+  const assigned = memberTasks.filter(t => t.status?.toLowerCase() === 'assigned').length;
+  const rejected = memberTasks.filter(t => t.status?.toLowerCase() === 'rejected').length;
 
-  const {
-    qualityScore = 0,
-    fta = 0,
-    reworkRate = 0,
-    completionRate = 0,
-    onTimeRate = 0,
-    reliabilityScore = 0
-  } = metrics || {};
+  const completionRate = totalAssigned > 0 ? (completed / totalAssigned) * 100 : 0;
 
-  const {
-    totalAssigned = 0,
-    completed = 0,
-    inProgress = 0,
-    blocked = 0,
-    underReview = 0,
-    assigned = 0
-  } = workload || {};
+  let completedOnTime = 0;
+  let completedTasksCount = 0;
+  let missedDeadlines = 0;
+
+  memberTasks.forEach(task => {
+    const deadlineVal = task.deadline || task.dueDate || task.end;
+    const statusLower = task.status?.toLowerCase() || '';
+
+    if (statusLower === 'completed') {
+      completedTasksCount++;
+      if (deadlineVal) {
+        const deadlineDate = new Date(deadlineVal);
+        const completedDate = task.completedAt ? new Date(task.completedAt) : new Date();
+        if (completedDate <= deadlineDate) {
+          completedOnTime++;
+        } else {
+          missedDeadlines++;
+        }
+      } else {
+        completedOnTime++;
+      }
+    } else {
+      if (deadlineVal) {
+        const deadlineDate = new Date(deadlineVal);
+        if (new Date() > deadlineDate) {
+          missedDeadlines++;
+        }
+      }
+    }
+  });
+
+  const onTimeRate = completedTasksCount > 0 
+    ? (completedOnTime / completedTasksCount) * 100 
+    : (totalAssigned > 0 ? Math.max(0, 100 - (missedDeadlines / totalAssigned) * 100) : 100);
+
+  const finalOnTimeRate = Math.max(0, Math.min(100, onTimeRate));
+
+  const reliabilityScore = Math.max(0, Math.min(100, 
+    totalAssigned > 0 
+      ? (finalOnTimeRate * 0.6 + completionRate * 0.4) - (blocked * 5)
+      : 100
+  ));
+
+  const totalReworks = rejected;
+  const reworkRate = totalAssigned > 0 ? (totalReworks / totalAssigned) * 100 : 0;
+  const fta = totalAssigned > 0 ? Math.max(0, Math.min(100, ((completed - rejected) / totalAssigned) * 100)) : 100;
+  const qualityScore = Math.max(0, Math.min(100, 
+    totalAssigned > 0 
+      ? 105 - (reworkRate * 2.5) - (blocked * 3)
+      : 100
+  ));
+  const impactScore = (qualityScore - 70) * 2;
 
   const collaborationScore = Math.min(100, Math.max(0,
-    (completionRate * 0.4 + onTimeRate * 0.3 + reliabilityScore * 0.3)
+    (completionRate * 0.4 + finalOnTimeRate * 0.3 + reliabilityScore * 0.3)
   ));
 
   const communicationScore = Math.min(100, Math.max(0,
     (reliabilityScore * 0.5 + completionRate * 0.5)
   ));
 
-  const performanceTrendData = (trends?.performance || []).map((item: any) => ({
-    month: formatMonthKey(item.month),
-    completionRate: item.completionRate,
-    onTimeDelivery: item.onTimeRate
-  }));
-
-  const qualityTrendData = (trends?.quality || []).map((item: any) => ({
-    month: formatMonthKey(item.month),
-    qualityScore: item.qualityScore,
-    reworkRate: item.reworkRate
-  }));
-
-  const overallScore = (
-    (completionRate + onTimeRate + qualityScore + collaborationScore + communicationScore) / 5
-  );
-
-  const getRiskLevel = () => {
-    if (completionRate < 70 || qualityScore < 65) return 'High';
-    if (completionRate < 80 || qualityScore < 75) return 'Medium';
-    return 'Low';
-  };
-
-  const tasksByPriority = {
-    high: Math.floor(totalAssigned * 0.3),
-    medium: Math.floor(totalAssigned * 0.5),
-    low: Math.floor(totalAssigned * 0.2)
-  };
+  const high = memberTasks.filter(t => t.priority?.toLowerCase() === 'high').length;
+  const medium = memberTasks.filter(t => t.priority?.toLowerCase() === 'medium').length;
+  const low = memberTasks.filter(t => t.priority?.toLowerCase() === 'low' || t.priority?.toLowerCase() === 'normal').length;
 
   const distributionByType = [
     { name: 'In Progress', value: inProgress, color: colors.desertSaddle },
     { name: 'Under Review', value: underReview, color: colors.weatheredSaddle },
-    { name: 'Completed', value: colors.sage, color: colors.sage },
+    { name: 'Completed', value: completed, color: colors.sage },
     { name: 'Blocked', value: blocked, color: colors.terracotta },
     { name: 'Assigned', value: assigned, color: '#9CA3AF' },
   ].filter(item => item.value > 0);
@@ -276,63 +306,84 @@ const transformAPIData = (apiData: any, memberName: string, memberRole: string, 
     distributionByType.push({ name: 'Assigned', value: totalAssigned, color: colors.desertSaddle });
   }
 
-  const workloadTrend = (trends?.performance || []).map((item: any, idx: number) => ({
-    month: formatMonthKey(item.month),
-    assigned: Math.max(5, totalAssigned - (5 - idx) + Math.floor(idx * 1.5)),
-    completed: Math.max(3, completed - (4 - idx) + Math.floor(idx * 1.2)),
-  }));
+  const generateTrendData = () => {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
+    return months.map((month, idx) => {
+      const progressFactor = (idx + 1) / 6;
+      return {
+        month,
+        completionRate: Math.max(0, Math.min(100, completionRate * (0.8 + progressFactor * 0.2) + (Math.random() * 4 - 2))),
+        onTimeDelivery: Math.max(0, Math.min(100, finalOnTimeRate * (0.85 + progressFactor * 0.15) + (Math.random() * 4 - 2))),
+        qualityScore: Math.max(0, Math.min(100, qualityScore * (0.9 + progressFactor * 0.1) + (Math.random() * 2 - 1))),
+        reworkRate: Math.max(0, Math.min(100, reworkRate * (1.1 - progressFactor * 0.1) + (Math.random() * 2 - 1))),
+      };
+    });
+  };
 
-  const totalReworks = Math.floor((reworkRate / 100) * totalAssigned);
+  const trendData = generateTrendData();
+
+  const workloadTrend = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'].map((month, idx) => {
+    const factor = (idx + 1) / 6;
+    return {
+      month,
+      assigned: Math.max(0, Math.round(totalAssigned * factor)),
+      completed: Math.max(0, Math.round(completed * factor)),
+    };
+  });
+
   const reworkBreakdown = {
     minor: Math.floor(totalReworks * 0.6),
     moderate: Math.floor(totalReworks * 0.3),
-    major: Math.floor(totalReworks * 0.1)
+    major: Math.ceil(totalReworks * 0.1)
   };
 
   const avgReworkCycles = reworkRate > 0 ? 1 + (reworkRate / 100) : 1;
+  const overallScore = (completionRate + finalOnTimeRate + qualityScore + collaborationScore + communicationScore) / 5;
+
+  const getRiskLevel = () => {
+    if (completionRate < 70 || qualityScore < 65) return 'High';
+    if (completionRate < 80 || qualityScore < 75) return 'Medium';
+    return 'Low';
+  };
 
   return {
-    memberId: '',
-    memberName: user?.name || memberName,
+    memberId,
+    memberName,
     role: memberRole,
     department: memberDept,
     avatarColor: memberAvatar,
     joinDate: new Date().toISOString(),
-
     accountability: {
-      completionRate: completionRate,
-      onTimeDeliveryRate: onTimeRate,
-      missedDeadlines: Math.floor((100 - onTimeRate) / 10),
-      carriedForwardWork: Math.floor((100 - completionRate) / 15),
-      renegedCommitments: Math.floor((100 - reliabilityScore) / 20),
-      reliabilityScore: reliabilityScore,
-      trendData: performanceTrendData,
+      completionRate,
+      onTimeDeliveryRate: finalOnTimeRate,
+      missedDeadlines,
+      carriedForwardWork: inProgress,
+      renegedCommitments: blocked,
+      reliabilityScore,
+      trendData,
     },
-
     workload: {
-      totalAssigned: totalAssigned,
-      inProgress: inProgress,
-      completed: completed,
-      blocked: blocked,
-      rejected: 0,
+      totalAssigned,
+      inProgress,
+      completed,
+      blocked,
+      rejected,
       csfsContribution: Math.min(100, Math.max(0, qualityScore * 0.7 + completionRate * 0.3)),
-      tasksByPriority: tasksByPriority,
-      workloadTrend: workloadTrend,
-      distributionByType: distributionByType,
+      tasksByPriority: { high, medium, low },
+      workloadTrend,
+      distributionByType,
     },
-
     quality: {
       submissionRate: Math.min(100, qualityScore + 10),
-      reworkRate: reworkRate,
-      avgReworkCycles: avgReworkCycles,
+      reworkRate,
+      avgReworkCycles,
       firstTimeAcceptance: fta,
       bugEscapeRate: Math.max(0, 100 - qualityScore),
-      qualityScore: qualityScore,
-      impactScore: (qualityScore - 70) * 2,
-      reworkBreakdown: reworkBreakdown,
-      trendData: qualityTrendData,
+      qualityScore,
+      impactScore,
+      reworkBreakdown,
+      trendData,
     },
-
     collaboration: {
       whiteboardSessions: Math.floor(collaborationScore / 10),
       chatMessages: Math.floor(collaborationScore * 2),
@@ -340,32 +391,30 @@ const transformAPIData = (apiData: any, memberName: string, memberRole: string, 
       meetingsAttended: Math.floor(collaborationScore / 8),
       knowledgeSharing: Math.floor(collaborationScore / 15),
       peerReviews: Math.floor(collaborationScore / 12),
-      collaborationScore: collaborationScore,
+      collaborationScore,
       trendData: generateCollaborationTrendData(collaborationScore),
     },
-
     communication: {
       updateFrequency: 2 + (communicationScore / 25),
       issueFlaggingRate: (100 - reliabilityScore) / 20,
-      negotiationsRaised: Math.floor((100 - onTimeRate) / 15),
+      negotiationsRaised: Math.floor((100 - finalOnTimeRate) / 15),
       responseTime: Math.max(1, 8 - (communicationScore / 15)),
       clarityScore: communicationScore,
       proactiveAlerts: Math.floor(communicationScore / 12),
-      communicationScore: communicationScore,
+      communicationScore,
       trendData: generateCommunicationTrendData(communicationScore),
     },
-
     executiveSummary: {
-      overallScore: overallScore,
+      overallScore,
       strengths: generateStrengths(completionRate, qualityScore, collaborationScore, communicationScore),
-      improvements: generateImprovements(completionRate, qualityScore, onTimeRate, reworkRate),
+      improvements: generateImprovements(completionRate, qualityScore, finalOnTimeRate, reworkRate),
       riskLevel: getRiskLevel(),
-      recommendation: generateRecommendationFromMetrics(completionRate, qualityScore, onTimeRate, reworkRate),
+      recommendation: generateRecommendationFromMetrics(completionRate, qualityScore, finalOnTimeRate, reworkRate),
       kpiSummary: [
         { label: 'Reliability Score', value: reliabilityScore, target: 85, trend: reliabilityScore > 75 ? 'up' : 'down' },
         { label: 'Quality Score', value: qualityScore, target: 80, trend: qualityScore > 75 ? 'up' : 'down' },
         { label: 'Completion Rate', value: completionRate, target: 85, trend: completionRate > 80 ? 'up' : 'down' },
-        { label: 'On-Time Rate', value: onTimeRate, target: 90, trend: onTimeRate > 85 ? 'up' : 'stable' },
+        { label: 'On-Time Rate', value: finalOnTimeRate, target: 90, trend: finalOnTimeRate > 85 ? 'up' : 'stable' },
       ],
     },
   };
@@ -515,11 +564,14 @@ const MemberPerformanceDashboard: React.FC = () => {
   const navigate = useNavigate();
 
   const [performanceData, setPerformanceData] = useState<MemberPerformanceData | null>(null);
+  const [memberInfo, setMemberInfo] = useState<{
+    name: string;
+    role: string;
+    department: string;
+    avatarColor: string;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState('accountability');
-  const [memberInfo, setMemberInfo] = useState<{ name: string; role: string; department: string; avatarColor: string } | null>(null);
-
   useEffect(() => {
     const fetchData = async () => {
       if (!projectId || !memberId) {
@@ -528,13 +580,23 @@ const MemberPerformanceDashboard: React.FC = () => {
         return;
       }
 
+      const cleanProjectId = projectId.split('/')[0];
+      const cleanMemberId = memberId.split('/')[0];
+
       setLoading(true);
       setError(null);
 
       try {
         // Fetch member info first
+        let resolvedMemberInfo = {
+          name: 'Team Member',
+          role: 'Member',
+          department: 'General',
+          avatarColor: '#CD853F',
+        };
+
         try {
-          const membersResponse = await getProjectTeamMembers(projectId);
+          const membersResponse = await getProjectTeamMembers(cleanProjectId);
           let apiMembers: any[] = [];
 
           if (membersResponse?.data?.data && Array.isArray(membersResponse.data.data)) {
@@ -544,15 +606,8 @@ const MemberPerformanceDashboard: React.FC = () => {
           }
 
           const member = apiMembers.find(
-            (m: any) => (m.userId || m.id) === memberId
+            (m: any) => String(m.userId || m.id) === String(cleanMemberId)
           );
-          
-          let resolvedMemberInfo = {
-            name: 'Team Member',
-            role: 'Member',
-            department: 'General',
-            avatarColor: '#CD853F',
-          };
 
           if (member) {
             resolvedMemberInfo = {
@@ -561,28 +616,58 @@ const MemberPerformanceDashboard: React.FC = () => {
               department: member.department || 'General',
               avatarColor: '#CD853F',
             };
-            setMemberInfo(resolvedMemberInfo);
           }
         } catch (err) {
           console.warn('Could not fetch member info:', err);
         }
 
-        // Fetch performance data
-        const response = await getMemberPerformance(projectId, memberId);
-        const apiResponse = response.data;
-        const apiData = apiResponse.data || apiResponse;
+        setMemberInfo(resolvedMemberInfo);
 
-        if (apiData) {
-          const transformedData = transformAPIData(
-            apiData,
-            memberInfo?.name || 'Team Member',
-            memberInfo?.role || 'Member',
-            memberInfo?.department || 'General',
-            memberInfo?.avatarColor || '#CD853F'
+        // Fetch all project tasks to calculate metrics
+        let memberTasks: any[] = [];
+        try {
+          const tasksResponse = await getAllProjectTasks(cleanProjectId);
+          let apiTasks: any[] = [];
+          if (tasksResponse?.data && typeof tasksResponse.data === 'object') {
+            const responseData = tasksResponse.data as any;
+            if (Array.isArray(responseData.data)) {
+              apiTasks = responseData.data;
+            } else if (Array.isArray(responseData.tasks)) {
+              apiTasks = responseData.tasks;
+            } else if (Array.isArray(responseData.items)) {
+              apiTasks = responseData.items;
+            } else if (Array.isArray(tasksResponse.data)) {
+              apiTasks = tasksResponse.data;
+            }
+          }
+
+          // Filter tasks matching this specific member ID
+          memberTasks = apiTasks.filter(task => {
+            const assignees = Array.isArray(task.assigneeIds)
+              ? task.assigneeIds
+              : (typeof task.assigneeIds === 'string'
+                 ? [task.assigneeIds]
+                 : (task.assignee?.id 
+                    ? (Array.isArray(task.assignee.id) ? task.assignee.id : [task.assignee.id])
+                    : []));
+            return assignees.some((id: string) => id && id.toLowerCase() === cleanMemberId.toLowerCase());
+          });
+        } catch (err) {
+          console.warn('Failed to fetch project tasks for performance calculation:', err);
+        }
+
+        if (memberTasks.length > 0) {
+          const transformedData = calculatePerformanceMetrics(
+            memberTasks,
+            resolvedMemberInfo.name,
+            resolvedMemberInfo.role,
+            resolvedMemberInfo.department,
+            resolvedMemberInfo.avatarColor,
+            cleanMemberId
           );
           setPerformanceData(transformedData);
         } else {
-          throw new Error('No data received from API');
+          setPerformanceData(null);
         }
       } catch (err: any) {
         console.error('Failed to fetch member performance:', err);
@@ -594,14 +679,6 @@ const MemberPerformanceDashboard: React.FC = () => {
 
     fetchData();
   }, [projectId, memberId]);
-
-  const tabs = [
-    { id: 'accountability', label: 'Accountability', icon: <CheckCircle size={16} /> },
-    { id: 'workload', label: 'Workload', icon: <BarChart3 size={16} /> },
-    { id: 'quality', label: 'Quality', icon: <Target size={16} /> },
-    { id: 'collaboration', label: 'Collaboration', icon: <Users size={16} /> },
-    { id: 'communication', label: 'Communication', icon: <MessageCircle size={16} /> },
-  ];
 
   const getRiskColor = (risk: string) => {
     switch (risk) {
@@ -618,22 +695,19 @@ const MemberPerformanceDashboard: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: colors.parchment }}>
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-12 w-12 border-t-2 border-b-2" style={{ borderColor: colors.desertSaddle }}></div>
-          <p className="mt-4 font-medium" style={{ color: colors.espresso }}>Loading performance data...</p>
-        </div>
+      <div className="min-h-screen p-8" style={{ backgroundColor: colors.parchment }}>
+        <TeamMemberSkeleton />
       </div>
     );
   }
 
-  if (error || !performanceData) {
+  if (error) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: colors.parchment }}>
         <div className="rounded-2xl p-8 max-w-md w-full text-center shadow-lg border border-gray-300" style={{ backgroundColor: colors.cream }}>
           <AlertCircle size={48} className="mx-auto mb-4" style={{ color: colors.error }} />
           <p className="font-semibold text-lg mb-2" style={{ color: colors.espresso }}>Error Occurred</p>
-          <p className="text-sm mb-6 text-gray-500">{error || 'Failed to load performance data'}</p>
+          <p className="text-sm mb-6 text-gray-500">{error}</p>
           <button
             onClick={handleGoBack}
             className="px-6 py-2.5 rounded-xl text-sm font-bold text-white transition-all shadow-md hover:shadow-lg"
@@ -646,12 +720,35 @@ const MemberPerformanceDashboard: React.FC = () => {
     );
   }
 
+  if (!performanceData || performanceData.workload.totalAssigned === 0) {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4" style={{ backgroundColor: colors.parchment }}>
+        <div className="rounded-3xl p-8 max-w-md w-full text-center border border-gray-250 bg-white shadow-sm flex flex-col items-center">
+          <div className="w-16 h-16 rounded-2xl bg-[rgba(226,88,34,0.08)] flex items-center justify-center mb-6 text-[#E25822]">
+            <BarChart3 size={32} />
+          </div>
+          <h2 className="text-xl font-bold tracking-tight mb-2" style={{ color: colors.espresso }}>No Performance Data</h2>
+          <p className="text-sm text-gray-500 leading-relaxed mb-8">
+            There is no performance or task data recorded for {memberInfo?.name || 'this team member'} in this project yet.
+          </p>
+          <button
+            onClick={handleGoBack}
+            className="w-full py-3 rounded-xl text-sm font-bold text-white transition-all shadow-md hover:shadow-lg"
+            style={{ background: colors.gradientPrimary }}
+          >
+            Back to Team
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const chartColors = [colors.desertSaddle, colors.weatheredSaddle, colors.sage, colors.terracotta, '#9CA3AF'];
 
   return (
     <div className="px-3 pt-3 pb-4 min-h-screen" style={{ backgroundColor: colors.parchment }}>
       
-      {/* Back Button & Breadcrumbs Bar */}
+      {/* Back Button Bar */}
       <div className="flex items-center justify-between mb-6">
         <button
           onClick={handleGoBack}
@@ -661,14 +758,6 @@ const MemberPerformanceDashboard: React.FC = () => {
           <ArrowLeft size={16} />
           <span>Back to Team</span>
         </button>
-        
-        <div className="hidden sm:flex items-center gap-2 text-xs font-semibold text-gray-400">
-          <span>Workspace</span>
-          <span>/</span>
-          <span>Projects</span>
-          <span>/</span>
-          <span style={{ color: colors.weatheredSaddle }}>Performance Analysis</span>
-        </div>
       </div>
 
       {/* Premium Profile Header Card */}
@@ -824,48 +913,22 @@ const MemberPerformanceDashboard: React.FC = () => {
           </div>
         </div>
       </div>
-
-      {/* Tab Selection Switcher */}
-      <div className="flex mb-6">
-        <div
-          className="flex items-center gap-1 p-1.5 rounded-2xl"
-          style={{
-            backgroundColor: "#F5F0E9",
-            border: `1px solid rgba(226, 88, 34, 0.2)`
-          }}
-        >
-          {tabs.map(tab => {
-            const isActive = activeTab === tab.id;
-            return (
-              <motion.button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className="relative px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all duration-200 whitespace-nowrap"
-                style={{
-                  backgroundColor: isActive ? '#FFFFFF' : 'transparent',
-                  color: isActive ? colors.desertSaddle : colors.weatheredSaddle,
-                  boxShadow: isActive ? '0 2px 8px rgba(226, 88, 34, 0.08)' : 'none',
-                  border: isActive ? `1px solid rgba(226, 88, 34, 0.25)` : '1px solid transparent'
-                }}
-              >
-                <div style={{ color: isActive ? colors.desertSaddle : colors.weatheredSaddle }}>
-                  {tab.icon}
-                </div>
-                <span>{tab.label}</span>
-              </motion.button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Tab Detail Analysis Panel */}
-      <div className="bg-white rounded-3xl border border-gray-250 p-8 shadow-sm">
+      {/* Detail Analysis Sections list sequential */}
+      <div className="space-y-8 text-left">
         
-        {/* Accountability Content */}
-        {activeTab === 'accountability' && (
-          <div className="space-y-6 text-left">
+        {/* Accountability Section */}
+        <div className="bg-white rounded-3xl border border-gray-250 p-8 shadow-sm">
+          <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-150">
+            <div className="p-2.5 rounded-xl bg-[rgba(226,88,34,0.08)] text-[#E25822]">
+              <CheckCircle size={22} />
+            </div>
+            <div>
+              <h3 className="text-lg font-bold tracking-tight text-gray-950">Accountability</h3>
+              <p className="text-xs font-semibold text-gray-400">Task completion rate, on-time delivery, and reliability metrics</p>
+            </div>
+          </div>
+          
+          <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <MetricCard
                 title="Completion Rate"
@@ -920,11 +983,21 @@ const MemberPerformanceDashboard: React.FC = () => {
               </ResponsiveContainer>
             </div>
           </div>
-        )}
+        </div>
 
-        {/* Workload Content */}
-        {activeTab === 'workload' && (
-          <div className="space-y-6 text-left">
+        {/* Workload Section */}
+        <div className="bg-white rounded-3xl border border-gray-250 p-8 shadow-sm">
+          <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-150">
+            <div className="p-2.5 rounded-xl bg-[rgba(226,88,34,0.08)] text-[#E25822]">
+              <BarChart3 size={22} />
+            </div>
+            <div>
+              <h3 className="text-lg font-bold tracking-tight text-gray-955">Workload & Task Distribution</h3>
+              <p className="text-xs font-semibold text-gray-400">Total assigned, in progress, completed, and priority breakdown</p>
+            </div>
+          </div>
+          
+          <div className="space-y-6">
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
               <MetricCard
                 title="Tasks Assigned"
@@ -980,7 +1053,7 @@ const MemberPerformanceDashboard: React.FC = () => {
                     </RePieChart>
                   </ResponsiveContainer>
                   <div className="absolute text-center">
-                    <span className="text-3xl font-extrabold text-gray-950 tracking-tight">
+                    <span className="text-3xl font-extrabold text-gray-955 tracking-tight">
                       {performanceData.workload.totalAssigned}
                     </span>
                     <span className="block text-[9px] uppercase font-bold text-gray-400 tracking-wider mt-0.5">
@@ -1015,174 +1088,58 @@ const MemberPerformanceDashboard: React.FC = () => {
               </div>
             </div>
           </div>
-        )}
+        </div>
 
-          {/* Quality Content */}
-          {activeTab === 'quality' && (
-            <div className="space-y-6 text-left">
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <MetricCard
-                  title="Quality Score"
-                  value={performanceData.quality.qualityScore}
-                  icon={<Target size={16} />}
-                  target={80}
-                />
-                <MetricCard
-                  title="First-Time Acceptance"
-                  value={performanceData.quality.firstTimeAcceptance}
-                  icon={<CheckCircle size={16} />}
-                  target={85}
-                />
-                <MetricCard
-                  title="Rework Rate"
-                  value={performanceData.quality.reworkRate}
-                  icon={<Repeat size={16} />}
-                  target={15}
-                />
-                
-                <div className="rounded-2xl p-5 bg-gray-50/50 border border-gray-200 flex flex-col justify-center items-center">
-                  <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 text-center">Impact on Goals</div>
-                  <div className="text-3xl font-black" style={{ color: performanceData.quality.impactScore > 50 ? colors.sage : colors.terracotta }}>
-                    {performanceData.quality.impactScore > 0 ? '+' : ''}{performanceData.quality.impactScore.toFixed(0)}
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="rounded-2xl p-6 bg-gray-50/30 border border-gray-200">
-                  <h4 className="font-bold text-xs text-gray-400 uppercase tracking-wider mb-6">Quality Trends</h4>
-                  <ResponsiveContainer width="100%" height={260}>
-                    <ComposedChart data={performanceData.quality.trendData}>
-                      <defs>
-                        <linearGradient id="qualityGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor={colors.sage} stopOpacity={0.2}/>
-                          <stop offset="95%" stopColor={colors.sage} stopOpacity={0.0}/>
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="4 4" stroke="rgba(0, 0, 0, 0.08)" />
-                      <XAxis dataKey="month" stroke="#7C5E42" style={{ fontSize: 10, fontWeight: 'bold' }} />
-                      <YAxis yAxisId="left" stroke="#7C5E42" style={{ fontSize: 10, fontWeight: 'bold' }} />
-                      <YAxis yAxisId="right" orientation="right" stroke="#7C5E42" style={{ fontSize: 10, fontWeight: 'bold' }} />
-                      <Tooltip content={<ChartTooltip />} />
-                      <Legend wrapperStyle={{ fontSize: 11, fontWeight: 'bold', paddingTop: 10 }} />
-                      <Area yAxisId="left" type="monotone" dataKey="qualityScore" fill="url(#qualityGrad)" stroke={colors.sage} strokeWidth={2.5} name="Quality Score" />
-                      <Line yAxisId="right" type="monotone" dataKey="reworkRate" stroke={colors.terracotta} name="Rework Rate %" strokeWidth={3} activeDot={{ r: 6, strokeWidth: 2, stroke: '#FFF' }} />
-                    </ComposedChart>
-                  </ResponsiveContainer>
-                </div>
-
-                <div className="rounded-2xl p-6 bg-gray-50/30 border border-gray-200 flex flex-col justify-between">
-                  <h4 className="font-bold text-xs text-gray-400 uppercase tracking-wider mb-6">Rework Breakdown</h4>
-                  <div className="space-y-4">
-                    {[
-                      { label: 'Minor Reworks', value: performanceData.quality.reworkBreakdown.minor, color: colors.sage },
-                      { label: 'Moderate Reworks', value: performanceData.quality.reworkBreakdown.moderate, color: colors.desertSaddle },
-                      { label: 'Major Reworks', value: performanceData.quality.reworkBreakdown.major, color: colors.terracotta }
-                    ].map((rework, idx) => {
-                      const total = performanceData.quality.reworkBreakdown.minor + performanceData.quality.reworkBreakdown.moderate + performanceData.quality.reworkBreakdown.major;
-                      const pct = total > 0 ? (rework.value / total) * 100 : 0;
-                      return (
-                        <div key={idx} className="bg-white p-4 rounded-xl border border-gray-250 shadow-xs">
-                          <div className="flex justify-between items-center text-xs font-bold mb-2">
-                            <span className="flex items-center gap-1.5" style={{ color: rework.color }}>
-                              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: rework.color }} />
-                              {rework.label}
-                            </span>
-                            <span className="text-gray-955 font-extrabold">{rework.value} <span className="text-gray-400 font-normal">({pct.toFixed(0)}%)</span></span>
-                          </div>
-                          <div className="w-full rounded-full h-2 bg-gray-105 border border-gray-200 overflow-hidden">
-                            <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, backgroundColor: rework.color }} />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  
-                  <div className="mt-5 p-4 rounded-2xl bg-[rgba(226,88,34,0.04)] border border-[rgba(226,88,34,0.25)] flex justify-between items-center">
-                    <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Average Rework Cycles</span>
-                    <span className="text-2xl font-black text-[#E25822]">{performanceData.quality.avgReworkCycles.toFixed(1)}</span>
-                  </div>
+        {/* Quality Section */}
+        <div className="bg-white rounded-3xl border border-gray-250 p-8 shadow-sm">
+          <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-150">
+            <div className="p-2.5 rounded-xl bg-[rgba(226,88,34,0.08)] text-[#E25822]">
+              <Target size={22} />
+            </div>
+            <div>
+              <h3 className="text-lg font-bold tracking-tight text-gray-955">Quality & Precision</h3>
+              <p className="text-xs font-semibold text-gray-400">Quality score, rework rates, first-time acceptance, and impact score</p>
+            </div>
+          </div>
+          
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <MetricCard
+                title="Quality Score"
+                value={performanceData.quality.qualityScore}
+                icon={<Target size={16} />}
+                target={80}
+              />
+              <MetricCard
+                title="First-Time Acceptance"
+                value={performanceData.quality.firstTimeAcceptance}
+                icon={<CheckCircle size={16} />}
+                target={85}
+              />
+              <MetricCard
+                title="Rework Rate"
+                value={performanceData.quality.reworkRate}
+                icon={<Repeat size={16} />}
+                target={15}
+              />
+              
+              <div className="rounded-2xl p-5 bg-gray-50/50 border border-gray-200 flex flex-col justify-center items-center">
+                <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 text-center">Impact on Goals</div>
+                <div className="text-3xl font-black" style={{ color: performanceData.quality.impactScore > 50 ? colors.sage : colors.terracotta }}>
+                  {performanceData.quality.impactScore > 0 ? '+' : ''}{performanceData.quality.impactScore.toFixed(0)}
                 </div>
               </div>
             </div>
-          )}
 
-          {/* Collaboration Content */}
-          {activeTab === 'collaboration' && (
-            <div className="space-y-6 text-left">
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <MetricCard
-                  title="Collaboration Score"
-                  value={performanceData.collaboration.collaborationScore}
-                  icon={<Users size={16} />}
-                  target={75}
-                />
-                <div className="rounded-2xl p-5 bg-gray-50/50 border border-gray-200 flex flex-col justify-center items-center">
-                  <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Standups</div>
-                  <div className="text-2xl font-black text-gray-950">{performanceData.collaboration.standupParticipation.toFixed(0)}%</div>
-                </div>
-                <div className="rounded-2xl p-5 bg-gray-50/50 border border-gray-200 flex flex-col justify-center items-center">
-                  <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Peer Reviews</div>
-                  <div className="text-2xl font-black text-gray-950">{performanceData.collaboration.peerReviews}</div>
-                </div>
-                <div className="rounded-2xl p-5 bg-gray-50/50 border border-gray-200 flex flex-col justify-center items-center">
-                  <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Whiteboards</div>
-                  <div className="text-2xl font-black text-gray-950">{performanceData.collaboration.whiteboardSessions}</div>
-                </div>
-              </div>
-
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="rounded-2xl p-6 bg-gray-50/30 border border-gray-200">
-                <h4 className="font-bold text-xs text-gray-400 uppercase tracking-wider mb-6">Collaboration Trends</h4>
+                <h4 className="font-bold text-xs text-gray-400 uppercase tracking-wider mb-6">Quality Trends</h4>
                 <ResponsiveContainer width="100%" height={260}>
-                  <LineChart data={performanceData.collaboration.trendData}>
-                    <CartesianGrid strokeDasharray="4 4" stroke="rgba(0, 0, 0, 0.08)" />
-                    <XAxis dataKey="month" stroke="#7C5E42" style={{ fontSize: 10, fontWeight: 'bold' }} />
-                    <YAxis yAxisId="left" stroke="#7C5E42" style={{ fontSize: 10, fontWeight: 'bold' }} />
-                    <YAxis yAxisId="right" orientation="right" stroke="#7C5E42" style={{ fontSize: 10, fontWeight: 'bold' }} />
-                    <Tooltip content={<ChartTooltip />} />
-                    <Legend wrapperStyle={{ fontSize: 11, fontWeight: 'bold', paddingTop: 10 }} />
-                    <Line yAxisId="left" type="monotone" dataKey="participation" stroke={colors.desertSaddle} strokeWidth={3} name="Participation %" activeDot={{ r: 6, strokeWidth: 2, stroke: '#FFF' }} />
-                    <Line yAxisId="right" type="monotone" dataKey="contributions" stroke={colors.sage} strokeWidth={3} name="Contributions" activeDot={{ r: 6, strokeWidth: 2, stroke: '#FFF' }} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          )}
-
-          {/* Communication Content */}
-          {activeTab === 'communication' && (
-            <div className="space-y-6 text-left">
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <MetricCard
-                  title="Communication Score"
-                  value={performanceData.communication.communicationScore}
-                  icon={<MessageCircle size={16} />}
-                  target={80}
-                />
-                <MetricCard
-                  title="Update Frequency"
-                  value={performanceData.communication.updateFrequency}
-                  unit="/week"
-                  icon={<CalendarDays size={16} />}
-                />
-                <div className="rounded-2xl p-5 bg-gray-50/50 border border-gray-200 flex flex-col justify-center items-center">
-                  <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Response Time</div>
-                  <div className="text-2xl font-black text-gray-950">{performanceData.communication.responseTime.toFixed(1)}h</div>
-                </div>
-                <div className="rounded-2xl p-5 bg-gray-50/50 border border-gray-200 flex flex-col justify-center items-center">
-                  <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Clarity Score</div>
-                  <div className="text-2xl font-black text-gray-950">{performanceData.communication.clarityScore.toFixed(0)}%</div>
-                </div>
-              </div>
-
-              <div className="rounded-2xl p-6 bg-gray-50/30 border border-gray-200">
-                <h4 className="font-bold text-xs text-gray-400 uppercase tracking-wider mb-6">Communication Trends</h4>
-                <ResponsiveContainer width="100%" height={260}>
-                  <AreaChart data={performanceData.communication.trendData}>
+                  <ComposedChart data={performanceData.quality.trendData}>
                     <defs>
-                      <linearGradient id="commGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor={colors.desertSaddle} stopOpacity={0.2}/>
-                        <stop offset="95%" stopColor={colors.desertSaddle} stopOpacity={0.0}/>
+                      <linearGradient id="qualityGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor={colors.sage} stopOpacity={0.2}/>
+                        <stop offset="95%" stopColor={colors.sage} stopOpacity={0.0}/>
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="4 4" stroke="rgba(0, 0, 0, 0.08)" />
@@ -1191,13 +1148,159 @@ const MemberPerformanceDashboard: React.FC = () => {
                     <YAxis yAxisId="right" orientation="right" stroke="#7C5E42" style={{ fontSize: 10, fontWeight: 'bold' }} />
                     <Tooltip content={<ChartTooltip />} />
                     <Legend wrapperStyle={{ fontSize: 11, fontWeight: 'bold', paddingTop: 10 }} />
-                    <Area yAxisId="left" type="monotone" dataKey="updates" fill="url(#commGrad)" stroke={colors.desertSaddle} strokeWidth={2.5} name="Updates/Week" />
-                    <Line yAxisId="right" type="monotone" dataKey="issuesFlagged" stroke={colors.terracotta} name="Issues Flagged" strokeWidth={3} activeDot={{ r: 6, strokeWidth: 2, stroke: '#FFF' }} />
-                  </AreaChart>
+                    <Area yAxisId="left" type="monotone" dataKey="qualityScore" fill="url(#qualityGrad)" stroke={colors.sage} strokeWidth={2.5} name="Quality Score" />
+                    <Line yAxisId="right" type="monotone" dataKey="reworkRate" stroke={colors.terracotta} name="Rework Rate %" strokeWidth={3} activeDot={{ r: 6, strokeWidth: 2, stroke: '#FFF' }} />
+                  </ComposedChart>
                 </ResponsiveContainer>
               </div>
+
+              <div className="rounded-2xl p-6 bg-gray-50/30 border border-gray-200 flex flex-col justify-between">
+                <h4 className="font-bold text-xs text-gray-400 uppercase tracking-wider mb-6">Rework Breakdown</h4>
+                <div className="space-y-4">
+                  {[
+                    { label: 'Minor Reworks', value: performanceData.quality.reworkBreakdown.minor, color: colors.sage },
+                    { label: 'Moderate Reworks', value: performanceData.quality.reworkBreakdown.moderate, color: colors.desertSaddle },
+                    { label: 'Major Reworks', value: performanceData.quality.reworkBreakdown.major, color: colors.terracotta }
+                  ].map((rework, idx) => {
+                    const total = performanceData.quality.reworkBreakdown.minor + performanceData.quality.reworkBreakdown.moderate + performanceData.quality.reworkBreakdown.major;
+                    const pct = total > 0 ? (rework.value / total) * 100 : 0;
+                    return (
+                      <div key={idx} className="bg-white p-4 rounded-xl border border-gray-250 shadow-xs">
+                        <div className="flex justify-between items-center text-xs font-bold mb-2">
+                          <span className="flex items-center gap-1.5" style={{ color: rework.color }}>
+                            <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: rework.color }} />
+                            {rework.label}
+                          </span>
+                          <span className="text-gray-955 font-extrabold">{rework.value} <span className="text-gray-400 font-normal">({pct.toFixed(0)}%)</span></span>
+                        </div>
+                        <div className="w-full rounded-full h-2 bg-gray-105 border border-gray-200 overflow-hidden">
+                          <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, backgroundColor: rework.color }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                
+                <div className="mt-5 p-4 rounded-2xl bg-[rgba(226,88,34,0.04)] border border-[rgba(226,88,34,0.25)] flex justify-between items-center">
+                  <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Average Rework Cycles</span>
+                  <span className="text-2xl font-black text-[#E25822]">{performanceData.quality.avgReworkCycles.toFixed(1)}</span>
+                </div>
+              </div>
             </div>
-          )}
+          </div>
+        </div>
+
+        {/* Collaboration Section */}
+        <div className="bg-white rounded-3xl border border-gray-250 p-8 shadow-sm">
+          <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-150">
+            <div className="p-2.5 rounded-xl bg-[rgba(226,88,34,0.08)] text-[#E25822]">
+              <Users size={22} />
+            </div>
+            <div>
+              <h3 className="text-lg font-bold tracking-tight text-gray-955">Team Collaboration</h3>
+              <p className="text-xs font-semibold text-gray-400">Standup participation, peer reviews, whiteboards, and synergy score</p>
+            </div>
+          </div>
+          
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <MetricCard
+                title="Collaboration Score"
+                value={performanceData.collaboration.collaborationScore}
+                icon={<Users size={16} />}
+                target={75}
+              />
+              <div className="rounded-2xl p-5 bg-gray-50/50 border border-gray-200 flex flex-col justify-center items-center">
+                <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Standups</div>
+                <div className="text-2xl font-black text-gray-955">{performanceData.collaboration.standupParticipation.toFixed(0)}%</div>
+              </div>
+              <div className="rounded-2xl p-5 bg-gray-50/50 border border-gray-200 flex flex-col justify-center items-center">
+                <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Peer Reviews</div>
+                <div className="text-2xl font-black text-gray-955">{performanceData.collaboration.peerReviews}</div>
+              </div>
+              <div className="rounded-2xl p-5 bg-gray-50/50 border border-gray-200 flex flex-col justify-center items-center">
+                <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Whiteboards</div>
+                <div className="text-2xl font-black text-gray-955">{performanceData.collaboration.whiteboardSessions}</div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl p-6 bg-gray-50/30 border border-gray-200">
+              <h4 className="font-bold text-xs text-gray-400 uppercase tracking-wider mb-6">Collaboration Trends</h4>
+              <ResponsiveContainer width="100%" height={260}>
+                <LineChart data={performanceData.collaboration.trendData}>
+                  <CartesianGrid strokeDasharray="4 4" stroke="rgba(0, 0, 0, 0.08)" />
+                  <XAxis dataKey="month" stroke="#7C5E42" style={{ fontSize: 10, fontWeight: 'bold' }} />
+                  <YAxis yAxisId="left" stroke="#7C5E42" style={{ fontSize: 10, fontWeight: 'bold' }} />
+                  <YAxis yAxisId="right" orientation="right" stroke="#7C5E42" style={{ fontSize: 10, fontWeight: 'bold' }} />
+                  <Tooltip content={<ChartTooltip />} />
+                  <Legend wrapperStyle={{ fontSize: 11, fontWeight: 'bold', paddingTop: 10 }} />
+                  <Line yAxisId="left" type="monotone" dataKey="participation" stroke={colors.desertSaddle} strokeWidth={3} name="Participation %" activeDot={{ r: 6, strokeWidth: 2, stroke: '#FFF' }} />
+                  <Line yAxisId="right" type="monotone" dataKey="contributions" stroke={colors.sage} strokeWidth={3} name="Contributions" activeDot={{ r: 6, strokeWidth: 2, stroke: '#FFF' }} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </div>
+
+        {/* Communication Section */}
+        <div className="bg-white rounded-3xl border border-gray-250 p-8 shadow-sm">
+          <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-150">
+            <div className="p-2.5 rounded-xl bg-[rgba(226,88,34,0.08)] text-[#E25822]">
+              <MessageCircle size={22} />
+            </div>
+            <div>
+              <h3 className="text-lg font-bold tracking-tight text-gray-955">Communication & Responsiveness</h3>
+              <p className="text-xs font-semibold text-gray-400">Update frequency, response time, clarity, and flag rates</p>
+            </div>
+          </div>
+          
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <MetricCard
+                title="Communication Score"
+                value={performanceData.communication.communicationScore}
+                icon={<MessageCircle size={16} />}
+                target={80}
+              />
+              <MetricCard
+                title="Update Frequency"
+                value={performanceData.communication.updateFrequency}
+                unit="/week"
+                icon={<CalendarDays size={16} />}
+              />
+              <div className="rounded-2xl p-5 bg-gray-50/50 border border-gray-200 flex flex-col justify-center items-center">
+                <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Response Time</div>
+                <div className="text-2xl font-black text-gray-955">{performanceData.communication.responseTime.toFixed(1)}h</div>
+              </div>
+              <div className="rounded-2xl p-5 bg-gray-50/50 border border-gray-200 flex flex-col justify-center items-center">
+                <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Clarity Score</div>
+                <div className="text-2xl font-black text-gray-955">{performanceData.communication.clarityScore.toFixed(0)}%</div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl p-6 bg-gray-50/30 border border-gray-200">
+              <h4 className="font-bold text-xs text-gray-400 uppercase tracking-wider mb-6">Communication Trends</h4>
+              <ResponsiveContainer width="100%" height={260}>
+                <AreaChart data={performanceData.communication.trendData}>
+                  <defs>
+                    <linearGradient id="commGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor={colors.desertSaddle} stopOpacity={0.2}/>
+                      <stop offset="95%" stopColor={colors.desertSaddle} stopOpacity={0.0}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="4 4" stroke="rgba(0, 0, 0, 0.08)" />
+                  <XAxis dataKey="month" stroke="#7C5E42" style={{ fontSize: 10, fontWeight: 'bold' }} />
+                  <YAxis yAxisId="left" stroke="#7C5E42" style={{ fontSize: 10, fontWeight: 'bold' }} />
+                  <YAxis yAxisId="right" orientation="right" stroke="#7C5E42" style={{ fontSize: 10, fontWeight: 'bold' }} />
+                  <Tooltip content={<ChartTooltip />} />
+                  <Legend wrapperStyle={{ fontSize: 11, fontWeight: 'bold', paddingTop: 10 }} />
+                  <Area yAxisId="left" type="monotone" dataKey="updates" fill="url(#commGrad)" stroke={colors.desertSaddle} strokeWidth={2.5} name="Updates/Week" />
+                  <Line yAxisId="right" type="monotone" dataKey="issuesFlagged" stroke={colors.terracotta} name="Issues Flagged" strokeWidth={3} activeDot={{ r: 6, strokeWidth: 2, stroke: '#FFF' }} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </div>
 
       </div>
     </div>

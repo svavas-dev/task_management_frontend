@@ -72,14 +72,23 @@ export const JoinRequestsSection: React.FC<JoinRequestsSectionProps> = ({
   const renderRequests = () => {
     if (loadingRequests && joinRequests.length === 0) {
       return (
-        <div className="text-center py-8">
-          <div
-            className="inline-block animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 mb-3"
-            style={{ borderColor: "#993300" }}
-          />
-          <p className="text-xs" style={{ color: colors.textSecondary }}>
-            Loading requests...
-          </p>
+        <div className="space-y-2">
+          {[1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="p-3 rounded-lg flex items-start gap-2 animate-pulse"
+              style={{
+                backgroundColor: colors.background,
+                border: `1px solid ${colors.border}`,
+              }}
+            >
+              <div className="w-8 h-8 rounded-lg bg-gray-200 shrink-0" />
+              <div className="flex-1 space-y-2">
+                <div className="h-3 bg-gray-200 rounded w-1/2" />
+                <div className="h-2 bg-gray-200 rounded w-1/3" />
+              </div>
+            </div>
+          ))}
         </div>
       );
     }

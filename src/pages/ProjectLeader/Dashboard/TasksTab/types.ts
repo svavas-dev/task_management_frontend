@@ -28,6 +28,9 @@ export interface Task {
   csfName?: string;
   createdAt: string;
   tags: string[];
+  proposedDeadline?: string;
+  negotiationReason?: string;
+  negotiationDetails?: string;
 }
 
 export interface CSF {
@@ -94,7 +97,7 @@ export interface TaskDetails {
   description: string;
   expectedOutcome: string;
   priority: "low" | "medium" | "high" | "critical";
-  status: "not-started" | "in-progress" | "completed" | "blocked" | "negotiation";
+  status: Task["status"] | "not-started";
   assignee: string;
   assigneeRole: string;
   assigneeIds?: string[];
@@ -144,6 +147,9 @@ export interface TaskDetails {
   completedAt?: string;
   approvedAt?: string;
   blockReason?: string;
+  suggestedDeadline?: string;
+  blockDetails?: string;
+  blockType?: string;
   rejectionReason?: string;
   timeSummary?: {
     totalEstimatedHours: number;

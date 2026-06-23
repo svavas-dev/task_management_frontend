@@ -11,16 +11,16 @@ interface ExpenseDetailModalProps {
   budgetPlan?: BudgetPlan;
 }
 
-const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({ 
-  expense, 
-  onClose, 
+const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
+  expense,
+  onClose,
   getStatusColor,
-  budgetPlan 
+  budgetPlan
 }) => {
   if (!expense) return null;
 
   return (
-    <div 
+    <div
       className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
@@ -36,14 +36,14 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
             <h3 className="text-lg font-bold text-[#2C1810]">Expense Details</h3>
             <p className="text-sm text-[#8B4513]">View complete expense information</p>
           </div>
-          <button 
+          <button
             onClick={onClose}
             className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors duration-200"
           >
             <X className="text-[#8B4513]" size={22} />
           </button>
         </div>
-        
+
         <div className="p-5 overflow-y-auto flex-1 space-y-5">
           <div className="space-y-1">
             <h4 className="font-bold text-lg text-[#2C1810]">{expense.description}</h4>
@@ -63,7 +63,7 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
               </div>
               <p className="text-[#2C1810] font-medium">{expense.category}</p>
             </div>
-            
+
             <div className="space-y-2">
               <div className="flex items-center gap-2 text-sm text-[#8B4513]">
                 <Calendar size={14} />
@@ -121,7 +121,7 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
             </div>
           )}
         </div>
-        
+
         <div className="p-5 border-t border-[#8B4513]/10">
           <motion.button
             whileHover={{ scale: 1.02 }}

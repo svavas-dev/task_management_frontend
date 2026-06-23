@@ -3,7 +3,10 @@ import { useParams } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 import {
   AlertCircle,
+  AlertTriangle,
+  CheckCircle,
   CheckSquare,
+  Eye,
   TrendingUp,
   User,
   Clock,
@@ -28,6 +31,7 @@ import TaskCreateModal from "@/pages/ProjectLeader/Dashboard/TasksTab/taskCreate
 import TaskDetailsModal from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskDetailsModal/index";
 import TaskEditModal from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskViews/taskEditModal";
 import NegotiationDetailsModal from "@/pages/ProjectLeader/Dashboard/TasksTab/negotiationDetailsModal";
+import { TasksPageSkeleton } from "@/components/skeleton";
 
 // Interfaces
 import {
@@ -57,7 +61,7 @@ interface TasksTabProps {
   onInitialTaskOpened?: () => void;
 }
 
-const TasksTab: React.FC<TasksTabProps> = ({ 
+const TasksTab: React.FC<TasksTabProps> = ({
   showTaskModal: externalShowTaskModal,
   onCloseCreateModal,
   initialOpenTaskId,
@@ -80,19 +84,20 @@ const TasksTab: React.FC<TasksTabProps> = ({
     textSecondary: "#5E4B42",
     textTertiary: "#9C857B",
     textLight: "#C8B7B0",
-    statusAssigned: "#5E4B42",
-    statusInProgress: "#993300",
-    statusUnderReview: "#662200",
-    statusCompleted: "#558833",
+    statusAssigned: "#E3C565",
+    statusInProgress: "#8FA4B3",
+    statusUnderReview: "#D99B82",
+    statusCompleted: "#10B981",
     priorityHigh: "#CC4433",
     priorityMedium: "#DD9933",
     priorityLow: "#88AA77",
     accentWarm: "#CC4400",
     accentCool: "#9C857B",
-    success: "#558833",
-    warning: "#DD9933",
-    danger: "#CC4433",
-    info: "#5577AA",
+    success: "#10B981",
+    warning: "#BDB76B",
+    danger: "#EF4444",
+    info: "#3B82F6",
+    accepted: "#FA9D5A",
     border: "rgba(153, 51, 0, 0.12)",
     divider: "rgba(153, 51, 0, 0.06)",
     shadow: "rgba(0, 0, 0, 0.03)",
@@ -114,12 +119,12 @@ const TasksTab: React.FC<TasksTabProps> = ({
   const [selectedTaskDetails, setSelectedTaskDetails] = useState<TaskDetails | null>(null);
   const [showNegotiationModal, setShowNegotiationModal] = useState<boolean>(false);
   const [selectedNegotiationTask, setSelectedNegotiationTask] = useState<any | null>(null);
-  
+
   // State for Edit Modal
   const [showEditModal, setShowEditModal] = useState<boolean>(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [isUpdatingTask, setIsUpdatingTask] = useState<boolean>(false);
-  
+
   const resolvedTasks = React.useMemo(() => {
     if (!tasks.length) return [];
     if (!projectMembers.length) return tasks;
@@ -218,6 +223,17 @@ const TasksTab: React.FC<TasksTabProps> = ({
     payload?: TaskActionPayload,
   ) => {
     try {
+      if (action === "update-status") {
+        await fetchTasks();
+        if (
+          selectedTaskDetails?.id === taskId ||
+          selectedTaskDetails?._id === taskId
+        ) {
+          await handleTaskClick(taskId);
+        }
+        return;
+      }
+
       await performTaskAction(taskId, action, payload);
       toast.success("Task updated successfully");
       await fetchTasks();
@@ -233,7 +249,7 @@ const TasksTab: React.FC<TasksTabProps> = ({
         error instanceof Error
           ? error.message
           : (error as { response?: { data?: { message?: string } } })?.response
-              ?.data?.message || "Task action failed";
+            ?.data?.message || "Task action failed";
       toast.error(errorMessage);
     }
   };
@@ -282,7 +298,7 @@ const TasksTab: React.FC<TasksTabProps> = ({
         const taskTitle = task.title || task.name || "Unnamed Task";
         const taskStatus = (() => {
           const rawStatus = task.status?.toLowerCase().replace(/_/g, "-") || "assigned";
-          
+
           if (rawStatus === "rejected") return "rejected";
           if (rawStatus === "negotiation") return "negotiation";
           if (rawStatus === "blocked") return "blocked";
@@ -294,7 +310,7 @@ const TasksTab: React.FC<TasksTabProps> = ({
           if (rawStatus === "accepted") return "accepted";
           if (rawStatus === "missed") return "missed";
           if (rawStatus === "failed") return "failed";
-          
+
           return "assigned";
         })();
         const taskPriority = task.priority?.toLowerCase() || "medium";
@@ -364,7 +380,7 @@ const TasksTab: React.FC<TasksTabProps> = ({
     } finally {
       setLoading((prev) => ({ ...prev, tasks: false }));
     }
-  }, [projectId,  today]);
+  }, [projectId, today]);
 
   useEffect(() => {
     if (!projectMembers.length) return;
@@ -473,13 +489,13 @@ const TasksTab: React.FC<TasksTabProps> = ({
     }
   }, [projectId]);
 
-const fetchAllData = useCallback(async () => {
-  await fetchProjectMembers();
-  await Promise.all([
-    fetchTasks(),
-    fetchCSFs(),
-  ]);
-}, [projectId, fetchTasks, fetchCSFs, fetchProjectMembers]);
+  const fetchAllData = useCallback(async () => {
+    await fetchProjectMembers();
+    await Promise.all([
+      fetchTasks(),
+      fetchCSFs(),
+    ]);
+  }, [projectId, fetchTasks, fetchCSFs, fetchProjectMembers]);
 
   useEffect(() => {
     if (projectId) {
@@ -537,8 +553,8 @@ const fetchAllData = useCallback(async () => {
 
     try {
       const expectedOutcomeArray = Array.isArray(newTask.expectedOutcome)
-  ? newTask.expectedOutcome
-  : [newTask.expectedOutcome];
+        ? newTask.expectedOutcome
+        : [newTask.expectedOutcome];
 
       const payload = {
         title: newTask.title,
@@ -793,7 +809,7 @@ const fetchAllData = useCallback(async () => {
             assigneeNames.length > 1
               ? "Multiple Assignees"
               : projectMembers.find((m) => m.id === assigneeIds[0])?.role ||
-                "Team Member",
+              "Team Member",
           assigneeIds: assigneeIds,
           startDate: (taskData.startDate ||
             currentTask?.startDate ||
@@ -805,10 +821,10 @@ const fetchAllData = useCallback(async () => {
           csfId: taskCSFId,
           csf: taskCSF
             ? {
-                id: taskCSF.id,
-                name: taskCSF.name,
-                description: taskCSF.description || "",
-              }
+              id: taskCSF.id,
+              name: taskCSF.name,
+              description: taskCSF.description || "",
+            }
             : undefined,
           createdAt: (taskData.createdAt ||
             currentTask?.createdAt ||
@@ -844,7 +860,13 @@ const fetchAllData = useCallback(async () => {
           submittedAt: taskData.submittedAt as string,
           acceptedAt: taskData.acceptedAt as string,
           completedAt: taskData.completedAt as string,
-          blockReason: taskData.blockReason as string,
+          blockReason: (taskData.blockReason || taskData.negotiationReason || taskData.reason || (taskData as any).negotiation?.reason || (taskData as any).negotiation?.blockReason) as string,
+          suggestedDeadline: (taskData.suggestedDeadline || taskData.proposedDeadline || taskData.deadline || (taskData as any).negotiation?.proposedDeadline || (taskData as any).negotiation?.suggestedDeadline) as string,
+          blockDetails: (taskData.blockDetails || taskData.details || taskData.negotiationDetails || (taskData as any).negotiation?.details || (taskData as any).negotiation?.blockDetails) as string,
+          blockType: (taskData.blockType || taskData.blockerType) as string,
+          proposedDeadline: taskData.proposedDeadline as string,
+          negotiationReason: (taskData.negotiationReason || (taskData as any).negotiation?.reason) as string,
+          negotiationDetails: (taskData.negotiationDetails || (taskData as any).negotiation?.details) as string,
         };
 
         if (backendStatus === "NEGOTIATION") {
@@ -893,7 +915,7 @@ const fetchAllData = useCallback(async () => {
         deadline: updatedTask.deadline,
         csfId: updatedTask.csfId,
       };
-      
+
       await editTask(updatedTask.id, updates);
       toast.success("Task updated successfully!");
       await fetchTasks();
@@ -935,11 +957,11 @@ const fetchAllData = useCallback(async () => {
       csfId: task.csfId,
       csf: csfs.find((csf) => csf.id === task.csfId)
         ? {
-            id: csfs.find((csf) => csf.id === task.csfId)!.id,
-            name: csfs.find((csf) => csf.id === task.csfId)!.name,
-            description:
-              csfs.find((csf) => csf.id === task.csfId)!.description || "",
-          }
+          id: csfs.find((csf) => csf.id === task.csfId)!.id,
+          name: csfs.find((csf) => csf.id === task.csfId)!.name,
+          description:
+            csfs.find((csf) => csf.id === task.csfId)!.description || "",
+        }
         : undefined,
       createdAt: task.createdAt,
       updatedAt: new Date().toISOString().split("T")[0],
@@ -1137,7 +1159,7 @@ const fetchAllData = useCallback(async () => {
       case "assigned":
         return colors.statusAssigned;
       case "accepted":
-        return colors.primary;
+        return colors.accepted;
       case "in-progress":
         return colors.statusInProgress;
       case "submitted":
@@ -1151,7 +1173,7 @@ const fetchAllData = useCallback(async () => {
       case "blocker-pending":
         return colors.warning;
       case "negotiation":
-        return colors.primary;
+        return colors.warning;
       case "rejected":
         return colors.danger;
       case "missed":
@@ -1168,21 +1190,21 @@ const fetchAllData = useCallback(async () => {
       case "assigned":
         return <User size={14} style={{ color: colors.statusAssigned }} />;
       case "accepted":
-        return <CheckSquare size={14} style={{ color: colors.primary }} />;
+        return <CheckSquare size={14} style={{ color: colors.accepted }} />;
       case "in-progress":
         return <TrendingUp size={14} style={{ color: colors.statusInProgress }} />;
       case "submitted":
         return <CheckSquare size={14} style={{ color: colors.info }} />;
       case "under-review":
-        return <AlertCircle size={14} style={{ color: colors.statusUnderReview }} />;
+        return <Eye size={14} style={{ color: colors.statusUnderReview }} />;
       case "completed":
-        return <CheckSquare size={14} style={{ color: colors.statusCompleted }} />;
+        return <CheckCircle size={14} style={{ color: colors.statusCompleted }} />;
       case "blocked":
-        return <AlertCircle size={14} style={{ color: colors.danger }} />;
+        return <AlertTriangle size={14} style={{ color: colors.danger }} />;
       case "blocker-pending":
         return <Clock size={14} style={{ color: colors.warning }} />;
       case "negotiation":
-        return <RefreshCw size={14} style={{ color: colors.info }} />;
+        return <RefreshCw size={14} style={{ color: colors.warning }} />;
       case "rejected":
         return <AlertCircle size={14} style={{ color: colors.danger }} />;
       case "missed":
@@ -1211,11 +1233,22 @@ const fetchAllData = useCallback(async () => {
   };
 
   const getTaskDetailsStatusColor = (status: string): string => {
-    switch (status) {
+    if (!status) return colors.textTertiary;
+    const normalized = status.toLowerCase().replace(/_/g, "-");
+    switch (normalized) {
       case "not-started":
+      case "assigned":
         return colors.statusAssigned;
+      case "accepted":
+        return colors.accepted;
       case "in-progress":
         return colors.statusInProgress;
+      case "under-review":
+      case "ready-for-review":
+      case "submitted":
+        return colors.statusUnderReview;
+      case "negotiation":
+        return colors.warning;
       case "completed":
         return colors.statusCompleted;
       case "blocked":
@@ -1258,28 +1291,7 @@ const fetchAllData = useCallback(async () => {
   return (
     <div className="space-y-5">
       {/* Loading State */}
-      {loading.tasks && tasks.length === 0 && (
-        <div
-          className="rounded-xl p-8 text-center"
-          style={{
-            backgroundColor: colors.surface,
-            border: `1px solid ${colors.border}`,
-          }}
-        >
-          <div className="flex flex-col items-center gap-3">
-            <div
-              className="w-10 h-10 rounded-full animate-pulse"
-              style={{ backgroundColor: colors.highlight }}
-            />
-            <p
-              className="text-sm font-medium"
-              style={{ color: colors.textPrimary }}
-            >
-              Loading tasks...
-            </p>
-          </div>
-        </div>
-      )}
+      {loading.tasks && tasks.length === 0 && <TasksPageSkeleton />}
 
       {/* Error State */}
       {errors.tasks && !loading.tasks && (

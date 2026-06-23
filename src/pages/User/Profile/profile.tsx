@@ -26,6 +26,7 @@ import { getMyProfile, updateMyProfile } from "@/services/auth.service";
 import { useSearchParams } from "react-router-dom";
 import { getMyProjects, getUserRoleInProject } from "@/services/pis.service";
 import MentorAdvisorProfile from "@/components/MentorAdvisorProfile/mentorAdvisorProfile";
+import { ProfilePageSkeleton } from "@/components/skeleton";
 
 const ProfilePage: React.FC = () => {
   useAuth();
@@ -420,18 +421,18 @@ const ProfilePage: React.FC = () => {
   const currentYear = new Date().getFullYear();
   const yearOptions = Array.from({ length: 50 }, (_, i) => currentYear - i + 5);
 
-  // Earthy color palette matching Kanban view
+  // Colorful theme palette matching project member dashboard
   const colors = {
     primary: "#993300",
     primaryDark: "#662200",
     surface: "#FFFFFF",
-    background: "#FFFFFF",
-    border: "rgba(153, 51, 0, 0.15)",
-    borderDark: "rgba(153, 51, 0, 0.3)",
+    background: "#F9FAFB",
+    border: "#E5E7EB",
+    borderDark: "#D1D5DB",
     textPrimary: "#111827",
-    textSecondary: "#6B7280",
+    textSecondary: "#4B5563",
     textTertiary: "#9CA3AF",
-    inputBg: "#FAF7F5",
+    inputBg: "#FFFFFF",
     inputBgDisabled: "#F3F4F6",
     accent: "#10B981",
     danger: "#EF4444",
@@ -440,16 +441,8 @@ const ProfilePage: React.FC = () => {
 
   if (loading || loadingRoles) {
     return (
-      <div 
-        className="min-h-screen flex items-center justify-center"
-      >
-        <div className="text-center">
-          <div 
-            className="w-16 h-16 border-4 border-t-transparent rounded-full animate-spin mx-auto"
-            style={{ borderColor: `${colors.primary}20`, borderTopColor: colors.primary }}
-          ></div>
-          <p className="mt-4" style={{ color: colors.textSecondary }}>Loading profile...</p>
-        </div>
+      <div className="min-h-screen p-8 bg-[#F9FAFB]">
+        <ProfilePageSkeleton />
       </div>
     );
   }
@@ -457,7 +450,7 @@ const ProfilePage: React.FC = () => {
   // If they only have mentor/advisor role (no team role), show MentorAdvisorProfile directly
   if (hasMentorshipRole && !hasTeamRole) {
     return (
-      <div className="min-h-screen relative p-6">
+      <div className="min-h-screen relative p-6 bg-[#F9FAFB]">
         <MentorAdvisorProfile />
       </div>
     );
@@ -469,29 +462,29 @@ const ProfilePage: React.FC = () => {
 
   return (
     <div 
-      className="min-h-screen relative"
+      className="min-h-screen relative bg-[#F9FAFB]"
     >
       {/* Subtle pattern overlay */}
       <div 
         className="absolute inset-0 pointer-events-none"
         style={{
-          backgroundImage: `radial-gradient(${colors.primary}15 1px, transparent 1px)`,
+          backgroundImage: `radial-gradient(${colors.primary}08 1px, transparent 1px)`,
           backgroundSize: '30px 30px',
-          opacity: 0.3,
+          opacity: 0.2,
         }}
       />
       
       <div className="px-3 pt-3 pb-4 relative z-10">
         {/* Tab switcher shown only when user has both roles */}
          {hasTeamRole && hasMentorshipRole && (
-          <div className="flex space-x-2 mb-8 bg-[#FAF7F5] p-1.5 rounded-xl border border-[rgba(153,51,0,0.15)] w-fit">
+          <div className="flex space-x-2 mb-8 bg-[#F3F4F6] p-1.5 rounded-xl border border-[#E5E7EB] w-fit">
             <button
               type="button"
               onClick={() => handleTabChange("personal")}
               className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 ${
                 activeTab === "personal"
                   ? "bg-[#993300] text-white shadow-sm"
-                  : "text-[#6B7280] hover:bg-[#FAF7F5] hover:text-[#993300]"
+                  : "text-[#6B7280] hover:bg-[#E5E7EB] hover:text-[#993300]"
               }`}
             >
               Personal Profile
@@ -502,7 +495,7 @@ const ProfilePage: React.FC = () => {
               className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 ${
                 activeTab === "mentor"
                   ? "bg-[#993300] text-white shadow-sm"
-                  : "text-[#6B7280] hover:bg-[#FAF7F5] hover:text-[#993300]"
+                  : "text-[#6B7280] hover:bg-[#E5E7EB] hover:text-[#993300]"
               }`}
             >
               Professional Profile (Mentor/Advisor)
@@ -1165,15 +1158,18 @@ const ProfilePage: React.FC = () => {
                       <div className="mt-3 flex flex-wrap gap-2">
                         {profileData.skills.split(",").map((skill: string, index: number) => {
                           const trimmedSkill = skill.trim();
+                          const skillStyles = [
+                            { bg: "bg-blue-50", text: "text-blue-700", border: "border-blue-100" },
+                            { bg: "bg-purple-50", text: "text-purple-700", border: "border-purple-100" },
+                            { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-100" },
+                            { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-100" },
+                            { bg: "bg-pink-50", text: "text-pink-700", border: "border-pink-100" },
+                          ];
+                          const style = skillStyles[index % skillStyles.length];
                           return trimmedSkill ? (
                             <span
                               key={index}
-                              className="px-2 py-1 rounded-md text-xs"
-                              style={{ 
-                                backgroundColor: `${colors.primary}12`,
-                                border: `1px solid ${colors.primary}30`,
-                                color: colors.textPrimary
-                              }}
+                              className={`px-2.5 py-1 rounded-md text-xs font-medium border ${style.bg} ${style.text} ${style.border}`}
                             >
                               {trimmedSkill}
                             </span>

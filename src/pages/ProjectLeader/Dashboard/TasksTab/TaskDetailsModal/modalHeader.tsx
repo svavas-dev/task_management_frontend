@@ -19,29 +19,39 @@ const ModalHeader: React.FC<ModalHeaderProps> = ({
   colors,
   onClose,
   onViewHistory,
-}) => (
-  <div className="flex items-center justify-between p-5 border-b" style={{ borderColor: colors.divider }}>
-    <div className="flex items-center gap-3">
-      <div className="p-2 rounded-lg" style={{ backgroundColor: `${colors.primary}10`, color: colors.primary }}>
-        <FileText size={20} />
-      </div>
-      <div>
-        <div className="flex items-center gap-2">
-          <h3 className="text-lg font-semibold" style={{ color: colors.textPrimary }}>
-            {task.title}
-          </h3>
-          <span className="text-xs px-2 py-1 rounded font-medium" style={{
-            backgroundColor: getStatusColor(task.status || "not-started") + "15",
-            color: getStatusColor(task.status || "not-started"),
-          }}>
-            {taskState.replace("_", " ")}
-          </span>
+}) => {
+  const formatStatus = (statusStr: string) => {
+    if (!statusStr) return "";
+    return statusStr
+      .toLowerCase()
+      .split(/[_-]/)
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" ");
+  };
+
+  return (
+    <div className="flex items-center justify-between p-5 border-b" style={{ borderColor: colors.divider }}>
+      <div className="flex items-center gap-3">
+        <div className="p-2 rounded-lg" style={{ backgroundColor: `${colors.primary}10`, color: colors.primary }}>
+          <FileText size={20} />
         </div>
-        <p className="text-sm" style={{ color: colors.textTertiary }}>
-          {task.projectName || "Project"}
-        </p>
+        <div>
+          <div className="flex items-center gap-2">
+            <h3 className="text-lg font-semibold" style={{ color: colors.textPrimary }}>
+              {task.title}
+            </h3>
+            <span className="text-xs px-2 py-1 rounded font-medium" style={{
+              backgroundColor: getStatusColor(task.status || "not-started") + "15",
+              color: getStatusColor(task.status || "not-started"),
+            }}>
+              {formatStatus(taskState)}
+            </span>
+          </div>
+          <p className="text-sm" style={{ color: colors.textTertiary }}>
+            {task.projectName || "Project"}
+          </p>
+        </div>
       </div>
-    </div>
     <div className="flex items-center gap-2">
       <button
         onClick={onViewHistory}
@@ -57,6 +67,7 @@ const ModalHeader: React.FC<ModalHeaderProps> = ({
       </button>
     </div>
   </div>
-);
+  );
+};
 
 export default ModalHeader;

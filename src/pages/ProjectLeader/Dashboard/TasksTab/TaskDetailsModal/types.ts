@@ -2,7 +2,7 @@
 
 import { TaskDetails, LoadingState, ErrorState } from "@/pages/ProjectLeader/Dashboard/TasksTab/types";
 
-export type TaskState = "ASSIGNED" | "TO_DO" | "IN_PROGRESS" | "UNDER_REVIEW" | "COMPLETED" | "NEGOTIATION";
+export type TaskState = "ASSIGNED" | "ACCEPTED" | "TO_DO" | "IN_PROGRESS" | "UNDER_REVIEW" | "COMPLETED" | "NEGOTIATION" | "BLOCKED" | "BLOCKER_PENDING_APPROVAL" | "REJECTED" | "MISSED" | "FAILED" | "SUBMITTED" | "READY_FOR_REVIEW";
 export type TabType = "overview" | "submissions";
 
 // ============ SUBTASK TYPES ============

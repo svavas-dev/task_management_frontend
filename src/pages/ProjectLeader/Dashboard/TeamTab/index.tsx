@@ -9,7 +9,7 @@ import {
   getSentProjectInvites,
   getProjectTeamMembers,
 } from "@/services/pis.service";
-import { getAllProjectTasks } from "@/services/tms.service";
+import { getAllProjectTasks, getMemberPerformance } from "@/services/tms.service";
 import { Briefcase, CheckCircle2, Calendar } from "lucide-react";
 import { colors } from "@/pages/ProjectLeader/Dashboard/TeamTab/tsFiles/constants";
 import {
@@ -33,6 +33,7 @@ import {
 import { InviteModal } from "@/pages/ProjectLeader/Dashboard/TeamTab/inviteModal";
 import { JoinRequestModal } from "@/pages/ProjectLeader/Dashboard/TeamTab/joinRequestModal";
 import { JoinRequestsSection } from "@/pages/ProjectLeader/Dashboard/TeamTab/joinRequestsSection";
+import { TeamMemberSkeleton } from "@/components/skeleton";
 
 // ==================== MAIN TEAM TAB COMPONENT ====================
 const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
@@ -111,8 +112,8 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
           }
         }
 
-        const formatted: TeamMember[] = apiMembers.map(
-          (member: any, index: number) => {
+        const formatted: TeamMember[] = await Promise.all(
+          apiMembers.map(async (member: any, index: number) => {
             const roles: MemberRole[] = [
               "frontend",
               "backend",
@@ -137,11 +138,6 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
             const completedTasksCount = memberTasks.filter(t => t.status === "completed").length;
             const currentTasksCount = memberTasks.filter(t => t.status !== "completed").length;
 
-            let workloadStatus: WorkloadStatus = "manageable";
-            if (currentTasksCount >= 14) workloadStatus = "at-limit";
-            if (currentTasksCount >= 16) workloadStatus = "overloaded";
-            if (currentTasksCount <= 8) workloadStatus = "available";
-
             const department = member.department || "General";
 
             const rawRole =
@@ -154,17 +150,61 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
                 ? `${member.Firstname} ${member.lastname}`.trim()
                 : member.fullName || `Team Member ${index + 1}`);
 
+            // Fetch efficiency from user analytics
+            let efficiency = 0;
+            const isMentorOrAdvisor =
+              member.category?.toUpperCase() === "MENTORSHIP_AND_ADVISORY" ||
+              rawRole.toLowerCase().includes("mentor") ||
+              rawRole.toLowerCase().includes("advisor");
+
+            if (!isMentorOrAdvisor) {
+              try {
+                const perfResponse = await getMemberPerformance(projectId, memberId);
+                const perfData = perfResponse.data?.data || perfResponse.data;
+                if (perfData?.metrics) {
+                  const {
+                    qualityScore = 0,
+                    completionRate = 0,
+                    onTimeRate = 0,
+                    reliabilityScore = 0
+                  } = perfData.metrics;
+
+                  const collaborationScore = Math.min(100, Math.max(0,
+                    (completionRate * 0.4 + onTimeRate * 0.3 + reliabilityScore * 0.3)
+                  ));
+
+                  const communicationScore = Math.min(100, Math.max(0,
+                    (reliabilityScore * 0.5 + completionRate * 0.5)
+                  ));
+
+                  efficiency = Math.round(
+                    (completionRate + onTimeRate + qualityScore + collaborationScore + communicationScore) / 5
+                  );
+                }
+              } catch (err) {
+                console.warn(`Failed to fetch performance for member ${memberId}:`, err);
+                const totalTasks = completedTasksCount + currentTasksCount;
+                efficiency = totalTasks > 0 ? Math.round((completedTasksCount / totalTasks) * 100) : 0;
+              }
+            }
+
+            let workloadStatus: WorkloadStatus = "manageable";
+            if (efficiency >= 85) workloadStatus = "available";
+            else if (efficiency >= 70) workloadStatus = "manageable";
+            else if (efficiency >= 50) workloadStatus = "at-limit";
+            else workloadStatus = "overloaded";
+
             return {
               id: memberId,
               name: memberName,
               email: member.email || `member${index + 1}@example.com`,
               role: rawRole,
               roleDisplay: roleDisplay,
-              category: member.category || (rawRole.toLowerCase().includes("mentor") || rawRole.toLowerCase().includes("advisor") ? "MENTORSHIP_AND_ADVISORY" : "TEAM"),
+              category: member.category || (isMentorOrAdvisor ? "MENTORSHIP_AND_ADVISORY" : "TEAM"),
               workload: {
                 current: currentTasksCount,
                 capacity: 15,
-                percentage: Math.round((currentTasksCount / 15) * 100),
+                percentage: efficiency,
                 status: workloadStatus,
               },
               skills: member.skills || [],
@@ -179,11 +219,10 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
                 member.availability ?? Math.floor(Math.random() * 30) + 70,
               currentTasks: currentTasksCount,
               completedTasks: completedTasksCount,
-              performance:
-                member.performance ?? Math.floor(Math.random() * 20) + 80,
+              performance: efficiency,
               status: member.status || "active",
             };
-          },
+          })
         );
 
         setTeamMembers(formatted);
@@ -380,10 +419,11 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
 
       const formatted: Invitation[] = filtered.map((inv: ApiInvitation) => {
         const profile = inv.profile || {};
+        const inviteEmail = inv.email || profile.email || "Not Available";
         const fullName =
-          profile.Firstname && profile.lastname
+          (profile.Firstname && profile.lastname
             ? `${profile.Firstname} ${profile.lastname}`
-            : profile.username || "Unknown User";
+            : profile.username) || (inviteEmail !== "Not Available" ? inviteEmail : "Unknown User");
 
         const normalizeStatus = (status?: string): InvitationStatus => {
           if (!status) return "pending";
@@ -401,7 +441,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
         return {
           id: inv.id,
           name: fullName,
-          email: profile.email || "Not Available",
+          email: inviteEmail,
           role: formattedRole,
           invitedAt: inv.createdAt ? inv.createdAt.split("T")[0] : "",
           status: normalizeStatus(inv.status),
@@ -490,12 +530,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
   // Render team members with the old card design
   const renderTeamMembersList = () => {
     if (loadingMembers) {
-      return (
-        <div className="text-center py-16">
-          <div className="inline-block w-8 h-8 border-2 rounded-full animate-spin" style={{ borderTopColor: colors.primary, borderRightColor: colors.border }}></div>
-          <p className="text-sm mt-3" style={{ color: colors.textSecondary }}>Loading team members...</p>
-        </div>
-      );
+      return <TeamMemberSkeleton />;
     }
 
     if (membersError) {
@@ -659,10 +694,10 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
                 </div>
               </div>
 
-              {/* Workload Percentage */}
+              {/* Efficiency Percentage */}
               {!isMentorMember && (
                 <div className="text-right">
-                  <p className="text-xs font-semibold text-stone-400 uppercase tracking-wider">Workload</p>
+                  <p className="text-xs font-semibold text-stone-400 uppercase tracking-wider">Efficiency</p>
                   <p className="text-lg font-bold" style={{ color: workloadColor }}>
                     {member.workload.percentage}%
                   </p>
@@ -670,12 +705,12 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
               )}
             </div>
 
-            {/* Workload Bar */}
+            {/* Efficiency Bar */}
             {!isMentorMember && (
               <div className="mt-3">
                 <div className="flex justify-between text-xs mb-1" style={{ color: colors.textSecondary }}>
-                  <span>Current: <strong className="font-semibold text-stone-700">{member.workload.current}</strong>/15 tasks</span>
-                  <span>Capacity: 15 tasks</span>
+                  <span>Efficiency Index</span>
+                  <span>Target: 85%</span>
                 </div>
                 <div className="w-full h-2 rounded-full overflow-hidden bg-stone-100/80">
                   <div

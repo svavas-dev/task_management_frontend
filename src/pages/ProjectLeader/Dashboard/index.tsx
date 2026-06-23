@@ -12,6 +12,7 @@ import ResourcesTab from "@/pages/ProjectLeader/Dashboard/ResourcesTab/index";
 import TeamTab from "@/pages/ProjectLeader/Dashboard/TeamTab/index";
 import AnalyticsTab from "@/pages/ProjectLeader/Dashboard/analyticsTab";
 import { useParams, useSearchParams, useNavigate } from "react-router-dom";
+import { DashboardSkeleton } from "@/components/skeleton";
 import {
   Users,
   FileText,
@@ -240,26 +241,9 @@ const DashboardIndex: React.FC = () => {
   if (isLoading || charterLoading) {
     return (
       <div
-        className="min-h-screen flex items-center justify-center p-8"
-        style={{ backgroundColor: colors.background }}
+        className="min-h-screen bg-gray-50 flex items-start justify-center p-6 w-full"
       >
-        <div className="text-center">
-          <motion.div
-            animate={{ rotate: 360 }}
-            transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
-            className="w-12 h-12 mx-auto mb-4 rounded-full border-2 border-t-transparent"
-            style={{
-              borderColor: `${colors.primary}40`,
-              borderTopColor: colors.primary,
-            }}
-          />
-          <p
-            className="text-sm font-medium"
-            style={{ color: colors.textSecondary }}
-          >
-            Preparing your workspace...
-          </p>
-        </div>
+        <DashboardSkeleton />
       </div>
     );
   }
@@ -299,98 +283,170 @@ const DashboardIndex: React.FC = () => {
         animate={{ y: 0, opacity: 1 }}
         className="px-3 pt-3 pb-2"
       >
-        <div className="flex items-center justify-between">
-          {/* Tab Switchers - Updated Colors */}
-          <div
-            className="flex items-center gap-1 p-1.5 rounded-2xl"
-            style={{
-              backgroundColor: "#F5F0E9", // Warm cream background
-              border: `1px solid rgba(153, 51, 0, 0.15)`,
-            }}
-          >
-            {tabs.map((tab) => (
-              <motion.button
-                key={tab.id}
-                onClick={() => handleTabChange(tab.id)}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className={`
-                  relative px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2
-                  transition-all duration-200
-                `}
-                style={{
-                  backgroundColor:
-                    activeTab === tab.id ? "#FFFFFF" : "transparent",
-                  color: activeTab === tab.id ? "#993300" : "rgb(124, 94, 66)",
-                  boxShadow:
-                    activeTab === tab.id
-                      ? `0 2px 8px rgba(153, 51, 0, 0.08)`
-                      : "none",
-                  border:
-                    activeTab === tab.id
-                      ? `1px solid rgba(153, 51, 0, 0.15)`
-                      : "none",
-                }}
-              >
-                <div
+        <div className="flex flex-col gap-3">
+          {/* Mobile & Tablet Layout (< 1280px) */}
+          <div className="xl:hidden flex flex-col gap-3">
+            {/* Tabs as separate action-style buttons */}
+            <div className="flex flex-wrap gap-2">
+              {tabs.map((tab) => (
+                <motion.button
+                  key={tab.id}
+                  onClick={() => handleTabChange(tab.id)}
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  className="px-3.5 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 transition-all"
                   style={{
-                    color:
-                      activeTab === tab.id ? "#993300" : "rgb(124, 94, 66)",
+                    background: activeTab === tab.id
+                      ? "linear-gradient(135deg, #993300, #CC4400)"
+                      : "#FFFFFF",
+                    color: activeTab === tab.id ? "#FFFFFF" : "#993300",
+                    border: activeTab === tab.id
+                      ? "none"
+                      : "1px solid rgba(153, 51, 0, 0.2)",
+                    boxShadow: activeTab === tab.id
+                      ? "0 4px 12px rgba(153, 51, 0, 0.2)"
+                      : "none",
                   }}
                 >
-                  {tab.icon}
-                </div>
-                <span>{tab.label}</span>
+                  <div style={{ color: activeTab === tab.id ? "#FFFFFF" : "#993300" }}>
+                    {tab.icon}
+                  </div>
+                  <span>{tab.label}</span>
+                </motion.button>
+              ))}
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex flex-wrap gap-2">
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={handleNewTaskClick}
+                className="px-3.5 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 transition-all"
+                style={{
+                  background: "linear-gradient(135deg, #993300, #CC4400)",
+                  color: "white",
+                  boxShadow: `0 4px 12px rgba(153, 51, 0, 0.3)`,
+                }}
+              >
+                <Plus size={14} />
+                New Task
               </motion.button>
-            ))}
+
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={handleSprintManagerClick}
+                className="px-3.5 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 transition-all"
+                style={{
+                  background: "linear-gradient(135deg, #CC4400, #E55A1A)",
+                  color: "white",
+                  boxShadow: `0 4px 12px rgba(204, 68, 0, 0.3)`,
+                }}
+              >
+                <Sprout size={14} />
+                Sprints
+              </motion.button>
+
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={handleProjectCharterClick}
+                className="px-3.5 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 transition-all"
+                style={{
+                  backgroundColor: "#FFFFFF",
+                  border: `1px solid rgba(153, 51, 0, 0.2)`,
+                  color: "#993300",
+                }}
+              >
+                <FileText size={14} />
+                Charter
+              </motion.button>
+            </div>
           </div>
 
-          {/* Action Buttons - Updated Colors */}
-          <div className="flex items-center gap-2">
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={handleNewTaskClick}
-              className="px-3 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 transition-all"
+          {/* Desktop Layout (>= 1280px / xl) */}
+          <div className="hidden xl:flex xl:items-center justify-between gap-3">
+            {/* Desktop Segmented Tab Switchers */}
+            <div
+              className="flex items-center gap-1 p-1.5 rounded-2xl overflow-x-auto max-w-full scrollbar-none"
               style={{
-                background: "linear-gradient(135deg, #993300, #CC4400)",
-                color: "white",
-                boxShadow: `0 4px 12px rgba(153, 51, 0, 0.3)`,
+                backgroundColor: "#F5F0E9",
+                border: `1px solid rgba(153, 51, 0, 0.15)`,
               }}
             >
-              <Plus size={14} />
-              New Task
-            </motion.button>
+              {tabs.map((tab) => (
+                <motion.button
+                  key={tab.id}
+                  onClick={() => handleTabChange(tab.id)}
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  className={`
+                    relative px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2
+                    transition-all duration-200 flex-shrink-0
+                  `}
+                  style={{
+                    backgroundColor: activeTab === tab.id ? "#FFFFFF" : "transparent",
+                    color: activeTab === tab.id ? "#993300" : "rgb(124, 94, 66)",
+                    boxShadow: activeTab === tab.id ? `0 2px 8px rgba(153, 51, 0, 0.08)` : "none",
+                    border: activeTab === tab.id ? `1px solid rgba(153, 51, 0, 0.15)` : "none",
+                  }}
+                >
+                  <div style={{ color: activeTab === tab.id ? "#993300" : "rgb(124, 94, 66)" }}>
+                    {tab.icon}
+                  </div>
+                  <span>{tab.label}</span>
+                </motion.button>
+              ))}
+            </div>
 
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={handleSprintManagerClick}
-              className="px-3 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 transition-all"
-              style={{
-                background: "linear-gradient(135deg, #CC4400, #E55A1A)",
-                color: "white",
-                boxShadow: `0 4px 12px rgba(204, 68, 0, 0.3)`,
-              }}
-            >
-              <Sprout size={14} />
-              Sprints
-            </motion.button>
+            {/* Desktop Action Buttons */}
+            <div className="flex items-center gap-2">
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={handleNewTaskClick}
+                className="px-3 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 transition-all"
+                style={{
+                  background: "linear-gradient(135deg, #993300, #CC4400)",
+                  color: "white",
+                  boxShadow: `0 4px 12px rgba(153, 51, 0, 0.3)`,
+                }}
+              >
+                <Plus size={14} />
+                New Task
+              </motion.button>
 
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={handleProjectCharterClick}
-              className="px-3 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 transition-all"
-              style={{
-                backgroundColor: "#FFFFFF",
-                border: `1px solid rgba(153, 51, 0, 0.2)`,
-                color: "#993300",
-              }}
-            >
-              <FileText size={14} />
-              Charter
-            </motion.button>
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={handleSprintManagerClick}
+                className="px-3 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 transition-all"
+                style={{
+                  background: "linear-gradient(135deg, #CC4400, #E55A1A)",
+                  color: "white",
+                  boxShadow: `0 4px 12px rgba(204, 68, 0, 0.3)`,
+                }}
+              >
+                <Sprout size={14} />
+                Sprints
+              </motion.button>
+
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={handleProjectCharterClick}
+                className="px-3 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 transition-all"
+                style={{
+                  backgroundColor: "#FFFFFF",
+                  border: `1px solid rgba(153, 51, 0, 0.2)`,
+                  color: "#993300",
+                }}
+              >
+                <FileText size={14} />
+                Charter
+              </motion.button>
+            </div>
           </div>
         </div>
       </motion.div>

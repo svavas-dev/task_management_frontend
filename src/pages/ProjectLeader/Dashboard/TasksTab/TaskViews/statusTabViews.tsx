@@ -284,10 +284,38 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
       const pendingData = pendingRes.data?.data || [];
       const activeData = activeRes.data?.data || [];
       
+      const resolveAssigneeName = (taskItem: any) => {
+        const ids = taskItem.assigneeIds || (taskItem.assigneeId ? [taskItem.assigneeId] : []);
+        if (ids.length > 0 && projectMembers.length > 0) {
+          const names = ids
+            .map((id: string) => {
+              const member = projectMembers.find(
+                (m) => m.id.toString().toLowerCase() === id.toString().toLowerCase()
+              );
+              return member?.name;
+            })
+            .filter(Boolean);
+          if (names.length > 0) {
+            return names.length > 1 ? `${names[0]} +${names.length - 1} others` : names[0];
+          }
+        }
+        
+        if (taskItem.assignee) {
+          if (typeof taskItem.assignee === "object" && taskItem.assignee.name) {
+            return taskItem.assignee.name;
+          }
+          if (typeof taskItem.assignee === "string" && taskItem.assignee.trim() !== "") {
+            return taskItem.assignee;
+          }
+        }
+        
+        return "Unassigned";
+      };
+
       const pending: PendingBlocker[] = pendingData.map((task: any) => ({
         id: task.id,
         title: task.title,
-        assignee: task.assignee || (task.assigneeIds?.length ? "Team Member" : "Unassigned"),
+        assignee: resolveAssigneeName(task),
         requestedOn: task.requestedAt ? new Date(task.requestedAt).toLocaleDateString() : "N/A",
         blockerType: task.blockerType === "DEPENDENCY_TASK" ? "Dependency Task" 
           : task.blockerType === "REQUIREMENTS_MISSING" ? "Requirements Missing"
@@ -308,7 +336,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
       const active: ActiveBlocker[] = activeData.map((task: any) => ({
         id: task.id,
         title: task.title,
-        assignee: task.assignee || (task.assigneeIds?.length ? "Team Member" : "Unassigned"),
+        assignee: resolveAssigneeName(task),
         since: task.blockedSince ? new Date(task.blockedSince).toLocaleDateString() : "N/A",
         blockerType: task.blockerType,
         reason: task.blockDetails || task.blockReason || "No reason provided",
@@ -329,7 +357,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     } finally {
       setIsLoading(false);
     }
-  }, [projectId]);
+  }, [projectId, projectMembers]);
 
   useEffect(() => {
     if (activeTab === "BLOCKED_TASKS") {
@@ -511,12 +539,15 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     const bType = (task.blockerType || "").toUpperCase().replace(/\s+/g, "_");
     switch (bType) {
       case "DEPENDENCY_TASK":
+      case "EXTERNAL_DEPENDENCY":
         return (
           <div className="flex flex-col gap-1 items-center justify-center">
-            <span className="text-xs px-2.5 py-1 rounded-full font-semibold border flex items-center gap-1.5" style={{ backgroundColor: `${colors.info}15`, color: colors.info, borderColor: `${colors.info}30` }}>
-              <Clock size={12} className="animate-pulse" /> Auto-resolves
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full font-semibold border flex items-center gap-1.5 w-fit bg-blue-50/50 text-blue-600 border-blue-200/50">
+              <Clock size={10} className="animate-pulse" /> Auto-resolves
             </span>
-            <span className="text-[10px]" style={{ color: colors.textTertiary }}>When blocking task finishes</span>
+            <span className="text-[10px] text-gray-400 font-medium">
+              {bType === "EXTERNAL_DEPENDENCY" ? "On vendor resolution" : "On blocking task completion"}
+            </span>
           </div>
         );
       case "REQUIREMENTS_MISSING":
@@ -525,28 +556,25 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
             <button 
               onClick={(e) => { e.stopPropagation(); setResolveTask(task); setShowResolveBlockerModal(true); }} 
               disabled={isUpdating}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold shadow-md transition-all duration-200 hover:scale-105 active:scale-95 text-white bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 disabled:opacity-50"
-              style={{ border: "none" }}
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-all duration-200 hover:scale-105 active:scale-95 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/60 disabled:opacity-50"
             >
-              <CheckCircle size={13} /> Resolve Blocker
+              <CheckCircle size={12} /> Resolve Blocker
             </button>
           </div>
         );
-      case "EXTERNAL_DEPENDENCY":
       case "OTHER":
         return (
           <div className="flex items-center justify-center gap-2">
             <button 
               onClick={(e) => { e.stopPropagation(); setResolveTask(task); setShowResolveBlockerModal(true); }} 
               disabled={isUpdating}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-all duration-200 hover:scale-105 active:scale-95 text-white bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 disabled:opacity-50"
-              style={{ border: "none" }}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-all duration-200 hover:scale-105 active:scale-95 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/60 disabled:opacity-50"
             >
-              <CheckCircle size={12} /> Mark as Resolved
+              <CheckCircle size={12} /> Resolve Blocker
             </button>
             <button 
               disabled={true}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-all duration-200 opacity-50 cursor-not-allowed text-gray-400 bg-gray-100 border border-gray-200"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 opacity-40 cursor-not-allowed text-gray-400 bg-gray-50 border border-gray-200"
             >
               End Task
             </button>
@@ -594,156 +622,115 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
 
     return (
       <>
-        <div className="flex gap-2 mb-4 border-b" style={{ borderBottomColor: colors.divider }}>
+        {/* iOS-like Segment Switcher for Requests and Active Blocks */}
+        <div className="flex bg-gray-100 p-1 rounded-xl w-fit gap-1 mb-6 border border-gray-200/50 shadow-inner">
           <button
             onClick={() => { setBlockedSubTab("requests"); setCurrentPage(1); }}
-            className={`px-4 py-2 text-sm font-medium transition-all relative ${blockedSubTab === "requests" ? "" : "opacity-60 hover:opacity-100"}`}
-            style={{ color: blockedSubTab === "requests" ? activeColor.icon : colors.textSecondary }}
+            className={`px-5 py-1.5 text-xs font-semibold rounded-lg transition-all duration-200 ${
+              blockedSubTab === "requests"
+                ? "bg-white shadow-sm text-gray-900 scale-[1.02]"
+                : "text-gray-500 hover:text-gray-900"
+            }`}
           >
             Requests ({pendingRequests.length})
-            {blockedSubTab === "requests" && (
-              <div className="absolute bottom-0 left-0 right-0 h-0.5" style={{ backgroundColor: activeColor.icon }} />
-            )}
           </button>
           <button
             onClick={() => { setBlockedSubTab("active"); setCurrentPage(1); }}
-            className={`px-4 py-2 text-sm font-medium transition-all relative ${blockedSubTab === "active" ? "" : "opacity-60 hover:opacity-100"}`}
-            style={{ color: blockedSubTab === "active" ? activeColor.icon : colors.textSecondary }}
+            className={`px-5 py-1.5 text-xs font-semibold rounded-lg transition-all duration-200 ${
+              blockedSubTab === "active"
+                ? "bg-white shadow-sm text-gray-900 scale-[1.02]"
+                : "text-gray-500 hover:text-gray-900"
+            }`}
           >
             Active Blocks ({activeBlocks.length})
-            {blockedSubTab === "active" && (
-              <div className="absolute bottom-0 left-0 right-0 h-0.5" style={{ backgroundColor: activeColor.icon }} />
-            )}
           </button>
         </div>
 
         {blockedSubTab === "requests" && (
           <div className="w-full overflow-x-auto" ref={tableRef}>
-            <table className="w-full text-sm">
+            <table className="w-full text-sm border-collapse">
               <thead>
-                <tr style={{ borderBottom: `1px solid ${colors.divider}` }}>
-                  <th className="py-3 px-4 text-center font-medium" style={{ color: colors.textSecondary }}>Task Name</th>
-                  <th className="py-3 px-4 text-center font-medium" style={{ color: colors.textSecondary }}>Assignee</th>
-                  <th className="py-3 px-4 text-center font-medium" style={{ color: colors.textSecondary }}>Requested On</th>
-                  <th className="py-3 px-4 text-center font-medium" style={{ color: colors.textSecondary }}>Blocker Type</th>
-                  <th className="py-3 px-4 text-center font-medium" style={{ color: colors.textSecondary }}>Reason / Details</th>
-                  <th className="py-3 px-4 text-center font-medium" style={{ color: colors.textSecondary }}>Actions</th>
+                <tr className="border-b border-gray-200 text-[10px] uppercase tracking-widest text-gray-400 font-semibold" style={{ backgroundColor: 'transparent' }}>
+                  <th className="py-3 px-5 text-left w-[35%]">Task Name</th>
+                  <th className="py-3 px-5 text-left w-[20%]">Assignee</th>
+                  <th className="py-3 px-5 text-left w-[15%]">Requested On</th>
+                  <th className="py-3 px-5 text-left w-[12%]">Priority</th>
+                  <th className="py-3 px-5 text-center w-[18%]">Actions</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-gray-100">
                 {paginatedData.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center" style={{ color: colors.textSecondary }}>No pending approval requests</td>
+                    <td colSpan={5} className="py-12 text-center text-gray-400 font-medium bg-gray-50/20">
+                      No pending approval requests
+                    </td>
                   </tr>
                 ) : (
-                  (paginatedData as PendingBlocker[]).map((task) => (
+                  (paginatedData as PendingBlocker[]).map((task, idx) => (
                     <tr 
                       key={task.id} 
-                      style={{ 
-                        borderBottom: `1px solid ${colors.divider}`,
-                        borderLeft: `3px solid ${activeColor.icon}`,
-                      }} 
-                      className="hover:bg-black/5 transition-colors cursor-pointer"
+                      className="border-b border-gray-150 hover:bg-[#F5F0E9]/20 transition-colors cursor-pointer group"
                       onClick={() => { setSelectedBlocker(task); setShowBlockerDetailsModal(true); }}
                     >
-                      <td className="py-3 px-4 text-left" style={{ color: colors.textPrimary }}>
-                        <div className="font-medium">{task.title}</div>
-                        <div className="text-xs mt-1" style={{ color: colors.textTertiary }}>ID: {task.id.slice(0, 8)}</div>
+                      {/* Column 1: Task Name */}
+                      <td className="py-4 px-5 text-left align-middle">
+                        <div className="font-bold text-sm text-gray-800 group-hover:text-[#E25822] transition-colors">
+                          {task.title}
+                        </div>
+                        <div className="text-[10px] font-mono mt-0.5 text-gray-400">ID: {task.id.slice(0, 8)}</div>
                       </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2 justify-start text-left">
-                          <div className="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center text-xs" style={{ backgroundColor: `${colors.deepGreen}15`, color: colors.deepGreen }}>
+
+                      {/* Column 2: Assignee */}
+                      <td className="py-4 px-5 text-left align-middle">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center text-[10px] font-bold shadow-sm" style={{ backgroundColor: '#F5F0E9', color: '#4F3C2A', border: '1px solid rgba(79, 60, 42, 0.15)' }}>
                             {task.assignee ? task.assignee.split(" ").map((n: string) => n[0]).join("") : "?"}
                           </div>
-                          <span style={{ color: colors.textPrimary }}>{task.assignee}</span>
+                          <span className="text-xs font-semibold text-gray-700">{task.assignee}</span>
                         </div>
                       </td>
-                      <td className="py-3 px-4 text-center" style={{ color: colors.textSecondary }}>{task.requestedOn}</td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-1 justify-start text-left">
-                          <Shield size={12} style={{ color: activeColor.icon }} />
-                          <span style={{ color: colors.textPrimary }}>{task.blockerType}</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="p-3.5 rounded-xl border max-w-[320px] text-left transition-all duration-200 hover:shadow-sm" style={{ backgroundColor: "#FAF9F6", borderColor: "#E8E5DF", boxShadow: "inset 0 1px 2px rgba(0,0,0,0.01)" }}>
-                          <p className="text-xs leading-relaxed italic font-medium" style={{ color: colors.textSecondary }}>"{task.reason}"</p>
-                          
-                          {/* Dependency Task Details */}
-                          {(task.rawBlockerType === "DEPENDENCY_TASK" || task.blockerType === "Dependency Task") && task.blockedByTaskTitle && (
-                            <div className="mt-3 pt-2.5 border-t border-dashed border-gray-200 flex flex-col gap-1">
-                              <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider flex items-center gap-1">
-                                <span className="w-1.5 h-1.5 rounded-full bg-blue-500" /> Blocking task:
-                              </span>
-                              <span className="text-xs font-semibold text-gray-700 line-clamp-2 bg-blue-50/50 p-1.5 rounded border border-blue-100/50">
-                                {task.blockedByTaskTitle}
-                              </span>
-                            </div>
-                          )}
 
-                          {/* Missing Requirements Details */}
-                          {(task.rawBlockerType === "REQUIREMENTS_MISSING" || task.blockerType === "Requirements Missing") && task.missingRequirements && task.missingRequirements.length > 0 && (
-                            <div className="mt-3 pt-2.5 border-t border-dashed border-gray-200 flex flex-col gap-1.5">
-                              <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider flex items-center gap-1">
-                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> Missing Requirements:
-                              </span>
-                              <ul className="text-xs space-y-1 bg-amber-50/30 p-2 rounded border border-amber-100/50">
-                                {task.missingRequirements.map((req, idx) => (
-                                  <li key={idx} className="flex items-start gap-1 text-[11px] text-gray-600">
-                                    <span className="text-amber-500 mt-0.5">•</span>
-                                    <span>{req}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-
-                          {/* External Dependency Details */}
-                          {(task.rawBlockerType === "EXTERNAL_DEPENDENCY" || task.blockerType === "External Dependency") && task.externalDependencyName && (
-                            <div className="mt-3 pt-2.5 border-t border-dashed border-gray-200 flex flex-col gap-1.5">
-                              <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider flex items-center gap-1">
-                                <span className="w-1.5 h-1.5 rounded-full bg-purple-500" /> External Vendor:
-                              </span>
-                              <div className="text-xs flex flex-col gap-1 bg-purple-50/40 p-2 rounded border border-purple-100/50">
-                                <span className="font-semibold text-gray-700">{task.externalDependencyName}</span>
-                                {task.externalDependencyEta && (
-                                  <span className="text-[10px] text-purple-700 bg-purple-50 w-fit px-1.5 py-0.5 rounded font-medium">
-                                    ETA: {new Date(task.externalDependencyEta).toLocaleDateString()}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          )}
-                        </div>
+                      {/* Column 3: Requested On */}
+                      <td className="py-4 px-5 text-left align-middle text-xs font-semibold text-gray-500">
+                        {task.requestedOn}
                       </td>
-                      <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex gap-2 justify-center">
+
+                      {/* Column 4: Priority */}
+                      <td className="py-4 px-5 text-left align-middle">
+                        <span 
+                          className="px-2.5 py-0.5 text-[9px] font-bold rounded-md border tracking-wider uppercase"
+                          style={{ 
+                            backgroundColor: `${getPriorityColor((task.priority?.toLowerCase() as "low" | "medium" | "high") || "medium")}12`, 
+                            color: getPriorityColor((task.priority?.toLowerCase() as "low" | "medium" | "high") || "medium"),
+                            borderColor: `${getPriorityColor((task.priority?.toLowerCase() as "low" | "medium" | "high") || "medium")}25`
+                          }}
+                        >
+                          {task.priority || "medium"}
+                        </span>
+                      </td>
+
+                      {/* Column 5: Actions */}
+                      <td className="py-4 px-5 align-middle text-center" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex gap-2 justify-center items-center h-full">
                           <button 
                             onClick={() => { setSelectedBlocker(task); setShowBlockerDetailsModal(true); }} 
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-all duration-200 hover:scale-105 active:scale-95"
-                            style={{ 
-                              backgroundColor: "rgba(107, 114, 128, 0.08)", 
-                              color: "#4B5563",
-                              border: "1px solid rgba(107, 114, 128, 0.2)" 
-                            }}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 hover:bg-gray-100 active:scale-95 bg-white text-gray-600 border border-gray-200 shadow-sm"
                           >
                             View
                           </button>
                           <button 
                             onClick={() => handleApproveBlocker(task.id)} 
                             disabled={isUpdating} 
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-50 text-white bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 disabled:opacity-50"
-                            style={{ border: "none" }}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 active:scale-95 disabled:opacity-50 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 shadow-sm"
                           >
                             <CheckCircle size={12} /> Approve
                           </button>
                           <button 
                             onClick={() => { setRejectTaskId(task.id); setShowRejectReasonModal(true); }} 
                             disabled={isUpdating} 
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-50 text-white bg-gradient-to-r from-red-500 to-rose-600 hover:from-red-600 hover:to-rose-700 disabled:opacity-50"
-                            style={{ border: "none" }}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 active:scale-95 disabled:opacity-50 text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 shadow-sm"
                           >
-                            <X size={12} /> Reject
+                            <X size={12} className="stroke-[2.5]" /> Reject
                           </button>
                         </div>
                       </td>
@@ -757,126 +744,79 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
 
         {blockedSubTab === "active" && (
           <div className="w-full overflow-x-auto" ref={tableRef}>
-            <table className="w-full text-sm">
+            <table className="w-full text-sm border-collapse">
               <thead>
-                <tr style={{ borderBottom: `1px solid ${colors.divider}` }}>
-                  <th className="py-3 px-4 text-center font-medium" style={{ color: colors.textSecondary }}>Task Name</th>
-                  <th className="py-3 px-4 text-center font-medium" style={{ color: colors.textSecondary }}>Assignee</th>
-                  <th className="py-3 px-4 text-center font-medium" style={{ color: colors.textSecondary }}>Since</th>
-                  <th className="py-3 px-4 text-center font-medium" style={{ color: colors.textSecondary }}>Blocker Type</th>
-                  <th className="py-3 px-4 text-center font-medium" style={{ color: colors.textSecondary }}>Reason / Details</th>
-                  <th className="py-3 px-4 text-center font-medium" style={{ color: colors.textSecondary }}>Resolution</th>
+                <tr className="border-b border-gray-200 text-[10px] uppercase tracking-widest text-gray-400 font-semibold" style={{ backgroundColor: 'transparent' }}>
+                  <th className="py-3 px-5 text-left w-[35%]">Task Name</th>
+                  <th className="py-3 px-5 text-left w-[20%]">Assignee</th>
+                  <th className="py-3 px-5 text-left w-[15%]">Blocked Since</th>
+                  <th className="py-3 px-5 text-left w-[12%]">Priority</th>
+                  <th className="py-3 px-5 text-center w-[18%]">Resolution</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-gray-100">
                 {paginatedData.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center" style={{ color: colors.textSecondary }}>No active blocks</td>
+                    <td colSpan={5} className="py-12 text-center text-gray-400 font-medium bg-gray-50/20">
+                      No active blocks
+                    </td>
                   </tr>
                 ) : (
-                  (paginatedData as ActiveBlocker[]).map((task) => (
+                  (paginatedData as ActiveBlocker[]).map((task, idx) => (
                     <tr 
                       key={task.id} 
-                      style={{ 
-                        borderBottom: `1px solid ${colors.divider}`,
-                        borderLeft: `3px solid ${activeColor.icon}`,
-                      }} 
-                      className="hover:bg-black/5 transition-colors cursor-pointer"
+                      className="border-b border-gray-150 hover:bg-[#F5F0E9]/20 transition-colors cursor-pointer group"
                       onClick={() => { setSelectedBlocker(task); setShowBlockerDetailsModal(true); }}
                     >
-                      <td className="py-3 px-4 text-left" style={{ color: colors.textPrimary }}>
-                        <div className="font-medium">{task.title}</div>
-                        <div className="text-xs mt-1" style={{ color: colors.textTertiary }}>ID: {task.id.slice(0, 8)}</div>
+                      {/* Column 1: Task Name */}
+                      <td className="py-4 px-5 text-left align-middle">
+                        <div className="font-bold text-sm text-gray-800 group-hover:text-[#E25822] transition-colors">
+                          {task.title}
+                        </div>
+                        <div className="text-[10px] font-mono mt-0.5 text-gray-400">ID: {task.id.slice(0, 8)}</div>
                       </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2 justify-start text-left">
-                          <div className="w-7 h-7 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold shadow-sm" style={{ backgroundColor: `${colors.deepGreen}15`, color: colors.deepGreen }}>
+
+                      {/* Column 2: Assignee */}
+                      <td className="py-4 px-5 text-left align-middle">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center text-[10px] font-bold shadow-sm" style={{ backgroundColor: '#F5F0E9', color: '#4F3C2A', border: '1px solid rgba(79, 60, 42, 0.15)' }}>
                             {task.assignee ? task.assignee.split(" ").map((n: string) => n[0]).join("") : "?"}
                           </div>
-                          <span className="text-xs font-semibold" style={{ color: colors.textPrimary }}>{task.assignee}</span>
+                          <span className="text-xs font-semibold text-gray-700">{task.assignee}</span>
                         </div>
                       </td>
-                      <td className="py-3 px-4 text-center" style={{ color: colors.textSecondary }}>
-                        <span className="px-2.5 py-1 rounded bg-gray-50 border border-gray-200 font-medium text-xs">
-                          {task.since}
+
+                      {/* Column 3: Blocked Since */}
+                      <td className="py-4 px-5 text-left align-middle text-xs font-semibold text-gray-500">
+                        {task.since}
+                      </td>
+
+                      {/* Column 4: Priority */}
+                      <td className="py-4 px-5 text-left align-middle">
+                        <span 
+                          className="px-2.5 py-0.5 text-[9px] font-bold rounded-md border tracking-wider uppercase"
+                          style={{ 
+                            backgroundColor: `${getPriorityColor((task.priority?.toLowerCase() as "low" | "medium" | "high") || "medium")}12`, 
+                            color: getPriorityColor((task.priority?.toLowerCase() as "low" | "medium" | "high") || "medium"),
+                            borderColor: `${getPriorityColor((task.priority?.toLowerCase() as "low" | "medium" | "high") || "medium")}25`
+                          }}
+                        >
+                          {task.priority || "medium"}
                         </span>
                       </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center justify-start text-left">
-                          {task.blockerType === "DEPENDENCY_TASK" && (
-                            <span className="text-xs px-2.5 py-1 rounded-full font-semibold border" style={{ backgroundColor: "rgba(59, 130, 246, 0.08)", color: "#2563EB", borderColor: "rgba(59, 130, 246, 0.2)" }}>
-                              Dependency Task
-                            </span>
-                          )}
-                          {task.blockerType === "REQUIREMENTS_MISSING" && (
-                            <span className="text-xs px-2.5 py-1 rounded-full font-semibold border" style={{ backgroundColor: "rgba(245, 158, 11, 0.08)", color: "#D97706", borderColor: "rgba(245, 158, 11, 0.2)" }}>
-                              Requirements Missing
-                            </span>
-                          )}
-                          {task.blockerType === "EXTERNAL_DEPENDENCY" && (
-                            <span className="text-xs px-2.5 py-1 rounded-full font-semibold border" style={{ backgroundColor: "rgba(139, 92, 246, 0.08)", color: "#7C3AED", borderColor: "rgba(139, 92, 246, 0.2)" }}>
-                              External Dependency
-                            </span>
-                          )}
-                          {task.blockerType === "OTHER" && (
-                            <span className="text-xs px-2.5 py-1 rounded-full font-semibold border" style={{ backgroundColor: "rgba(107, 114, 128, 0.08)", color: "#4B5563", borderColor: "rgba(107, 114, 128, 0.2)" }}>
-                              Other
-                            </span>
-                          )}
+
+                      {/* Column 5: Resolution */}
+                      <td className="py-4 px-5 align-middle text-center" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex justify-center items-center gap-2 h-full">
+                          <button 
+                            onClick={() => { setSelectedBlocker(task); setShowBlockerDetailsModal(true); }} 
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 hover:bg-gray-100 active:scale-95 bg-white text-gray-600 border border-gray-200 shadow-sm"
+                          >
+                            View
+                          </button>
+                          {getResolutionDisplay(task)}
                         </div>
                       </td>
-                      <td className="py-3 px-4">
-                        <div className="p-3.5 rounded-xl border max-w-[320px] text-left transition-all duration-200 hover:shadow-sm" style={{ backgroundColor: "#FAF9F6", borderColor: "#E8E5DF", boxShadow: "inset 0 1px 2px rgba(0,0,0,0.01)" }}>
-                          <p className="text-xs leading-relaxed italic font-medium" style={{ color: colors.textSecondary }}>"{task.reason}"</p>
-                          
-                          {/* Dependency Task Details */}
-                          {task.blockerType === "DEPENDENCY_TASK" && task.blockedByTaskTitle && (
-                            <div className="mt-3 pt-2.5 border-t border-dashed border-gray-200 flex flex-col gap-1">
-                              <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider flex items-center gap-1">
-                                <span className="w-1.5 h-1.5 rounded-full bg-blue-500" /> Blocking task:
-                              </span>
-                              <span className="text-xs font-semibold text-gray-700 line-clamp-2 bg-blue-50/50 p-1.5 rounded border border-blue-100/50">
-                                {task.blockedByTaskTitle}
-                              </span>
-                            </div>
-                          )}
-
-                          {/* Missing Requirements Details */}
-                          {task.blockerType === "REQUIREMENTS_MISSING" && task.missingRequirements && task.missingRequirements.length > 0 && (
-                            <div className="mt-3 pt-2.5 border-t border-dashed border-gray-200 flex flex-col gap-1.5">
-                              <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider flex items-center gap-1">
-                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> Missing Requirements:
-                              </span>
-                              <ul className="text-xs space-y-1 bg-amber-50/30 p-2 rounded border border-amber-100/50">
-                                {task.missingRequirements.map((req, idx) => (
-                                  <li key={idx} className="flex items-start gap-1 text-[11px] text-gray-600">
-                                    <span className="text-amber-500 mt-0.5">•</span>
-                                    <span>{req}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-
-                          {/* External Dependency Details */}
-                          {task.blockerType === "EXTERNAL_DEPENDENCY" && task.externalDependencyName && (
-                            <div className="mt-3 pt-2.5 border-t border-dashed border-gray-200 flex flex-col gap-1.5">
-                              <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider flex items-center gap-1">
-                                <span className="w-1.5 h-1.5 rounded-full bg-purple-500" /> External Vendor:
-                              </span>
-                              <div className="text-xs flex flex-col gap-1 bg-purple-50/40 p-2 rounded border border-purple-100/50">
-                                <span className="font-semibold text-gray-700">{task.externalDependencyName}</span>
-                                {task.externalDependencyEta && (
-                                  <span className="text-[10px] text-purple-700 bg-purple-50 w-fit px-1.5 py-0.5 rounded font-medium">
-                                    ETA: {new Date(task.externalDependencyEta).toLocaleDateString()}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-center" onClick={(e) => e.stopPropagation()}>{getResolutionDisplay(task)}</td>
                     </tr>
                   ))
                 )}
@@ -934,78 +874,91 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
     return (
       <>
         <div className="w-full overflow-x-auto" ref={tableRef}>
-          <table className="w-full text-sm">
+          <table className="w-full text-sm border-collapse">
             <thead>
-              <tr style={{ borderBottom: `1px solid ${colors.divider}` }}>
-                <th className="py-3 px-4 text-center font-medium" style={{ color: colors.textSecondary }}>Task Name</th>
-                <th className="py-3 px-4 text-center font-medium" style={{ color: colors.textSecondary }}>Assignee</th>
-                <th className="py-3 px-4 text-center font-medium" style={{ color: colors.textSecondary }}>Due Date</th>
-                <th className="py-3 px-4 text-center font-medium" style={{ color: colors.textSecondary }}>Priority</th>
-                <th className="py-3 px-4 text-center font-medium" style={{ color: colors.textSecondary }}>Action</th>
+              <tr className="border-b border-gray-200 text-[10px] uppercase tracking-widest text-gray-400 font-semibold" style={{ backgroundColor: 'transparent' }}>
+                <th className="py-3 px-5 text-left w-[35%]">Task Name</th>
+                <th className="py-3 px-5 text-left w-[20%]">Assignee</th>
+                <th className="py-3 px-5 text-left w-[15%]">Due Date</th>
+                <th className="py-3 px-5 text-left w-[12%]">Priority</th>
+                <th className="py-3 px-5 text-center w-[18%]">Action</th>
               </tr>
             </thead>
-            <tbody>
-              {otherPaginatedTasks.map((task) => (
+            <tbody className="divide-y divide-gray-100">
+              {otherPaginatedTasks.map((task, idx) => (
                 <tr 
                   key={task.id} 
-                  style={{ 
-                    borderBottom: `1px solid ${colors.divider}`,
-                    borderLeft: `3px solid ${otherColor?.icon}`,
-                  }} 
-                  className="hover:bg-black/5 transition-colors cursor-pointer"
+                  className="border-b border-gray-150 hover:bg-[#F5F0E9]/20 transition-colors cursor-pointer group"
                   onClick={() => handleTaskClick(taskToExtendedTask(task))}
                 >
-                  <td className="py-3 px-4 text-left" style={{ color: colors.textPrimary }}>
-                    <div className="font-medium">{task.title}</div>
-                    <div className="text-xs mt-1" style={{ color: colors.textTertiary }}>ID: {task.id?.slice(0, 8) || "N/A"}</div>
+                  {/* Column 1: Task Name */}
+                  <td className="py-4 px-5 text-left align-middle">
+                    <div className="font-bold text-sm text-gray-800 group-hover:text-[#E25822] transition-colors" style={{ color: colors.textPrimary }}>
+                      {task.title}
+                    </div>
+                    <div className="text-[10px] font-mono mt-0.5 text-gray-400">ID: {task.id?.slice(0, 8) || "N/A"}</div>
                   </td>
-                  <td className="py-3 px-4">
-                    <div className="flex items-center gap-2 justify-start text-left">
-                      <div className="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center text-xs" style={{ backgroundColor: `${colors.deepGreen}15`, color: colors.deepGreen }}>
+
+                  {/* Column 2: Assignee */}
+                  <td className="py-4 px-5 text-left align-middle">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center text-[10px] font-bold shadow-sm" style={{ backgroundColor: '#F5F0E9', color: '#4F3C2A', border: '1px solid rgba(79, 60, 42, 0.15)' }}>
                         {task.assignee ? task.assignee.split(" ").map((n: string) => n[0]).join("") : "?"}
                       </div>
-                      <span style={{ color: colors.textPrimary }}>{task.assignee || "Unassigned"}</span>
+                      <span className="text-xs font-semibold text-gray-600">{task.assignee || "Unassigned"}</span>
                     </div>
                   </td>
-                  <td className="py-3 px-4 text-center" style={{ color: colors.textSecondary }}>{task.deadline ? new Date(task.deadline).toLocaleDateString() : "N/A"}</td>
-                  <td className="py-3 px-4 text-left">
-                    <span className="px-2 py-1 text-xs rounded" style={{ backgroundColor: getPriorityColor(task.priority), color: "white" }}>
-                      {task.priority?.toUpperCase() || "MEDIUM"}
+
+                  {/* Column 3: Due Date */}
+                  <td className="py-4 px-5 text-left align-middle text-xs font-semibold text-gray-500">
+                    {task.deadline ? new Date(task.deadline).toLocaleDateString() : "N/A"}
+                  </td>
+
+                  {/* Column 4: Priority */}
+                  <td className="py-4 px-5 text-left align-middle">
+                    <span 
+                      className="px-2.5 py-0.5 text-[9px] font-bold rounded-md border tracking-wider uppercase"
+                      style={{ 
+                        backgroundColor: `${getPriorityColor((task.priority?.toLowerCase() as "low" | "medium" | "high") || "medium")}12`, 
+                        color: getPriorityColor((task.priority?.toLowerCase() as "low" | "medium" | "high") || "medium"),
+                        borderColor: `${getPriorityColor((task.priority?.toLowerCase() as "low" | "medium" | "high") || "medium")}25`
+                      }}
+                    >
+                      {task.priority || "medium"}
                     </span>
                   </td>
-                  <td className="py-3 px-4">
-                    <div className="flex justify-center mx-auto">
+
+                  {/* Column 5: Action */}
+                  <td className="py-4 px-5 align-middle text-center" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex justify-center items-center h-full">
                       {activeTab === "COMPLETED" && (
                         <button 
-                          onClick={(e) => { e.stopPropagation(); handleTaskClick(taskToExtendedTask(task)); }} 
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-all duration-200 hover:scale-105 active:scale-95"
-                          style={{ 
-                            backgroundColor: "rgba(107, 114, 128, 0.08)", 
-                            color: "#4B5563",
-                            border: "1px solid rgba(107, 114, 128, 0.2)" 
-                          }}
+                          onClick={() => handleTaskClick(taskToExtendedTask(task))} 
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 hover:bg-gray-100 active:scale-95 bg-white text-gray-600 border border-gray-250 shadow-sm"
                         >
                           View Details
                         </button>
                       )}
                       {activeTab === "MISSED" && onRestartTask && (
-                        <button 
-                          onClick={(e) => { e.stopPropagation(); onRestartTask(task.id); }} 
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-md transition-all duration-200 hover:scale-105 active:scale-95 text-white"
-                          style={{ background: "linear-gradient(135deg, #3B82F6, #2563EB)", border: "none" }}
-                        >
-                          <Play size={12} /> Restart
-                        </button>
+                        <div className="flex items-center justify-center gap-2">
+                          <button 
+                            onClick={() => handleTaskClick(taskToExtendedTask(task))} 
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 hover:bg-gray-100 active:scale-95 bg-white text-gray-600 border border-gray-200 shadow-sm"
+                          >
+                            View Details
+                          </button>
+                          <button 
+                            onClick={() => onRestartTask(task.id)} 
+                            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 hover:scale-105 active:scale-95 text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 shadow-sm"
+                          >
+                            <Play size={12} /> Restart
+                          </button>
+                        </div>
                       )}
                       {activeTab === "DENIED" && (
                         <button 
-                          onClick={(e) => { e.stopPropagation(); handleTaskClick(taskToExtendedTask(task)); }} 
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-all duration-200 hover:scale-105 active:scale-95"
-                          style={{ 
-                            backgroundColor: "rgba(107, 114, 128, 0.08)", 
-                            color: "#4B5563",
-                            border: "1px solid rgba(107, 114, 128, 0.2)" 
-                          }}
+                          onClick={() => handleTaskClick(taskToExtendedTask(task))} 
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 hover:bg-gray-100 active:scale-95 bg-white text-gray-600 border border-gray-250 shadow-sm"
                         >
                           View Details
                         </button>
@@ -1018,11 +971,11 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
           </table>
         </div>
         {otherTotalPages > 1 && (
-          <div className="flex items-center justify-between mt-4 pt-4" style={{ borderTop: `1px solid ${colors.divider}` }}>
-            <div className="text-xs" style={{ color: colors.textSecondary }}>Showing {(currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, otherTasks.length)} of {otherTasks.length} items</div>
+          <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-150">
+            <div className="text-xs text-gray-500 font-medium">Showing {(currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, otherTasks.length)} of {otherTasks.length} items</div>
             <div className="flex gap-2">
-              <button onClick={() => setCurrentPage(Math.max(1, currentPage - 1))} disabled={currentPage === 1} className="p-1 rounded"><ChevronLeft size={18} /></button>
-              <button onClick={() => setCurrentPage(Math.min(otherTotalPages, currentPage + 1))} disabled={currentPage === otherTotalPages} className="p-1 rounded"><ChevronRight size={18} /></button>
+              <button onClick={() => setCurrentPage(Math.max(1, currentPage - 1))} disabled={currentPage === 1} className="p-1 rounded text-gray-500 disabled:opacity-50"><ChevronLeft size={18} /></button>
+              <button onClick={() => setCurrentPage(Math.min(otherTotalPages, currentPage + 1))} disabled={currentPage === otherTotalPages} className="p-1 rounded text-gray-500 disabled:opacity-50"><ChevronRight size={18} /></button>
             </div>
           </div>
         )}
@@ -1031,10 +984,10 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
   };
 
   return (
-    <div className="p-4 md:p-1">
-      <div className="max-w-[2000px] mx-auto">
+    <div className="py-6 px-0">
+      <div className="w-full mx-auto">
         <div 
-          className="rounded-xl p-4 transition-all duration-300"
+          className="rounded-xl p-6 transition-all duration-300"
           style={{
             backgroundColor: colors.surface,
             border: `1px solid ${colors.border}`,

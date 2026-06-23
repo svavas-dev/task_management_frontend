@@ -10,7 +10,7 @@ import { getMyProfile } from "@/services/auth.service";
 import EmptyState from "@/pages/User/Dashboard/emptyState";
 import LoadingState from "@/pages/User/Dashboard/loadingState";
 import ProjectsSection from "@/pages/User/Dashboard/projectsSection";
-import CreateProjectModal from "@/pages/User/Dashboard/CreateProjectModal/index";
+import CreateProjectModal from "@/pages/User/Dashboard/CreateProjectModal/createProjectModal";
 import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/index";
 import ProjectDetailsModal from "@/pages/User/Dashboard/projectDetailsModal";
 import { getMyProjects, getUserRoleInProject, getProjectCharterVersions } from "@/services/pis.service";
@@ -495,13 +495,19 @@ const Dashboard: React.FC = () => {
         setShowJoinModal={setShowJoinModal}
         setShowCreateModal={setShowCreateModal}
         isProfileComplete={isProfileComplete}
+        setUserHasProjects={setUserHasProjects}
+        refreshProjects={refreshProjects}
       />
     );
   }
 
+  const hasAnyBanner = (!isProfileComplete && showProfileBanner) || 
+                       (isMentorOrAdvisor && !isMentorProfileComplete && showMentorProfileBanner) || 
+                       (pendingCharterProjects.length > 0 && showCharterBanner);
+
   return (
     <div className="min-h-screen">
-      <div className="px-3 pt-3 pb-4 relative">
+      <div className={`px-3 ${hasAnyBanner ? "pt-3" : "pt-0"} pb-4 relative`}>
         {/* Profile Completion Banner */}
         {showProfileBanner && !isProfileComplete && (
           <motion.div
@@ -661,9 +667,9 @@ const Dashboard: React.FC = () => {
         </div>
 
         {/* Focus Task & Scratchpad Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           {/* Today's Focus Task Card */}
-          <div className="lg:col-span-2 rounded-2xl p-5 border flex flex-col bg-white shadow-sm min-h-[200px]" style={{ borderColor: colors.border }}>
+          <div className="md:col-span-2 rounded-2xl p-5 border flex flex-col bg-white shadow-sm min-h-[200px]" style={{ borderColor: colors.border }}>
             <div className="flex justify-between items-center mb-2">
               <h4 className="text-sm font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: colors.primary }}>
                 <Clock className="w-4 h-4" style={{ color: colors.primaryLight }} /> Focus Queue for Today

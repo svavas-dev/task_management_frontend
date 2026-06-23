@@ -38,6 +38,7 @@ import {
   SubTask,
 } from "../types";
 import TaskDetailModal from "@/pages/ProjectMember/Dashboard/TasksTab/taskDetailsModal";
+import { TaskCardSkeleton } from "@/components/skeleton";
 
 // White background professional color palette
 const colors = {
@@ -188,6 +189,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
 
     getStatusIcon,
     getStatusColor,
+    getStatusLabel,
     getPriorityColor,
     getAvailableActions,
     areAllSubtasksCompleted,
@@ -442,7 +444,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
   };
 
   const renderGroupHeader = (groupName: string, count: number) => {
-    let title = groupName.replace(/_/g, " ");
+    let title = getStatusLabel(groupName as Task["status"]) || groupName;
 
     if (groupBy === "status") {
       title = `${title}`;
@@ -496,19 +498,19 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
 
   const getStatusBadge = (status: Task["status"]) => {
     const statusMap: Record<string, { bg: string; text: string }> = {
-      ASSIGNED: { bg: "#DBEAFE", text: "#2563EB" },
-      ACCEPTED: { bg: "#E0E7FF", text: "#4338CA" },
-      IN_PROGRESS: { bg: "#FEF3C7", text: "#D97706" },
-      SUBMITTED: { bg: "#D1FAE5", text: "#059669" },
-      READY_FOR_REVIEW: { bg: "#FEF3C7", text: "#D97706" },
-      UNDER_REVIEW: { bg: "#FEF3C7", text: "#D97706" },
-      COMPLETED: { bg: "#D1FAE5", text: "#059669" },
-      BLOCKED: { bg: "#FEE2E2", text: "#DC2626" },
-      BLOCKER_PENDING_APPROVAL: { bg: "#FEF3C7", text: "#D97706" },
-      NEGOTIATION: { bg: "#FEF3C7", text: "#D97706" },
-      REJECTED: { bg: "#FEE2E2", text: "#DC2626" },
-      MISSED: { bg: "#F3F4F6", text: "#6B7280" },
-      FAILED: { bg: "#FEE2E2", text: "#DC2626" },
+      ASSIGNED: { bg: "#E3C565", text: "#2C1810" },
+      ACCEPTED: { bg: "#BDB76B", text: "#2C1810" },
+      IN_PROGRESS: { bg: "#8FA4B3", text: "#2C1810" },
+      SUBMITTED: { bg: "#D99B82", text: "#2C1810" },
+      READY_FOR_REVIEW: { bg: "#D99B82", text: "#2C1810" },
+      UNDER_REVIEW: { bg: "#D99B82", text: "#2C1810" },
+      COMPLETED: { bg: "#D1FAE5", text: "#047857" },
+      BLOCKED: { bg: "#FEE2E2", text: "#B91C1C" },
+      BLOCKER_PENDING_APPROVAL: { bg: "#FA9D5A", text: "#2C1810" },
+      NEGOTIATION: { bg: "#FA9D5A", text: "#2C1810" },
+      REJECTED: { bg: "#FEE2E2", text: "#B91C1C" },
+      MISSED: { bg: "#F5F5F4", text: "#57534E" },
+      FAILED: { bg: "#FEE2E2", text: "#B91C1C" },
     };
     return statusMap[status] || { bg: "#F3F4F6", text: "#6B7280" };
   };
@@ -796,7 +798,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                       color: statusBadge.text,
                     }}
                   >
-                    {task.status.replace(/_/g, " ")}
+                    {getStatusLabel(task.status)}
                   </span>
                   {task.isAtRisk && (
                     <span className="px-2 py-0.5 rounded-full text-xs bg-red-100 text-red-700 flex items-center gap-1">
@@ -1206,12 +1208,10 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
       {/* Tasks List */}
       <div className="px-6 py-6">
         {isLoading && filteredTasks.length === 0 ? (
-          <div className="flex justify-center py-12">
-            <Loader2
-              size={24}
-              className="animate-spin"
-              style={{ color: colors.primary }}
-            />
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <TaskCardSkeleton key={i} />
+            ))}
           </div>
         ) : filteredTasks.length === 0 ? (
           <div className="py-16 text-center bg-white rounded-xl border border-gray-200">
@@ -1780,7 +1780,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                   )}
 
                   {/* Document Upload section */}
-                  {((blockNegotiateData.action !== "RAISE_BLOCKER") || (blockNegotiateData.blockerType && blockNegotiateData.blockerType !== "REQUIREMENTS_MISSING")) && (
+                  {((blockNegotiateData.action !== "RAISE_BLOCKER" && blockNegotiateData.action !== "NEGOTIATE") || (blockNegotiateData.blockerType && blockNegotiateData.blockerType !== "REQUIREMENTS_MISSING")) && (
                     <div className="pt-2">
                       <div className="flex items-center justify-between mb-2">
                         <label className="text-sm font-medium text-gray-700 font-medium">

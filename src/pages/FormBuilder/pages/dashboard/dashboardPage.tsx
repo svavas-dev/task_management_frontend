@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { formApi } from "@/services/formBuilder.service";
 import { formRoutes } from "@/config/routes";
 import type { FormData, FormField } from "@/pages/FormBuilder/types/form.types";
-import LoadingSpinner from "@/components/loadingSpinner";
+import { TableSkeleton } from "@/components/skeleton";
 import EmptyState from "@/pages/FormBuilder/components/emptyState";
 import {
   Plus,
@@ -274,7 +274,7 @@ export default function DashboardPage() {
     return f.settings?.tags?.includes(activeFilter);
   });
 
-  if (loading) return <LoadingSpinner />;
+  if (loading) return <div className="p-8"><TableSkeleton /></div>;
 
   return (
     <div

@@ -23,36 +23,37 @@ import {
   Monitor,
   Smartphone as DeviceIcon,
   Laptop,
-  Tablet
+  Tablet,
+  X
 } from "lucide-react";
 
-// Elegant brown color palette
+// Colorful palette matching project member dashboard
 const colors = {
-  primary: "rgb(139, 105, 73)",
-  primaryLight: "rgb(168, 135, 105)",
-  primaryDark: "rgb(109, 84, 60)",
-  secondary: "rgb(181, 153, 127)",
-  tertiary: "rgb(198, 175, 154)",
+  primary: "#993300",
+  primaryLight: "#CC4400",
+  primaryDark: "#662200",
+  secondary: "#6B7280",
+  tertiary: "#9CA3AF",
   background: "#F9FAFB",
   surface: "#FFFFFF",
-  cardBg: "rgb(251, 247, 242)",
-  textPrimary: "rgb(79, 60, 42)",
-  textSecondary: "rgb(124, 94, 66)",
-  textTertiary: "rgb(156, 133, 109)",
-  textLight: "rgb(198, 175, 154)",
-  accentWarm: "rgb(206, 158, 106)",
-  accentCool: "rgb(156, 141, 124)",
-  success: "rgb(135, 157, 115)",
-  warning: "rgb(204, 160, 85)",
-  danger: "rgb(200, 130, 120)",
-  info: "rgb(138, 158, 188)",
-  border: "rgba(139, 105, 73, 0.15)",
-  divider: "rgba(139, 105, 73, 0.08)",
-  shadow: "rgba(0, 0, 0, 0.03)",
-  shadowStrong: "rgba(0, 0, 0, 0.08)",
-  gradientPrimary: "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
-  gradientSecondary: "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
-  gradientLight: "linear-gradient(to right, rgba(251, 247, 242, 0.9), rgba(245, 240, 233, 0.7))",
+  cardBg: "#FFFFFF",
+  textPrimary: "#111827",
+  textSecondary: "#4B5563",
+  textTertiary: "#9CA3AF",
+  textLight: "#9CA3AF",
+  accentWarm: "#CC4400",
+  accentCool: "#6B7280",
+  success: "#10B981",
+  warning: "#F59E0B",
+  danger: "#EF4444",
+  info: "#3B82F6",
+  border: "#E5E7EB",
+  divider: "#F3F4F6",
+  shadow: "rgba(0, 0, 0, 0.05)",
+  shadowStrong: "rgba(0, 0, 0, 0.1)",
+  gradientPrimary: "linear-gradient(135deg, #993300 0%, #CC4400 100%)",
+  gradientSecondary: "linear-gradient(135deg, #CC4400 0%, #993300 100%)",
+  gradientLight: "linear-gradient(to right, rgba(255, 255, 255, 0.9), rgba(249, 250, 251, 0.7))",
 };
 
 // Types
@@ -302,8 +303,8 @@ const Settings: React.FC = () => {
     <div className="px-3 pt-3 pb-4 relative min-h-screen bg-[#F9FAFB]">
       {/* Background Effects */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/4 -right-20 w-96 h-96 bg-gradient-to-r from-[#8B4513]/5 to-[#D2691E]/5 rounded-full blur-3xl" />
-        <div className="absolute bottom-1/4 -left-20 w-96 h-96 bg-gradient-to-r from-[#228B22]/5 to-[#32CD32]/5 rounded-full blur-3xl" />
+        <div className="absolute top-1/4 -right-20 w-96 h-96 bg-gradient-to-r from-blue-500/5 to-purple-500/5 rounded-full blur-3xl" />
+        <div className="absolute bottom-1/4 -left-20 w-96 h-96 bg-gradient-to-r from-emerald-500/5 to-teal-500/5 rounded-full blur-3xl" />
       </div>
 
       <div className="relative">
@@ -375,7 +376,7 @@ const Settings: React.FC = () => {
 
           {/* Tabs */}
           <div 
-            className="flex items-center gap-1 p-1 mt-6 rounded-xl max-w-fit"
+            className="flex items-center gap-1 p-1 mt-6 rounded-xl overflow-x-auto max-w-full scrollbar-none flex-nowrap"
             style={{ 
               backgroundColor: colors.background,
               border: `1px solid ${colors.border}`,
@@ -391,7 +392,7 @@ const Settings: React.FC = () => {
                   onClick={() => setActiveTab(tab.id)}
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
-                  className="relative px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-all"
+                  className="relative px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-all whitespace-nowrap flex-shrink-0"
                   style={{
                     backgroundColor: isActive ? colors.surface : 'transparent',
                     color: isActive ? colors.primary : colors.textSecondary,
@@ -627,9 +628,9 @@ const Settings: React.FC = () => {
                 Notification Preferences
               </h2>
 
-              {/* Notification Table Header */}
+              {/* Notification Table Header - Hidden on Mobile */}
               <div 
-                className="grid grid-cols-12 gap-4 mb-3 px-4 py-2 rounded-lg text-xs font-medium"
+                className="hidden md:grid grid-cols-12 gap-4 mb-3 px-4 py-2 rounded-lg text-xs font-medium"
                 style={{ backgroundColor: colors.background }}
               >
                 <div className="col-span-6" style={{ color: colors.textSecondary }}>Notification Type</div>
@@ -638,65 +639,135 @@ const Settings: React.FC = () => {
                 <div className="col-span-2 text-center" style={{ color: colors.textSecondary }}>In-App</div>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-3">
                 {notificationSettings.map(setting => (
-                  <div 
-                    key={setting.id}
-                    className="grid grid-cols-12 gap-4 items-center px-4 py-3 rounded-lg"
-                    style={{ backgroundColor: colors.background }}
-                  >
-                    <div className="col-span-6">
-                      <h3 className="text-sm font-medium mb-1" style={{ color: colors.textPrimary }}>
-                        {setting.label}
-                      </h3>
-                      <p className="text-xs" style={{ color: colors.textSecondary }}>
-                        {setting.description}
-                      </p>
-                    </div>
-                    
-                    <div className="col-span-2 flex justify-center">
-                      <button
-                        onClick={() => handleNotificationToggle(setting.id, 'email')}
-                        className={`w-6 h-6 rounded-md flex items-center justify-center transition-colors ${
-                          setting.email ? 'bg-opacity-100' : 'bg-opacity-10'
-                        }`}
-                        style={{ 
-                          backgroundColor: setting.email ? colors.primary : colors.textTertiary,
-                          color: setting.email ? 'white' : colors.textSecondary
-                        }}
-                      >
-                        {setting.email && <Check className="w-4 h-4" />}
-                      </button>
+                  <div key={setting.id} className="w-full">
+                    {/* Desktop Layout */}
+                    <div 
+                      className="hidden md:grid grid-cols-12 gap-4 items-center px-4 py-3 rounded-lg"
+                      style={{ backgroundColor: colors.background }}
+                    >
+                      <div className="col-span-6">
+                        <h3 className="text-sm font-medium mb-1" style={{ color: colors.textPrimary }}>
+                          {setting.label}
+                        </h3>
+                        <p className="text-xs" style={{ color: colors.textSecondary }}>
+                          {setting.description}
+                        </p>
+                      </div>
+                      
+                      <div className="col-span-2 flex justify-center">
+                        <button
+                          onClick={() => handleNotificationToggle(setting.id, 'email')}
+                          className={`w-6 h-6 rounded-md flex items-center justify-center transition-colors ${
+                            setting.email ? 'bg-opacity-100' : 'bg-opacity-10'
+                          }`}
+                          style={{ 
+                            backgroundColor: setting.email ? colors.primary : colors.textTertiary,
+                            color: setting.email ? 'white' : colors.textSecondary
+                          }}
+                        >
+                          {setting.email && <Check className="w-4 h-4" />}
+                        </button>
+                      </div>
+
+                      <div className="col-span-2 flex justify-center">
+                        <button
+                          onClick={() => handleNotificationToggle(setting.id, 'push')}
+                          className={`w-6 h-6 rounded-md flex items-center justify-center transition-colors ${
+                            setting.push ? 'bg-opacity-100' : 'bg-opacity-10'
+                          }`}
+                          style={{ 
+                            backgroundColor: setting.push ? colors.primary : colors.textTertiary,
+                            color: setting.push ? 'white' : colors.textSecondary
+                          }}
+                        >
+                          {setting.push && <Check className="w-4 h-4" />}
+                        </button>
+                      </div>
+
+                      <div className="col-span-2 flex justify-center">
+                        <button
+                          onClick={() => handleNotificationToggle(setting.id, 'inApp')}
+                          className={`w-6 h-6 rounded-md flex items-center justify-center transition-colors ${
+                            setting.inApp ? 'bg-opacity-100' : 'bg-opacity-10'
+                          }`}
+                          style={{ 
+                            backgroundColor: setting.inApp ? colors.primary : colors.textTertiary,
+                            color: setting.inApp ? 'white' : colors.textSecondary
+                          }}
+                        >
+                          {setting.inApp && <Check className="w-4 h-4" />}
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="col-span-2 flex justify-center">
-                      <button
-                        onClick={() => handleNotificationToggle(setting.id, 'push')}
-                        className={`w-6 h-6 rounded-md flex items-center justify-center transition-colors ${
-                          setting.push ? 'bg-opacity-100' : 'bg-opacity-10'
-                        }`}
-                        style={{ 
-                          backgroundColor: setting.push ? colors.primary : colors.textTertiary,
-                          color: setting.push ? 'white' : colors.textSecondary
-                        }}
-                      >
-                        {setting.push && <Check className="w-4 h-4" />}
-                      </button>
-                    </div>
+                    {/* Mobile Layout */}
+                    <div 
+                      className="md:hidden flex flex-col gap-3.5 p-4 rounded-xl border"
+                      style={{ 
+                        backgroundColor: colors.background,
+                        borderColor: colors.border
+                      }}
+                    >
+                      <div>
+                        <h3 className="text-sm font-semibold" style={{ color: colors.textPrimary }}>
+                          {setting.label}
+                        </h3>
+                        <p className="text-xs mt-1" style={{ color: colors.textSecondary }}>
+                          {setting.description}
+                        </p>
+                      </div>
+                      
+                      <div className="flex items-center justify-between border-t pt-3" style={{ borderColor: colors.divider }}>
+                        <div className="flex flex-col items-center gap-1 flex-1">
+                          <span className="text-[10px] uppercase font-semibold mb-1" style={{ color: colors.textTertiary }}>Email</span>
+                          <button
+                            onClick={() => handleNotificationToggle(setting.id, 'email')}
+                            className={`w-10 h-7 rounded-lg flex items-center justify-center transition-all ${
+                              setting.email ? 'bg-opacity-100 shadow-sm' : 'bg-opacity-10'
+                            }`}
+                            style={{ 
+                              backgroundColor: setting.email ? colors.primary : colors.textTertiary,
+                              color: setting.email ? 'white' : colors.textSecondary
+                            }}
+                          >
+                            {setting.email ? <Check className="w-4 h-4" /> : <X className="w-3.5 h-3.5 opacity-55" />}
+                          </button>
+                        </div>
+                        
+                        <div className="flex flex-col items-center gap-1 flex-1 border-x" style={{ borderColor: colors.divider }}>
+                          <span className="text-[10px] uppercase font-semibold mb-1" style={{ color: colors.textTertiary }}>Push</span>
+                          <button
+                            onClick={() => handleNotificationToggle(setting.id, 'push')}
+                            className={`w-10 h-7 rounded-lg flex items-center justify-center transition-all ${
+                              setting.push ? 'bg-opacity-100 shadow-sm' : 'bg-opacity-10'
+                            }`}
+                            style={{ 
+                              backgroundColor: setting.push ? colors.primary : colors.textTertiary,
+                              color: setting.push ? 'white' : colors.textSecondary
+                            }}
+                          >
+                            {setting.push ? <Check className="w-4 h-4" /> : <X className="w-3.5 h-3.5 opacity-55" />}
+                          </button>
+                        </div>
 
-                    <div className="col-span-2 flex justify-center">
-                      <button
-                        onClick={() => handleNotificationToggle(setting.id, 'inApp')}
-                        className={`w-6 h-6 rounded-md flex items-center justify-center transition-colors ${
-                          setting.inApp ? 'bg-opacity-100' : 'bg-opacity-10'
-                        }`}
-                        style={{ 
-                          backgroundColor: setting.inApp ? colors.primary : colors.textTertiary,
-                          color: setting.inApp ? 'white' : colors.textSecondary
-                        }}
-                      >
-                        {setting.inApp && <Check className="w-4 h-4" />}
-                      </button>
+                        <div className="flex flex-col items-center gap-1 flex-1">
+                          <span className="text-[10px] uppercase font-semibold mb-1" style={{ color: colors.textTertiary }}>In-App</span>
+                          <button
+                            onClick={() => handleNotificationToggle(setting.id, 'inApp')}
+                            className={`w-10 h-7 rounded-lg flex items-center justify-center transition-all ${
+                              setting.inApp ? 'bg-opacity-100 shadow-sm' : 'bg-opacity-10'
+                            }`}
+                            style={{ 
+                              backgroundColor: setting.inApp ? colors.primary : colors.textTertiary,
+                              color: setting.inApp ? 'white' : colors.textSecondary
+                            }}
+                          >
+                            {setting.inApp ? <Check className="w-4 h-4" /> : <X className="w-3.5 h-3.5 opacity-55" />}
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 ))}

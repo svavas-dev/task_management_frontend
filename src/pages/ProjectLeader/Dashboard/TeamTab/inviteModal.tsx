@@ -520,19 +520,20 @@ export const InviteModal: React.FC<InviteModalProps> = ({
                   </label>
 
                   {roleType === "TEAM" && isLoadingRoles ? (
-                    <div className="text-center py-8">
-                      <div
-                        className="inline-block animate-spin rounded-full h-8 w-8 border-2"
-                        style={{
-                          borderColor: `${modalColors.primary} transparent`,
-                        }}
-                      />
-                      <p
-                        className="text-xs mt-3"
-                        style={{ color: modalColors.textTertiary }}
-                      >
-                        Loading roles from charter...
-                      </p>
+                    <div className="space-y-2">
+                      {[1, 2].map((i) => (
+                        <div
+                          key={i}
+                          className="w-full p-4 rounded-xl flex flex-col gap-2 animate-pulse"
+                          style={{
+                            backgroundColor: modalColors.background,
+                            border: `1px solid ${modalColors.border}`,
+                          }}
+                        >
+                          <div className="h-4 bg-gray-200 rounded w-1/3" />
+                          <div className="h-3 bg-gray-200 rounded w-2/3" />
+                        </div>
+                      ))}
                     </div>
                   ) : roleType === "TEAM" && rolesError ? (
                     <div
@@ -728,19 +729,23 @@ export const InviteModal: React.FC<InviteModalProps> = ({
                         <p className="text-xs text-red-500 font-medium">{userError}</p>
                       )}
                       {isSearching && (
-                        <div className="text-center py-6">
-                          <div
-                            className="inline-block animate-spin rounded-full h-6 w-6 border-2"
-                            style={{
-                              borderColor: `${modalColors.primary} transparent`,
-                            }}
-                          />
-                          <p
-                            className="text-xs mt-2"
-                            style={{ color: modalColors.textTertiary }}
-                          >
-                            Searching users...
-                          </p>
+                        <div className="space-y-2">
+                          {[1, 2].map((i) => (
+                            <div
+                              key={i}
+                              className="w-full p-3 rounded-xl flex items-center gap-3 animate-pulse"
+                              style={{
+                                backgroundColor: modalColors.background,
+                                border: `1px solid ${modalColors.border}`,
+                              }}
+                            >
+                              <div className="w-10 h-10 rounded-xl bg-gray-200 shrink-0" />
+                              <div className="flex-grow space-y-2">
+                                <div className="h-3 bg-gray-200 rounded w-1/3" />
+                                <div className="h-2 bg-gray-200 rounded w-1/4" />
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       )}
                       {searchError && !isSearching && (

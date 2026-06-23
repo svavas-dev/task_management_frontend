@@ -13,6 +13,7 @@ import {
   Check,
   X
 } from 'lucide-react';
+import { ProjectsPageSkeleton } from '@/components/skeleton';
 import { getReceivedProjectInvites, respondToProjectInvite } from '@/services/pis.service';
 import { toast } from 'react-hot-toast';
 import { ProjectHealth, AttentionItem } from '@/pages/FunctionalMentor/types';
@@ -63,12 +64,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ colors, projects, isLoading, 
   };
 
   if (isLoading) {
-    return (
-      <div className="flex flex-col justify-center items-center py-20 space-y-4">
-        <Loader2 className="w-8 h-8 animate-spin" style={{ color: colors.desertSaddle }} />
-        <p className="text-sm font-semibold" style={{ color: colors.weatheredSaddle }}>Loading project metrics...</p>
-      </div>
-    );
+    return <ProjectsPageSkeleton />;
   }
 
   // Portfolio Overview Data

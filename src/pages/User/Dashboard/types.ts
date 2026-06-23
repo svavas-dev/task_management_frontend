@@ -143,6 +143,8 @@ export interface EmptyStateProps {
   setShowJoinModal: (show: boolean) => void;
   setShowCreateModal: (show: boolean) => void;
   isProfileComplete?: boolean;
+  setUserHasProjects?: (value: boolean) => void;
+  refreshProjects?: () => Promise<void>;
 }
 
 export interface ProjectsSectionProps {

@@ -15,11 +15,21 @@ import {
   UserPlus,
   FileText,
   BarChart3,
+  X,
+  ChevronRight,
+  Bell,
+  Calendar,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "react-hot-toast";
 import { routes } from "@/config/routes";
-import { getMyProjects, registerProject } from "@/services/pis.service";
+import { 
+  getMyProjects, 
+  registerProject,
+  getReceivedProjectInvites,
+  getMyProjectRequests,
+  getReceivedProjectRequests
+} from "@/services/pis.service";
 import { useAuth } from "@/hooks/useAuth";
 import CreateProjectModal from "@/pages/User/Dashboard/CreateProjectModal/createProjectModal";
 import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/joinProjectModal";
@@ -29,7 +39,27 @@ interface Project {
   projectTitle: string;
 }
 
-const Sidebar: React.FC = () => {
+interface SidebarProps {
+  variant?: "desktop" | "drawer";
+  onCloseDrawer?: () => void;
+}
+
+const getStoredNotificationStatus = (id: string | number) => {
+  try {
+    const storeStr = localStorage.getItem("notifications_status_store");
+    if (storeStr) {
+      const store = JSON.parse(storeStr);
+      if (store[id]) {
+        return store[id];
+      }
+    }
+  } catch (e) {
+    console.error(e);
+  }
+  return null;
+};
+
+const Sidebar: React.FC<SidebarProps> = ({ variant = "desktop", onCloseDrawer }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { projectId } = useParams();
@@ -44,6 +74,161 @@ const Sidebar: React.FC = () => {
   > | null>(null);
   const [tooltipVisible, setTooltipVisible] = useState<string | null>(null);
   const tooltipTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Notifications and events drawer states
+  const [showDrawerNotifications, setShowDrawerNotifications] = useState(false);
+  const [showDrawerEvents, setShowDrawerEvents] = useState(false);
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const loadNotifications = useCallback(async () => {
+    try {
+      const [invitesRes, myRequestsRes, receivedRequestsRes] = await Promise.all([
+        getReceivedProjectInvites().catch(() => ({ data: { invites: [] } })),
+        getMyProjectRequests().catch(() => ({ data: { requests: [], data: [] } })),
+        getReceivedProjectRequests().catch(() => ({ data: { requests: [], data: [] } })),
+      ]);
+
+      const invites = (invitesRes.data?.invites || invitesRes.data?.data || [])
+        .filter((invite: any) => invite && invite.projectId && invite.projectName && invite.invitedBy && (invite.invitedBy.name || invite.invitedBy.email));
+      const myRequests = myRequestsRes.data?.requests || myRequestsRes.data?.data || myRequestsRes.data || [];
+      const receivedRequests = receivedRequestsRes.data?.requests || receivedRequestsRes.data?.data || receivedRequestsRes.data || [];
+
+      const inviteNotifications = invites.map((invite: any) => {
+        const isResponded = invite.status === "ACCEPTED" || invite.status === "REJECTED";
+        const isAccepted = invite.status === "ACCEPTED";
+        const isRejected = invite.status === "REJECTED";
+
+        let title = "Project Invitation";
+        let description = "";
+        let notificationType = "project_invite_pending";
+
+        if (!isResponded) {
+          description = `${invite.invitedBy?.name || "Someone"} invited you to join "${invite.projectName}"`;
+          notificationType = "project_invite_pending";
+        } else if (isAccepted) {
+          title = "Invitation Accepted";
+          description = `You accepted the invitation to join "${invite.projectName}"`;
+          notificationType = "project_invite_accepted";
+        } else if (isRejected) {
+          title = "Invitation Declined";
+          description = `You declined the invitation to join "${invite.projectName}"`;
+          notificationType = "project_invite_rejected";
+        }
+
+        const stored = getStoredNotificationStatus(invite.id) || { read: false, pinned: false };
+        const isRead = isResponded ? true : stored.read;
+
+        return {
+          id: invite.id,
+          title,
+          description,
+          createdAt: invite.updatedAt || invite.createdAt,
+          read: isRead,
+          pinned: stored.pinned,
+          type: notificationType,
+          projectName: invite.projectName,
+        };
+      });
+
+      const myRequestsNotifications = (Array.isArray(myRequests) ? myRequests : []).map((req: any) => {
+        const status = String(req.status || "PENDING").toUpperCase();
+        const isAccepted = status === "ACCEPTED";
+        const isRejected = status === "REJECTED" || status === "DECLINED";
+        const isPending = !isAccepted && !isRejected;
+
+        let title = "Join Request Pending";
+        let description = `Your request to join project "${req.projectName || req.projectTitle || "Project"}" is pending review`;
+        let notificationType = "join_request_sent_pending";
+
+        if (isAccepted) {
+          title = "Join Request Accepted";
+          description = `Your request to join project "${req.projectName || req.projectTitle || "Project"}" has been accepted`;
+          notificationType = "join_request_sent_accepted";
+        } else if (isRejected) {
+          title = "Join Request Rejected";
+          description = `Your request to join project "${req.projectName || req.projectTitle || "Project"}" has been rejected`;
+          notificationType = "join_request_sent_rejected";
+        }
+
+        const stored = getStoredNotificationStatus(req.id || req.requestId) || { read: false, pinned: false };
+        const isRead = !isPending ? true : stored.read;
+
+        return {
+          id: req.id || req.requestId,
+          title,
+          description,
+          createdAt: req.updatedAt || req.createdAt || new Date().toISOString(),
+          read: isRead,
+          pinned: stored.pinned,
+          type: notificationType,
+          projectName: req.projectName || req.projectTitle || "Project",
+        };
+      });
+
+      const receivedRequestsNotifications = (Array.isArray(receivedRequests) ? receivedRequests : []).map((req: any) => {
+        const status = String(req.status || "PENDING").toUpperCase();
+        const isAccepted = status === "ACCEPTED";
+        const isRejected = status === "REJECTED" || status === "DECLINED";
+        const isPending = !isAccepted && !isRejected;
+
+        const senderName = req.senderName || req.senderProfile?.fullName || req.profile?.fullName || "A user";
+        const projName = req.projectName || req.projectTitle || "Project";
+
+        let title = "Join Request Received";
+        let description = `${senderName} requested to join your project "${projName}"`;
+        let notificationType = "leader_request_received_pending";
+
+        if (isAccepted) {
+          title = "Join Request Accepted by You";
+          description = `You accepted ${senderName}'s request to join project "${projName}"`;
+          notificationType = "leader_request_received_accepted";
+        } else if (isRejected) {
+          title = "Join Request Declined by You";
+          description = `You declined ${senderName}'s request to join project "${projName}"`;
+          notificationType = "leader_request_received_rejected";
+        }
+
+        const stored = getStoredNotificationStatus(req.id || req.requestId) || { read: false, pinned: false };
+        const isRead = !isPending ? true : stored.read;
+
+        return {
+          id: req.id || req.requestId,
+          title,
+          description,
+          createdAt: req.updatedAt || req.createdAt || new Date().toISOString(),
+          read: isRead,
+          pinned: stored.pinned,
+          type: notificationType,
+          projectName: projName,
+        };
+      });
+
+      const combined = [
+        ...inviteNotifications,
+        ...myRequestsNotifications,
+        ...receivedRequestsNotifications,
+      ];
+
+      combined.sort((a, b) => new Date(b.createdAt || "").getTime() - new Date(a.createdAt || "").getTime());
+      
+      const showProfileWarning = localStorage.getItem("profileCompleteStatus") === "incomplete";
+      const uCount = combined.filter(n => (n.type === "project_invite_pending" || n.type === "leader_request_received_pending") && !n.read).length + (showProfileWarning ? 1 : 0);
+      
+      setNotifications(combined);
+      setUnreadCount(uCount);
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (variant === "drawer") {
+      loadNotifications();
+      const interval = setInterval(loadNotifications, 30000);
+      return () => clearInterval(interval);
+    }
+  }, [variant, loadNotifications]);
 
   // Project creation/join states
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -246,7 +431,7 @@ const Sidebar: React.FC = () => {
     });
   };
 
-  const navigation = [
+  const baseNavigation = [
     {
       name: "Dashboard",
       href: routes.dashboard,
@@ -279,6 +464,18 @@ const Sidebar: React.FC = () => {
       ],
     },
   ];
+
+  const navigation = variant === "drawer"
+    ? [
+        ...baseNavigation,
+        {
+          name: "My Calendar",
+          href: "/my-calendar",
+          icon: Calendar,
+          activePaths: ["/my-calendar"],
+        }
+      ]
+    : baseNavigation;
 
   const userMenuItems = [
     { name: "Profile", href: routes.profile, icon: User },
@@ -421,6 +618,390 @@ const Sidebar: React.FC = () => {
       setIsCreating(false);
     }
   }, [teamName, projectTitle, projectCategory, refreshUserProjectsCount]);
+
+  if (variant === "drawer") {
+    return (
+      <div
+        className="flex flex-col h-full overflow-y-auto"
+        style={{
+          backgroundColor: colors.background,
+          color: colors.textPrimary,
+        }}
+      >
+        {/* User profile details in Drawer with close button */}
+        <div 
+          className="px-4 py-4 border-b flex items-center gap-3 flex-shrink-0 relative" 
+          style={{ borderColor: colors.divider }}
+        >
+          <div
+            className="w-10 h-10 rounded-xl flex items-center justify-center font-medium shadow-md flex-shrink-0"
+            style={{
+              background: "linear-gradient(135deg, rgb(153, 51, 0), rgb(204, 68, 0))",
+              color: "rgb(255, 253, 245)",
+            }}
+          >
+            {getUserInitials()}
+          </div>
+          <div className="min-w-0 flex-1 pr-8">
+            <p className="text-sm font-semibold truncate" style={{ color: colors.textPrimary }}>
+              {user?.name || "User"}
+            </p>
+            <p className="text-xs truncate" style={{ color: colors.textTertiary }}>
+              {user?.email || "user@example.com"}
+            </p>
+          </div>
+          {onCloseDrawer && (
+            <button
+              onClick={onCloseDrawer}
+              className="absolute top-4 right-4 p-1.5 rounded-lg hover:bg-black/5 transition-colors"
+              style={{ color: colors.textSecondary }}
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
+        </div>
+
+        {/* Navigation list */}
+        <nav className="flex-1 px-3 py-4 space-y-1">
+          {navigation.map((item) => {
+            const Icon = item.icon;
+            const isActive = isRouteActive(item.activePaths);
+
+            if (item.name === "Projects") {
+              return (
+                <div key={item.name} className="space-y-1">
+                  <button
+                    onClick={(e) => {
+                      handleProjectsButtonClick(e);
+                    }}
+                    className="flex items-center justify-between w-full px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-200"
+                    style={{
+                      color: colors.textPrimary,
+                      backgroundColor: isActive ? "rgba(153, 51, 0, 0.08)" : "transparent",
+                    }}
+                  >
+                    <div className="flex items-center gap-3">
+                      <Icon
+                        className="w-5 h-5"
+                        style={{
+                          color: isActive ? "rgb(153, 51, 0)" : colors.primary,
+                        }}
+                      />
+                      <span>Projects</span>
+                    </div>
+                    <ChevronRight
+                      className={`w-4 h-4 transition-transform duration-200 ${showProjectsDropdown ? 'rotate-90' : ''}`}
+                      style={{ color: colors.textTertiary }}
+                    />
+                  </button>
+
+                  {/* Inline list of pinned projects in mobile drawer */}
+                  {showProjectsDropdown && (
+                    <div className="pl-8 pr-2 py-1 space-y-1">
+                      {loadingProjects && (
+                        <p className="text-xs animate-pulse py-1" style={{ color: colors.textTertiary }}>
+                          Loading...
+                        </p>
+                      )}
+                      {!loadingProjects && pinnedProjects.length === 0 && (
+                        <p className="text-xs py-1" style={{ color: colors.textTertiary }}>
+                          No pinned projects
+                        </p>
+                      )}
+                      {pinnedProjects.map((project) => (
+                        <button
+                          key={project.id}
+                          onClick={() => {
+                            handleProjectClick(project.id);
+                            if (onCloseDrawer) onCloseDrawer();
+                          }}
+                          className="flex items-center w-full px-3 py-2 text-xs rounded-lg transition-all duration-200 hover:bg-black/5 text-left"
+                          style={{
+                            backgroundColor: activeProjectId === project.id ? colors.highlight : "transparent",
+                            color: activeProjectId === project.id ? colors.primaryDark : colors.textPrimary,
+                          }}
+                        >
+                          <FolderOpen className="w-3.5 h-3.5 mr-2 text-amber-800" style={{ color: colors.primary }} />
+                          <span className="truncate flex-1">{project.projectTitle}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
+            return (
+              <NavLink
+                key={item.name}
+                to={item.href}
+                onClick={onCloseDrawer}
+                className={({ isActive: linkActive }) => {
+                  const active = linkActive || isActive;
+                  return `flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 text-sm ${
+                    active ? "font-semibold" : ""
+                  }`;
+                }}
+                style={({ isActive: linkActive }) => {
+                  const active = linkActive || isActive;
+                  return {
+                    backgroundColor: active ? "rgba(153, 51, 0, 0.08)" : "transparent",
+                    color: active ? "rgb(153, 51, 0)" : colors.textPrimary,
+                  };
+                }}
+              >
+                <Icon className="w-5 h-5" />
+                <span>{item.name}</span>
+              </NavLink>
+            );
+          })}
+
+          {/* Notifications Collapsible Item */}
+          <div className="space-y-1">
+            <button
+              onClick={() => setShowDrawerNotifications(!showDrawerNotifications)}
+              className="flex items-center justify-between w-full px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-200"
+              style={{
+                color: colors.textPrimary,
+                backgroundColor: showDrawerNotifications ? "rgba(153, 51, 0, 0.08)" : "transparent",
+              }}
+            >
+              <div className="flex items-center gap-3">
+                <div className="relative">
+                  <Bell className="w-5 h-5" style={{ color: colors.primary }} />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-red-500" />
+                  )}
+                </div>
+                <span>Notifications</span>
+                {unreadCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-red-500 text-white font-bold">
+                    {unreadCount}
+                  </span>
+                )}
+              </div>
+              <ChevronRight
+                className={`w-4 h-4 transition-transform duration-200 ${showDrawerNotifications ? 'rotate-90' : ''}`}
+                style={{ color: colors.textTertiary }}
+              />
+            </button>
+
+            {showDrawerNotifications && (
+              <div className="pl-4 pr-2 py-1 space-y-2 max-h-48 overflow-y-auto">
+                {notifications.length === 0 ? (
+                  <p className="text-xs py-1 pl-4" style={{ color: colors.textTertiary }}>
+                    No new notifications
+                  </p>
+                ) : (
+                  notifications.slice(0, 3).map((n) => (
+                    <div
+                      key={n.id}
+                      onClick={() => {
+                        navigate(routes.notifications);
+                        if (onCloseDrawer) onCloseDrawer();
+                      }}
+                      className="p-2 rounded-lg bg-black/5 hover:bg-black/10 transition-all cursor-pointer text-left"
+                    >
+                      <p className="text-xs font-semibold truncate" style={{ color: colors.textPrimary }}>
+                        {n.title}
+                      </p>
+                      <p className="text-[10px] text-gray-500 line-clamp-1">
+                        {n.description}
+                      </p>
+                    </div>
+                  ))
+                )}
+                <button
+                  onClick={() => {
+                    navigate(routes.notifications);
+                    if (onCloseDrawer) onCloseDrawer();
+                  }}
+                  className="w-full text-center text-xs font-medium py-1 hover:underline"
+                  style={{ color: colors.primary }}
+                >
+                  View All Notifications
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Today's Events Collapsible Item */}
+          <div className="space-y-1">
+            <button
+              onClick={() => setShowDrawerEvents(!showDrawerEvents)}
+              className="flex items-center justify-between w-full px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-200"
+              style={{
+                color: colors.textPrimary,
+                backgroundColor: showDrawerEvents ? "rgba(153, 51, 0, 0.08)" : "transparent",
+              }}
+            >
+              <div className="flex items-center gap-3">
+                <Calendar className="w-5 h-5" style={{ color: colors.primary }} />
+                <span>Today's Events</span>
+                <span className="px-1.5 py-0.2 rounded-full text-[10px]" style={{ backgroundColor: "rgba(139, 105, 73, 0.15)", color: "rgb(79, 60, 42)" }}>
+                  4
+                </span>
+              </div>
+              <ChevronRight
+                className={`w-4 h-4 transition-transform duration-200 ${showDrawerEvents ? 'rotate-90' : ''}`}
+                style={{ color: colors.textTertiary }}
+              />
+            </button>
+
+            {showDrawerEvents && (
+              <div className="pl-4 pr-2 py-1 space-y-2 max-h-48 overflow-y-auto">
+                {[
+                  { time: '10:00 AM', title: 'Team Standup', type: 'meeting' },
+                  { time: '2:00 PM', title: 'Client Presentation', type: 'meeting' },
+                  { time: '4:30 PM', title: 'Code Review', type: 'feedback' },
+                  { time: '11:00 AM', title: 'Design Review', type: 'task' },
+                ].map((event, index) => (
+                  <div
+                    key={index}
+                    onClick={() => {
+                      navigate("/my-calendar");
+                      if (onCloseDrawer) onCloseDrawer();
+                    }}
+                    className="p-2 rounded-lg bg-black/5 hover:bg-black/10 transition-all cursor-pointer text-left flex items-center justify-between"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold truncate" style={{ color: colors.textPrimary }}>
+                        {event.title}
+                      </p>
+                      <p className="text-[10px] text-gray-500">
+                        {event.time}
+                      </p>
+                    </div>
+                    <span
+                      className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full ml-2"
+                      style={{
+                        backgroundColor:
+                          event.type === "meeting"
+                            ? "rgba(204, 160, 85, 0.15)"
+                            : event.type === "feedback"
+                            ? "rgba(138, 158, 188, 0.15)"
+                            : "rgba(135, 157, 115, 0.15)",
+                        color:
+                          event.type === "meeting"
+                            ? "rgb(204, 160, 85)"
+                            : event.type === "feedback"
+                            ? "rgb(138, 158, 188)"
+                            : "rgb(135, 157, 115)",
+                      }}
+                    >
+                      {event.type}
+                    </span>
+                  </div>
+                ))}
+                <button
+                  onClick={() => {
+                    navigate("/my-calendar");
+                    if (onCloseDrawer) onCloseDrawer();
+                  }}
+                  className="w-full text-center text-xs font-medium py-1 hover:underline"
+                  style={{ color: colors.primary }}
+                >
+                  Go to Calendar
+                </button>
+              </div>
+            )}
+          </div>
+        </nav>
+
+        {/* Project Action Buttons */}
+        <div className="px-3 py-3 border-t space-y-2 flex-shrink-0" style={{ borderColor: colors.divider }}>
+          <button
+            onClick={() => {
+              setShowJoinModal(true);
+            }}
+            className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-medium transition-all hover:bg-black/5 text-left"
+            style={{ color: colors.textPrimary }}
+          >
+            <UserPlus className="w-5 h-5" style={{ color: colors.primary }} />
+            <span>Join Project</span>
+          </button>
+          <button
+            onClick={() => {
+              setShowCreateModal(true);
+            }}
+            className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-medium transition-all hover:bg-black/5 text-left"
+            style={{ color: colors.textPrimary }}
+          >
+            <FolderPlus className="w-5 h-5" style={{ color: colors.primary }} />
+            <span>Create Project</span>
+          </button>
+        </div>
+
+        {/* User Actions & Logout */}
+        <div className="px-3 py-3 border-t space-y-1 flex-shrink-0" style={{ borderColor: colors.divider }}>
+          {userMenuItems.filter(item => !item.isSignOut).map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.name}
+                to={item.href}
+                onClick={onCloseDrawer}
+                className="flex items-center gap-3 px-3 py-2 text-sm rounded-xl hover:bg-black/5 transition-all"
+                style={{ color: colors.textPrimary }}
+              >
+                <Icon className="w-4 h-4" style={{ color: colors.primary }} />
+                <span>{item.name}</span>
+              </NavLink>
+            );
+          })}
+          
+          <button
+            onClick={() => {
+              handleSignOut();
+              if (onCloseDrawer) onCloseDrawer();
+            }}
+            className="flex items-center gap-3 w-full px-3 py-2 text-sm rounded-xl hover:bg-black/5 transition-all text-left"
+            style={{ color: colors.danger }}
+          >
+            <LogOut className="w-4 h-4" style={{ color: colors.danger }} />
+            <span className="font-medium">Sign Out</span>
+          </button>
+        </div>
+
+        {/* Modals rendered inline in Drawer context */}
+        <CreateProjectModal
+          isOpen={showCreateModal}
+          onClose={() => setShowCreateModal(false)}
+          teamName={teamName}
+          setTeamName={setTeamName}
+          projectTitle={projectTitle}
+          setProjectTitle={setProjectTitle}
+          projectCategory={projectCategory}
+          setProjectCategory={setProjectCategory}
+          isCreating={isCreating}
+          setIsCreating={setIsCreating}
+          handleCreateProjectSubmit={async () => {
+            await handleCreateProjectSubmit();
+            if (onCloseDrawer) onCloseDrawer();
+          }}
+        />
+
+        <JoinProjectModal
+          isOpen={showJoinModal}
+          onClose={() => setShowJoinModal(false)}
+          isJoining={isJoining}
+          setIsJoining={setIsJoining}
+          setUserHasProjects={(hasProjects) => {
+            if (hasProjects) {
+              const fetchProjects = async () => {
+                const res = await getMyProjects();
+                const fetchedProjects = res.data.data || [];
+                setProjects(fetchedProjects);
+                await refreshUserProjectsCount();
+              };
+              fetchProjects();
+              if (onCloseDrawer) onCloseDrawer();
+            }
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <>

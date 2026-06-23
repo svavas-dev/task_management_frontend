@@ -333,6 +333,10 @@ const BlockerDetailsModal: React.FC<BlockerDetailsModalProps> = ({
                         <span>Expected ETA: {formatDate(task.externalDependencyEta)}</span>
                       </div>
                     )}
+                    <div className="mt-2.5 flex items-center gap-1.5 text-[10px] font-semibold text-purple-700 bg-purple-50/50 w-fit px-2 py-0.5 rounded border border-purple-100/40">
+                      <Clock size={11} />
+                      <span>Auto-resolves automatically</span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -376,7 +380,7 @@ const BlockerDetailsModal: React.FC<BlockerDetailsModalProps> = ({
                   Approve Blocker
                 </button>
               </>
-            ) : onResolve && !isDependency ? (
+            ) : onResolve && !isDependency && !isExternal ? (
               <>
                 <button
                   onClick={onClose}

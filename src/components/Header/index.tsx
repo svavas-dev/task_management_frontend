@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { format } from "date-fns";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { Calendar } from "lucide-react";
+import { Calendar, Menu } from "lucide-react";
 
 // Import components
 import Notifications from "@/components/Header/notifications";
@@ -54,7 +54,11 @@ const colors: HeaderColors = {
     "linear-gradient(to right, rgba(251, 247, 242, 0.9), rgba(245, 240, 233, 0.7))",
 };
 
-const Header: React.FC = () => {
+interface HeaderProps {
+  onToggleMobileMenu?: () => void;
+}
+
+const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
   const [showEvents, setShowEvents] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [calendarDate, setCalendarDate] = useState(new Date());
@@ -167,55 +171,92 @@ const Header: React.FC = () => {
       >
         <div className="flex items-center justify-between h-full">
           {/* Left section - Title or Welcome back message */}
-          <div className="flex flex-col justify-center h-full py-2">
-            {location.pathname === "/user-dashboard" || location.pathname === "/" ? (
-              <div className="flex flex-col justify-center">
+          <div className="flex items-center gap-1 h-full py-2">
+            <button 
+              onClick={onToggleMobileMenu}
+              className="block xl:hidden p-1.5 rounded-lg hover:bg-gray-200/50 transition-colors mr-1"
+              style={{ color: colors.primary }}
+              title="Open Menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            
+            {/* Desktop Left Section Title (>= 1280px) */}
+            <div className="hidden xl:flex flex-col justify-center">
+              {location.pathname === "/user-dashboard" || location.pathname === "/" ? (
+                <div className="flex flex-col justify-center">
+                  <h1
+                    className="text-lg font-bold tracking-tight leading-tight"
+                    style={{
+                      color: colors.textPrimary,
+                      letterSpacing: "-0.015em",
+                    }}
+                  >
+                    Welcome back, {profileName || "Innovator"}
+                  </h1>
+                  <span className="text-[11px] text-gray-500 font-semibold mt-0.5">
+                    Today is {format(new Date(), "eeee, MMMM d, yyyy")}
+                  </span>
+                </div>
+              ) : projectId ? (
                 <h1
-                  className="text-lg font-bold tracking-tight leading-tight"
+                  className="text-xl font-bold tracking-tight leading-tight"
                   style={{
                     color: colors.textPrimary,
                     letterSpacing: "-0.015em",
                   }}
                 >
-                  Welcome back, {profileName || "Innovator"}
+                  {projectName || "Loading project..."}
                 </h1>
-                <span className="text-[11px] text-gray-500 font-semibold mt-0.5">
-                  Today is {format(new Date(), "eeee, MMMM d, yyyy")}
-                </span>
-              </div>
-            ) : projectId ? (
+              ) : (
+                <h1
+                  className="text-xl font-bold tracking-tight leading-tight"
+                  style={{
+                    color: colors.textPrimary,
+                    letterSpacing: "-0.015em",
+                  }}
+                >
+                  {location.pathname.startsWith("/profile")
+                    ? "My Profile"
+                    : location.pathname.startsWith("/settings")
+                    ? "Settings"
+                    : location.pathname.startsWith("/my-calendar")
+                    ? "My Calendar"
+                    : location.pathname.startsWith("/notifications")
+                    ? "Notifications"
+                    : "My Workspace"}
+                </h1>
+              )}
+            </div>
+
+            {/* Mobile/Tablet Left Section Title (< 1280px) */}
+            <div className="block xl:hidden flex flex-col justify-center">
               <h1
-                className="text-xl font-bold tracking-tight leading-tight"
+                className="text-sm md:text-base font-bold tracking-tight leading-tight"
                 style={{
                   color: colors.textPrimary,
-                  letterSpacing: "-0.015em",
+                  letterSpacing: "-0.01em",
                 }}
               >
-                {projectName || "Loading project..."}
+                {projectId 
+                  ? (projectName || "Loading project...") 
+                  : (location.pathname === "/user-dashboard" || location.pathname === "/"
+                      ? `Welcome, ${profileName || "Innovator"}`
+                      : (location.pathname.startsWith("/profile")
+                          ? "My Profile"
+                          : location.pathname.startsWith("/settings")
+                          ? "Settings"
+                          : location.pathname.startsWith("/my-calendar")
+                          ? "My Calendar"
+                          : location.pathname.startsWith("/notifications")
+                          ? "Notifications"
+                          : "My Workspace"))}
               </h1>
-            ) : (
-              <h1
-                className="text-xl font-bold tracking-tight leading-tight"
-                style={{
-                  color: colors.textPrimary,
-                  letterSpacing: "-0.015em",
-                }}
-              >
-                {location.pathname.startsWith("/profile")
-                  ? "My Profile"
-                  : location.pathname.startsWith("/settings")
-                  ? "Settings"
-                  : location.pathname.startsWith("/my-calendar")
-                  ? "My Calendar"
-                  : location.pathname.startsWith("/notifications")
-                  ? "Notifications"
-                  : "My Workspace"}
-              </h1>
-            )}
+            </div>
           </div>
 
-          {/* Right section - Actions */}
-          <div className="flex items-center space-x-2">
+          {/* Right section - Actions (Hidden below xl breakpoint) */}
+          <div className="hidden xl:flex items-center space-x-2">
             {/* Calendar Button */}
             <motion.button
               whileHover={{ scale: 1.05 }}

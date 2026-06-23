@@ -27,6 +27,7 @@ import {
   getProjectDocuments,
   getProjectTeamMembers 
 } from '@/services/pis.service';
+import { TableSkeleton } from '@/components/skeleton';
 
 // Types
 export interface ProjectDocument {
@@ -947,10 +948,7 @@ const DocumentsVaultTab: React.FC<DocumentsVaultTabProps> = ({ projectId }) => {
         </div>
 
         {isLoading ? (
-          <div className="py-12 text-center">
-            <Loader2 className="mx-auto mb-4 text-amber-600 animate-spin" size={32} />
-            <p className="text-gray-800">Loading documents...</p>
-          </div>
+          <TableSkeleton />
         ) : documents.length === 0 ? (
           <div className="py-12 text-center">
             <FileText className="mx-auto mb-4 text-amber-300" size={64} />

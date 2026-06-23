@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getProjectById } from '@/services/pis.service';
 import { getMyProfile } from '@/services/auth.service';
+import { DashboardSkeleton } from '@/components/skeleton';
 
 import ProjectLeaderDashboard from '@/pages/ProjectLeader/Dashboard/index';
 import ProjectMemberDashboard from '@/pages/ProjectMember/Dashboard/index';
@@ -94,11 +95,8 @@ const ProjectDashboard: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#8B4513] mx-auto"></div>
-          <p className="mt-4 text-[#8B4513]">Loading project dashboard...</p>
-        </div>
+      <div className="min-h-screen bg-gray-50 flex items-start justify-center p-6 w-full">
+        <DashboardSkeleton />
       </div>
     );
   }

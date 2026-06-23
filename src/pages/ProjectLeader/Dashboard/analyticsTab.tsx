@@ -6,27 +6,19 @@ import {
   RefreshCw,
   Download,
   Shield,
-  Loader2,
   Activity,
-  Users,
-  BarChart3,
   Thermometer,
   Network,
   Heart,
   ShieldAlert,
 } from "lucide-react";
+import { DashboardSkeleton } from "@/components/skeleton";
 import {
   PieChart,
   Pie,
   Cell,
   ResponsiveContainer,
   Tooltip,
-  ComposedChart,
-  Line,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
 } from "recharts";
 import {
   getTaskStateDistribution,
@@ -137,14 +129,14 @@ const chartColors = [
 
 // Task status colors mapping
 const taskStatusColors: Record<string, string> = {
-  assigned: "#993300",
-  accepted: "#CC4400",
-  "in-progress": "#F59E0B",
+  assigned: "#E3C565",
+  accepted: "#FA9D5A",
+  "in-progress": "#BDB76B",
   submitted: "#8B5CF6",
-  "under-review": "#6366F1",
+  "under-review": "#D99B82",
   completed: "#10B981",
   blocked: "#EF4444",
-  negotiation: "#F59E0B",
+  negotiation: "#8FA4B3",
   missed: "#DC2626",
   rejected: "#DC2626",
 };
@@ -474,7 +466,6 @@ const AnalyticsTab: React.FC = () => {
 
 
   // Health and Risk States
-  const [subTab, setSubTab] = useState<"performance" | "health" | "risk">("performance");
   const [, setProjectHealth] = useState<any>(null);
   const [, setProjectRisk] = useState<any>(null);
 
@@ -1093,38 +1084,6 @@ const AnalyticsTab: React.FC = () => {
     });
   };
 
-  const prepareTimelineData = () => {
-    const now = new Date();
-    return rawTasks
-      .map((task: any) => {
-        const deadline = new Date(task.deadline || task.dueDate);
-        const refDate = (task.status === "completed" || task.status === "done") && task.completedAt ? new Date(task.completedAt) : now;
-        const diffTime = refDate.getTime() - deadline.getTime();
-        const varianceDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
-        return {
-          name: task.title?.slice(0, 15) || "Unnamed",
-          variance: Math.max(0, varianceDays),
-        };
-      })
-      .filter((item) => item.variance > 0)
-      .slice(0, 12);
-  };
-
-  const prepareNegotiators = () => {
-    const counts: Record<string, number> = {};
-    rawTasks.forEach((task: any) => {
-      const s = task.status?.toLowerCase() || "";
-      if (s === "negotiation" || (task.negotiationCount && task.negotiationCount > 0)) {
-        const name = task.assignee || "Unassigned";
-        counts[name] = (counts[name] || 0) + (task.negotiationCount || 1);
-      }
-    });
-    return Object.entries(counts).map(([name, negotiations]) => ({
-      userId: name,
-      negotiations,
-    })).sort((a, b) => b.negotiations - a.negotiations);
-  };
-
   const renderRiskMatrix = (type: "csf" | "cascade") => {
     const dataItems = type === "csf" ? prepareAllRiskHeatmapData() : prepareAllCascadeRiskData();
     const matrixCells = Array(5).fill(null).map(() => Array(5).fill(null).map(() => [] as any[]));
@@ -1282,19 +1241,7 @@ const AnalyticsTab: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-96">
-        <div className="text-center">
-          <Loader2
-            className="w-10 h-10 animate-spin mx-auto mb-3"
-            style={{ color: themeColors.primary }}
-          />
-          <p style={{ color: themeColors.textSecondary }}>
-            Loading analytics...
-          </p>
-        </div>
-      </div>
-    );
+    return <DashboardSkeleton />;
   }
 
   if (error) {
@@ -1321,9 +1268,10 @@ const AnalyticsTab: React.FC = () => {
   const renderHealthScorecard = () => {
     if (!projectHealth || !projectHealth.status) {
       return (
-        <div className="flex items-center justify-center p-12 bg-white rounded-2xl border" style={{ borderColor: themeColors.border }}>
-          <Loader2 className="w-8 h-8 animate-spin text-[#993300]" />
-          <span className="ml-2 text-xs text-gray-500">Calculating project health...</span>
+        <div className="p-6 bg-white rounded-2xl border animate-pulse space-y-4 w-full" style={{ borderColor: themeColors.border }}>
+          <div className="h-5 bg-gray-200 rounded w-1/3" />
+          <div className="h-10 bg-gray-200 rounded w-1/2" />
+          <div className="h-3 bg-gray-200 rounded w-full" />
         </div>
       );
     }
@@ -1339,7 +1287,7 @@ const AnalyticsTab: React.FC = () => {
         transition={{ duration: 0.35, ease: "easeOut" }}
         className="space-y-4"
       >
-        {/* Overall Health Card */}
+        {/* Project Health Card */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div
             className="rounded-2xl p-6 flex flex-col items-center justify-center relative shadow-sm"
@@ -1349,7 +1297,7 @@ const AnalyticsTab: React.FC = () => {
             }}
           >
             <h3 className="text-xs font-bold uppercase tracking-wider mb-4" style={{ color: themeColors.textPrimary }}>
-              Overall Health
+              Project Health
             </h3>
 
             <div className="relative w-32 h-32 flex items-center justify-center">
@@ -1516,14 +1464,14 @@ const AnalyticsTab: React.FC = () => {
             Project Health Scorecard Breakdown
           </h3>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border-collapse border border-gray-100">
+            <table className="w-full text-xs text-left border-collapse border border-black">
               <thead>
-                <tr className="bg-gray-50 border-b border-gray-200">
-                  <th className="p-3 font-bold text-gray-700 border-r border-gray-200">Pillar</th>
-                  <th className="p-3 font-bold text-gray-700 text-center border-r border-gray-200">Weight (%)</th>
-                  <th className="p-3 font-bold text-gray-700 border-r border-gray-200">Key Metric</th>
-                  <th className="p-3 font-bold text-gray-700 text-center border-r border-gray-200">Metric Weight (%)</th>
-                  <th className="p-3 font-bold text-gray-700 text-center border-r border-gray-200">Actual Score</th>
+                <tr className="bg-gray-50 border-b border-black">
+                  <th className="p-3 font-bold text-gray-700 border-r border-black">Pillar</th>
+                  <th className="p-3 font-bold text-gray-700 text-center border-r border-black">Weight (%)</th>
+                  <th className="p-3 font-bold text-gray-700 border-r border-black">Key Metric</th>
+                  <th className="p-3 font-bold text-gray-700 text-center border-r border-black">Metric Weight (%)</th>
+                  <th className="p-3 font-bold text-gray-700 text-center border-r border-black">Actual Score</th>
                   <th className="p-3 font-bold text-gray-700 text-center">Calculated Pts</th>
                 </tr>
               </thead>
@@ -1543,27 +1491,27 @@ const AnalyticsTab: React.FC = () => {
                           : 2;
 
                     return (
-                      <tr key={idx} className="border-b border-gray-100 hover:bg-gray-50/50 transition-colors">
+                      <tr key={idx} className="border-b border-black hover:bg-gray-50/50 transition-colors">
                         {isFirstInPillar && (
-                          <td className="p-3 font-bold text-gray-850 align-middle border-r border-gray-200 bg-gray-50/20" rowSpan={rowSpan}>
+                          <td className="p-3 font-bold text-gray-855 align-middle border-r border-black bg-gray-50/20" rowSpan={rowSpan}>
                             {item.pillar}
                           </td>
                         )}
                         {isFirstInPillar && (
-                          <td className="p-3 font-bold text-gray-700 text-center align-middle border-r border-gray-200 bg-gray-50/20" rowSpan={rowSpan}>
+                          <td className="p-3 font-bold text-gray-700 text-center align-middle border-r border-black bg-gray-50/20" rowSpan={rowSpan}>
                             {item.pillarWeight}%
                           </td>
                         )}
-                        <td className="p-3 border-r border-gray-100">
+                        <td className="p-3 border-r border-black">
                           <div>
                             <span className="font-semibold text-gray-800">{item.metric}</span>
                             <p className="text-[10px] text-gray-400 mt-0.5 font-light">{item.description}</p>
                           </div>
                         </td>
-                        <td className="p-3 text-center border-r border-gray-100 text-gray-600 font-medium">
+                        <td className="p-3 text-center border-r border-black text-gray-600 font-medium">
                           {item.metricWeight}%
                         </td>
-                        <td className="p-3 text-center border-r border-gray-100">
+                        <td className="p-3 text-center border-r border-black">
                           <span className={`font-bold px-2 py-0.5 rounded-full ${score >= 85 ? "text-green-600 bg-green-50" :
                               score >= 70 ? "text-blue-600 bg-blue-50" :
                                 score >= 50 ? "text-amber-600 bg-amber-50" :
@@ -1579,10 +1527,10 @@ const AnalyticsTab: React.FC = () => {
                     );
                   });
                 })()}
-                <tr className="bg-[#FAF3E5] font-bold border-t border-gray-350">
-                  <td className="p-3 text-gray-800" colSpan={3}>TOTAL HEALTH SCORE</td>
-                  <td className="p-3 text-center text-gray-800">100%</td>
-                  <td className="p-3 text-center text-gray-800">-</td>
+                <tr className="bg-[#FAF3E5] font-bold border-t border-black">
+                  <td className="p-3 text-gray-800 border-r border-black" colSpan={3}>TOTAL HEALTH SCORE</td>
+                  <td className="p-3 text-center text-gray-800 border-r border-black">100%</td>
+                  <td className="p-3 text-center text-gray-800 border-r border-black">-</td>
                   <td className="p-3 text-center text-[#993300] text-sm font-extrabold">{projectHealth.overallHealth} / 100</td>
                 </tr>
               </tbody>
@@ -1596,9 +1544,10 @@ const AnalyticsTab: React.FC = () => {
   const renderRiskScorecard = () => {
     if (!projectRisk) {
       return (
-        <div className="flex items-center justify-center p-12 bg-white rounded-2xl border" style={{ borderColor: themeColors.border }}>
-          <Loader2 className="w-8 h-8 animate-spin text-[#993300]" />
-          <span className="ml-2 text-xs text-gray-500">Calculating project risk...</span>
+        <div className="p-6 bg-white rounded-2xl border animate-pulse space-y-4 w-full" style={{ borderColor: themeColors.border }}>
+          <div className="h-5 bg-gray-200 rounded w-1/3" />
+          <div className="h-10 bg-gray-200 rounded w-1/2" />
+          <div className="h-3 bg-gray-200 rounded w-full" />
         </div>
       );
     }
@@ -1725,14 +1674,14 @@ const AnalyticsTab: React.FC = () => {
             Project Risk Scorecard Breakdown
           </h3>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border-collapse border border-gray-100">
+            <table className="w-full text-xs text-left border-collapse border border-black">
               <thead>
-                <tr className="bg-gray-50 border-b border-gray-200">
-                  <th className="p-3 font-bold text-gray-700 border-r border-gray-200">Pillar</th>
-                  <th className="p-3 font-bold text-gray-700 text-center border-r border-gray-200">Weight (%)</th>
-                  <th className="p-3 font-bold text-gray-700 border-r border-gray-200">Risk Metric</th>
-                  <th className="p-3 font-bold text-gray-700 text-center border-r border-gray-200">Metric Weight (%)</th>
-                  <th className="p-3 font-bold text-gray-700 text-center border-r border-gray-200">Risk Level</th>
+                <tr className="bg-gray-50 border-b border-black">
+                  <th className="p-3 font-bold text-gray-700 border-r border-black">Pillar</th>
+                  <th className="p-3 font-bold text-gray-700 text-center border-r border-black">Weight (%)</th>
+                  <th className="p-3 font-bold text-gray-700 border-r border-black">Risk Metric</th>
+                  <th className="p-3 font-bold text-gray-700 text-center border-r border-black">Metric Weight (%)</th>
+                  <th className="p-3 font-bold text-gray-700 text-center border-r border-black">Risk Level</th>
                   <th className="p-3 font-bold text-gray-700 text-center">Calculated Contribution</th>
                 </tr>
               </thead>
@@ -1754,27 +1703,27 @@ const AnalyticsTab: React.FC = () => {
                           : 1;
 
                     return (
-                      <tr key={idx} className="border-b border-gray-100 hover:bg-gray-50/50 transition-colors">
+                      <tr key={idx} className="border-b border-black hover:bg-gray-50/50 transition-colors">
                         {isFirstInPillar && (
-                          <td className="p-3 font-bold text-gray-800 align-middle border-r border-gray-200 bg-gray-50/20" rowSpan={rowSpan}>
+                          <td className="p-3 font-bold text-gray-800 align-middle border-r border-black bg-gray-50/20" rowSpan={rowSpan}>
                             {item.pillar}
                           </td>
                         )}
                         {isFirstInPillar && (
-                          <td className="p-3 font-bold text-gray-700 text-center align-middle border-r border-gray-200 bg-gray-50/20" rowSpan={rowSpan}>
+                          <td className="p-3 font-bold text-gray-700 text-center align-middle border-r border-black bg-gray-50/20" rowSpan={rowSpan}>
                             {item.pillarWeight}%
                           </td>
                         )}
-                        <td className="p-3 border-r border-gray-100">
+                        <td className="p-3 border-r border-black">
                           <div>
                             <span className="font-semibold text-gray-800">{item.metric}</span>
                             <p className="text-[10px] text-gray-400 mt-0.5 font-light">{item.description}</p>
                           </div>
                         </td>
-                        <td className="p-3 text-center border-r border-gray-100 text-gray-600 font-medium">
+                        <td className="p-3 text-center border-r border-black text-gray-600 font-medium">
                           {item.metricWeight}%
                         </td>
-                        <td className="p-3 text-center border-r border-gray-100">
+                        <td className="p-3 text-center border-r border-black">
                           <span className={`font-bold px-2 py-0.5 rounded-full ${score >= 75 ? "text-red-600 bg-red-50" :
                               score >= 50 ? "text-amber-600 bg-amber-50" :
                                 score >= 25 ? "text-blue-600 bg-blue-50" :
@@ -1790,10 +1739,10 @@ const AnalyticsTab: React.FC = () => {
                     );
                   });
                 })()}
-                <tr className="bg-[#FAF3E5] font-bold border-t border-gray-300">
-                  <td className="p-3 text-gray-800" colSpan={3}>OVERALL PROJECT RISK SCORE</td>
-                  <td className="p-3 text-center text-gray-800">100%</td>
-                  <td className="p-3 text-center text-gray-800">-</td>
+                <tr className="bg-[#FAF3E5] font-bold border-t border-black">
+                  <td className="p-3 text-gray-800 border-r border-black" colSpan={3}>OVERALL PROJECT RISK SCORE</td>
+                  <td className="p-3 text-center text-gray-800 border-r border-black">100%</td>
+                  <td className="p-3 text-center text-gray-800 border-r border-black">-</td>
                   <td className="p-3 text-center text-red-700 text-sm font-extrabold">{projectRisk.overallRisk}%</td>
                 </tr>
               </tbody>
@@ -1859,206 +1808,114 @@ const AnalyticsTab: React.FC = () => {
         </div>
       </motion.div>
 
-      {/* Sub-tab Selection */}
-      <div
-        className="flex gap-1.5 p-1.5 rounded-2xl w-fit"
-        style={{
-          backgroundColor: "#F5F0E9",
-          border: `1px solid rgba(153, 51, 0, 0.15)`,
-        }}
-      >
-        {[
-          { id: "performance", label: "Performance Metrics" },
-          { id: "health", label: "Health Scorecard" },
-          { id: "risk", label: "Risk Scorecard" }
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setSubTab(tab.id as any)}
-            className="px-4 py-2 rounded-xl text-xs font-semibold transition-all"
-            style={{
-              backgroundColor: subTab === tab.id ? "#FFFFFF" : "transparent",
-              color: subTab === tab.id ? "#993300" : "rgb(124, 94, 66)",
-              boxShadow: subTab === tab.id ? "0 2px 8px rgba(153, 51, 0, 0.08)" : "none",
-              border: subTab === tab.id ? "1px solid rgba(153, 51, 0, 0.15)" : "1px solid transparent",
-            }}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      {/* Section 1: Performance Metrics */}
+      <div className="space-y-4 pt-2">
+        <h2 className="text-sm font-bold uppercase tracking-wider pb-2 border-b" style={{ color: themeColors.primary, borderColor: themeColors.border }}>
+          Performance Metrics
+        </h2>
 
-      {subTab === "performance" && (
-        <>
-          {/* KPI Cards - Row 1 - 5 cards */}
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-            {[
-              {
-                label: "Execution Efficiency",
-                value: `${computedMetrics.efficiency}%`,
-                color: themeColors.success,
-              },
-              {
-                label: "Rework Rate",
-                value: `${(computedMetrics.reworkRate * 100).toFixed(1)}%`,
-                color: themeColors.danger,
-              },
-              {
-                label: "Avg Acceptance Speed",
-                value: formatHours(computedMetrics.acceptHours),
-                color: themeColors.primary,
-              },
-              {
-                label: "Avg Start Delay",
-                value: formatHours(computedMetrics.startDelayHours),
-                color: themeColors.warning,
-              },
-              {
-                label: "Time Lost to Blockers",
-                value: formatHours(computedMetrics.lostHours),
-                color: themeColors.info,
-              },
-            ].map((metric, idx) => (
-              <motion.div
-                key={idx}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: idx * 0.05 }}
-                className="rounded-xl p-3"
-                style={{
-                  backgroundColor: themeColors.surface,
-                  border: `1px solid ${themeColors.border}`,
-                }}
-              >
-                <p className="text-lg font-bold" style={{ color: metric.color }}>
-                  {metric.value}
-                </p>
-                <p
-                  className="text-xs mt-0.5"
-                  style={{ color: themeColors.textSecondary }}
-                >
-                  {metric.label}
-                </p>
-              </motion.div>
-            ))}
-          </div>
-
-          {/* Row 2: Task State Pie Chart + Blocker Distribution */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {/* Task State Pie Chart */}
-            <div
+        {/* KPI Cards - Row 1 - 5 cards */}
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+          {[
+            {
+              label: "Execution Efficiency",
+              value: `${computedMetrics.efficiency}%`,
+              color: themeColors.success,
+            },
+            {
+              label: "Rework Rate",
+              value: `${(computedMetrics.reworkRate * 100).toFixed(1)}%`,
+              color: themeColors.danger,
+            },
+            {
+              label: "Avg Acceptance Speed",
+              value: formatHours(computedMetrics.acceptHours),
+              color: themeColors.primary,
+            },
+            {
+              label: "Avg Start Delay",
+              value: formatHours(computedMetrics.startDelayHours),
+              color: themeColors.warning,
+            },
+            {
+              label: "Time Lost to Blockers",
+              value: formatHours(computedMetrics.lostHours),
+              color: themeColors.info,
+            },
+          ].map((metric, idx) => (
+            <motion.div
+              key={idx}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: idx * 0.05 }}
               className="rounded-xl p-3"
               style={{
                 backgroundColor: themeColors.surface,
                 border: `1px solid ${themeColors.border}`,
               }}
             >
-              <div className="flex items-center gap-1.5 mb-2">
-                <Activity size={14} style={{ color: themeColors.primary }} />
-                <h3
-                  className="text-sm font-semibold"
-                  style={{ color: themeColors.textPrimary }}
-                >
-                  Task Status Distribution
-                </h3>
-              </div>
+              <p className="text-lg font-bold" style={{ color: metric.color }}>
+                {metric.value}
+              </p>
+              <p
+                className="text-xs mt-0.5"
+                style={{ color: themeColors.textSecondary }}
+              >
+                {metric.label}
+              </p>
+            </motion.div>
+          ))}
+        </div>
 
-              {loadingTasks ? (
-                <div className="text-center py-6">
-                  <Loader2
-                    className="w-6 h-6 animate-spin mx-auto"
-                    style={{ color: themeColors.primary }}
-                  />
-                  <p
-                    className="text-xs mt-2"
-                    style={{ color: themeColors.textTertiary }}
-                  >
-                    Loading tasks...
-                  </p>
-                </div>
-              ) : taskStatusData.length === 0 ? (
-                <div className="text-center py-6">
-                  <Activity size={32} style={{ color: themeColors.textTertiary }} />
-                  <p
-                    className="text-xs mt-2"
-                    style={{ color: themeColors.textTertiary }}
-                  >
-                    No tasks available
-                  </p>
-                </div>
-              ) : (
-                <>
-                  <ResponsiveContainer width="100%" height={200}>
-                    <PieChart>
-                      <Pie
-                        data={taskStatusData}
-                        cx="50%"
-                        cy="50%"
-                        outerRadius={70}
-                        dataKey="value"
-                        label={({ percent }) =>
-                          percent ? `${(percent * 100).toFixed(0)}%` : "0%"
-                        }
-                        fontSize={10}
-                      >
-                        {taskStatusData.map((entry, idx) => (
-                          <Cell
-                            key={`cell-${idx}`}
-                            fill={
-                              entry.color || chartColors[idx % chartColors.length]
-                            }
-                          />
-                        ))}
-                      </Pie>
-                      <Tooltip content={<CustomTooltip />} />
-                    </PieChart>
-                  </ResponsiveContainer>
-
-                  <div className="grid grid-cols-2 gap-1 mt-2">
-                    {taskStatusData.map((item, idx) => (
-                      <div key={idx} className="flex items-center gap-1.5">
-                        <div
-                          className="w-2 h-2 rounded-full"
-                          style={{
-                            backgroundColor:
-                              item.color || chartColors[idx % chartColors.length],
-                          }}
-                        />
-                        <span
-                          className="text-xs truncate"
-                          style={{ color: themeColors.textSecondary }}
-                        >
-                          {item.name}: {item.value}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
+        {/* Row 2: Task State Pie Chart + Blocker Distribution */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {/* Task State Pie Chart */}
+          <div
+            className="rounded-xl p-3"
+            style={{
+              backgroundColor: themeColors.surface,
+              border: `1px solid ${themeColors.border}`,
+            }}
+          >
+            <div className="flex items-center gap-1.5 mb-2">
+              <Activity size={14} style={{ color: themeColors.primary }} />
+              <h3
+                className="text-sm font-semibold"
+                style={{ color: themeColors.textPrimary }}
+              >
+                Task Status Distribution
+              </h3>
             </div>
 
-            {/* Blocker Distribution Pie Chart */}
-            {prepareBlockerData().length > 0 && (
-              <div
-                className="rounded-xl p-3"
-                style={{
-                  backgroundColor: themeColors.surface,
-                  border: `1px solid ${themeColors.border}`,
-                }}
-              >
-                <div className="flex items-center gap-1.5 mb-2">
-                  <Shield size={14} style={{ color: themeColors.primary }} />
-                  <h3
-                    className="text-sm font-semibold"
-                    style={{ color: themeColors.textPrimary }}
-                  >
-                    Blocker Distribution
-                  </h3>
+            {loadingTasks ? (
+              <div className="space-y-3 py-6 animate-pulse w-full">
+                <div className="flex justify-between items-end h-24 px-4 gap-4">
+                  {[30, 80, 50, 90, 40].map((h, i) => (
+                    <div key={i} className="bg-gray-200 rounded-t-md w-full" style={{ height: `${h}%` }} />
+                  ))}
                 </div>
+                <div className="flex justify-between px-2 gap-2 mt-2">
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <div key={i} className="h-2 bg-gray-200 rounded w-8" />
+                  ))}
+                </div>
+              </div>
+            ) : taskStatusData.length === 0 ? (
+              <div className="text-center py-6">
+                <Activity size={32} style={{ color: themeColors.textTertiary }} />
+                <p
+                  className="text-xs mt-2"
+                  style={{ color: themeColors.textTertiary }}
+                >
+                  No tasks available
+                </p>
+              </div>
+            ) : (
+              <>
                 <ResponsiveContainer width="100%" height={200}>
                   <PieChart>
                     <Pie
-                      data={prepareBlockerData()}
+                      data={taskStatusData}
                       cx="50%"
                       cy="50%"
                       outerRadius={70}
@@ -2068,132 +1925,98 @@ const AnalyticsTab: React.FC = () => {
                       }
                       fontSize={10}
                     >
-                      {prepareBlockerData().map((_, idx) => (
+                      {taskStatusData.map((entry, idx) => (
                         <Cell
                           key={`cell-${idx}`}
-                          fill={chartColors[idx % chartColors.length]}
+                          fill={
+                            entry.color || chartColors[idx % chartColors.length]
+                          }
                         />
                       ))}
                     </Pie>
                     <Tooltip content={<CustomTooltip />} />
                   </PieChart>
                 </ResponsiveContainer>
-                <p
-                  className="text-center text-xs mt-1"
-                  style={{ color: themeColors.textTertiary }}
+
+                <div className="grid grid-cols-2 gap-1 mt-2">
+                  {taskStatusData.map((item, idx) => (
+                    <div key={idx} className="flex items-center gap-1.5">
+                      <div
+                        className="w-2 h-2 rounded-full"
+                        style={{
+                          backgroundColor:
+                            item.color || chartColors[idx % chartColors.length],
+                        }}
+                      />
+                      <span
+                        className="text-xs truncate"
+                        style={{ color: themeColors.textSecondary }}
+                      >
+                        {item.name}: {item.value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Blocker Distribution Pie Chart */}
+          {prepareBlockerData().length > 0 && (
+            <div
+              className="rounded-xl p-3"
+              style={{
+                backgroundColor: themeColors.surface,
+                border: `1px solid ${themeColors.border}`,
+              }}
+            >
+              <div className="flex items-center gap-1.5 mb-2">
+                <Shield size={14} style={{ color: themeColors.primary }} />
+                <h3
+                  className="text-sm font-semibold"
+                  style={{ color: themeColors.textPrimary }}
                 >
-                  Avg Resolution:{" "}
-                  {formatHours(data.avgBlockResolution?.averageHours || 0)}
-                </p>
+                  Blocker Distribution
+                </h3>
               </div>
-            )}
-          </div>
-
-          {/* Row 3: Stacked Heatmaps (one per row) for more space */}
-          <div className="grid grid-cols-1 gap-6">
-            {/* CSF Risk Heatmap */}
-            {prepareAllRiskHeatmapData().length > 0 && (
-              <div
-                className="rounded-xl p-3"
-                style={{
-                  backgroundColor: themeColors.surface,
-                  border: `1px solid ${themeColors.border}`,
-                }}
-              >
-                <div className="flex items-center gap-1.5 mb-3">
-                  <Thermometer size={14} style={{ color: themeColors.primary }} />
-                  <h3
-                    className="text-sm font-semibold"
-                    style={{ color: themeColors.textPrimary }}
+              <ResponsiveContainer width="100%" height={200}>
+                <PieChart>
+                  <Pie
+                    data={prepareBlockerData()}
+                    cx="50%"
+                    cy="50%"
+                    outerRadius={70}
+                    dataKey="value"
+                    label={({ percent }) =>
+                      percent ? `${(percent * 100).toFixed(0)}%` : "0%"
+                    }
+                    fontSize={10}
                   >
-                    CSF Risk Matrix (Likelihood vs Impact)
-                  </h3>
-                </div>
-                {renderRiskMatrix("csf")}
-              </div>
-            )}
-
-            {/* Cascade Risk Heatmap */}
-            {prepareAllCascadeRiskData().length > 0 && (
-              <div
-                className="rounded-xl p-3"
-                style={{
-                  backgroundColor: themeColors.surface,
-                  border: `1px solid ${themeColors.border}`,
-                }}
+                    {prepareBlockerData().map((_, idx) => (
+                      <Cell
+                        key={`cell-${idx}`}
+                        fill={chartColors[idx % chartColors.length]}
+                      />
+                    ))}
+                  </Pie>
+                  <Tooltip content={<CustomTooltip />} />
+                </PieChart>
+              </ResponsiveContainer>
+              <p
+                className="text-center text-xs mt-1"
+                style={{ color: themeColors.textTertiary }}
               >
-                <div className="flex items-center gap-1.5 mb-3">
-                  <Network size={14} style={{ color: themeColors.primary }} />
-                  <h3
-                    className="text-sm font-semibold"
-                    style={{ color: themeColors.textPrimary }}
-                  >
-                    Cascade Risk Matrix (Likelihood vs Impact)
-                  </h3>
-                </div>
-                {renderRiskMatrix("cascade")}
-              </div>
-            )}
-          </div>
+                Avg Resolution:{" "}
+                {formatHours(data.avgBlockResolution?.averageHours || 0)}
+              </p>
+            </div>
+          )}
+        </div>
 
-          {/* Row 4: Timeline Section - Schedule Variance */}
-          <div className="grid grid-cols-1 gap-3">
-            {prepareTimelineData().length > 0 && (
-              <div
-                className="rounded-xl p-3"
-                style={{
-                  backgroundColor: themeColors.surface,
-                  border: `1px solid ${themeColors.border}`,
-                }}
-              >
-                <div className="flex items-center gap-1.5 mb-2">
-                  <BarChart3 size={14} style={{ color: themeColors.primary }} />
-                  <h3
-                    className="text-sm font-semibold"
-                    style={{ color: themeColors.textPrimary }}
-                  >
-                    Schedule Variance
-                  </h3>
-                </div>
-                <ResponsiveContainer width="100%" height={250}>
-                  <ComposedChart data={prepareTimelineData()}>
-                    <CartesianGrid
-                      strokeDasharray="2 2"
-                      stroke={themeColors.divider}
-                    />
-                    <XAxis
-                      dataKey="name"
-                      tick={{ fontSize: 9, fill: themeColors.textSecondary }}
-                      angle={-35}
-                      textAnchor="end"
-                      height={50}
-                    />
-                    <YAxis
-                      tick={{ fontSize: 9, fill: themeColors.textSecondary }}
-                    />
-                    <Tooltip content={<CustomTooltip />} />
-                    <Area
-                      type="monotone"
-                      dataKey="variance"
-                      fill={`${themeColors.primary}20`}
-                      stroke={themeColors.primary}
-                      strokeWidth={2}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="variance"
-                      stroke={themeColors.primary}
-                      strokeWidth={2}
-                      dot={{ fill: themeColors.primary, r: 3 }}
-                    />
-                  </ComposedChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </div>
-
-          {/* Row 5: Top Negotiators (Expanded to full width) */}
-          {prepareNegotiators().length > 0 && (
+        {/* Row 3: Stacked Heatmaps (one per row) for more space */}
+        <div className="grid grid-cols-1 gap-6">
+          {/* CSF Risk Heatmap */}
+          {prepareAllRiskHeatmapData().length > 0 && (
             <div
               className="rounded-xl p-3"
               style={{
@@ -2202,51 +2025,57 @@ const AnalyticsTab: React.FC = () => {
               }}
             >
               <div className="flex items-center gap-1.5 mb-3">
-                <Users size={14} style={{ color: themeColors.primary }} />
+                <Thermometer size={14} style={{ color: themeColors.primary }} />
                 <h3
                   className="text-sm font-semibold"
                   style={{ color: themeColors.textPrimary }}
                 >
-                  Top Negotiators
+                  CSF Risk Matrix (Likelihood vs Impact)
                 </h3>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-                {prepareNegotiators()
-                  .slice(0, 8)
-                  .map((item: any, idx: number) => (
-                    <div
-                      key={idx}
-                      className="flex justify-between items-center py-2 px-3 rounded-lg border"
-                      style={{
-                        backgroundColor: `${themeColors.warning}05`,
-                        borderColor: `${themeColors.warning}20`,
-                      }}
-                    >
-                      <span
-                        className="text-xs truncate max-w-[120px] font-semibold text-gray-700"
-                      >
-                        User {item.userId?.slice(0, 8)}
-                      </span>
-                      <span
-                        className="text-xs font-bold px-2 py-0.5 rounded-full"
-                        style={{
-                          backgroundColor: `${themeColors.warning}15`,
-                          color: themeColors.warning,
-                        }}
-                      >
-                        {item.negotiations} negotiations
-                      </span>
-                    </div>
-                  ))}
-              </div>
+              {renderRiskMatrix("csf")}
             </div>
           )}
-        </>
-      )}
 
-      {subTab === "health" && renderHealthScorecard()}
+          {/* Cascade Risk Heatmap */}
+          {prepareAllCascadeRiskData().length > 0 && (
+            <div
+              className="rounded-xl p-3"
+              style={{
+                backgroundColor: themeColors.surface,
+                border: `1px solid ${themeColors.border}`,
+              }}
+            >
+              <div className="flex items-center gap-1.5 mb-3">
+                <Network size={14} style={{ color: themeColors.primary }} />
+                <h3
+                  className="text-sm font-semibold"
+                  style={{ color: themeColors.textPrimary }}
+                >
+                  Cascade Risk Matrix (Likelihood vs Impact)
+                </h3>
+              </div>
+              {renderRiskMatrix("cascade")}
+            </div>
+          )}
+        </div>
+      </div>
 
-      {subTab === "risk" && renderRiskScorecard()}
+      {/* Section 2: Health Scorecard */}
+      <div className="space-y-4 pt-4">
+        <h2 className="text-sm font-bold uppercase tracking-wider pb-2 border-b" style={{ color: themeColors.primary, borderColor: themeColors.border }}>
+          Health Scorecard
+        </h2>
+        {renderHealthScorecard()}
+      </div>
+
+      {/* Section 3: Risk Scorecard */}
+      <div className="space-y-4 pt-4">
+        <h2 className="text-sm font-bold uppercase tracking-wider pb-2 border-b" style={{ color: themeColors.primary, borderColor: themeColors.border }}>
+          Risk Scorecard
+        </h2>
+        {renderRiskScorecard()}
+      </div>
     </div>
   );
 };

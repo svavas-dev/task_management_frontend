@@ -24,6 +24,7 @@ import {
   getProjectProgress,
   getAllProjectTasks,
 } from "@/services/tms.service";
+import { DashboardSkeleton } from "@/components/skeleton";
 
 interface OverviewTabProps {
   projectName: string;
@@ -84,15 +85,15 @@ const colors = {
 
   // Task status colors
   taskStatus: {
-    assigned: "#993300",
-    accepted: "#CC4400",
-    "in-progress": "#F59E0B",
+    assigned: "#E3C565",
+    accepted: "#BDB76B",
+    "in-progress": "#8FA4B3",
     submitted: "#8B5CF6",
-    "under-review": "#6366F1",
+    "under-review": "#D99B82",
     completed: "#10B981",
     blocked: "#EF4444",
     "blocker-pending": "#F97316",
-    negotiation: "#F59E0B",
+    negotiation: "#FA9D5A",
     missed: "#DC2626",
     failed: "#991B1B",
     rejected: "#DC2626",
@@ -639,7 +640,9 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
     }
   };
 
-
+  if (loadingProjectInfo || !projectInfo || loadingProgress || loadingMilestones || loadingActivity || loadingApprovals) {
+    return <DashboardSkeleton />;
+  }
 
   return (
     <div className="space-y-6">
@@ -647,16 +650,16 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
       <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full rounded-2xl p-1.5 backdrop-blur-md bg-white border border-gray-200/80 shadow-sm"
+        className="w-full rounded-2xl p-2 backdrop-blur-md bg-white border border-gray-200/80 shadow-sm"
       >
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-1">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-7 gap-2">
           {getStatItems().map((stat, index) => {
             const IconComponent = stat.icon;
             return (
               <motion.div
                 key={index}
                 whileHover={{ scale: 1.02, backgroundColor: "rgba(153, 51, 0, 0.02)" }}
-                className="relative rounded-xl p-3 flex flex-col justify-between transition-all duration-200 h-24"
+                className="relative rounded-xl p-3 flex flex-col justify-between transition-all duration-200 h-32 md:h-28 xl:h-24"
               >
                 {/* Accent line on left */}
                 <div
@@ -666,7 +669,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
                 
                 <div className="pl-3 flex items-center justify-between">
                   <span
-                    className="text-[10px] font-semibold tracking-wider uppercase"
+                    className="text-[10px] font-semibold tracking-wider uppercase leading-none"
                     style={{ color: colors.text.tertiary }}
                   >
                     {stat.label}
@@ -681,10 +684,10 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
                     />
                   </div>
                 </div>
-
-                <div className="pl-3 mt-1">
+ 
+                <div className="pl-3 mt-1 flex-grow flex items-end">
                   <h4
-                    className="text-base font-bold text-gray-900 truncate"
+                    className="text-sm sm:text-base font-bold text-gray-900 leading-tight break-words"
                     title={stat.value}
                   >
                     {stat.value}
@@ -758,11 +761,17 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
               {/* CSF Gantt Chart */}
               <div>
                 {loadingProgress ? (
-                  <div className="flex flex-col items-center justify-center py-12">
-                    <div className="w-8 h-8 border-4 border-orange-200 border-t-[#993300] rounded-full animate-spin"></div>
-                    <p className="text-xs mt-3 text-gray-500 font-medium">
-                      Loading Gantt chart...
-                    </p>
+                  <div className="space-y-3 py-6 animate-pulse w-full">
+                    <div className="flex gap-2">
+                      <div className="h-6 bg-gray-200 rounded w-16 shrink-0" />
+                      <div className="h-6 bg-gray-200 rounded w-full" />
+                    </div>
+                    {[1, 2, 3].map((i) => (
+                      <div key={i} className="flex gap-2 items-center">
+                        <div className="h-4 bg-gray-200 rounded w-12 shrink-0" />
+                        <div className="h-3 bg-gray-200 rounded w-2/3" />
+                      </div>
+                    ))}
                   </div>
                 ) : projectProgress?.csfBreakdown && projectProgress.csfBreakdown.length > 0 ? (
                   (() => {
@@ -944,7 +953,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
                                             : colors.warning.main,
                                       }}
                                     >
-                                      {milestone.status?.replace("_", " ")}
+                                      {milestone.status?.replace(/_/g, " ").replace(/\b\w/g, (l: string) => l.toUpperCase())}
                                     </span>
                                   </div>
                                 </div>
@@ -991,9 +1000,16 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
 
               <div className="p-4 flex-1 overflow-y-auto scrollbar-thin">
                 {loadingMilestones ? (
-                  <div className="flex flex-col items-center justify-center h-full">
-                    <div className="w-6 h-6 border-2 border-orange-200 border-t-[#993300] rounded-full animate-spin"></div>
-                    <p className="text-xs mt-2 text-gray-500 font-medium">Loading milestones...</p>
+                  <div className="space-y-4 py-2 animate-pulse w-full">
+                    {[1, 2, 3].map((i) => (
+                      <div key={i} className="flex gap-3 items-center">
+                        <div className="w-2.5 h-2.5 rounded-full bg-gray-200 shrink-0" />
+                        <div className="flex-1 p-2.5 bg-gray-50/50 rounded-xl space-y-2 border border-gray-100">
+                          <div className="h-3 bg-gray-200 rounded w-1/2" />
+                          <div className="h-2 bg-gray-200 rounded w-1/3" />
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 ) : upcomingMilestones.length === 0 ? (
                   <div className="flex flex-col items-center justify-center h-full">
@@ -1067,9 +1083,14 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
 
               <div className="p-4 flex-1 flex flex-col justify-between">
                 {loadingBudget ? (
-                  <div className="flex flex-col items-center justify-center h-full">
-                    <div className="w-6 h-6 border-2 border-orange-200 border-t-[#993300] rounded-full animate-spin"></div>
-                    <p className="text-xs mt-2 text-gray-500 font-medium">Loading budget metrics...</p>
+                  <div className="space-y-4 py-4 animate-pulse w-full">
+                    <div className="grid grid-cols-3 gap-2">
+                      {[1, 2, 3].map((i) => (
+                        <div key={i} className="bg-gray-100 p-2 rounded-xl h-10" />
+                      ))}
+                    </div>
+                    <div className="h-6 bg-gray-200 rounded w-full" />
+                    <div className="h-4 bg-gray-200 rounded w-2/3" />
                   </div>
                 ) : budgetUtilization.totalBudget === 0 ? (
                   <div className="flex flex-col items-center justify-center h-full">
@@ -1187,9 +1208,17 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
 
             <div className="p-4 flex-1 overflow-y-auto scrollbar-thin">
               {loadingApprovals ? (
-                <div className="flex flex-col items-center justify-center h-full">
-                  <div className="w-6 h-6 border-2 border-orange-200 border-t-[#993300] rounded-full animate-spin"></div>
-                  <p className="text-xs mt-2 text-gray-500 font-medium">Loading reviews...</p>
+                <div className="space-y-3 py-2 animate-pulse w-full">
+                  {[1, 2].map((i) => (
+                    <div key={i} className="p-3 bg-gray-50/50 rounded-xl space-y-2 border border-gray-100">
+                      <div className="flex gap-2">
+                        <div className="h-3 bg-gray-200 rounded w-1/4" />
+                        <div className="h-3 bg-gray-200 rounded w-1/4" />
+                      </div>
+                      <div className="h-4 bg-gray-200 rounded w-3/4" />
+                      <div className="h-5 bg-gray-200 rounded w-1/3 mt-2" />
+                    </div>
+                  ))}
                 </div>
               ) : pendingApprovals.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full">
@@ -1304,9 +1333,16 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
 
             <div className="p-4 flex-1 overflow-y-auto scrollbar-thin">
               {loadingActivity ? (
-                <div className="flex flex-col items-center justify-center h-full">
-                  <div className="w-6 h-6 border-2 border-orange-200 border-t-[#993300] rounded-full animate-spin"></div>
-                  <p className="text-xs mt-2 text-gray-500 font-medium">Loading activities...</p>
+                <div className="space-y-4 py-2 animate-pulse w-full">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="flex gap-3 items-center">
+                      <div className="w-2.5 h-2.5 rounded-full bg-gray-200 shrink-0" />
+                      <div className="flex-1 space-y-2">
+                        <div className="h-3 bg-gray-200 rounded w-3/4" />
+                        <div className="h-2 bg-gray-200 rounded w-1/4" />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               ) : recentActivities.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full">

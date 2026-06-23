@@ -122,7 +122,7 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
             <h4 className="font-bold text-lg text-[#2C1810]">{expense.description}</h4>
             <div className="flex items-center gap-2">
               <span className={`px-2.5 py-1 rounded-md text-xs font-medium ${getStatusColor(expense.status)}`}>
-                {expense.status}
+                {expense.status.replace(/_/g, " ").replace(/\b\w/g, (l: string) => l.toUpperCase())}
               </span>
               <span className="text-lg font-bold text-[#2C1810]">₹{expense.amount.toLocaleString()}</span>
             </div>
@@ -156,7 +156,7 @@ const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                     <p className="text-xs text-[#8B4513]">{budgetPlan.category}</p>
                   </div>
                   <span className={`px-2 py-1 rounded text-xs font-medium ${getStatusColor(budgetPlan.status)}`}>
-                    {budgetPlan.status.replace('_', ' ')}
+                    {budgetPlan.status.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase())}
                   </span>
                 </div>
                 <div className="mt-2 text-xs text-[#8B4513]">
@@ -373,7 +373,7 @@ const BudgetPlannerTab: React.FC<BudgetPlannerTabProps> = ({
                       <p className="text-xs text-[#8B4513] truncate mt-0.5">{plan.category}</p>
                     </div>
                     <span className={`px-2 py-0.5 rounded text-xs font-medium ${getStatusColor(plan.status)} whitespace-nowrap ml-2`}>
-                      {plan.status.replace('_', ' ')}
+                      {plan.status.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase())}
                     </span>
                   </div>
                   
@@ -490,7 +490,7 @@ const BudgetPlannerTab: React.FC<BudgetPlannerTabProps> = ({
                     <div className="flex flex-col items-end gap-2 ml-4">
                       <p className="text-base font-bold text-[#2C1810] whitespace-nowrap">₹{expense.amount.toLocaleString()}</p>
                       <span className={`px-2 py-0.5 rounded text-xs font-medium ${getStatusColor(expense.status)} whitespace-nowrap`}>
-                        {expense.status}
+                        {expense.status.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase())}
                       </span>
                     </div>
                   </div>
