@@ -53,14 +53,14 @@ ChartJS.register(
  * ────────────────────────────────────────────── */
 
 const CHART_COLORS = [
-  "rgba(99, 102, 241, 0.8)", // Indigo
-  "rgba(16, 185, 129, 0.8)", // Emerald
-  "rgba(245, 158, 11, 0.8)", // Amber
-  "rgba(239, 68, 68, 0.8)", // Red
-  "rgba(139, 92, 246, 0.8)", // Violet
-  "rgba(6, 182, 212, 0.8)", // Cyan
-  "rgba(236, 72, 153, 0.8)", // Pink
-  "rgba(34, 197, 94, 0.8)", // Green
+  "rgba(188, 108, 37, 0.8)",  // Terracotta
+  "rgba(42, 157, 143, 0.8)",   // Sage
+  "rgba(231, 111, 81, 0.8)",    // Clay
+  "rgba(233, 196, 106, 0.8)",   // Sand
+  "rgba(38, 70, 83, 0.8)",     // Earth
+  "rgba(96, 108, 56, 0.8)",    // Olive
+  "rgba(255, 140, 66, 0.8)",   // Sunrise
+  "rgba(139, 115, 85, 0.8)",   // Warm Brown
 ];
 
 export default function FormAnalyticsPage() {
@@ -126,7 +126,7 @@ export default function FormAnalyticsPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
         <div className="bg-white rounded-xl border border-surface-200 p-5">
           <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-600 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#FF8C42] to-[#E76F51] flex items-center justify-center">
               <Users className="w-5 h-5 text-white" />
             </div>
             <div>
@@ -139,7 +139,7 @@ export default function FormAnalyticsPage() {
         </div>
         <div className="bg-white rounded-xl border border-surface-200 p-5">
           <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#2A9D8F] to-[#606C38]/80 flex items-center justify-center">
               <MessageSquare className="w-5 h-5 text-white" />
             </div>
             <div>
@@ -152,7 +152,7 @@ export default function FormAnalyticsPage() {
         </div>
         <div className="bg-white rounded-xl border border-surface-200 p-5">
           <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#993300] to-[#264653] flex items-center justify-center">
               <TrendingUp className="w-5 h-5 text-white" />
             </div>
             <div>
@@ -173,7 +173,7 @@ export default function FormAnalyticsPage() {
       {analytics.responsesOverTime.length > 0 && (
         <div className="bg-white rounded-xl border border-surface-200 p-6 mb-6">
           <h3 className="text-sm font-semibold text-surface-800 mb-4 flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-indigo-500" /> Responses Over
+            <TrendingUp className="w-4 h-4 text-[#993300]" /> Responses Over
             Time
           </h3>
           <div className="h-64">
@@ -184,11 +184,11 @@ export default function FormAnalyticsPage() {
                   {
                     label: "Responses",
                     data: analytics.responsesOverTime.map((d) => d.count),
-                    borderColor: "rgba(99, 102, 241, 1)",
-                    backgroundColor: "rgba(99, 102, 241, 0.1)",
+                    borderColor: "rgba(188, 108, 37, 1)",
+                    backgroundColor: "rgba(188, 108, 37, 0.1)",
                     fill: true,
                     tension: 0.4,
-                    pointBackgroundColor: "rgba(99, 102, 241, 1)",
+                    pointBackgroundColor: "rgba(188, 108, 37, 1)",
                     pointRadius: 4,
                   },
                 ],
@@ -216,7 +216,7 @@ export default function FormAnalyticsPage() {
       ) : (
         <div className="space-y-6">
           <h3 className="text-sm font-semibold text-surface-800 flex items-center gap-2">
-            <BarChart3 className="w-4 h-4 text-indigo-500" /> Question Breakdown
+            <BarChart3 className="w-4 h-4 text-[#993300]" /> Question Breakdown
           </h3>
           {analytics.fieldAnalytics.map((fa) => (
             <FieldAnalyticsCard
@@ -319,7 +319,7 @@ function FieldAnalyticsCard({
       {isNumeric && (
         <div className="grid grid-cols-3 gap-4">
           <div className="bg-surface-50 rounded-lg p-3 text-center">
-            <p className="text-xl font-bold text-indigo-600">
+            <p className="text-xl font-bold text-[#993300]">
               {fa.average ?? "-"}
             </p>
             <p className="text-[11px] text-surface-500">Average</p>

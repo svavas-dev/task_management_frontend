@@ -93,42 +93,42 @@ export default function SortableField({ field, allFields, isSelected, onClick, o
       ref={setNodeRef}
       style={style}
       onClick={!isSelected ? onClick : undefined}
-      className={`group relative transition-all duration-200 rounded-xl bg-white
+      className={`group relative transition-all duration-200 bg-white
         ${isSelected
-          ? 'shadow-lg ring-2 ring-blue-500 ring-offset-0'
-          : 'shadow-sm hover:shadow-md border border-gray-200 cursor-pointer'
+          ? 'shadow-md border-l-4 border-l-[#993300] border-t border-b border-r border-[#264653]/15 rounded-r-2xl rounded-l-none'
+          : 'shadow-sm hover:shadow-md border border-[#264653]/10 rounded-2xl cursor-pointer'
         }
         ${isDragging ? 'shadow-2xl z-30' : ''}`}
     >
-      {/* Drag handle */}
+      {/* Drag handle (Google Forms style top-center) */}
       <div
         {...attributes}
         {...listeners}
-        className={`absolute left-3 top-1/2 -translate-y-1/2 cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 transition-colors z-10 ${
+        className={`absolute top-1 left-1/2 -translate-x-1/2 cursor-grab active:cursor-grabbing text-[#264653]/25 hover:text-[#993300] transition-colors z-10 ${
           isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
         }`}
         onClick={(e) => e.stopPropagation()}
       >
-        <GripVertical className="w-5 h-5" />
+        <GripVertical className="w-5 h-5 rotate-90" />
       </div>
 
-      <div className="pl-12 pr-6 py-5 w-full">
+      <div className="px-6 pt-7 pb-5 w-full">
         {!isSelected ? (
           /* ── PREVIEW MODE ── */
           <div className="w-full">
             <div className="mb-3">
               <div className="flex items-start justify-between">
                 <div className="flex-1">
-                  <h3 className="text-base font-medium text-gray-900 break-words flex items-center gap-2">
+                  <h3 className="text-base font-medium text-[#264653] break-words flex items-center gap-2">
                     {field.label || 'Untitled Question'}
-                    {field.required && <span className="text-red-500 text-sm">*</span>}
+                    {field.required && <span className="text-[#E76F51] text-sm">*</span>}
                   </h3>
                   {field.description && (
-                    <p className="text-sm text-gray-500 mt-1">{field.description}</p>
+                    <p className="text-sm text-[#264653]/60 mt-1">{field.description}</p>
                   )}
                 </div>
                 <div className="flex items-center gap-1 ml-4">
-                  <span className="text-xs text-gray-400 bg-gray-50 px-2 py-1 rounded-md">
+                  <span className="text-xs text-[#264653]/70 bg-[#264653]/5 px-2 py-1 rounded-md">
                     {currentFieldType.label}
                   </span>
                 </div>
@@ -137,8 +137,8 @@ export default function SortableField({ field, allFields, isSelected, onClick, o
 
             {/* Read-only field preview */}
             {['short_text', 'long_text', 'number', 'date', 'time'].includes(field.type) && (
-              <div className="w-full max-w-md border-b border-gray-200 pb-2">
-                <span className="text-sm text-gray-400">{currentFieldType.label} input</span>
+              <div className="w-full max-w-md border-b border-[#264653]/10 pb-2">
+                <span className="text-sm text-[#264653]/40">{currentFieldType.label} input</span>
               </div>
             )}
             
@@ -147,37 +147,37 @@ export default function SortableField({ field, allFields, isSelected, onClick, o
                 {field.options.slice(0, 3).map((opt) => (
                   <div key={opt.id} className="flex items-center gap-3">
                     {field.type === 'single_select' ? 
-                      <CircleDot className="w-4 h-4 text-gray-300" /> : 
-                      <CheckSquare className="w-4 h-4 text-gray-300" />
+                      <CircleDot className="w-4 h-4 text-[#264653]/20" /> : 
+                      <CheckSquare className="w-4 h-4 text-[#264653]/20" />
                     }
-                    <span className="text-sm text-gray-700">{opt.label}</span>
+                    <span className="text-sm text-[#264653]/85">{opt.label}</span>
                   </div>
                 ))}
                 {field.options.length > 3 && (
-                  <p className="text-xs text-gray-400">+{field.options.length - 3} more options</p>
+                  <p className="text-xs text-[#264653]/40">+{field.options.length - 3} more options</p>
                 )}
               </div>
             )}
 
             {field.type === 'dropdown' && (
-              <div className="w-full max-w-md border border-gray-200 rounded-md p-2.5 flex justify-between items-center bg-gray-50">
-                <span className="text-sm text-gray-500">Select an option</span>
-                <ChevronDown className="w-4 h-4 text-gray-400" />
+              <div className="w-full max-w-md border border-[#264653]/10 rounded-md p-2.5 flex justify-between items-center bg-[#F5F0E9]/20">
+                <span className="text-sm text-[#264653]/50">Select an option</span>
+                <ChevronDown className="w-4 h-4 text-[#264653]/40" />
               </div>
             )}
             
             {field.type === 'file_upload' && (
-              <div className="w-full max-w-md border-2 border-dashed border-gray-200 rounded-lg p-4 flex justify-center items-center bg-gray-50">
-                <Upload className="w-5 h-5 text-gray-400 mr-2" />
-                <span className="text-sm text-gray-500">Click to upload file</span>
+              <div className="w-full max-w-md border-2 border-dashed border-[#264653]/15 rounded-lg p-4 flex justify-center items-center bg-[#F5F0E9]/20">
+                <Upload className="w-5 h-5 text-[#264653]/40 mr-2" />
+                <span className="text-sm text-[#264653]/50">Click to upload file</span>
               </div>
             )}
             
             {field.type === 'page_break' && (
               <div className="w-full flex items-center gap-4 mt-2">
-                <div className="h-px flex-1 bg-gradient-to-r from-transparent via-gray-300 to-transparent"></div>
-                <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Page Break</span>
-                <div className="h-px flex-1 bg-gradient-to-r from-transparent via-gray-300 to-transparent"></div>
+                <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#264653]/15 to-transparent"></div>
+                <span className="text-xs font-semibold text-[#264653]/50 uppercase tracking-wider">Page Break</span>
+                <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#264653]/15 to-transparent"></div>
               </div>
             )}
           </div>
@@ -192,7 +192,7 @@ export default function SortableField({ field, allFields, isSelected, onClick, o
                   value={field.label}
                   onChange={(e) => updateField({ label: e.target.value })}
                   placeholder="Question title"
-                  className="w-full text-base font-medium text-gray-900 bg-transparent border border-gray-200 rounded-lg px-3 py-2 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                  className="w-full text-base font-medium text-[#264653] bg-transparent border border-[#264653]/15 rounded-lg px-3 py-2 outline-none focus:border-[#993300] focus:ring-2 focus:ring-[#993300]/20 transition-all"
                 />
               </div>
 
@@ -206,7 +206,7 @@ export default function SortableField({ field, allFields, isSelected, onClick, o
                     options: needsOptions ? (field.options?.length ? field.options : [{ id: `opt_${Date.now()}`, label: 'Option 1', value: 'option_1' }]) : undefined 
                   });
                 }}
-                className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+                className="px-3 py-2 bg-[#F5F0E9]/30 border border-[#264653]/15 rounded-lg text-sm text-[#264653] outline-none focus:border-[#993300] focus:ring-2 focus:ring-[#993300]/20 cursor-pointer"
               >
                 {FIELD_TYPES.map(t => (
                   <option key={t.value} value={t.value}>{t.label}</option>
@@ -220,32 +220,32 @@ export default function SortableField({ field, allFields, isSelected, onClick, o
               value={field.description || ''}
               onChange={(e) => updateField({ description: e.target.value })}
               placeholder="Description (optional)"
-              className="w-full text-sm text-gray-600 bg-transparent border-b border-gray-200 focus:border-blue-500 outline-none py-1 transition-all"
+              className="w-full text-sm text-[#264653]/70 bg-transparent border-b border-[#264653]/10 focus:border-[#993300] outline-none py-1 transition-all"
             />
 
             {/* Options editor */}
             {['single_select', 'multi_select', 'dropdown'].includes(field.type) && (
-              <div className="space-y-2 bg-gray-50 rounded-lg p-4">
-                <label className="text-xs font-medium text-gray-600 uppercase tracking-wide">Options</label>
+              <div className="space-y-2 bg-[#F5F0E9]/20 rounded-lg p-4 border border-[#264653]/5">
+                <label className="text-xs font-semibold text-[#264653]/60 uppercase tracking-wide">Options</label>
                 {field.options?.map((opt, i) => (
                   <div key={opt.id} className="flex items-center gap-3 group/opt">
                     {field.type === 'single_select' ? 
-                      <CircleDot className="w-4 h-4 text-gray-400" /> : 
+                      <CircleDot className="w-4 h-4 text-[#264653]/35" /> : 
                       field.type === 'dropdown' ? 
-                        <span className="text-gray-400 w-5 text-xs">{i+1}.</span> :
-                        <CheckSquare className="w-4 h-4 text-gray-400" />
+                        <span className="text-[#264653]/40 w-5 text-xs font-medium">{i+1}.</span> :
+                        <CheckSquare className="w-4 h-4 text-[#264653]/35" />
                     }
                     <input
                       type="text"
                       value={opt.label}
                       onChange={(e) => updateOption(opt.id, e.target.value)}
-                      className="flex-1 bg-white border border-gray-200 rounded-md px-3 py-1.5 text-sm text-gray-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                      className="flex-1 bg-white border border-[#264653]/15 rounded-md px-3 py-1.5 text-sm text-[#264653] outline-none focus:border-[#993300] focus:ring-2 focus:ring-[#993300]/20"
                       placeholder={`Option ${i+1}`}
                     />
                     {field.options!.length > 1 && (
                       <button 
                         onClick={() => removeOption(opt.id)} 
-                        className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors opacity-0 group-hover/opt:opacity-100"
+                        className="p-1.5 text-[#264653]/40 hover:text-[#E76F51] hover:bg-[#E76F51]/10 rounded-md transition-colors opacity-0 group-hover/opt:opacity-100"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -254,7 +254,7 @@ export default function SortableField({ field, allFields, isSelected, onClick, o
                 ))}
                 <button 
                   onClick={addOption} 
-                  className="flex items-center gap-2 text-sm text-blue-600 hover:text-blue-700 font-medium mt-2"
+                  className="flex items-center gap-2 text-sm text-[#993300] hover:text-[#993300]/90 font-semibold mt-2 transition-colors"
                 >
                   <Plus className="w-4 h-4" /> Add option
                 </button>
@@ -262,39 +262,39 @@ export default function SortableField({ field, allFields, isSelected, onClick, o
             )}
             
             {/* Logic Editor */}
-            <div className="border-t border-gray-100 pt-4">
+            <div className="border-t border-[#264653]/10 pt-4">
               <div className="flex items-center justify-between mb-3">
-                <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide flex items-center gap-2">
-                  <GitBranch className="w-3.5 h-3.5" /> Logic Rules
+                <h4 className="text-xs font-semibold text-[#264653]/60 uppercase tracking-wide flex items-center gap-2">
+                  <GitBranch className="w-3.5 h-3.5 text-[#993300]" /> Logic Rules
                 </h4>
                 <button 
                   onClick={addLogicRule} 
-                  className="text-xs font-medium text-blue-600 hover:text-blue-700 bg-blue-50 px-2 py-1 rounded-md transition-colors flex items-center gap-1"
+                  className="text-xs font-semibold text-[#993300] hover:text-[#993300]/90 bg-[#993300]/10 px-2.5 py-1 rounded-md transition-colors flex items-center gap-1"
                 >
                   <Plus className="w-3 h-3" /> Add Rule
                 </button>
               </div>
               
               {(!field.logic || field.logic.length === 0) ? (
-                <p className="text-xs text-gray-400 italic">No logic rules defined for this field.</p>
+                <p className="text-xs text-[#264653]/40 italic">No logic rules defined for this field.</p>
               ) : (
                 <div className="space-y-2">
                   {field.logic.map((rule) => (
-                    <div key={rule.id} className="bg-gray-50 rounded-lg p-3 border border-gray-200">
+                    <div key={rule.id} className="bg-[#F5F0E9]/20 rounded-lg p-3 border border-[#264653]/10">
                       <div className="flex flex-wrap items-center gap-2 text-sm">
                         <select 
                           value={rule.action}
                           onChange={(e) => updateLogicRule(rule.id, { action: e.target.value })}
-                          className="bg-white border border-gray-200 rounded px-2 py-1 outline-none text-blue-700 font-medium"
+                          className="bg-white border border-[#264653]/15 rounded px-2 py-1 outline-none text-[#993300] font-semibold"
                         >
                           <option value="show">Show</option>
                           <option value="hide">Hide</option>
                         </select>
-                        <span className="text-gray-600">this field if</span>
+                        <span className="text-[#264653]/70">this field if</span>
                         <select 
                           value={rule.targetFieldId}
                           onChange={(e) => updateLogicRule(rule.id, { targetFieldId: e.target.value })}
-                          className="bg-white border border-gray-200 rounded px-2 py-1 outline-none max-w-[150px] truncate"
+                          className="bg-white border border-[#264653]/15 rounded px-2 py-1 outline-none max-w-[150px] truncate text-[#264653]"
                         >
                           {allFields.filter(f => f.id !== field.id).map(f => (
                             <option key={f.id} value={f.id}>{f.label || 'Untitled'}</option>
@@ -303,7 +303,7 @@ export default function SortableField({ field, allFields, isSelected, onClick, o
                         <select 
                           value={rule.condition}
                           onChange={(e) => updateLogicRule(rule.id, { condition: e.target.value })}
-                          className="bg-white border border-gray-200 rounded px-2 py-1 outline-none"
+                          className="bg-white border border-[#264653]/15 rounded px-2 py-1 outline-none text-[#264653]"
                         >
                           <option value="equals">equals</option>
                           <option value="not_equals">does not equal</option>
@@ -316,9 +316,9 @@ export default function SortableField({ field, allFields, isSelected, onClick, o
                           value={rule.value}
                           onChange={(e) => updateLogicRule(rule.id, { value: e.target.value })}
                           placeholder="Value"
-                          className="flex-1 min-w-[80px] bg-white border border-gray-200 rounded px-2 py-1 outline-none focus:border-blue-500"
+                          className="flex-1 min-w-[80px] bg-white border border-[#264653]/15 rounded px-2 py-1 outline-none focus:border-[#993300] text-[#264653]"
                         />
-                        <button onClick={() => removeLogicRule(rule.id)} className="p-1 text-gray-400 hover:text-red-500 transition-colors ml-auto">
+                        <button onClick={() => removeLogicRule(rule.id)} className="p-1 text-[#264653]/40 hover:text-[#E76F51] transition-colors ml-auto">
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
@@ -329,9 +329,9 @@ export default function SortableField({ field, allFields, isSelected, onClick, o
             </div>
 
             {/* Bottom Actions */}
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#264653]/10">
               <div className="flex items-center gap-2 mr-auto">
-                <span className="text-sm text-gray-600">Required</span>
+                <span className="text-sm font-medium text-[#264653]/80">Required</span>
                 <label className="relative inline-flex items-center cursor-pointer">
                   <input 
                     type="checkbox" 
@@ -339,14 +339,14 @@ export default function SortableField({ field, allFields, isSelected, onClick, o
                     onChange={(e) => updateField({ required: e.target.checked })} 
                     className="sr-only peer" 
                   />
-                  <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-500"></div>
+                  <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#993300]"></div>
                 </label>
               </div>
               
               {onDuplicate && (
                 <button 
                   onClick={() => onDuplicate(field)} 
-                  className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+                  className="p-2 text-[#264653]/50 hover:text-[#993300] hover:bg-[#264653]/5 rounded-lg transition-colors"
                   title="Duplicate"
                 >
                   <Copy className="w-4 h-4" />
@@ -354,7 +354,7 @@ export default function SortableField({ field, allFields, isSelected, onClick, o
               )}
               <button 
                 onClick={() => onDelete(field.id)} 
-                className="p-2 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                className="p-2 text-[#264653]/50 hover:text-[#E76F51] hover:bg-[#E76F51]/10 rounded-lg transition-colors"
                 title="Delete"
               >
                 <Trash2 className="w-4 h-4" />

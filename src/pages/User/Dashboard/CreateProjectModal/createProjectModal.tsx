@@ -19,7 +19,8 @@ import {
   Microscope, Megaphone, 
   GraduationCap, Stethoscope,
   Theater, Trophy,
-  Laptop as LaptopIcon, Globe2 as Globe2Icon
+  Laptop as LaptopIcon, Globe2 as Globe2Icon,
+  Lightbulb
 } from "lucide-react";
 import ReactDOM from "react-dom";
 import { registerProject, getNicCodes } from "@/services/pis.service";
@@ -181,6 +182,15 @@ interface ProjectPhase {
 
 const projectPhases: ProjectPhase[] = [
   {
+    id: "ideation",
+    name: "Concept creation",
+    icon: Lightbulb,
+    description: "Brainstorming and creating initial project concepts",
+    color: colors.primary.DEFAULT,
+    details: "Exploring new concepts, brainstorming project features, and defining the initial vision of the project.",
+    gradient: "linear-gradient(135deg, rgb(220, 180, 120), rgb(206, 158, 106))",
+  },
+  {
     id: "initiation",
     name: "Initiation",
     icon: Target,
@@ -234,8 +244,19 @@ interface PhaseCardProps {
   onClick: () => void;
 }
 
+const getSoftBgColor = (color: string) => {
+  if (color.startsWith("rgb(")) {
+    return color.replace("rgb(", "rgba(").replace(")", ", 0.08)");
+  }
+  if (color.startsWith("#")) {
+    return `${color}15`;
+  }
+  return color;
+};
+
 const PhaseCard: React.FC<PhaseCardProps> = ({ phase, isSelected, onClick }) => {
   const Icon = phase.icon;
+  const softBg = getSoftBgColor(phase.color);
   
   return (
     <motion.button
@@ -245,52 +266,42 @@ const PhaseCard: React.FC<PhaseCardProps> = ({ phase, isSelected, onClick }) => 
       className="relative overflow-hidden rounded-xl p-4 text-left transition-all"
       style={{
         background: isSelected 
-          ? phase.gradient
+          ? softBg
           : colors.surface.DEFAULT,
         border: `2px solid ${isSelected ? phase.color : colors.border}`,
-        boxShadow: isSelected ? `0 10px 20px -5px ${phase.color}40` : 'none',
+        boxShadow: isSelected ? `0 10px 20px -5px ${phase.color}25` : 'none',
       }}
     >
-      {isSelected && (
-        <motion.div
-          initial={{ opacity: 0, scale: 0 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="absolute top-0 right-0 w-24 h-24 opacity-10"
-          style={{
-            background: `radial-gradient(circle at top right, ${phase.color}, transparent)`,
-          }}
-        />
-      )}
       
       <div className="relative z-10">
         <div className="flex items-start gap-3">
           <div
             className="p-2 rounded-lg"
             style={{
-              background: isSelected ? 'rgba(255,255,255,0.2)' : colors.primary.soft,
+              background: isSelected ? 'rgba(255, 255, 255, 0.7)' : colors.primary.soft,
             }}
           >
             <Icon
               className="w-5 h-5"
-              style={{ color: isSelected ? 'white' : phase.color }}
+              style={{ color: phase.color }}
             />
           </div>
           <div className="flex-1">
             <h4
               className="font-semibold text-sm mb-1"
-              style={{ color: isSelected ? 'white' : colors.text.primary }}
+              style={{ color: colors.text.primary }}
             >
               {phase.name}
             </h4>
             <p
               className="text-xs"
-              style={{ color: isSelected ? 'rgba(255,255,255,0.9)' : colors.text.tertiary }}
+              style={{ color: colors.text.secondary }}
             >
               {phase.description}
             </p>
           </div>
           {isSelected && (
-            <CheckCircle2 className="w-5 h-5 text-white" />
+            <CheckCircle2 className="w-5 h-5" style={{ color: phase.color }} />
           )}
         </div>
         
@@ -300,9 +311,10 @@ const PhaseCard: React.FC<PhaseCardProps> = ({ phase, isSelected, onClick }) => 
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
-              className="mt-3 pt-3 text-xs border-t border-white/20"
+              className="mt-3 pt-3 text-xs border-t"
+              style={{ borderColor: colors.border }}
             >
-              <p style={{ color: 'rgba(255,255,255,0.9)' }}>
+              <p style={{ color: colors.text.secondary }}>
                 {phase.details}
               </p>
             </motion.div>
@@ -786,7 +798,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
   const [teamName, setTeamName] = useState("");
   const [projectTitle, setProjectTitle] = useState("");
   const [industryCode, setIndustryCode] = useState("");
-  const [projectPhase, setProjectPhase] = useState("");
+  const [projectPhase, setProjectPhase] = useState("ideation");
   const [isCreating, setIsCreating] = useState(false);
   
   const [showSuccess, setShowSuccess] = useState(false);
@@ -795,37 +807,35 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
   
   const modalContentRef = useRef<HTMLDivElement>(null);
 
-  const selectedPhaseObj = projectPhases.find(p => p.id === projectPhase);
-  const selectedPhaseName = selectedPhaseObj ? selectedPhaseObj.name : "Initiation";
-  const selectedPhaseGradient = selectedPhaseObj ? selectedPhaseObj.gradient : colors.gradients.primary;
-  const selectedPhaseColor = selectedPhaseObj ? selectedPhaseObj.color : colors.primary.DEFAULT;
-  const selectedPhaseDetails = selectedPhaseObj ? selectedPhaseObj.details : "Select a phase to see the roadmap details.";
-
-  const getCategoryDetails = () => {
-    if (!industryCode) return { name: "General Project", icon: Briefcase };
-    const popular = popularIndustries.find(p => p.code === industryCode || industryCode.startsWith(p.code));
-    if (popular) return { name: popular.name, icon: popular.icon };
-    return { name: "Specialized Industry", icon: Briefcase };
-  };
-
-  const categoryDetails = getCategoryDetails();
-  const CategoryIconPreview = categoryDetails.icon;
-
-  const getProgressPercentage = () => {
-    switch (projectPhase) {
-      case "initiation": return 10;
-      case "planning": return 30;
-      case "execution_phase1": return 55;
-      case "execution_phase2": return 75;
-      case "control_monitoring": return 90;
-      default: return 0;
-    }
-  };
-  const progressPercent = getProgressPercentage();
 
   useEffect(() => {
     setShowModal(isOpen);
   }, [isOpen]);
+
+  const mapPhaseToBackend = (phase: string): string => {
+    switch (phase.toLowerCase()) {
+      case "ideation":
+        return "IDEATION";
+      case "initiation":
+        return "INITIATION";
+      case "planning":
+        return "PLANNING";
+      case "execution1":
+      case "execution_phase1":
+      case "early_execution":
+        return "EARLY_EXECUTION";
+      case "execution2":
+      case "execution_phase2":
+      case "active_development":
+        return "ACTIVE_DEVELOPMENT";
+      case "monitoring":
+      case "control_monitoring":
+      case "monitoring_control":
+        return "MONITORING_CONTROL";
+      default:
+        return phase.toUpperCase();
+    }
+  };
 
   const handleCreateProjectSubmit = async () => {
     if (!teamName.trim() || !projectTitle.trim() || !industryCode || !projectPhase)
@@ -838,7 +848,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
         Teamname: teamName,
         projectTitle,
         projectCategory: industryCode,
-        projectPhase,
+        projectPhase: mapPhaseToBackend(projectPhase),
       };
 
       const response = await registerProject(payload);
@@ -871,13 +881,14 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
     setTeamName("");
     setProjectTitle("");
     setIndustryCode("");
-    setProjectPhase("");
+    setProjectPhase("ideation");
     setShowSuccess(false);
     onClose();
   };
 
   const handleSuccessClose = () => {
     setShowSuccess(false);
+    window.location.reload();
   };
 
   const handleOverlayClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -925,7 +936,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                 borderRadius: '1.5rem',
                 padding: '2rem',
                 width: '100%',
-                maxWidth: '64rem',
+                maxWidth: '48rem',
                 maxHeight: '90vh',
                 overflowY: 'auto',
                 border: `1px solid ${colors.border}`,
@@ -957,243 +968,134 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                 </button>
               </div>
 
-              {/* Split Content Layout */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-                
-                {/* Left Panel: Live Card Mockup (lg:col-span-5) */}
-                <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-0">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: colors.text.secondary }}>
-                      Live Project Card Mockup
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider animate-pulse text-white" style={{ background: colors.gradients.warm }}>
-                      Draft Preview
-                    </span>
-                  </div>
-
-                  {/* Card Container */}
-                  <motion.div
-                    className="relative rounded-2xl p-6 transition-all duration-300 overflow-hidden"
-                    style={{
-                      backgroundColor: colors.surface.light,
-                      border: `1px solid ${colors.border}`,
-                      boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.05)',
-                    }}
-                    layout
-                  >
-                    {/* Top Accent Line */}
-                    <div
-                      className="absolute top-0 left-0 right-0 h-1"
-                      style={{
-                        background: selectedPhaseGradient,
-                      }}
-                    />
-
-                    {/* Category Icon and Phase Badge */}
-                    <div className="flex items-start justify-between mb-4">
-                      <div
-                        className="w-12 h-12 rounded-xl flex items-center justify-center shadow-md transition-all duration-300"
-                        style={{
-                          background: selectedPhaseGradient,
-                          boxShadow: `0 8px 16px ${selectedPhaseColor}30`,
-                        }}
-                      >
-                        <CategoryIconPreview className="w-6 h-6 text-white" />
-                      </div>
-                      
-                      <div
-                        className="px-2.5 py-1 rounded-md text-xs font-semibold text-center"
-                        style={{
-                          backgroundColor: `${selectedPhaseColor}15`,
-                          color: selectedPhaseColor,
-                          border: `1px solid ${selectedPhaseColor}30`,
-                        }}
-                      >
-                        {selectedPhaseName}
-                      </div>
-                    </div>
-
-                    {/* Titles */}
-                    <div className="mb-6">
-                      <h4
-                        className="text-lg font-bold truncate transition-all duration-200"
-                        style={{ color: projectTitle ? colors.text.primary : colors.text.tertiary }}
-                      >
-                        {projectTitle.trim() || "Untitled Project"}
-                      </h4>
-                      <p className="text-xs truncate mt-1" style={{ color: colors.text.secondary }}>
-                        Team: <span className="font-medium">{teamName.trim() || "Unassigned Team"}</span>
-                      </p>
-                    </div>
-
-                    {/* Progress Bar Section */}
-                    <div className="space-y-2 mb-6">
-                      <div className="flex items-center justify-between text-xs font-medium">
-                        <span style={{ color: colors.text.tertiary }}>Progress Preview</span>
-                        <span style={{ color: selectedPhaseColor }}>{progressPercent}%</span>
-                      </div>
-                      <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: colors.surface.dark }}>
-                        <motion.div
-                          className="h-full rounded-full"
-                          animate={{ width: `${progressPercent}%` }}
-                          transition={{ duration: 0.5, ease: "easeOut" }}
-                          style={{ background: selectedPhaseGradient }}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Preview Card Footer */}
-                    <div className="flex items-center justify-between pt-3 border-t" style={{ borderColor: colors.border }}>
-                      <div className="flex items-center gap-2">
-                        <div className="flex -space-x-1.5">
-                          <div className="w-6 h-6 rounded-full border-2 flex items-center justify-center text-[9px] font-bold text-white shadow-sm" style={{ backgroundColor: colors.primary.DEFAULT, borderColor: colors.surface.light }}>
-                            ME
-                          </div>
-                          <div className="w-6 h-6 rounded-full border-2 flex items-center justify-center text-[9px] font-bold text-white shadow-sm" style={{ backgroundColor: colors.secondary.warm, borderColor: colors.surface.light }}>
-                            JD
-                          </div>
-                        </div>
-                        <span className="text-[10px]" style={{ color: colors.text.tertiary }}>
-                          2 members initialized
-                        </span>
-                      </div>
-                      
-                      <div className="flex items-center gap-1.5 text-[10px] font-semibold" style={{ color: colors.status.success }}>
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
-                        Online
-                      </div>
-                    </div>
-                  </motion.div>
-
-                  {/* Context Helper Card */}
-                  <div className="p-4 rounded-xl border text-xs" style={{ backgroundColor: colors.surface.dark, borderColor: colors.border, color: colors.text.secondary }}>
-                    <h5 className="font-semibold mb-1" style={{ color: colors.text.primary }}>Phase Strategy</h5>
-                    <p className="leading-relaxed">{selectedPhaseDetails}</p>
-                  </div>
-                </div>
-
-                {/* Right Panel: Form Inputs (lg:col-span-7) */}
-                <div className="lg:col-span-7 space-y-6">
-                  {/* Team & Project Names */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium mb-2" style={{ color: colors.text.secondary }}>
-                        <Users className="w-4 h-4 inline mr-2" />
-                        Team Name
-                      </label>
-                      <input
-                        type="text"
-                        value={teamName}
-                        onChange={(e) => setTeamName(e.target.value)}
-                        className="w-full px-4 py-3 rounded-xl transition-all"
-                        style={{
-                          backgroundColor: colors.surface.dark,
-                          border: `1px solid ${colors.border}`,
-                          color: colors.text.primary,
-                        }}
-                        placeholder="e.g., Innovation Labs"
-                        disabled={isCreating}
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium mb-2" style={{ color: colors.text.secondary }}>
-                        <Target className="w-4 h-4 inline mr-2" />
-                        Project Title
-                      </label>
-                      <input
-                        type="text"
-                        value={projectTitle}
-                        onChange={(e) => setProjectTitle(e.target.value)}
-                        className="w-full px-4 py-3 rounded-xl transition-all"
-                        style={{
-                          backgroundColor: colors.surface.dark,
-                          border: `1px solid ${colors.border}`,
-                          color: colors.text.primary,
-                        }}
-                        placeholder="What are you building?"
-                        disabled={isCreating}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Industry Category */}
+              {/* Form Layout */}
+              <div className="space-y-6">
+                {/* Team & Project Names */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium mb-2" style={{ color: colors.text.secondary }}>
-                      <Briefcase className="w-4 h-4 inline mr-2" />
-                      Industry Category
+                      <Users className="w-4 h-4 inline mr-2" />
+                      Team Name
                     </label>
-                    <IndustrySelector value={industryCode} onChange={setIndustryCode} />
-                    <p className="text-xs mt-2" style={{ color: colors.text.tertiary }}>
-                      Help us understand your project's focus area
-                    </p>
-                  </div>
-
-                  {/* Project Phase */}
-                  <div>
-                    <label className="block text-sm font-medium mb-3" style={{ color: colors.text.secondary }}>
-                      <Map className="w-4 h-4 inline mr-2" />
-                      Current Project Phase
-                    </label>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {projectPhases.map((phase) => (
-                        <PhaseCard
-                          key={phase.id}
-                          phase={phase}
-                          isSelected={projectPhase === phase.id}
-                          onClick={() => setProjectPhase(phase.id)}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div className="flex gap-3 pt-4">
-                    <button
-                      onClick={handleClose}
-                      disabled={isCreating}
-                      className="flex-1 px-4 py-3 font-medium rounded-xl transition-all disabled:opacity-50"
+                    <input
+                      type="text"
+                      value={teamName}
+                      onChange={(e) => setTeamName(e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl transition-all"
                       style={{
-                        backgroundColor: colors.primary.soft,
-                        color: colors.text.primary,
+                        backgroundColor: colors.surface.dark,
                         border: `1px solid ${colors.border}`,
+                        color: colors.text.primary,
                       }}
-                      onMouseEnter={(e) => !isCreating && (e.currentTarget.style.backgroundColor = colors.primary.medium)}
-                      onMouseLeave={(e) => !isCreating && (e.currentTarget.style.backgroundColor = colors.primary.soft)}
-                    >
-                      Cancel
-                    </button>
-                    <motion.button
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                      onClick={handleCreateProjectSubmit}
-                      disabled={
-                        !teamName.trim() ||
-                        !projectTitle.trim() ||
-                        !industryCode ||
-                        !projectPhase ||
-                        isCreating
-                      }
-                      className="flex-1 px-4 py-3 text-white font-medium rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
+                      placeholder="e.g., Innovation Labs"
+                      disabled={isCreating}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium mb-2" style={{ color: colors.text.secondary }}>
+                      <Target className="w-4 h-4 inline mr-2" />
+                      Project Title
+                    </label>
+                    <input
+                      type="text"
+                      value={projectTitle}
+                      onChange={(e) => setProjectTitle(e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl transition-all"
                       style={{
-                        background: colors.gradients.primary,
+                        backgroundColor: colors.surface.dark,
+                        border: `1px solid ${colors.border}`,
+                        color: colors.text.primary,
                       }}
-                    >
-                      {isCreating ? (
-                        <>
-                          <Loader2 className="w-5 h-5 animate-spin" />
-                          Creating...
-                        </>
-                      ) : (
-                        <>
-                          Launch Project
-                          <ArrowRight className="w-4 h-4" />
-                        </>
-                      )}
-                    </motion.button>
+                      placeholder="What are you building?"
+                      disabled={isCreating}
+                    />
                   </div>
                 </div>
 
+                {/* Industry Category */}
+                <div>
+                  <label className="block text-sm font-medium mb-2" style={{ color: colors.text.secondary }}>
+                    <Briefcase className="w-4 h-4 inline mr-2" />
+                    Industry Category
+                  </label>
+                  <IndustrySelector value={industryCode} onChange={setIndustryCode} />
+                  <p className="text-xs mt-2" style={{ color: colors.text.tertiary }}>
+                    Help us understand your project's focus area
+                  </p>
+                </div>
+
+                {/* Project Phase */}
+                <div>
+                  <label className="block text-sm font-medium mb-3" style={{ color: colors.text.secondary }}>
+                    <Map className="w-4 h-4 inline mr-2" />
+                    Current Project Phase
+                  </label>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {projectPhases.map((phase) => (
+                      <PhaseCard
+                        key={phase.id}
+                        phase={phase}
+                        isSelected={projectPhase === phase.id}
+                        onClick={() => setProjectPhase(phase.id)}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex gap-3 pt-4">
+                  <button
+                    onClick={handleClose}
+                    disabled={isCreating}
+                    className="flex-1 px-4 py-3 font-medium rounded-xl transition-all disabled:opacity-50"
+                    style={{
+                      backgroundColor: colors.primary.soft,
+                      color: colors.text.primary,
+                      border: `1px solid ${colors.border}`,
+                    }}
+                    onMouseEnter={(e) => !isCreating && (e.currentTarget.style.backgroundColor = colors.primary.medium)}
+                    onMouseLeave={(e) => !isCreating && (e.currentTarget.style.backgroundColor = colors.primary.soft)}
+                  >
+                    Cancel
+                  </button>
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={handleCreateProjectSubmit}
+                    disabled={
+                      !teamName.trim() ||
+                      !projectTitle.trim() ||
+                      !industryCode ||
+                      !projectPhase ||
+                      isCreating
+                    }
+                    className="flex-1 px-4 py-3 text-white font-medium rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
+                    style={{
+                      backgroundColor: colors.primary.DEFAULT,
+                    }}
+                    onMouseEnter={(e) => {
+                      if (!isCreating && teamName.trim() && projectTitle.trim() && industryCode && projectPhase) {
+                        e.currentTarget.style.backgroundColor = colors.primary.dark;
+                      }
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.backgroundColor = colors.primary.DEFAULT;
+                    }}
+                  >
+                    {isCreating ? (
+                      <>
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                        Creating...
+                      </>
+                    ) : (
+                      <>
+                        Launch Project
+                        <ArrowRight className="w-4 h-4" />
+                      </>
+                    )}
+                  </motion.button>
+                </div>
               </div>
             </motion.div>
           </motion.div>

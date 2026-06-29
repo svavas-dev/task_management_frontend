@@ -21,33 +21,30 @@ interface FieldPaletteProps {
 
 export default function FieldPalette({ onAddField }: FieldPaletteProps) {
   return (
-    <div className="w-64 bg-white border-r border-surface-200 flex flex-col h-full overflow-hidden">
-      <div className="px-4 py-4 border-b border-surface-200">
-        <h3 className="text-sm font-semibold text-surface-800">Field Types</h3>
-        <p className="text-xs text-surface-400 mt-0.5">Click to add a field</p>
-      </div>
-      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
-        {FIELD_TYPES.map((ft) => {
-          const Icon = ICON_MAP[ft.icon] || Type;
-          return (
+    <div className="md:fixed md:left-[calc(50%+304px)] md:top-36 md:bottom-auto md:translate-x-0 fixed bottom-6 left-1/2 -translate-x-1/2 bg-white border border-[#264653]/15 shadow-xl rounded-2xl p-2 md:py-3 flex md:flex-col flex-row gap-2 z-30 max-w-[95vw] md:max-w-none overflow-x-auto md:overflow-visible scrollbar-none">
+      {FIELD_TYPES.map((ft) => {
+        const Icon = ICON_MAP[ft.icon] || Type;
+        return (
+          <div key={ft.type} className="relative group shrink-0">
             <button
-              key={ft.type}
               onClick={() => onAddField(ft.type)}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left
-                         hover:bg-primary-50 hover:text-primary-700 text-surface-600
-                         transition-all duration-150 group"
+              className="w-10 h-10 rounded-xl bg-[#264653]/5 hover:bg-[#993300]/15 text-[#264653]/70 hover:text-[#993300] flex items-center justify-center transition-all duration-150 active:scale-95"
             >
-              <div className="w-8 h-8 rounded-lg bg-surface-100 group-hover:bg-primary-100 flex items-center justify-center transition-colors">
-                <Icon className="w-4 h-4" />
-              </div>
-              <div>
-                <p className="text-sm font-medium leading-tight">{ft.label}</p>
-                <p className="text-[11px] text-surface-400 group-hover:text-primary-400">{ft.description}</p>
-              </div>
+              <Icon className="w-5 h-5" />
             </button>
-          );
-        })}
-      </div>
+            {/* Desktop Tooltip (right-pointing) */}
+            <div className="hidden md:block absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2.5 py-1.5 bg-[#264653] text-[#F5F0E9] text-[11px] font-semibold rounded-lg shadow-md opacity-0 group-hover:opacity-100 transition-all duration-150 translate-x-1 group-hover:translate-x-0 pointer-events-none whitespace-nowrap z-50">
+              {ft.label}
+              <div className="absolute right-full top-1/2 -translate-y-1/2 border-8 border-transparent border-r-[#264653]" />
+            </div>
+            {/* Mobile Tooltip (up-pointing) */}
+            <div className="md:hidden absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 px-2.5 py-1.5 bg-[#264653] text-[#F5F0E9] text-[11px] font-semibold rounded-lg shadow-md opacity-0 group-hover:opacity-100 transition-all duration-150 translate-y-1 group-hover:translate-y-0 pointer-events-none whitespace-nowrap z-50">
+              {ft.label}
+              <div className="absolute top-full left-1/2 -translate-x-1/2 border-8 border-transparent border-t-[#264653]" />
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }

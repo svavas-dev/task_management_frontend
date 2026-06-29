@@ -44,6 +44,14 @@ export const routes = {
   projectLogs: "/projects/:projectId/logs",
   messages: "/messages",
   conversation: "/messages/:conversationId",
+
+  // --- Chatroom Sub-Routes (nested under /messages) ---
+  chatChannel: "/messages/channel/:channelId",
+  chatGroup: "/messages/channel/:channelId/group/:groupId",
+  chatNotifications: "/messages/notifications",
+  chatPinnedMessages: "/messages/pinned-messages",
+  chatModeratorSettings: "/messages/channel/:channelId/moderator-settings/:tab?",
+
   analytics: "/analytics",
   settings: "/settings",
   profile: "/profile",

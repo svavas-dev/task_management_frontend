@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { CreateSprintDTO } from "@/pages/SprintManager/types/sprint.types";
+import { MaskedDateInput } from "@/components/MaskedDateInput";
 
 interface CreateSprintModalProps {
   isOpen: boolean;
@@ -87,12 +88,9 @@ const CreateSprintModal: React.FC<CreateSprintModalProps> = ({
                 <label className="block text-sm font-medium text-[var(--text-secondary)] mb-1">
                   Start Date *
                 </label>
-                <input
-                  type="date"
-                  name="startDate"
+                <MaskedDateInput
                   value={formData.startDate}
-                  onChange={handleChange}
-                  required
+                  onChange={(val) => setFormData(prev => ({ ...prev, startDate: val }))}
                   className="w-full px-3 py-2 bg-[var(--background)] border border-[var(--border)] rounded-lg text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-light)]"
                 />
               </div>
@@ -101,13 +99,9 @@ const CreateSprintModal: React.FC<CreateSprintModalProps> = ({
                 <label className="block text-sm font-medium text-[var(--text-secondary)] mb-1">
                   End Date *
                 </label>
-                <input
-                  type="date"
-                  name="deadline"
+                <MaskedDateInput
                   value={formData.deadline}
-                  onChange={handleChange}
-                  required
-                  min={formData.startDate}
+                  onChange={(val) => setFormData(prev => ({ ...prev, deadline: val }))}
                   className="w-full px-3 py-2 bg-[var(--background)] border border-[var(--border)] rounded-lg text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-light)]"
                 />
               </div>

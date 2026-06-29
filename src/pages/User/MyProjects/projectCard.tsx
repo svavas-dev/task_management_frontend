@@ -3,11 +3,6 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
-import { colors } from "@/pages/User/MyProjects/constants/colours";
-import {
-  getCategoryIcon,
-  getCategoryGradient,
-} from "@/pages/User/MyProjects/utils/categoryHelpers";
 import {
   getInitials,
   getAvatarColor,
@@ -26,6 +21,37 @@ interface ProjectCardProps {
   onClick: () => void;
 }
 
+// Alternating style generator based on card index
+const getAlternateTheme = (index: number) => {
+  if (index % 2 === 0) {
+    // Sthitih Muddy Beige theme (Owner/Leader style) - Richer & slightly darker sand
+    return {
+      color: "#2D6A4F",
+      bg: "#DFD4C4",
+      border: "#B8A790",
+      badgeBg: "#2D6A4F",
+      badgeText: "#FFFFFF",
+      shadow: "rgba(45, 106, 79, 0.15)",
+      textPrimary: "#1B4332",
+      textSecondary: "#3B5B47",
+      btnColor: "#2D6A4F"
+    };
+  } else {
+    // Sthitih Light Forest Green / Sage theme (Member/Default style) - Richer & slightly darker sage
+    return {
+      color: "#1B4332",
+      bg: "#D3E2DB",
+      border: "#A4C3B2",
+      badgeBg: "#1B4332",
+      badgeText: "#FFFFFF",
+      shadow: "rgba(27, 67, 50, 0.15)",
+      textPrimary: "#1B4332",
+      textSecondary: "#3B5B47",
+      btnColor: "#1B4332"
+    };
+  }
+};
+
 const ProjectCard: React.FC<ProjectCardProps> = ({
   project,
   index,
@@ -37,10 +63,9 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
   isLoadingRole,
   onClick,
 }) => {
-  const CategoryIcon = getCategoryIcon(project.projectCategory);
-  const categoryGradient = getCategoryGradient(project.projectCategory);
   const displayMembers = members.slice(0, 3);
   const isTeamMember = role.toUpperCase() === "MEMBER";
+  const roleTheme = getAlternateTheme(index);
 
   return (
     <motion.div
@@ -48,36 +73,37 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.95 }}
       transition={{ delay: index * 0.05 }}
-      whileHover={{ y: -6, boxShadow: `0 16px 32px ${colors.shadowStrong}` }}
+      whileHover={{ y: -6, scale: 1.01, boxShadow: `0 20px 40px ${roleTheme.shadow}` }}
       onClick={onClick}
-      className="group relative rounded-[2rem] p-6 hover:shadow-xl transition-all cursor-pointer border shadow-sm flex flex-col justify-between"
+      className="group relative rounded-[2rem] p-6 hover:shadow-xl transition-all cursor-pointer border shadow-sm flex flex-col justify-between w-full"
       style={{
-        backgroundColor: colors.cardBg,
-        borderColor: "rgba(139, 105, 73, 0.2)"
+        background: roleTheme.bg,
+        borderColor: roleTheme.border,
+        height: "320px"
       }}
     >
       <div>
         {/* Header Section */}
-        <div className="flex justify-between items-start mb-4">
-          <div>
+        <div className="flex justify-between items-start mb-4 gap-4">
+          <div className="min-w-0 flex-1">
             <h3 
-              className="font-extrabold text-base line-clamp-1 group-hover:translate-x-0.5 transition-transform" 
-              style={{ color: colors.textPrimary }}
+              className="font-black text-lg sm:text-xl truncate group-hover:translate-x-0.5 transition-transform" 
+              style={{ color: roleTheme.textPrimary }}
             >
               {project.projectTitle || "Untitled Project"}
             </h3>
-            <p className="text-[10px] font-bold mt-1" style={{ color: colors.textSecondary }}>
+            <p className="text-xs font-extrabold mt-1 truncate" style={{ color: roleTheme.textSecondary }}>
               {String(project.Teamname || project.teamName || "Unassigned Team")}
             </p>
           </div>
 
           <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
             <span 
-              className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border"
+              className="px-3 py-1 rounded-lg text-xs font-extrabold uppercase tracking-wider border shadow-sm"
               style={{
-                backgroundColor: colors.surface,
-                color: role.toLowerCase() === "leader" ? colors.warning : colors.textSecondary,
-                borderColor: role.toLowerCase() === "leader" ? `${colors.warning}40` : "rgba(139, 105, 73, 0.15)"
+                backgroundColor: roleTheme.badgeBg,
+                color: roleTheme.badgeText,
+                borderColor: "rgba(255, 255, 255, 0.25)"
               }}
             >
               {isLoadingRole ? "..." : role}
@@ -87,49 +113,45 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
 
         {/* Progress & Status Section */}
         <div className="mb-5 space-y-2">
-          <div className="flex justify-between text-[10px] font-extrabold">
-            <span style={{ color: colors.textSecondary }}>Project Progress</span>
-            <span style={{ color: colors.textPrimary }}>{isLoadingProgress ? "..." : `${Math.round(progress)}%`}</span>
+          <div className="flex justify-between text-xs font-bold">
+            <span style={{ color: roleTheme.textSecondary }}>Project Progress</span>
+            <span className="font-black" style={{ color: roleTheme.textPrimary }}>{isLoadingProgress ? "..." : `${Math.round(progress)}%`}</span>
           </div>
-          <div className="w-full rounded-full h-2 bg-gray-200/60 shadow-inner overflow-hidden relative">
+          <div className="w-full rounded-full h-3 bg-gray-200/60 shadow-inner overflow-hidden relative">
             <motion.div 
               initial={{ width: 0 }}
               animate={{ width: `${isLoadingProgress ? 0 : progress}%` }}
               transition={{ duration: 0.8 }}
-              className="h-2 rounded-full" 
-              style={{ background: categoryGradient || colors.gradientPrimary }}
+              className="h-3 rounded-full" 
+              style={{ background: roleTheme.color }}
             />
           </div>
         </div>
 
         {/* Details 2-Column Grid */}
-        <div className="grid grid-cols-2 gap-4 text-[10px] uppercase font-bold tracking-tight mb-5">
+        <div className="grid grid-cols-2 gap-4 text-xs uppercase font-bold tracking-tight mb-5">
           {/* Column 1: Category Info */}
-          <div className="p-3 rounded-xl bg-white border border-gray-100/80 shadow-sm flex items-center gap-2.5">
-            <div 
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-white flex-shrink-0 animate-none"
-              style={{ background: categoryGradient }}
-            >
-              <CategoryIcon className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[8px] text-gray-400 font-extrabold">NIC Code</p>
-              <p className="text-[10px] truncate text-gray-700 font-bold">{project.projectCategory || "General"}</p>
+          <div className="p-3 rounded-xl bg-white border border-gray-100/80 shadow-sm flex flex-col justify-center">
+            <p className="text-[10px] text-gray-400 font-extrabold mb-1">NIC Code</p>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-gray-700 font-black truncate">
+                {project.projectCategory || "General"}
+              </span>
             </div>
           </div>
 
           {/* Column 2: Collaborators */}
           <div className="p-3 rounded-xl bg-white border border-gray-100/80 shadow-sm flex flex-col justify-center">
-            <p className="text-[8px] text-gray-400 font-extrabold mb-1">Team Members</p>
+            <p className="text-[10px] text-gray-400 font-extrabold mb-1">Team Members</p>
             <div className="flex items-center gap-1.5">
               <div className="flex -space-x-1.5 overflow-hidden">
                 {isLoadingMembers ? (
-                  <div className="w-5 h-5 rounded-full bg-gray-200 animate-pulse" />
+                  <div className="w-6 h-6 rounded-full bg-gray-200 animate-pulse" />
                 ) : (
                   displayMembers.map((member, i) => (
                     <div
                       key={member.id || i}
-                      className="w-5 h-5 rounded-full border flex items-center justify-center text-[8px] font-black text-white"
+                      className="w-6 h-6 rounded-full border flex items-center justify-center text-[9px] font-black text-white"
                       style={{
                         backgroundColor: getAvatarColor(member.name, i),
                         borderColor: "#FFF"
@@ -141,12 +163,12 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
                   ))
                 )}
                 {members.length > 3 && (
-                  <div className="w-5 h-5 rounded-full border bg-gray-50 flex items-center justify-center text-[7px] font-bold text-gray-500" style={{ borderColor: "#FFF" }}>
+                  <div className="w-6 h-6 rounded-full border bg-gray-50 flex items-center justify-center text-[8px] font-bold text-gray-500" style={{ borderColor: "#FFF" }}>
                     +{members.length - 3}
                   </div>
                 )}
               </div>
-              <span className="text-[9px] text-gray-500 font-bold">
+              <span className="text-xs text-gray-500 font-black">
                 {isLoadingMembers ? "..." : `${members.length}`}
               </span>
             </div>
@@ -157,28 +179,14 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
       {/* Footer */}
       <div 
         className="flex items-center justify-between pt-3" 
-        style={{ borderTop: `1px solid ${colors.divider}` }}
+        style={{ borderTop: `1px solid ${roleTheme.border}` }}
       >
-        <div className="flex items-center gap-2">
-          <div className="relative">
-            <div
-              className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"
-            />
-            <div
-              className="absolute -inset-1 rounded-full bg-emerald-500 animate-ping opacity-25"
-            />
-          </div>
-          <span
-            className="text-xs font-bold text-emerald-600"
-          >
-            Active
-          </span>
-        </div>
+        <div />
 
         <motion.div
           whileHover={{ x: 2 }}
-          className="text-xs font-black flex items-center gap-1 transition-transform"
-          style={{ color: colors.primary }}
+          className="text-sm font-black flex items-center gap-1 transition-transform"
+          style={{ color: roleTheme.btnColor }}
         >
           {isTeamMember ? "View Project" : "Details"}
           <ChevronRight className="w-3.5 h-3.5" />

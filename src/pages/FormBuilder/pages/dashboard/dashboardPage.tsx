@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { formApi } from "@/services/formBuilder.service";
 import { formRoutes } from "@/config/routes";
-import type { FormData, FormField } from "@/pages/FormBuilder/types/form.types";
+import type { FormData } from "@/pages/FormBuilder/types/form.types";
 import { TableSkeleton } from "@/components/skeleton";
 import EmptyState from "@/pages/FormBuilder/components/emptyState";
 import {
@@ -13,8 +13,6 @@ import {
   Trash2,
   Copy,
   Eye,
-  Grid,
-  List,
   Search,
   Tag,
   Settings,
@@ -24,51 +22,50 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 
-// Base color theme - Earthy palette
+// Base color theme - Savanna palette
 const theme = {
-  // Primary colors - Earthy, sophisticated browns
-  primary: "rgb(139, 105, 73)",
-  primaryLight: "rgb(168, 135, 105)",
-  primaryDark: "rgb(109, 84, 60)",
+  // Primary colors - Terracotta and warm oranges
+  primary: "rgb(226, 88, 34)",
+  primaryLight: "rgb(255, 140, 66)",
+  primaryDark: "rgb(188, 108, 37)",
 
-  // Secondary colors - Warm neutrals
-  secondary: "rgb(181, 153, 127)",
-  tertiary: "rgb(198, 175, 154)",
+  // Secondary colors - Sand and Cream
+  secondary: "rgb(233, 196, 106)",
+  tertiary: "rgb(42, 157, 143)",
 
-  // Background colors
-  background: "rgb(245, 240, 233)",
-  surface: "rgb(255, 253, 250)",
-  cardBg: "rgb(251, 247, 242)",
+  // Background colors - Transparent to let body gradient flow
+  background: "transparent",
+  surface: "rgba(255, 255, 255, 0.85)",
+  cardBg: "rgba(244, 241, 222, 0.45)",
 
-  // Text colors - All from the brown family
-  textPrimary: "rgb(79, 60, 42)",
-  textSecondary: "rgb(124, 94, 66)",
-  textTertiary: "rgb(156, 133, 109)",
-  textLight: "rgb(198, 175, 154)",
+  // Text colors - Earthy green-blue and terracotta
+  textPrimary: "rgb(38, 70, 83)",
+  textSecondary: "rgb(188, 108, 37)",
+  textTertiary: "rgb(42, 157, 143)",
+  textLight: "rgb(120, 130, 140)",
 
-  // Accent colors - Subtle, harmonious
-  accentWarm: "rgb(206, 158, 106)",
-  accentCool: "rgb(156, 141, 124)",
-  success: "rgb(135, 157, 115)",
-  successLight: "rgb(155, 177, 135)",
-  successDark: "rgb(115, 137, 95)",
-  warning: "rgb(204, 160, 85)",
-  danger: "rgb(200, 130, 120)",
+  // Accent colors - Clay, Sage, Olive
+  accentWarm: "rgb(231, 111, 81)",
+  accentCool: "rgb(96, 108, 56)",
+  success: "rgb(42, 157, 143)",
+  successLight: "rgba(42, 157, 143, 0.15)",
+  successDark: "rgb(30, 110, 100)",
+  warning: "rgb(233, 196, 106)",
+  danger: "rgb(231, 111, 81)",
 
   // UI elements
-  border: "rgba(139, 105, 73, 0.15)",
-  divider: "rgba(139, 105, 73, 0.08)",
-  shadow: "rgba(0, 0, 0, 0.05)",
-  highlight: "rgba(139, 105, 73, 0.08)",
-  activeHighlight: "rgba(139, 105, 73, 0.15)",
-  glow: "rgba(206, 158, 106, 0.3)",
+  border: "rgba(38, 70, 83, 0.12)",
+  divider: "rgba(38, 70, 83, 0.06)",
+  shadow: "rgba(38, 70, 83, 0.05)",
+  highlight: "rgba(226, 88, 34, 0.06)",
+  activeHighlight: "rgba(226, 88, 34, 0.12)",
+  glow: "rgba(226, 88, 34, 0.25)",
 };
 
 export default function DashboardPage() {
   const navigate = useNavigate();
   const [forms, setForms] = useState<FormData[]>([]);
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [activeFilter, setActiveFilter] = useState<string>("All Forms");
   const [allTags, setAllTags] = useState<string[]>([]);
   const [menuOpen, setMenuOpen] = useState<string | null>(null);
@@ -100,89 +97,20 @@ export default function DashboardPage() {
       });
       setAllTags(Array.from(tags).sort());
     } catch (err) {
-      toast.error("Failed to load forms");
+      toast.error("Failed to load forms", { id: "failed-to-load-forms" });
     } finally {
       setLoading(false);
     }
   };
 
-  const handleCreate = async () => {
-    try {
-      const form = await formApi.create({ title: "Untitled Form" });
-      navigate(formRoutes.edit(form.id));
-      toast.success("Form created");
-    } catch (err) {
-      toast.error("Failed to create form");
-    }
+  const handleCreate = () => {
+    navigate(formRoutes.formCreate());
   };
 
-  const handleCreateFromTemplate = async (
+  const handleCreateFromTemplate = (
     type: "contact" | "feedback" | "registration",
   ) => {
-    try {
-      let schema: { fields: FormField[] } | undefined;
-      let title: string = "";
-      if (type === "contact") {
-        title = "Contact Form";
-        schema = {
-          fields: [
-            { id: "1", type: "short_text", label: "Name", required: true },
-            {
-              id: "2",
-              type: "short_text",
-              label: "Email",
-              required: true,
-              validation: { pattern: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$" },
-            },
-            { id: "3", type: "long_text", label: "Message", required: true },
-          ] as FormField[],
-        };
-      } else if (type === "feedback") {
-        title = "Customer Feedback";
-        schema = {
-          fields: [
-            {
-              id: "1",
-              type: "rating",
-              label: "How would you rate our service?",
-              required: true,
-              maxRating: 5,
-            },
-            {
-              id: "2",
-              type: "long_text",
-              label: "What could we improve?",
-              required: false,
-            },
-          ] as FormField[],
-        };
-      } else {
-        title = "Event Registration";
-        schema = {
-          fields: [
-            { id: "1", type: "short_text", label: "Full Name", required: true },
-            {
-              id: "2",
-              type: "single_select",
-              label: "Will you be attending?",
-              required: true,
-              options: [
-                { id: "opt1", label: "Yes", value: "yes" },
-                { id: "opt2", label: "No", value: "no" },
-              ],
-            },
-          ] as FormField[],
-        };
-      }
-
-      const form = await formApi.create({ title });
-      await formApi.update(form.id, { schema });
-
-      navigate(formRoutes.edit(form.id));
-      toast.success("Template loaded");
-    } catch (err) {
-      toast.error("Failed to create from template");
-    }
+    navigate(formRoutes.formCreate(), { state: { template: type } });
   };
 
   const handleDelete = async () => {
@@ -278,7 +206,7 @@ export default function DashboardPage() {
 
   return (
     <div
-      className="w-full px-8 py-8 animate-fade-in pb-10"
+      className="w-full px-3 pb-4 pt-0 relative animate-fade-in pb-10"
       style={{ backgroundColor: theme.background }}
     >
       {/* Header Area */}
@@ -319,35 +247,6 @@ export default function DashboardPage() {
           >
             {forms.length} total forms
           </span>
-
-          <div
-            className="flex items-center rounded-lg p-1"
-            style={{
-              backgroundColor: theme.surface,
-              border: `1px solid ${theme.border}`,
-            }}
-          >
-            <button
-              onClick={() => setViewMode("grid")}
-              className={`p-1.5 rounded-md transition-colors ${viewMode === "grid" ? "bg-white shadow-sm" : ""}`}
-              style={{
-                color:
-                  viewMode === "grid" ? theme.textPrimary : theme.textTertiary,
-              }}
-            >
-              <Grid className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setViewMode("list")}
-              className={`p-1.5 rounded-md transition-colors ${viewMode === "list" ? "bg-white shadow-sm" : ""}`}
-              style={{
-                color:
-                  viewMode === "list" ? theme.textPrimary : theme.textTertiary,
-              }}
-            >
-              <List className="w-4 h-4" />
-            </button>
-          </div>
 
           <button
             className="w-9 h-9 rounded-lg border flex items-center justify-center transition-colors"
@@ -547,7 +446,7 @@ export default function DashboardPage() {
         />
       ) : (
         <div
-          className={`grid gap-6 ${viewMode === "grid" ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-3" : "grid-cols-1"}`}
+          className="grid gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
         >
           {filteredForms.map((form) => (
             <div
@@ -894,7 +793,7 @@ export default function DashboardPage() {
 
       {/* Tag Modal */}
       {tagModal.isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 animate-fade-in">
           <div
             className="rounded-2xl w-full max-w-md shadow-xl overflow-hidden"
             style={{ backgroundColor: theme.surface }}
@@ -993,7 +892,7 @@ export default function DashboardPage() {
 
       {/* Delete Modal */}
       {deleteModal.isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 animate-fade-in">
           <div
             className="rounded-2xl w-full max-w-md shadow-xl overflow-hidden p-6 text-center"
             style={{ backgroundColor: theme.surface }}

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import Select from "react-select";
 import makeAnimated from "react-select/animated";
+import { MaskedDateInput } from "@/components/MaskedDateInput";
 import {
   Task,
   CSF,
@@ -1095,13 +1096,12 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                           className="absolute left-3 top-1/2 transform -translate-y-1/2"
                           style={{ color: colors.textTertiary }}
                         />
-                        <input
-                          type="date"
+                        <MaskedDateInput
                           value={editedTask.startDate || ""}
-                          onChange={(e) =>
+                          onChange={(val) =>
                             setEditedTask({
                               ...editedTask,
-                              startDate: e.target.value,
+                              startDate: val,
                             })
                           }
                           className="w-full pl-10 pr-3.5 py-2.5 rounded-lg text-sm transition-all duration-200 focus:outline-none focus:ring-2"
@@ -1147,13 +1147,12 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                           className="absolute left-3 top-1/2 transform -translate-y-1/2"
                           style={{ color: colors.textTertiary }}
                         />
-                        <input
-                          type="date"
+                        <MaskedDateInput
                           value={editedTask.deadline || ""}
-                          onChange={(e) =>
+                          onChange={(val) =>
                             setEditedTask({
                               ...editedTask,
-                              deadline: e.target.value,
+                              deadline: val,
                             })
                           }
                           className="w-full pl-10 pr-3.5 py-2.5 rounded-lg text-sm transition-all duration-200 focus:outline-none focus:ring-2"

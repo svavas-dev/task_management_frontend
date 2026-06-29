@@ -20,8 +20,19 @@ interface PhaseCardProps {
   colors: any;
 }
 
+const getSoftBgColor = (color: string) => {
+  if (color.startsWith("rgb(")) {
+    return color.replace("rgb(", "rgba(").replace(")", ", 0.08)");
+  }
+  if (color.startsWith("#")) {
+    return `${color}15`;
+  }
+  return color;
+};
+
 export const PhaseCard: React.FC<PhaseCardProps> = ({ phase, isSelected, onClick, colors }) => {
   const Icon = phase.icon;
+  const softBg = getSoftBgColor(phase.color);
   
   return (
     <motion.button
@@ -31,52 +42,42 @@ export const PhaseCard: React.FC<PhaseCardProps> = ({ phase, isSelected, onClick
       className="relative overflow-hidden rounded-xl p-4 text-left transition-all"
       style={{
         background: isSelected 
-          ? phase.gradient
+          ? softBg
           : colors.surface.DEFAULT,
         border: `2px solid ${isSelected ? phase.color : colors.border}`,
-        boxShadow: isSelected ? `0 10px 20px -5px ${phase.color}40` : 'none',
+        boxShadow: isSelected ? `0 10px 20px -5px ${phase.color}25` : 'none',
       }}
     >
-      {isSelected && (
-        <motion.div
-          initial={{ opacity: 0, scale: 0 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="absolute top-0 right-0 w-24 h-24 opacity-10"
-          style={{
-            background: `radial-gradient(circle at top right, ${phase.color}, transparent)`,
-          }}
-        />
-      )}
       
       <div className="relative z-10">
         <div className="flex items-start gap-3">
           <div
             className="p-2 rounded-lg"
             style={{
-              background: isSelected ? 'rgba(255,255,255,0.2)' : colors.primary.soft,
+              background: isSelected ? 'rgba(255, 255, 255, 0.7)' : colors.primary.soft,
             }}
           >
             <Icon
               className="w-5 h-5"
-              style={{ color: isSelected ? 'white' : phase.color }}
+              style={{ color: phase.color }}
             />
           </div>
           <div className="flex-1">
             <h4
               className="font-semibold text-sm mb-1"
-              style={{ color: isSelected ? 'white' : colors.text.primary }}
+              style={{ color: colors.text.primary }}
             >
               {phase.name}
             </h4>
             <p
               className="text-xs"
-              style={{ color: isSelected ? 'rgba(255,255,255,0.9)' : colors.text.tertiary }}
+              style={{ color: colors.text.secondary }}
             >
               {phase.description}
             </p>
           </div>
           {isSelected && (
-            <CheckCircle2 className="w-5 h-5 text-white" />
+            <CheckCircle2 className="w-5 h-5" style={{ color: phase.color }} />
           )}
         </div>
         
@@ -86,9 +87,10 @@ export const PhaseCard: React.FC<PhaseCardProps> = ({ phase, isSelected, onClick
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
-              className="mt-3 pt-3 text-xs border-t border-white/20"
+              className="mt-3 pt-3 text-xs border-t"
+              style={{ borderColor: colors.border }}
             >
-              <p style={{ color: 'rgba(255,255,255,0.9)' }}>
+              <p style={{ color: colors.text.secondary }}>
                 {phase.details}
               </p>
             </motion.div>

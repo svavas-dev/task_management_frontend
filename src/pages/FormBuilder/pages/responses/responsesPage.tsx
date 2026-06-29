@@ -11,9 +11,6 @@ import {
   Trash2,
   Calendar,
   FileText,
-  BarChart3,
-  Settings,
-  Edit3,
   ChevronLeft,
   ChevronRight,
   Layout,
@@ -130,42 +127,52 @@ export default function ResponsesPage() {
   return (
     <div className="w-full px-8 py-8 animate-fade-in pb-10">
       {/* Header */}
-      <div className="flex items-center justify-between mb-8">
+      <div className="w-full bg-white border-b border-[#264653]/10 -mx-8 -mt-8 px-8 py-2.5 mb-8 flex items-center justify-between gap-4">
+        {/* Left: Back & Title */}
         <div className="flex items-center gap-3">
           <button
-            onClick={() => navigate(routes.dashboard)}
-            className="p-2 rounded-lg hover:bg-surface-100 text-surface-400"
+            onClick={() => navigate(routes.formBuilder)}
+            className="p-2 rounded-lg hover:bg-[#264653]/5 text-[#264653]/60 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <h1 className="text-xl font-bold text-surface-900">{form.title}</h1>
-            <p className="text-xs text-surface-400">Response Data</p>
+            <h1 className="text-base font-bold text-[#264653]">{form.title}</h1>
+            <p className="text-[11px] text-[#264653]/50">Responses</p>
           </div>
         </div>
-        <div className="flex gap-2">
+
+        {/* Center Navigation Tabs (Google Forms Style) */}
+        <div className="hidden sm:flex items-center gap-1">
           <button
             onClick={() => navigate(formRoutes.edit(form.id))}
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-surface-600 bg-surface-100 rounded-lg hover:bg-surface-200"
+            className="px-4 py-2 text-xs font-bold border-b-2 border-transparent text-[#264653]/60 hover:text-[#264653] uppercase tracking-wider transition-all"
           >
-            <Edit3 className="w-3.5 h-3.5" /> Edit Form
+            Questions
           </button>
-          <button
-            onClick={() => navigate(formRoutes.analytics(form.id))}
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-surface-600 bg-surface-100 rounded-lg hover:bg-surface-200"
-          >
-            <BarChart3 className="w-3.5 h-3.5" /> Analytics
+          <button className="px-4 py-2 text-xs font-bold border-b-2 border-[#993300] text-[#993300] uppercase tracking-wider">
+            Responses
           </button>
           <button
             onClick={() => navigate(formRoutes.settings(form.id))}
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-surface-600 bg-surface-100 rounded-lg hover:bg-surface-200"
+            className="px-4 py-2 text-xs font-bold border-b-2 border-transparent text-[#264653]/60 hover:text-[#264653] uppercase tracking-wider transition-all"
           >
-            <Settings className="w-3.5 h-3.5" /> Settings
+            Settings
           </button>
+          <button
+            onClick={() => navigate(formRoutes.analytics(form.id))}
+            className="px-4 py-2 text-xs font-bold border-b-2 border-transparent text-[#264653]/60 hover:text-[#264653] uppercase tracking-wider transition-all"
+          >
+            Analytics
+          </button>
+        </div>
+
+        {/* Right: Export CSV Button */}
+        <div>
           <button
             onClick={exportCSV}
             disabled={responses.length === 0}
-            className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-primary-500 rounded-lg hover:bg-primary-600 shadow-md disabled:opacity-50"
+            className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-[#993300] hover:bg-[#993300]/90 rounded-lg shadow-md disabled:opacity-50 transition-colors"
           >
             <Download className="w-3.5 h-3.5" /> Export CSV
           </button>
@@ -173,27 +180,27 @@ export default function ResponsesPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-1 mb-6 border-b border-surface-200">
+      <div className="flex items-center gap-1 mb-6 border-b border-[#264653]/10">
         <button
           onClick={() => setViewMode("table")}
-          className={`px-6 py-3 text-sm font-semibold transition-all relative ${viewMode === "table" ? "text-primary-600" : "text-surface-500 hover:text-surface-700"}`}
+          className={`px-6 py-3 text-sm font-semibold transition-all relative ${viewMode === "table" ? "text-[#993300]" : "text-[#264653]/60 hover:text-[#264653]"}`}
         >
           <div className="flex items-center gap-2">
             <Layout className="w-4 h-4" /> Table View
           </div>
           {viewMode === "table" && (
-            <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary-500 animate-scale-x" />
+            <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#993300] animate-scale-x" />
           )}
         </button>
         <button
           onClick={() => setViewMode("individual")}
-          className={`px-6 py-3 text-sm font-semibold transition-all relative ${viewMode === "individual" ? "text-primary-600" : "text-surface-500 hover:text-surface-700"}`}
+          className={`px-6 py-3 text-sm font-semibold transition-all relative ${viewMode === "individual" ? "text-[#993300]" : "text-[#264653]/60 hover:text-[#264653]"}`}
         >
           <div className="flex items-center gap-2">
             <User className="w-4 h-4" /> Individual View
           </div>
           {viewMode === "individual" && (
-            <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary-500 animate-scale-x" />
+            <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#993300] animate-scale-x" />
           )}
         </button>
       </div>
@@ -278,22 +285,22 @@ export default function ResponsesPage() {
         /* Individual View */
         <div className="max-w-3xl mx-auto space-y-6 animate-slide-up pb-12">
           {/* Navigation Card */}
-          <div className="bg-white rounded-2xl border border-surface-200 shadow-sm p-4 flex items-center justify-between">
+          <div className="bg-white rounded-2xl border border-[#264653]/10 shadow-sm p-4 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <button
                 disabled={currentResponseIndex === 0}
                 onClick={() =>
                   setCurrentResponseIndex(currentResponseIndex - 1)
                 }
-                className="p-2 rounded-xl hover:bg-surface-100 text-surface-600 disabled:opacity-30 transition-colors"
+                className="p-2 rounded-xl hover:bg-[#264653]/5 text-[#264653]/60 disabled:opacity-30 transition-colors"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
-              <div className="text-sm font-medium text-surface-700">
-                <span className="text-primary-600 font-bold">
+              <div className="text-sm font-medium text-[#264653]/80">
+                <span className="text-[#993300] font-bold">
                   {currentResponseIndex + 1}
                 </span>
-                <span className="text-surface-400 mx-2">of</span>
+                <span className="text-[#264653]/40 mx-2">of</span>
                 <span className="font-bold">{responses.length}</span>
               </div>
               <button
@@ -301,14 +308,14 @@ export default function ResponsesPage() {
                 onClick={() =>
                   setCurrentResponseIndex(currentResponseIndex + 1)
                 }
-                className="p-2 rounded-xl hover:bg-surface-100 text-surface-600 disabled:opacity-30 transition-colors"
+                className="p-2 rounded-xl hover:bg-[#264653]/5 text-[#264653]/60 disabled:opacity-30 transition-colors"
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="flex items-center gap-2 text-xs text-surface-400 font-medium bg-surface-50 px-3 py-1.5 rounded-lg border border-surface-200">
-              <Calendar className="w-3.5 h-3.5" />
+            <div className="flex items-center gap-2 text-xs text-[#264653]/60 font-medium bg-[#264653]/5 px-3 py-1.5 rounded-lg border border-[#264653]/10">
+              <Calendar className="w-3.5 h-3.5 text-[#993300]" />
               {new Date(
                 responses[currentResponseIndex].submitted_at,
               ).toLocaleString()}
@@ -321,7 +328,7 @@ export default function ResponsesPage() {
                   id: responses[currentResponseIndex].id,
                 })
               }
-              className="p-2 text-surface-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-colors"
+              className="p-2 text-[#264653]/40 hover:text-[#E76F51] hover:bg-[#E76F51]/10 rounded-xl transition-colors"
               title="Delete Response"
             >
               <Trash2 className="w-5 h-5" />
@@ -333,19 +340,19 @@ export default function ResponsesPage() {
             {form.schema.fields.map((field) => (
               <div
                 key={field.id}
-                className="bg-white rounded-2xl border border-surface-200 shadow-sm p-8 hover:border-primary-200 transition-colors group"
+                className="bg-white rounded-2xl border border-[#264653]/10 shadow-sm p-8 hover:border-[#993300]/20 transition-colors group"
               >
                 <div className="flex items-center justify-between mb-4">
-                  <label className="text-sm font-bold text-surface-700">
+                  <label className="text-sm font-bold text-[#264653]">
                     {field.label || "Untitled Question"}
                   </label>
                   {field.required && (
-                    <span className="text-[10px] bg-red-50 text-red-500 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">
+                    <span className="text-[10px] bg-[#E76F51]/10 text-[#E76F51] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">
                       Required
                     </span>
                   )}
                 </div>
-                <div className="text-sm text-surface-600 leading-relaxed bg-surface-50/50 rounded-xl p-4 border border-surface-100 group-hover:bg-white group-hover:border-primary-100 transition-colors">
+                <div className="text-sm text-[#264653]/80 leading-relaxed bg-[#F5F0E9]/20 rounded-xl p-4 border border-[#264653]/5 group-hover:bg-white group-hover:border-[#993300]/10 transition-colors">
                   {renderAnswer(
                     field,
                     responses[currentResponseIndex].answers[field.id],
@@ -359,7 +366,7 @@ export default function ResponsesPage() {
 
       {/* Delete Modal */}
       {deleteModal.isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface-900/40 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-surface-900/40 backdrop-blur-sm p-4 animate-fade-in">
           <div className="bg-white rounded-2xl w-full max-w-md shadow-glass-xl overflow-hidden p-6 text-center">
             <div className="w-16 h-16 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
               <Trash2 className="w-8 h-8" />

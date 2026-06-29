@@ -1,13 +1,13 @@
 // @/components/Header/index.tsx
 import React, { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
-import { format } from "date-fns";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { Calendar, Menu } from "lucide-react";
+import { Calendar, Menu, Shield } from "lucide-react";
+import logoImg from "@/assets/Sthitih_Logo.jpeg";
+import { useAuth } from "@/hooks/useAuth";
 
 // Import components
 import Notifications from "@/components/Header/notifications";
-import TodaysEvents from "@/components/Header/todaysEvents";
 
 // Import API services
 import { getMyProfile } from "@/services/auth.service";
@@ -59,9 +59,9 @@ interface HeaderProps {
 }
 
 const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
+  const auth = useAuth();
   const [showEvents, setShowEvents] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [calendarDate, setCalendarDate] = useState(new Date());
   
   // Refs for click outside detection
   const eventsRef = useRef<HTMLDivElement>(null);
@@ -151,10 +151,7 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
     };
   }, [showEvents, showNotifications]);
 
-  const handleWelcomeClick = () => {
-    setShowEvents(!showEvents);
-    setShowNotifications(false);
-  };
+
 
   const handleCalendarClick = () => {
     navigate("/my-calendar");
@@ -186,7 +183,7 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
               {location.pathname === "/user-dashboard" || location.pathname === "/" ? (
                 <div className="flex flex-col justify-center">
                   <h1
-                    className="text-lg font-bold tracking-tight leading-tight"
+                    className="text-xl font-black tracking-tight leading-tight"
                     style={{
                       color: colors.textPrimary,
                       letterSpacing: "-0.015em",
@@ -194,13 +191,10 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
                   >
                     Welcome back, {profileName || "Innovator"}
                   </h1>
-                  <span className="text-[11px] text-gray-500 font-semibold mt-0.5">
-                    Today is {format(new Date(), "eeee, MMMM d, yyyy")}
-                  </span>
                 </div>
               ) : projectId ? (
                 <h1
-                  className="text-xl font-bold tracking-tight leading-tight"
+                  className="text-2xl font-black tracking-tight leading-tight"
                   style={{
                     color: colors.textPrimary,
                     letterSpacing: "-0.015em",
@@ -210,7 +204,7 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
                 </h1>
               ) : (
                 <h1
-                  className="text-xl font-bold tracking-tight leading-tight"
+                  className="text-2xl font-black tracking-tight leading-tight"
                   style={{
                     color: colors.textPrimary,
                     letterSpacing: "-0.015em",
@@ -257,6 +251,23 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
 
           {/* Right section - Actions (Hidden below xl breakpoint) */}
           <div className="hidden xl:flex items-center space-x-2">
+            {auth.isMentorOrAdvisor && (
+              <motion.button
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={() => navigate(auth.mentorDashboardPath)}
+                className="flex items-center gap-2 px-3 py-1.5 mr-2 rounded-xl text-xs font-bold transition-all duration-200"
+                style={{
+                  backgroundColor: "rgba(153, 51, 0, 0.08)",
+                  border: "1px solid rgba(153, 51, 0, 0.15)",
+                  color: "rgb(153, 51, 0)",
+                }}
+              >
+                <Shield className="w-4 h-4" />
+                <span>Switch to Mentor/Advisor View</span>
+              </motion.button>
+            )}
+
             {/* Calendar Button */}
             <motion.button
               whileHover={{ scale: 1.05 }}
@@ -302,54 +313,13 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
               style={{ backgroundColor: colors.divider }}
             />
 
-            {/* Welcome & Today's Events Trigger */}
-            <div className="relative">
-              <div ref={welcomeButtonRef}>
-                <motion.div
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={handleWelcomeClick}
-                  className="flex items-center pl-2 pr-3 py-1.5 rounded-xl cursor-pointer transition-all"
-                  style={{
-                    backgroundColor: showEvents
-                      ? "rgba(153, 51, 0, 0.08)"
-                      : "transparent",
-                    border: showEvents
-                      ? `1px solid rgba(153, 51, 0, 0.2)`
-                      : "none",
-                  }}
-                >
-                  <div className="flex flex-col items-center mr-3">
-                    <span
-                      className="text-sm font-medium"
-                      style={{ color: colors.textPrimary }}
-                    >
-                      Welcome back
-                    </span>
-                    <span
-                      className="text-xs flex items-center"
-                      style={{
-                        color: showEvents
-                          ? "rgb(153, 51, 0)"
-                          : colors.textSecondary,
-                      }}
-                    >
-                      {format(new Date(), "dd-MM-yyyy")}
-                    </span>
-                  </div>
-                </motion.div>
-              </div>
-
-              {/* Today's Events Dropdown */}
-              <div ref={eventsRef}>
-                <TodaysEvents
-                  showEvents={showEvents}
-                  setShowEvents={setShowEvents}
-                  colors={colors}
-                  calendarDate={calendarDate}
-                  setCalendarDate={setCalendarDate}
-                />
-              </div>
+            {/* Sthitih Logo on the right */}
+            <div className="flex items-center px-3 select-none">
+              <img
+                src={logoImg}
+                alt="Sthitih Logo"
+                className="h-14 w-auto object-contain rounded-md shadow-sm border border-black/5"
+              />
             </div>
           </div>
         </div>

@@ -1,77 +1,285 @@
 // @/components/Header/mentorAdvisorHeader.tsx
-import React, { useState, useEffect } from "react";
-import { format } from "date-fns";
-import { Bell, Shield } from "lucide-react";
+import React, { useState, useEffect, useRef } from "react";
+import { motion } from "framer-motion";
+import { useLocation, useNavigate } from "react-router-dom";
+import { Calendar, Menu, Shield } from "lucide-react";
+import logoImg from "@/assets/Sthitih_Logo.jpeg";
 import { useAuth } from "@/hooks/useAuth";
-import { useNavigate } from "react-router-dom";
+import Notifications from "@/components/Header/notifications";
+import { getMyProfile } from "@/services/auth.service";
+import { HeaderColors } from "@/components/Header/types";
 
-
-// Savanna Earthy Palette
-const colors = {
-  espresso: "#2C1810",
-  weatheredSaddle: "#8B5A2B",
-  desertSaddle: "#C66B3D",
-  cream: "#FDF6E9",
-  beige: "#FAF3E5",
-  surface: "#FFFFFF",
+// Color palette (Matching normal Header)
+const colors: HeaderColors = {
+  primary: "rgb(139, 105, 73)",
+  primaryLight: "rgb(168, 135, 105)",
+  primaryDark: "rgb(109, 84, 60)",
+  secondary: "rgb(181, 153, 127)",
+  tertiary: "rgb(198, 175, 154)",
+  background: "rgb(245, 240, 233)",
+  surface: "rgb(255, 253, 250)",
+  cardBg: "rgb(251, 247, 242)",
+  textPrimary: "rgb(79, 60, 42)",
+  textSecondary: "rgb(124, 94, 66)",
+  textTertiary: "rgb(156, 133, 109)",
+  textLight: "rgb(198, 175, 154)",
+  accentWarm: "rgb(206, 158, 106)",
+  accentCool: "rgb(156, 141, 124)",
+  success: "rgb(135, 157, 115)",
+  successLight: "rgb(155, 177, 135)",
+  successDark: "rgb(115, 137, 95)",
+  warning: "rgb(204, 160, 85)",
+  danger: "rgb(200, 130, 120)",
+  info: "rgb(138, 158, 188)",
   border: "rgba(139, 105, 73, 0.15)",
+  divider: "rgba(139, 105, 73, 0.08)",
+  shadow: "rgba(0, 0, 0, 0.06)",
+  shadowStrong: "rgba(0, 0, 0, 0.1)",
+  highlight: "rgba(245, 240, 233, 0.6)",
+  greenHighlight: "rgba(135, 157, 115, 0.08)",
+  gradientPrimary:
+    "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
+  gradientSecondary:
+    "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
+  gradientSuccess:
+    "linear-gradient(135deg, rgb(135, 157, 115), rgb(156, 141, 124))",
+  gradientLight:
+    "linear-gradient(to right, rgba(251, 247, 242, 0.9), rgba(245, 240, 233, 0.7))",
 };
 
-const MentorAdvisorHeader: React.FC = () => {
-  const { user } = useAuth();
+interface MentorAdvisorHeaderProps {
+  onToggleMobileMenu?: () => void;
+}
+
+const MentorAdvisorHeader: React.FC<MentorAdvisorHeaderProps> = ({ onToggleMobileMenu }) => {
+  const [showEvents, setShowEvents] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  
+  // Refs for click outside detection
+  const eventsRef = useRef<HTMLDivElement>(null);
+  const notificationsRef = useRef<HTMLDivElement>(null);
+  const welcomeButtonRef = useRef<HTMLDivElement>(null);
+  
+  const location = useLocation();
   const navigate = useNavigate();
-  const [currentDate, setCurrentDate] = useState(new Date());
+  const { user, isNormalUser } = useAuth();
+  const [profileName, setProfileName] = useState<string>("");
 
   useEffect(() => {
-    const timer = setInterval(() => setCurrentDate(new Date()), 60000);
-    return () => clearInterval(timer);
+    getMyProfile()
+      .then((profile: any) => {
+        if (profile && profile.Firstname) {
+          setProfileName(profile.Firstname);
+        }
+      })
+      .catch(() => {});
   }, []);
 
-  const userRole = user?.role?.toLowerCase().trim() || "";
-  let workspaceTitle = "Mentor Workspace";
-  if (userRole === "advisor") workspaceTitle = "Advisor Workspace";
-  else if (userRole === "technical mentor") workspaceTitle = "Technical Mentor Workspace";
-  else if (userRole === "industry mentor") workspaceTitle = "Industry Mentor Workspace";
+  // Handle click outside for both dropdowns
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      // Check if click is outside events dropdown and welcome button
+      if (showEvents) {
+        const isOutsideEvents = eventsRef.current && !eventsRef.current.contains(event.target as Node);
+        const isOutsideWelcomeButton = welcomeButtonRef.current && !welcomeButtonRef.current.contains(event.target as Node);
+        
+        if (isOutsideEvents && isOutsideWelcomeButton) {
+          setShowEvents(false);
+        }
+      }
+
+      // Check if click is outside notifications dropdown
+      if (showNotifications) {
+        if (notificationsRef.current && !notificationsRef.current.contains(event.target as Node)) {
+          setShowNotifications(false);
+        }
+      }
+    };
+
+    // Add event listener when any dropdown is open
+    if (showEvents || showNotifications) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+
+    // Cleanup
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showEvents, showNotifications]);
+
+  const handleCalendarClick = () => {
+    navigate("/my-calendar");
+  };
+
+  const isDashboardPath = 
+    location.pathname === "/mentor-dashboard" || 
+    location.pathname === "/industry-mentor-dashboard" || 
+    location.pathname === "/technical-mentor-dashboard" || 
+    location.pathname === "/advisor-dashboard" || 
+    location.pathname === "/";
 
   return (
-    <header className="sticky top-0 z-40 h-20 w-full select-none" style={{ backgroundColor: colors.beige, borderBottom: `1px solid ${colors.border}` }}>
-      <div className="h-full px-8 flex items-center justify-between">
-        {/* Workspace branding info */}
-        <div className="flex flex-col justify-center h-full">
-          <div className="flex items-center space-x-2">
-            <Shield className="w-4.5 h-4.5" style={{ color: colors.desertSaddle }} />
-            <h1
-              className="text-lg font-bold tracking-tight leading-none"
-              style={{ color: colors.espresso }}
+    <header className="sticky top-0 z-40 h-16 w-full select-none">
+      <div
+        className="h-full px-5"
+        style={{
+          background: colors.background,
+          borderBottom: `1px solid ${colors.border}`,
+        }}
+      >
+        <div className="flex items-center justify-between h-full">
+          {/* Left section - Title or Welcome back message */}
+          <div className="flex items-center gap-1 h-full py-2">
+            <button 
+              onClick={onToggleMobileMenu}
+              className="block xl:hidden p-1.5 rounded-lg hover:bg-gray-200/50 transition-colors mr-1"
+              style={{ color: colors.primary }}
+              title="Open Menu"
             >
-              {workspaceTitle}
-            </h1>
-          </div>
-          <span className="text-[10px] uppercase font-bold tracking-wider mt-1" style={{ color: colors.weatheredSaddle }}>
-            Strategic Oversight & Alignment
-          </span>
-        </div>
+              <Menu className="w-5 h-5" />
+            </button>
+            
+            {/* Desktop Left Section Title (>= 1280px) */}
+            <div className="hidden xl:flex flex-col justify-center">
+              {isDashboardPath ? (
+                <div className="flex flex-col justify-center">
+                  <h1
+                    className="text-xl font-black tracking-tight leading-tight"
+                    style={{
+                      color: colors.textPrimary,
+                      letterSpacing: "-0.015em",
+                    }}
+                  >
+                    Welcome back, {profileName || user?.name || "Professional"}
+                  </h1>
+                </div>
+              ) : (
+                <h1
+                  className="text-2xl font-black tracking-tight leading-tight"
+                  style={{
+                    color: colors.textPrimary,
+                    letterSpacing: "-0.015em",
+                  }}
+                >
+                  {location.pathname.includes("/profile")
+                    ? "My Profile"
+                    : location.pathname.includes("/settings")
+                    ? "Settings"
+                    : location.pathname.includes("/notifications")
+                    ? "Notifications"
+                    : location.pathname.includes("/analytics")
+                    ? "Analytics"
+                    : location.pathname.includes("/governance")
+                    ? "Governance"
+                    : location.pathname.includes("/advisory")
+                    ? "Advisory Tasks"
+                    : "Mentor Workspace"}
+                </h1>
+              )}
+            </div>
 
-        {/* Date and Profile Context welcome banner */}
-        <div className="flex items-center space-x-6">
-          <div className="flex flex-col text-right">
-            <span className="text-xs font-bold" style={{ color: colors.espresso }}>
-              Welcome, {user?.name || "Professional"}
-            </span>
-            <span className="text-[10px] mt-0.5" style={{ color: colors.weatheredSaddle }}>
-              {format(currentDate, "dd-MM-yyyy")}
-            </span>
+            {/* Mobile/Tablet Left Section Title (< 1280px) */}
+            <div className="block xl:hidden flex flex-col justify-center">
+              <h1
+                className="text-sm md:text-base font-bold tracking-tight leading-tight"
+                style={{
+                  color: colors.textPrimary,
+                  letterSpacing: "-0.01em",
+                }}
+              >
+                {isDashboardPath
+                  ? `Welcome, ${profileName || user?.name || "Professional"}`
+                  : (location.pathname.includes("/profile")
+                      ? "My Profile"
+                      : location.pathname.includes("/settings")
+                      ? "Settings"
+                      : location.pathname.includes("/notifications")
+                      ? "Notifications"
+                      : location.pathname.includes("/analytics")
+                      ? "Analytics"
+                      : location.pathname.includes("/governance")
+                      ? "Governance"
+                      : location.pathname.includes("/advisory")
+                      ? "Advisory Tasks"
+                      : "Mentor Workspace")}
+              </h1>
+            </div>
           </div>
 
-          {/* Quick Notification trigger button */}
-          <button 
-            onClick={() => navigate("/mentor-dashboard/notifications")}
-            className="p-2.5 rounded-xl border relative shadow-sm hover:scale-105 active:scale-95 transition-all"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.espresso }}
-          >
-            <Bell className="w-4 h-4" />
-            <div className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full" />
-          </button>
+          {/* Right section - Actions (Hidden below xl breakpoint) */}
+          <div className="hidden xl:flex items-center space-x-2">
+            {/* Switch to User View Button */}
+            {isNormalUser && (
+              <motion.button
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={() => navigate("/user-dashboard")}
+                className="flex items-center gap-2 px-3 py-1.5 mr-2 rounded-xl text-xs font-bold transition-all duration-200"
+                style={{
+                  backgroundColor: "rgba(153, 51, 0, 0.08)",
+                  border: "1px solid rgba(153, 51, 0, 0.15)",
+                  color: "rgb(153, 51, 0)",
+                }}
+              >
+                <Shield className="w-4 h-4" />
+                <span>Switch to User View</span>
+              </motion.button>
+            )}
+
+            {/* Calendar Button */}
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={handleCalendarClick}
+              className="relative p-2 rounded-xl transition-all duration-200 group"
+              style={{
+                backgroundColor: "transparent",
+                color: "rgb(153, 51, 0)",
+              }}
+              title="My Calendar"
+            >
+              <Calendar className="w-5 h-5" />
+              
+              {/* Hover tooltip */}
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                whileHover={{ opacity: 1, y: 0 }}
+                className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 px-2 py-1 rounded text-xs whitespace-nowrap pointer-events-none"
+                style={{
+                  backgroundColor: colors.surface,
+                  color: "rgb(153, 51, 0)",
+                  border: `1px solid ${colors.border}`,
+                }}
+              >
+                My Calendar
+              </motion.div>
+            </motion.button>
+
+            {/* Notifications */}
+            <div ref={notificationsRef}>
+              <Notifications
+                showNotifications={showNotifications}
+                setShowNotifications={setShowNotifications}
+                setShowEvents={setShowEvents}
+                colors={colors}
+              />
+            </div>
+
+            {/* Divider */}
+            <div
+              className="h-6 w-px mx-1"
+              style={{ backgroundColor: colors.divider }}
+            />
+
+            {/* Sthitih Logo on the right */}
+            <div className="flex items-center px-3 select-none">
+              <img
+                src={logoImg}
+                alt="Sthitih Logo"
+                className="h-14 w-auto object-contain rounded-md shadow-sm border border-black/5"
+              />
+            </div>
+          </div>
         </div>
       </div>
     </header>

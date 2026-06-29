@@ -34,10 +34,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
       // 4. User has exactly one project
       // 5. Current path is the dashboard
       // 6. We're not already redirecting or checking
-      const isMentorOrAdvisor = 
-        !!auth.user?.role?.toLowerCase().includes("mentor") || 
-        !!auth.user?.role?.toLowerCase().includes("advisor") || 
-        auth.user?.category?.toUpperCase() === "MENTORSHIP_AND_ADVISORY";
+      const isMentorOrAdvisor = !!auth.isMentorOrAdvisor;
       if (
         auth.isAuthenticated && 
         !auth.isLoading && 
@@ -73,10 +70,14 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     };
 
     checkAndRedirect();
-  }, [auth.isAuthenticated, auth.isLoading, auth.userProjectsCount, location.pathname, isRedirecting, isCheckingProject]);
+  }, [auth.isAuthenticated, auth.isLoading, auth.userProjectsCount, auth.isMentorOrAdvisor, location.pathname, isRedirecting, isCheckingProject]);
 
   // Show loading spinner while checking authentication or loading projects count or checking for redirect
-  if (auth.isLoading || (auth.isAuthenticated && auth.userProjectsCount === null) || isCheckingProject) {
+  if (
+    auth.isLoading || 
+    (auth.isAuthenticated && (auth.userProjectsCount === null || auth.isMentorOrAdvisor === null || auth.isNormalUser === null)) || 
+    isCheckingProject
+  ) {
     return <LoadingSpinner />;
   }
 
@@ -92,6 +93,28 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
         }}
       />
     );
+  }
+
+  // Enforce role-based route protection
+  const isMentorPath =
+    location.pathname.startsWith("/mentor-dashboard") ||
+    location.pathname.startsWith("/industry-mentor-dashboard") ||
+    location.pathname.startsWith("/technical-mentor-dashboard") ||
+    location.pathname.startsWith("/advisor-dashboard");
+
+  // 1. Block access to mentor/advisor dashboard if user is not mentor or advisor in any projects
+  if (isMentorPath && !auth.isMentorOrAdvisor) {
+    return <Navigate to={routes.dashboard} replace />;
+  }
+
+  // 2. Block access to normal dashboard if user is ONLY mentor or advisor (no normal leader/member projects)
+  if (
+    location.pathname === routes.dashboard &&
+    !auth.isNormalUser &&
+    auth.userProjectsCount &&
+    auth.userProjectsCount > 0
+  ) {
+    return <Navigate to={auth.mentorDashboardPath} replace />;
   }
 
   // If we have a single project ID and we're on the dashboard, redirect to project dashboard

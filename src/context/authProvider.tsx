@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { AuthContext } from "@/context/authContext";
 import { User, UserDataFromAPI } from "@/context/types";
-import { getMyProjects } from "@/services/pis.service";
+import { getMyProjects, getUserRoleInProject } from "@/services/pis.service";
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   // 🔹 Initialize state from localStorage
@@ -20,10 +20,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const [isLoading, setIsLoading] = useState(true);
   const [userProjectsCount, setUserProjectsCount] = useState<number | null>(null);
+  const [isMentorOrAdvisor, setIsMentorOrAdvisor] = useState<boolean | null>(null);
+  const [isNormalUser, setIsNormalUser] = useState<boolean | null>(null);
+  const [mentorDashboardPath, setMentorDashboardPath] = useState<string>("/mentor-dashboard");
 
   // Use refs to track mounted state and prevent infinite loops
   const isMounted = useRef(true);
-  const isRefreshingProjects = useRef(false);
   const refreshTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // 🔹 Combined logout function
@@ -34,6 +36,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setTokenState(null);
     setUserState(null);
     setUserProjectsCount(null);
+    setIsMentorOrAdvisor(null);
+    setIsNormalUser(null);
+    setMentorDashboardPath("/mentor-dashboard");
 
     if (refreshTimeoutRef.current) {
       clearTimeout(refreshTimeoutRef.current);
@@ -63,58 +68,117 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setTokenState(newToken);
   }, []);
 
-  // 🔹 Function to fetch user's projects count
-  const refreshUserProjectsCount = useCallback(
-    async (forceRefresh = false) => {
-      if (refreshTimeoutRef.current) {
-        clearTimeout(refreshTimeoutRef.current);
-        refreshTimeoutRef.current = null;
+  // 🔹 Function to fetch projects, roles and check states
+  const refreshRolesAndProjectsInternal = useCallback(async (authToken: string | null, authUser: User | null) => {
+    if (!authToken || !authUser) {
+      setIsMentorOrAdvisor(null);
+      setIsNormalUser(null);
+      setMentorDashboardPath("/mentor-dashboard");
+      setUserProjectsCount(null);
+      return;
+    }
+
+    try {
+      const response = await getMyProjects();
+      const rawProjects = response.data?.data || response.data || [];
+      const allProjects = Array.isArray(rawProjects) ? rawProjects : [];
+
+      if (isMounted.current) {
+        setUserProjectsCount(allProjects.length);
       }
 
-      if (forceRefresh && isRefreshingProjects.current) {
-        isRefreshingProjects.current = false;
-      }
-
-      if (isRefreshingProjects.current) {
+      if (allProjects.length === 0) {
+        if (isMounted.current) {
+          setIsMentorOrAdvisor(false);
+          setIsNormalUser(true);
+          setMentorDashboardPath("/mentor-dashboard");
+        }
         return;
       }
 
-      if (!token) {
-        if (isMounted.current) {
-          setUserProjectsCount(null);
+      // Fetch role for each project in parallel
+      const projectsWithRoles = await Promise.all(
+        allProjects.map(async (project: any) => {
+          try {
+            const projectId = project.id || project._id;
+            const roleRes = await getUserRoleInProject(projectId);
+            return { ...project, userRole: roleRes?.role || "" };
+          } catch (err) {
+            console.error(`Failed to fetch user role for project ${project.id || project._id}:`, err);
+            return { ...project, userRole: "" };
+          }
+        })
+      );
+
+      // Analyze roles
+      let hasMentorOrAdvisor = false;
+      let hasNormal = false;
+      let detectedMentorPath = "";
+
+      for (const p of projectsWithRoles) {
+        const roleStr = p.userRole?.toLowerCase().trim() || "";
+        if (roleStr.includes("mentor") || roleStr.includes("advisor")) {
+          hasMentorOrAdvisor = true;
+          if (!detectedMentorPath) {
+            if (roleStr.includes("technical mentor")) {
+              detectedMentorPath = "/technical-mentor-dashboard";
+            } else if (roleStr.includes("industry mentor")) {
+              detectedMentorPath = "/industry-mentor-dashboard";
+            } else if (roleStr.includes("advisor")) {
+              detectedMentorPath = "/advisor-dashboard";
+            } else if (roleStr.includes("functional mentor") || roleStr.includes("mentor")) {
+              detectedMentorPath = "/mentor-dashboard";
+            }
+          }
+        } else {
+          hasNormal = true;
         }
+      }
+
+      // Fallback mentor path check based on global user role
+      if (!detectedMentorPath && authUser.role) {
+        const globalRole = authUser.role.toLowerCase().trim();
+        if (globalRole === "technical mentor") {
+          detectedMentorPath = "/technical-mentor-dashboard";
+        } else if (globalRole === "industry mentor") {
+          detectedMentorPath = "/industry-mentor-dashboard";
+        } else if (globalRole === "advisor") {
+          detectedMentorPath = "/advisor-dashboard";
+        } else {
+          detectedMentorPath = "/mentor-dashboard";
+        }
+      }
+
+      if (isMounted.current) {
+        setIsMentorOrAdvisor(hasMentorOrAdvisor);
+        setIsNormalUser(hasNormal);
+        setMentorDashboardPath(detectedMentorPath || "/mentor-dashboard");
+      }
+
+    } catch (error: any) {
+      console.error("Failed to fetch projects and roles:", error);
+      
+      if (error?.response?.status === 401) {
+        logout();
         return;
       }
 
-      isRefreshingProjects.current = true;
-
-      try {
-        const response = await getMyProjects();
-
-        const projects = response.data.data || [];
-
-        if (isMounted.current) {
-          setUserProjectsCount(projects.length);
-        }
-      } catch (error: any) {
-        console.error("Failed to fetch user projects count:", error);
-
-        if (error?.response?.status === 401) {
-          logout();
-          return;
-        }
-
-        if (isMounted.current) {
-          setUserProjectsCount(null);
-        }
-      } finally {
-        if (isMounted.current) {
-          isRefreshingProjects.current = false;
-        }
+      if (isMounted.current) {
+        setIsMentorOrAdvisor(false);
+        setIsNormalUser(true);
+        setMentorDashboardPath("/mentor-dashboard");
+        setUserProjectsCount(null);
       }
-    },
-    [token, logout]
-  );
+    }
+  }, [logout]);
+
+  const refreshRolesAndProjects = useCallback(async () => {
+    await refreshRolesAndProjectsInternal(token, user);
+  }, [token, user, refreshRolesAndProjectsInternal]);
+
+  const refreshUserProjectsCount = useCallback(async () => {
+    await refreshRolesAndProjectsInternal(token, user);
+  }, [token, user, refreshRolesAndProjectsInternal]);
 
   // 🔹 FIXED LOGIN FUNCTION
   const login = useCallback(
@@ -122,6 +186,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       newToken: string,
       userData: UserDataFromAPI
     ) => {
+      setIsLoading(true);
 
       // persist FIRST
       localStorage.setItem(
@@ -157,20 +222,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       // THEN update state
       setTokenState(newToken);
-
       setUserState(user);
 
-      // refresh projects slightly later
-      setTimeout(() => {
-
-        if (isMounted.current) {
-          refreshUserProjectsCount(true);
-        }
-
-      }, 100);
-
+      // Fetch projects and roles immediately and wait
+      await refreshRolesAndProjectsInternal(newToken, user);
+      setIsLoading(false);
     },
-    [refreshUserProjectsCount]
+    [refreshRolesAndProjectsInternal]
   );
 
   // 🔹 Auto-login on mount
@@ -179,30 +237,21 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     const checkAuth = async () => {
       const storedToken = localStorage.getItem("accessToken");
-
       const storedUser = localStorage.getItem("user");
 
       if (storedToken && storedUser) {
         try {
-
           const parsedUser = JSON.parse(storedUser);
-
           if (isMounted.current) {
-
             setUserState(parsedUser);
-
             setTokenState(storedToken);
-
-            await refreshUserProjectsCount();
+            await refreshRolesAndProjectsInternal(storedToken, parsedUser);
           }
-
         } catch (error) {
-
           console.error(
             "Failed to parse stored user:",
             error
           );
-
           if (isMounted.current) {
             logout();
           }
@@ -224,17 +273,17 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         refreshTimeoutRef.current = null;
       }
     };
-  }, [logout, refreshUserProjectsCount]);
+  }, [logout, refreshRolesAndProjectsInternal]);
 
   // 🔹 Fetch projects count when token/user changes
   useEffect(() => {
-
     if (isLoading || !token || !user) {
-
       if (!isLoading && (!token || !user)) {
         setUserProjectsCount(null);
+        setIsMentorOrAdvisor(null);
+        setIsNormalUser(null);
+        setMentorDashboardPath("/mentor-dashboard");
       }
-
       return;
     }
 
@@ -244,15 +293,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     refreshTimeoutRef.current = setTimeout(() => {
-
       if (isMounted.current) {
-        refreshUserProjectsCount();
+        refreshRolesAndProjectsInternal(token, user);
       }
-
       if (refreshTimeoutRef.current) {
         refreshTimeoutRef.current = null;
       }
-
     }, 500);
 
     return () => {
@@ -261,8 +307,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         refreshTimeoutRef.current = null;
       }
     };
-
-  }, [token, user, isLoading, refreshUserProjectsCount]);
+  }, [token, user, isLoading, refreshRolesAndProjectsInternal]);
 
   const isAuthenticated = !!token && !!user;
 
@@ -272,11 +317,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     isAuthenticated,
     isLoading,
     userProjectsCount,
+    isMentorOrAdvisor,
+    isNormalUser,
+    mentorDashboardPath,
     setUser,
     setToken,
     login,
     logout,
-    refreshUserProjectsCount
+    refreshUserProjectsCount,
+    refreshRolesAndProjects
   };
 
   return (

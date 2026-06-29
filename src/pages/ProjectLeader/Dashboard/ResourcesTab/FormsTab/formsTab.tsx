@@ -227,7 +227,7 @@ const FormsTab: React.FC<FormsTabProps> = ({ projectId }) => {
       setForms(filteredForms);
     } catch (error) {
       console.error('Failed to fetch forms:', error);
-      toast.error('Failed to load forms');
+      toast.error('Failed to load forms', { id: 'failed-to-load-forms' });
     } finally {
       setIsLoading(false);
     }

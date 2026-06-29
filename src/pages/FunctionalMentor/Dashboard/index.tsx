@@ -911,32 +911,7 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
                     exit={{ opacity: 0, y: -15 }}
                     className="space-y-8"
                   >
-                    {/* Pending review alert banner */}
-                    {hasPendingCharter && (
-                      <motion.div 
-                        initial={{ opacity: 0, scale: 0.98 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        className="p-6 rounded-3xl border-2 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-lg"
-                        style={{ backgroundColor: `${colors.desertSaddle}08`, borderColor: colors.desertSaddle }}
-                      >
-                        <div className="flex items-start gap-4">
-                          <div className="p-3 rounded-2xl bg-[#C66B3D]/10 text-[#C66B3D] flex-shrink-0">
-                            <AlertTriangle className="w-6 h-6 animate-pulse" />
-                          </div>
-                          <div>
-                            <h3 className="font-bold text-lg text-gray-900">Charter Review Pending Approval</h3>
-                            <p className="text-sm text-gray-600 mt-1">A new version of the project charter has been submitted by the Project Leader and is awaiting your review and decision.</p>
-                          </div>
-                        </div>
-                        <button 
-                          onClick={() => handleTabChange("charter")}
-                          className="px-6 py-3 rounded-xl font-bold text-white shadow-md active:scale-95 transition-all text-sm flex-shrink-0"
-                          style={{ backgroundColor: colors.espresso }}
-                        >
-                          Review Charter &rarr;
-                        </button>
-                      </motion.div>
-                    )}
+
                     {/* Project Canvas Section */}
                     {(() => {
                       const canvasVersion = viewingVersion || charterState.versions?.[0] || {

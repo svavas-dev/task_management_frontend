@@ -78,6 +78,15 @@ const PublicFormPage = lazy(() => import("@/pages/FormBuilder/pages/public-form/
 const FormsTab = lazy(() => import("@/pages/ProjectLeader/Dashboard/ResourcesTab/FormsTab/formsTab"));
 const MemberPerformanceDashboard = lazy(() => import("@/pages/ProjectLeader/Dashboard/TeamTab/memberPerformanceDashboard"));
 
+// Chatroom Pages
+const MessagesPage = lazy(() => import("@/pages/Chatroom/MessagesPage"));
+const ChatHomeView = lazy(() => import("@/pages/Chatroom/home/homeView"));
+const ChatConversationView = lazy(() => import("@/pages/Chatroom/conversation/conversationView"));
+const ChatMembersPanel = lazy(() => import("@/pages/Chatroom/channel/membersPanel"));
+const ChatModeratorSettings = lazy(() => import("@/pages/Chatroom/channel/moderatorSettings"));
+const ChatNotificationsPage = lazy(() => import("@/pages/Chatroom/notifications/notificationsPage"));
+const ChatPinnedMessagesPage = lazy(() => import("@/pages/Chatroom/messages/pinnedMessagesPage"));
+
 // Create a properly configured QueryClient to prevent auto-refreshes
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -574,6 +583,35 @@ function App() {
                 }
               />
 
+              {/* Chatroom Routes - Nested under /messages */}
+              <Route
+                path={routes.messages}
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <MessagesPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              >
+                <Route index element={<ChatHomeView />} />
+                <Route path="notifications" element={<ChatNotificationsPage />} />
+                <Route path="pinned-messages" element={<ChatPinnedMessagesPage />} />
+                <Route path="channel/:channelId/moderator-settings/:tab?" element={<ChatModeratorSettings />} />
+                <Route path="channel/:channelId" element={
+                  <>
+                    <ChatConversationView />
+                    <ChatMembersPanel />
+                  </>
+                } />
+                <Route path="channel/:channelId/group/:groupId" element={
+                  <>
+                    <ChatConversationView />
+                    <ChatMembersPanel />
+                  </>
+                } />
+              </Route>
+
               {/* Project-specific Forms Route */}
               <Route
                 path={routes.projectForms}
@@ -612,6 +650,7 @@ function App() {
                   </ProtectedRoute>
                 }
               />
+
 
               <Route
                 path={routes.formEdit}

@@ -1,6 +1,6 @@
 // @/pages/ProjectLeader/ProjectCharter/charterEditMode.tsx
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { toast } from "react-hot-toast";
 import {
   X,
@@ -9,14 +9,13 @@ import {
   Save,
   Shield,
   Target,
-  Briefcase,
-  UserCheck,
   Calendar,
   Users,
-  AlertTriangle,
-  TrendingUp,
-  CheckSquare,
+  ArrowLeft,
+  ArrowRight,
+  Trophy,
 } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   CharterVersion,
   UserRole,
@@ -25,20 +24,41 @@ import {
   CSF,
 } from "@/pages/ProjectLeader/ProjectCharter/types";
 import { getProjectmeta } from "@/services/pis.service";
+import {
+  MaskedDateInput,
+} from "@/components/MaskedDateInput";
 
-// CSF Table Component (Internal)
+/* ─────────────────────────────────────────────
+   CSF Table Component (Internal)
+   ───────────────────────────────────────────── */
+
 const CSFTable: React.FC<{
   successFactors: CriticalSuccessFactor[];
   readOnly?: boolean;
   onUpdate?: (csfs: CriticalSuccessFactor[]) => void;
   onValidationChange?: (isValid: boolean) => void;
 }> = ({ successFactors, readOnly = false, onUpdate, onValidationChange }) => {
-  const [csfs, setCsfs] = useState<CriticalSuccessFactor[]>(successFactors);
+  const [csfs, setCsfs] = useState<CriticalSuccessFactor[]>([]);
   const [weightError, setWeightError] = useState<string>("");
 
   useEffect(() => {
-    setCsfs(successFactors);
-  }, [successFactors]);
+    // Only sanitize and sync successFactors on initial load when local state is empty
+    if (csfs.length === 0 && successFactors.length > 0) {
+      const sanitized = successFactors.map(s => {
+        const kras = s.kras && s.kras.length > 0
+          ? s.kras
+          : [{ id: `kra-${Date.now()}-${Math.random()}`, description: "" }];
+
+        return {
+          ...s,
+          kras,
+          startDate: s.startDate || "",
+          deadline: s.deadline || "",
+        };
+      });
+      setCsfs(sanitized);
+    }
+  }, [successFactors, csfs.length]);
 
   useEffect(() => {
     const totalWeight = csfs.reduce((sum, csf) => sum + csf.weight, 0);
@@ -71,7 +91,7 @@ const CSFTable: React.FC<{
       {
         id: `csf-${Date.now()}-${Math.random()}`,
         csf: "",
-        kras: [],
+        kras: [{ id: `kra-${Date.now()}-${Math.random()}`, description: "" }],
         weight: 0,
         startDate: "",
         deadline: "",
@@ -85,27 +105,23 @@ const CSFTable: React.FC<{
     updated[index] = { ...updated[index], [field]: value };
 
     if (field === "startDate" && updated[index].deadline) {
-      if (
-        value &&
-        updated[index].deadline &&
-        new Date(value) > new Date(updated[index].deadline)
-      ) {
-        toast.error("Start date cannot be after deadline.");
-        updated[index][field] = "";
-        setCsfs(updated);
-        return;
+      if (value && updated[index].deadline) {
+        if (new Date(value) > new Date(updated[index].deadline)) {
+          toast.error("Start date cannot be after deadline.");
+          updated[index][field] = "";
+          setCsfs(updated);
+          return;
+        }
       }
     }
     if (field === "deadline" && updated[index].startDate) {
-      if (
-        value &&
-        updated[index].startDate &&
-        new Date(value) < new Date(updated[index].startDate)
-      ) {
-        toast.error("Deadline cannot be before start date.");
-        updated[index][field] = "";
-        setCsfs(updated);
-        return;
+      if (value && updated[index].startDate) {
+        if (new Date(value) < new Date(updated[index].startDate)) {
+          toast.error("Deadline cannot be before start date.");
+          updated[index][field] = "";
+          setCsfs(updated);
+          return;
+        }
       }
     }
 
@@ -139,235 +155,274 @@ const CSFTable: React.FC<{
   const totalWeight = csfs.reduce((sum, csf) => sum + csf.weight, 0);
 
   return (
-    <div className="space-y-6">
-      {csfs.map((csf, idx) => (
-        <div
-          key={csf.id}
-          className="rounded-lg p-5 shadow-sm"
-          style={{
-            border: `1px solid rgba(139, 105, 73, 0.25)`,
-            backgroundColor: "#FFFFFF",
-          }}
-        >
-          {/* CSF Title - Full width */}
-          <div className="mb-4">
-            <label className="block text-sm font-semibold mb-2 text-[#4B5563]">
-              Critical Success Factor *
-            </label>
-            <div className="flex items-start gap-2">
-              <input
-                type="text"
-                value={csf.csf}
-                onChange={(e) => updateCSF(idx, "csf", e.target.value)}
-                disabled={readOnly}
-                className="flex-1 text-base font-medium p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300]"
-                style={{
-                  border: `1px solid rgba(139, 105, 73, 0.3)`,
-                  backgroundColor: readOnly ? "#F9FAFB" : "#FFFFFF",
-                  color: "#111827",
-                }}
-                placeholder="Enter Critical Success Factor..."
-              />
-              {!readOnly && (
-                <button
-                  onClick={() => removeCSF(idx)}
-                  className="p-2 rounded-md text-[#EF4444] hover:bg-red-50 transition-colors"
-                  style={{ border: `1px solid rgba(139, 105, 73, 0.2)` }}
+    <div className="space-y-4">
+      {csfs.map((csf, idx) => {
+        return (
+          <motion.div
+            key={csf.id}
+            layout
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: idx * 0.03 }}
+            className="rounded-xl overflow-hidden"
+            style={{
+              border: "1px solid #B8A790",
+              background: "#FFFFFF",
+              boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
+            }}
+          >
+            {/* CSF Header - always visible */}
+            <div className="p-4">
+              <div className="flex items-start gap-3">
+                {/* Weight indicator */}
+                <div
+                  className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5"
+                  style={{
+                    background: `linear-gradient(135deg, rgba(45, 106, 79, 0.08), rgba(45, 106, 79, 0.03))`,
+                    border: `1.5px solid #B8A790`,
+                  }}
                 >
-                  <Trash2 size={18} />
-                </button>
-              )}
-            </div>
-          </div>
+                  <span className="text-xs font-black text-[#2D6A4F]">
+                    {csf.weight}%
+                  </span>
+                </div>
 
-          {/* Weight - Left/Right Layout */}
-          <div className="flex flex-col md:flex-row md:items-center mb-4">
-            <div className="md:w-1/4 mb-2 md:mb-0">
-              <label className="block text-sm font-semibold text-[#4B5563]">
-                Weight (%) *
-              </label>
-            </div>
-            <div className="md:w-3/4">
-              <input
-                type="number"
-                value={csf.weight}
-                onChange={(e) => {
-                  let newWeight = parseInt(e.target.value) || 0;
-                  if (newWeight < 0) newWeight = 0;
-                  if (newWeight > 100) newWeight = 100;
-                  updateCSF(idx, "weight", newWeight);
-                }}
-                disabled={readOnly}
-                className="w-full md:w-1/2 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300]"
-                style={{
-                  border: `1px solid rgba(139, 105, 73, 0.3)`,
-                  backgroundColor: readOnly ? "#F9FAFB" : "#FFFFFF",
-                  color: "#111827",
-                }}
-                min="0"
-                max="100"
-              />
-            </div>
-          </div>
-
-          {/* Start Date & Deadline - On same line */}
-          <div className="flex flex-col md:flex-row md:items-center mb-4">
-            <div className="md:w-1/4 mb-2 md:mb-0">
-              <label className="block text-sm font-semibold text-[#4B5563]">
-                Timeline
-              </label>
-            </div>
-            <div className="md:w-3/4">
-              <div className="flex flex-col sm:flex-row gap-3">
-                <input
-                  type="date"
-                  value={csf.startDate}
-                  onChange={(e) => updateCSF(idx, "startDate", e.target.value)}
-                  disabled={readOnly}
-                  className="flex-1 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300]"
-                  style={{
-                    border: `1px solid rgba(139, 105, 73, 0.3)`,
-                    backgroundColor: readOnly ? "#F9FAFB" : "#FFFFFF",
-                    color: "#111827",
-                  }}
-                  placeholder="Start Date"
-                />
-                <span className="text-center text-[#6B7280] self-center hidden sm:block">
-                  →
-                </span>
-                <input
-                  type="date"
-                  value={csf.deadline}
-                  onChange={(e) => updateCSF(idx, "deadline", e.target.value)}
-                  disabled={readOnly}
-                  className="flex-1 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300]"
-                  style={{
-                    border: `1px solid rgba(139, 105, 73, 0.3)`,
-                    backgroundColor: readOnly ? "#F9FAFB" : "#FFFFFF",
-                    color: "#111827",
-                  }}
-                  placeholder="Deadline"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Budget - Left/Right Layout */}
-          <div className="flex flex-col md:flex-row md:items-center mb-4">
-            <div className="md:w-1/4 mb-2 md:mb-0">
-              <label className="block text-sm font-semibold text-[#4B5563]">
-                Budget (INR)
-              </label>
-            </div>
-            <div className="md:w-3/4">
-              <input
-                type="number"
-                value={csf.budget}
-                onChange={(e) =>
-                  updateCSF(idx, "budget", parseInt(e.target.value) || 0)
-                }
-                disabled={readOnly}
-                className="w-full md:w-1/2 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300]"
-                style={{
-                  border: `1px solid rgba(139, 105, 73, 0.3)`,
-                  backgroundColor: readOnly ? "#F9FAFB" : "#FFFFFF",
-                  color: "#111827",
-                }}
-                placeholder="Amount in INR"
-              />
-            </div>
-          </div>
-
-          {/* KRAs Section - Full width */}
-          <div className="mt-4">
-            <label className="block text-sm font-semibold mb-2 text-[#4B5563]">
-              Key Result Areas (KRAs)
-            </label>
-            <div className="space-y-2">
-              {csf.kras.map((kra, kidx) => (
-                <div key={kra.id} className="flex items-center gap-2">
+                {/* CSF Name input */}
+                <div className="flex-1 min-w-0">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
+                    Critical Success Factor *
+                  </label>
                   <input
                     type="text"
-                    value={kra.description}
-                    onChange={(e) => updateKRA(idx, kidx, e.target.value)}
+                    value={csf.csf}
+                    onChange={(e) => updateCSF(idx, "csf", e.target.value)}
                     disabled={readOnly}
-                    className="flex-1 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300]"
+                    className="w-full text-sm font-semibold p-2.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/30 transition-shadow bg-white text-gray-800"
                     style={{
-                      border: `1px solid rgba(139, 105, 73, 0.3)`,
+                      border: "1px solid #B8A790",
                       backgroundColor: readOnly ? "#F9FAFB" : "#FFFFFF",
                       color: "#111827",
                     }}
-                    placeholder={`KRA ${kidx + 1}`}
+                    placeholder="Enter Critical Success Factor..."
                   />
-                  {!readOnly && csf.kras.length > 0 && (
+                </div>
+
+                {/* Actions */}
+                <div className="flex items-center gap-1.5 mt-6">
+                  {!readOnly && (
                     <button
-                      onClick={() => removeKRA(idx, kidx)}
-                      className="p-2 rounded-md text-[#EF4444] hover:bg-red-50 transition-colors"
-                      style={{ border: `1px solid rgba(139, 105, 73, 0.2)` }}
+                      onClick={() => removeCSF(idx)}
+                      className="p-2 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors"
                     >
-                      <X size={16} />
+                      <Trash2 size={16} />
                     </button>
                   )}
                 </div>
-              ))}
-              {!readOnly && (
-                <button
-                  onClick={() => addKRA(idx)}
-                  className="text-sm flex items-center gap-1 mt-2 text-[#993300] font-semibold hover:underline"
-                >
-                  <Plus size={16} /> Add KRA
-                </button>
-              )}
+              </div>
             </div>
-          </div>
-        </div>
-      ))}
+
+            {/* Expanded details - always visible */}
+            <div
+              className="px-4 pb-4 pt-2 space-y-4"
+              style={{
+                borderTop: "1px solid #B8A790",
+              }}
+            >
+              {/* Weight + Budget row */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
+                    Weight (%) *
+                  </label>
+                  <input
+                    type="text"
+                    value={csf.weight || ""}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/\D/g, "");
+                      let newWeight = parseInt(val) || 0;
+                      if (newWeight > 100) newWeight = 100;
+                      updateCSF(idx, "weight", newWeight);
+                    }}
+                    disabled={readOnly}
+                    className="w-full text-sm p-2.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/30 transition-shadow bg-white text-gray-800"
+                    style={{
+                      border: "1px solid #B8A790",
+                      backgroundColor: readOnly ? "#F9FAFB" : "#FFFFFF",
+                      color: "#111827",
+                    }}
+                    placeholder="0"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
+                    Budget (INR)
+                  </label>
+                  <input
+                    type="text"
+                    value={csf.budget || ""}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/\D/g, "");
+                      updateCSF(idx, "budget", parseInt(val) || 0);
+                    }}
+                    disabled={readOnly}
+                    className="w-full text-sm p-2.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/30 transition-shadow bg-white text-gray-800"
+                    style={{
+                      border: "1px solid #B8A790",
+                      backgroundColor: readOnly ? "#F9FAFB" : "#FFFFFF",
+                      color: "#111827",
+                    }}
+                    placeholder="0"
+                  />
+                </div>
+              </div>
+
+              {/* Timeline row */}
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
+                  Timeline
+                </label>
+                <div className="flex items-center gap-2">
+                  <MaskedDateInput
+                    value={csf.startDate || ""}
+                    onChange={(val) => updateCSF(idx, "startDate", val)}
+                    disabled={readOnly}
+                    className="flex-1 text-sm p-2.5 rounded-lg focus:ring-2 focus:ring-[#2D6A4F]/30 bg-white text-gray-800"
+                    style={{
+                      border: "1px solid #B8A790",
+                      backgroundColor: readOnly ? "#F9FAFB" : "#FFFFFF",
+                      color: "#111827",
+                    }}
+                  />
+                  <span className="text-gray-400 text-sm font-bold">
+                    →
+                  </span>
+                  <MaskedDateInput
+                    value={csf.deadline || ""}
+                    onChange={(val) => updateCSF(idx, "deadline", val)}
+                    disabled={readOnly}
+                    className="flex-1 text-sm p-2.5 rounded-lg focus:ring-2 focus:ring-[#2D6A4F]/30 bg-white text-gray-800"
+                    style={{
+                      border: "1px solid #B8A790",
+                      backgroundColor: readOnly ? "#F9FAFB" : "#FFFFFF",
+                      color: "#111827",
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* KRAs */}
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
+                  Key Result Areas (KRAs)
+                </label>
+                <div className="space-y-2">
+                  {csf.kras.map((kra, kidx) => (
+                    <div
+                      key={kra.id}
+                      className="flex items-center gap-2"
+                    >
+                      <div className="w-1.5 h-1.5 rounded-full bg-[#2D6A4F] flex-shrink-0" />
+                      <input
+                        type="text"
+                        value={kra.description}
+                        onChange={(e) =>
+                          updateKRA(
+                            idx,
+                            kidx,
+                            e.target.value,
+                          )
+                        }
+                        disabled={readOnly}
+                        className="flex-1 text-sm p-2.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/30 transition-shadow bg-white text-gray-800"
+                        style={{
+                          border: "1px solid #B8A790",
+                          backgroundColor: readOnly ? "#F9FAFB" : "#FFFFFF",
+                          color: "#111827",
+                        }}
+                        placeholder={`KRA ${kidx + 1}`}
+                      />
+                      {!readOnly && csf.kras.length > 1 && (
+                        <button
+                          onClick={() =>
+                            removeKRA(idx, kidx)
+                          }
+                          className="p-1.5 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors"
+                        >
+                          <X size={14} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  {!readOnly && (
+                    <button
+                      onClick={() => addKRA(idx)}
+                      className="text-xs flex items-center gap-1 mt-1 text-[#2D6A4F] font-bold hover:text-[#1B4332] transition-colors"
+                    >
+                      <Plus size={14} /> Add KRA
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        );
+      })}
+
+      {/* Min CSF warning */}
       {!readOnly && csfs.length < 2 && (
         <div
-          className="p-3 rounded-md bg-[#FEF3C7]"
-          style={{ border: `1px solid rgba(245, 158, 11, 0.4)` }}
+          className="p-3 rounded-xl"
+          style={{
+            background: "linear-gradient(135deg, #FFFBEB, #FFF8E1)",
+            border: "1px solid rgba(245, 158, 11, 0.25)",
+          }}
         >
-          <p className="text-sm text-[#F59E0B] font-medium">
-            ⚠️ Minimum 2 CSFs required. Add at least {2 - csfs.length} more.
+          <p className="text-xs text-amber-600 font-semibold">
+            ⚠️ Minimum 2 CSFs required. Add at least{" "}
+            {2 - csfs.length} more.
           </p>
         </div>
       )}
+
+      {/* Add CSF button */}
       {!readOnly && (
         <button
           onClick={addCSF}
-          className="w-full p-4 rounded-lg border-2 border-dashed hover:shadow-md flex items-center justify-center gap-2 font-semibold transition-all"
+          className="w-full p-4 rounded-xl border-2 border-dashed flex items-center justify-center gap-2 font-bold text-sm transition-all hover:shadow-sm"
           style={{
-            borderColor: "rgba(139, 105, 73, 0.4)",
-            color: "#993300",
-            backgroundColor: "#F9FAFB",
+            borderColor: "#B8A790",
+            color: "#2D6A4F",
+            backgroundColor: "#FFFFFF",
           }}
         >
-          <Plus size={18} />
+          <Plus size={16} />
           Add Critical Success Factor
         </button>
       )}
+
+      {/* Total weight summary */}
       {csfs.length > 0 && (
         <div
-          className="flex justify-end pt-4 border-t"
-          style={{ borderColor: "rgba(139, 105, 73, 0.15)" }}
+          className="flex justify-end pt-3"
+          style={{ borderTop: "1px solid #B8A790" }}
         >
           <div className="text-right">
-            <p className="text-sm text-[#6B7280] font-medium">
+            <p className="text-xs text-gray-500 font-medium">
               Total Weight:{" "}
               <span
-                className={`font-bold text-base ${
+                className={`font-black text-base ${
                   totalWeight === 100
-                    ? "text-green-600"
+                    ? "text-emerald-600"
                     : totalWeight > 100
-                      ? "text-red-600"
-                      : "text-yellow-600"
+                      ? "text-red-500"
+                      : "text-amber-500"
                 }`}
               >
                 {totalWeight}%
               </span>
             </p>
             {weightError && !readOnly && (
-              <p className="text-sm mt-1 text-[#F59E0B] font-medium">
+              <p className="text-[11px] mt-1 text-amber-500 font-medium">
                 {weightError}
               </p>
             )}
@@ -377,6 +432,10 @@ const CSFTable: React.FC<{
     </div>
   );
 };
+
+/* ═════════════════════════════════════════════
+   CharterEditMode – main edit form
+   ═════════════════════════════════════════════ */
 
 interface CharterEditModeProps {
   initialData?: CharterVersion;
@@ -397,14 +456,58 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
 }) => {
   const [fetchedProjectName, setFetchedProjectName] = useState("");
   const [fetchedIndustry, setFetchedIndustry] = useState("");
+  const [fetchedNicCode, setFetchedNicCode] = useState("");
   const [isLoadingMeta, setIsLoadingMeta] = useState(false);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
-  const [isCSFValid, setIsCSFValid] = useState(true);
+  const [currentStep, setCurrentStep] = useState(1);
+
+  const validateStep = (step: number): boolean => {
+    const errors: Record<string, string> = {};
+    
+    if (step === 1) {
+      if (!formData.aim.trim()) errors.aim = "Project aim is required";
+      if (!formData.projectType) errors.projectType = "Project type is required";
+    }
+    
+    if (step === 2) {
+      if (formData.timeline.startDate && formData.timeline.endDate) {
+        if (new Date(formData.timeline.startDate) > new Date(formData.timeline.endDate)) {
+          errors.timeline = "Start date cannot be after end date";
+        }
+      } else {
+        errors.timeline = "Please enter valid dates in dd-mm-yyyy format";
+      }
+    }
+    
+    if (step === 3) {
+      if (formData.rolesAndResponsibilities.length === 0) {
+        errors.roles = "At least one role is required";
+      }
+      const validRisks = risks.filter((r) => r.trim());
+      if (validRisks.length === 0) {
+        errors.risks = "At least one risk or assumption is required";
+      }
+    }
+    
+    if (step === 4) {
+      if (formData.successFactors.length === 0) {
+        errors.csfs = "At least one success factor is required";
+      }
+      const totalWeight = formData.successFactors.reduce((sum, csf) => sum + csf.weight, 0);
+      if (totalWeight !== 100 && formData.successFactors.length > 0) {
+        errors.weight = `Total weight (${totalWeight}%) must sum to exactly 100%.`;
+      }
+    }
+    
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
 
   const [formData, setFormData] = useState({
     projectName: initialData?.projectName || "",
     projectType: initialData?.projectType || ("PRODUCT" as ProjectType),
     industry: initialData?.industry || "",
+    nicCode: initialData?.nicCode || "",
     aim: initialData?.aim || initialData?.projectAim || "",
     mission: initialData?.mission || "",
     vision: initialData?.vision || "",
@@ -443,8 +546,8 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
     setFormData((prev) => ({ ...prev, successFactors: csfs }));
   }, []);
 
-  const handleCSFValidationChange = useCallback((isValid: boolean) => {
-    setIsCSFValid(isValid);
+  const handleCSFValidationChange = useCallback((_isValid: boolean) => {
+    // Unused state, left empty to satisfy callback signature
   }, []);
 
   const handleTimelineStartDateChange = (value: string) => {
@@ -511,14 +614,18 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
       try {
         const metaData = await getProjectmeta(projectId);
         if (metaData) {
-          const projectNameValue = metaData.projectTitle || metaData.name || "";
-          const industryValue = metaData.industry || metaData.sector || "";
+          const nested = metaData.data || metaData;
+          const projectNameValue = nested.projectName || nested.projectTitle || nested.name || "";
+          const industryValue = nested.industry || nested.sector || "";
+          const nicCodeValue = nested.nicCode || nested.niccode || "";
           setFetchedProjectName(projectNameValue);
           setFetchedIndustry(industryValue);
+          setFetchedNicCode(nicCodeValue);
           setFormData((prev) => ({
             ...prev,
             projectName: prev.projectName || projectNameValue,
             industry: prev.industry || industryValue,
+            nicCode: prev.nicCode || nicCodeValue,
           }));
         }
       } catch (error) {
@@ -604,45 +711,7 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
       ),
     }));
 
-  const validateForm = (): boolean => {
-    const errors: Record<string, string> = {};
 
-    if (!formData.aim.trim()) errors.aim = "Project aim is required";
-    if (!formData.projectType) errors.projectType = "Project type is required";
-
-    if (formData.timeline.startDate && formData.timeline.endDate) {
-      if (
-        new Date(formData.timeline.startDate) >
-        new Date(formData.timeline.endDate)
-      ) {
-        errors.timeline = "Start date cannot be after end date";
-      }
-    }
-
-    if (formData.rolesAndResponsibilities.length === 0) {
-      errors.roles = "At least one role is required";
-    }
-
-    const validRisks = risks.filter((r) => r.trim());
-    if (validRisks.length === 0) {
-      errors.risks = "At least one risk or assumption is required";
-    }
-
-    if (formData.successFactors.length < 2) {
-      errors.csfs = `At least 2 CSFs are required (currently ${formData.successFactors.length})`;
-    }
-
-    const totalWeight = formData.successFactors.reduce(
-      (sum, csf) => sum + csf.weight,
-      0,
-    );
-    if (totalWeight !== 100 && formData.successFactors.length > 0) {
-      errors.weight = `Total CSF weight must be exactly 100% (currently ${totalWeight}%)`;
-    }
-
-    setFormErrors(errors);
-    return Object.keys(errors).length === 0 && isCSFValid;
-  };
 
   const transformSuccessFactorsToCSFs = (
     successFactors: CriticalSuccessFactor[],
@@ -660,15 +729,23 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
   };
 
   const handleSubmit = () => {
-    if (!validateForm()) {
-      toast.error("Please fix the validation errors before submitting.");
-      return;
+    let allValid = true;
+    for (let s = 1; s <= 4; s++) {
+      if (!validateStep(s)) {
+        allValid = false;
+        setCurrentStep(s);
+        toast.error(`Please fix validation errors in Stage ${s}`);
+        break;
+      }
     }
+
+    if (!allValid) return;
 
     const transformedData: Partial<CharterVersion> = {
       projectName: fetchedProjectName || formData.projectName,
       projectType: formData.projectType,
       industry: fetchedIndustry || formData.industry,
+      nicCode: fetchedNicCode || formData.nicCode,
       projectAim: formData.aim,
       mission: formData.mission,
       vision: formData.vision,
@@ -677,12 +754,32 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
       projectend: formatDateForBackend(formData.timeline.endDate),
       rolesAndResponsibilities: formData.rolesAndResponsibilities,
       risksAndAssumptions: risks.filter((r) => r.trim()).join("\n") || null,
+      successFactors: formData.successFactors,
       csfs: transformSuccessFactorsToCSFs(formData.successFactors),
       approvalDate: new Date().toISOString(),
       stakeholders: [],
     };
     onSubmit(transformedData);
   };
+
+  const completionPct = useMemo(() => {
+    let filledCount = 0;
+    const totalFields = 10;
+
+    if (formData.aim?.trim()) filledCount++;
+    if (formData.projectType) filledCount++;
+    if (formData.mission?.trim()) filledCount++;
+    if (formData.vision?.trim()) filledCount++;
+    if (formData.problemIdentified?.trim()) filledCount++;
+    if (formData.timeline?.startDate?.length === 10) filledCount++;
+    if (formData.timeline?.endDate?.length === 10) filledCount++;
+    if (formData.rolesAndResponsibilities?.length > 0) filledCount++;
+    const hasValidRisk = risks.some((r) => r.trim());
+    if (hasValidRisk) filledCount++;
+    if (formData.successFactors?.length > 0) filledCount++;
+
+    return Math.round((filledCount / totalFields) * 100);
+  }, [formData, risks]);
 
   const displayProjectName =
     fetchedProjectName ||
@@ -691,34 +788,39 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
     "";
   const displayIndustry =
     fetchedIndustry || formData.industry || initialData?.industry || "";
+  const displayNicCode =
+    fetchedNicCode || formData.nicCode || initialData?.nicCode || "";
+
+  /* ── Access denied view ──────────────── */
 
   if (!isLeader) {
     return (
       <div className="w-full">
         <div
-          className="bg-white rounded-lg p-12 text-center shadow-sm"
-          style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
+          className="bg-white rounded-2xl p-12 text-center"
+          style={{
+            border: "1px solid #B8A790",
+            boxShadow: "0 4px 24px rgba(45, 106, 79, 0.05)",
+          }}
         >
           <div
-            className="w-20 h-20 rounded-full mx-auto mb-6 flex items-center justify-center bg-[#99330015]"
-            style={{ border: `1px solid rgba(139, 105, 73, 0.2)` }}
+            className="w-20 h-20 rounded-2xl mx-auto mb-6 flex items-center justify-center"
+            style={{
+              background: "linear-gradient(135deg, rgba(45, 106, 79, 0.08), rgba(45, 106, 79, 0.03))",
+              border: "1px solid rgba(45, 106, 79, 0.15)",
+            }}
           >
-            <Shield size={40} className="text-[#993300]" />
+            <Shield size={36} className="text-[#2D6A4F]" />
           </div>
-          <h3 className="text-xl font-bold mb-3 text-[#111827]">
+          <h3 className="text-xl font-bold mb-3 text-gray-900">
             Access Denied
           </h3>
-          <p className="text-base mb-6 text-[#4B5563]">
+          <p className="text-sm mb-6 text-gray-500 font-medium">
             Only project leaders can edit charters.
           </p>
           <button
             onClick={onCancel}
-            className="px-6 py-2.5 rounded-md text-sm font-semibold transition-all"
-            style={{
-              border: `1px solid rgba(139, 105, 73, 0.3)`,
-              color: "#4B5563",
-              backgroundColor: "white",
-            }}
+            className="px-6 py-2.5 rounded-xl text-sm font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors"
           >
             Go Back
           </button>
@@ -727,83 +829,245 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
     );
   }
 
-  return (
-    <div className="w-full">
-      <div className="w-full px-6 py-6">
-        <div className="space-y-6">
-          {/* Validation Summary */}
-          {Object.keys(formErrors).length > 0 && (
-            <div
-              className="bg-red-50 rounded-lg p-4 shadow-sm"
-              style={{ border: `1px solid rgba(239, 68, 68, 0.3)` }}
-            >
-              <p className="text-base font-bold text-red-800 mb-2">
-                Please fix the following:
-              </p>
-              <ul className="list-disc list-inside space-y-1">
-                {Object.entries(formErrors).map(([key, error]) => (
-                  <li key={key} className="text-sm text-red-700">
-                    {error}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+  /* ── Reusable input styles ───────────── */
 
-          {/* Basic Information */}
-          <div
-            className="bg-white rounded-lg overflow-hidden shadow-sm"
-            style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-          >
-            <div
-              className="px-6 py-4 border-b"
-              style={{
-                borderColor: "rgba(139, 105, 73, 0.15)",
-                backgroundColor: "#F9FAFB",
-              }}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className="p-2 rounded-md bg-[#99330015]"
-                  style={{ border: `1px solid rgba(139, 105, 73, 0.2)` }}
-                >
-                  <Briefcase size={20} style={{ color: "#993300" }} />
-                </div>
-                <h2 className="text-lg font-bold text-[#111827]">
-                  Basic Information
-                </h2>
+  const inputCls =
+    "w-full text-xs py-2 px-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 transition-shadow bg-white text-gray-800";
+  const inputStyle = {
+    border: "1px solid #B8A790",
+  };
+  const inputStyleError = {
+    border: "1px solid rgba(239, 68, 68, 0.4)",
+  };
+  const readonlyStyle = {
+    border: "1px solid #B8A790",
+    backgroundColor: "#F9FAFB",
+    padding: "8px 12px",
+  };
+  const labelCls =
+    "block text-[9px] font-bold uppercase tracking-wider text-gray-400 mb-1";
+
+  /* ═══════════════════════════════════════
+     STEP CONFIGURATION
+     ═══════════════════════════════════════ */
+
+  const steps = [
+    {
+      label: "Scope & Objectives",
+      icon: Target,
+      description: "Define the project aim, problem statement, mission and vision.",
+    },
+    {
+      label: "Project Timeline",
+      icon: Calendar,
+      description: "Set the project start and end dates.",
+    },
+    {
+      label: "Stakeholders & Risk Register",
+      icon: Users,
+      description: "Assign roles, responsibilities and document risks.",
+    },
+    {
+      label: "Success Metrics & KPIs",
+      icon: Trophy,
+      description: "Define Critical Success Factors and Key Result Areas.",
+    },
+  ];
+
+  /* ═══════════════════════════════════════
+     RENDER
+     ═══════════════════════════════════════ */
+
+  return (
+    <div className="w-full lg:h-[calc(100vh-112px)] flex flex-col lg:flex-row gap-0 rounded-3xl border border-[#B8A790] overflow-hidden bg-[#BFB09C] shadow-xl">
+
+      {/* ═══════ LEFT PANEL — Vertical Stepper ═══════ */}
+      <div
+        className="w-full lg:w-[350px] xl:w-[380px] flex-shrink-0 border-r border-[#B8A790] h-full flex flex-col"
+        style={{
+          background: "linear-gradient(180deg, #BFB09C 0%, #B0A18E 100%)",
+        }}
+      >
+        <div className="p-5 lg:p-6 flex-1 flex flex-col justify-between overflow-y-auto">
+          <div>
+            {/* Header */}
+            <div className="mb-6">
+              <h3 className="text-sm font-black uppercase tracking-wider text-[#1B4332] mb-1">
+                Project Charter
+              </h3>
+              <p className="text-[11px] text-[#1B4332]/60 font-semibold leading-relaxed">
+                Complete each section to build your charter document.
+              </p>
+            </div>
+
+            {/* Progress bar */}
+            <div className="mb-7">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#1B4332]/60">
+                  Progress
+                </span>
+                <span className="text-[10px] font-black text-[#2D6A4F]">
+                  {completionPct}%
+                </span>
+              </div>
+              <div className="w-full bg-[#A39480] h-2 rounded-full overflow-hidden border border-[#B8A790]">
+                <motion.div
+                  className="bg-[#2D6A4F] h-full rounded-full"
+                  initial={{ width: 0 }}
+                  animate={{ width: `${completionPct}%` }}
+                  transition={{ duration: 0.6, ease: "easeOut" }}
+                />
               </div>
             </div>
-            <div className="p-6 space-y-5">
-              {/* Project Name - Left/Right */}
-              <div className="flex flex-col md:flex-row md:items-center">
-                <div className="md:w-1/4 mb-2 md:mb-0">
-                  <label className="block text-sm font-semibold text-[#4B5563]">
-                    Project Name
-                  </label>
-                </div>
-                <div className="md:w-3/4">
-                  <div
-                    className="w-full text-base p-3 rounded-md bg-[#F9FAFB] text-[#111827]"
-                    style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
-                  >
-                    {isLoadingMeta
-                      ? "Loading..."
-                      : displayProjectName || "Not set"}
+
+            {/* Vertical step list */}
+            <div className="space-y-6 relative">
+              {/* Continuous connector line */}
+              {steps.length > 1 && (
+                <div
+                  className="absolute left-[38px] top-[42px] bottom-[42px] w-[2px] pointer-events-none z-0"
+                  style={{
+                    backgroundColor: "#1B4332",
+                    opacity: 0.25,
+                  }}
+                />
+              )}
+
+              {steps.map((step, idx) => {
+                const stepNum = idx + 1;
+                const isActive = currentStep === stepNum;
+                const isComplete = currentStep > stepNum;
+                const StepIcon = step.icon;
+
+                return (
+                  <div key={stepNum} className="relative z-10">
+                    <motion.button
+                      type="button"
+                      onClick={() => {
+                        // Allow clicking completed steps or current step
+                        let canNavigate = true;
+                        for (let s = 1; s < stepNum; s++) {
+                          if (!validateStep(s)) {
+                            canNavigate = false;
+                            break;
+                          }
+                        }
+                        if (canNavigate) setCurrentStep(stepNum);
+                      }}
+                      whileHover={{ x: 2 }}
+                      whileTap={{ scale: 0.98 }}
+                      className={`w-full flex items-start gap-4 py-5 px-4 rounded-xl text-left transition-all duration-200 shadow-sm relative z-10 ${
+                        isActive
+                          ? "bg-[#E2ECE9] border border-[#2D6A4F]/40"
+                          : "bg-white border border-[#B8A790]/35 hover:bg-gray-50"
+                      }`}
+                    >
+                      {/* Step circle */}
+                      <div
+                        className={`w-[44px] h-[44px] rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-300 shadow-sm ${
+                          isActive
+                            ? "bg-[#1B4332] text-white ring-2 ring-[#2D6A4F]/30"
+                            : isComplete
+                            ? "bg-[#2D6A4F] text-white"
+                            : "bg-[#DFD4C4] text-[#1B4332]/40 border border-[#B8A790]"
+                        }`}
+                      >
+                        {isComplete ? (
+                          <svg width="18" height="18" viewBox="0 0 16 16" fill="none">
+                            <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        ) : (
+                          <StepIcon size={18} className={isActive ? "animate-pulse" : ""} />
+                        )}
+                      </div>
+
+                      {/* Step text */}
+                      <div className="flex-1 min-w-0 pt-0.5">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`text-[10px] font-black uppercase tracking-wider ${
+                              isActive
+                                ? "text-[#1B4332]"
+                                : isComplete
+                                ? "text-[#2D6A4F]"
+                                : "text-[#1B4332]/45"
+                            }`}
+                          >
+                            Step {stepNum}
+                          </span>
+                          {isComplete && (
+                            <span className="text-[8px] font-bold uppercase tracking-wider text-[#2D6A4F] bg-[#2D6A4F]/10 px-1.5 py-0.5 rounded-full">
+                              Done
+                            </span>
+                          )}
+                        </div>
+                        <p
+                          className={`text-sm font-black mt-0.5 leading-snug ${
+                            isActive ? "text-[#1B4332]" : isComplete ? "text-[#2D6A4F]/80" : "text-[#1B4332]/40"
+                          }`}
+                        >
+                          {step.label}
+                        </p>
+                      </div>
+                    </motion.button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ═══════ RIGHT PANEL — Form Content ═══════ */}
+      <div className="flex-1 min-w-0 flex flex-col" style={{ background: "#F5F0E9" }}>
+        {/* Step Header Bar */}
+        <div
+          className="px-6 py-4 border-b border-[#B8A790]/35 flex items-center justify-between"
+          style={{ background: "linear-gradient(135deg, rgba(45,106,79,0.06), rgba(45,106,79,0.02))" }}
+        >
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#2D6A4F]">
+              Step {currentStep} of 4
+            </p>
+            <h2 className="text-base font-black text-[#1B4332] mt-0.5">
+              {steps[currentStep - 1].label}
+            </h2>
+          </div>
+        </div>
+
+        {/* Scrollable form area */}
+        <div className="flex-1 overflow-y-auto px-6 lg:px-8 py-4">
+          <AnimatePresence mode="wait">
+            {currentStep === 1 && (
+              <motion.div
+                key="step1"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                transition={{ duration: 0.25 }}
+                className="space-y-4 max-w-3xl"
+              >
+                {/* Project Name (readonly) */}
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-2 md:items-center">
+                  <label className={labelCls}>Project Name</label>
+                  <div className="md:col-span-3">
+                    <div
+                      className="w-full text-xs py-2 px-3 rounded-xl text-gray-700 font-medium"
+                      style={readonlyStyle}
+                    >
+                      {isLoadingMeta
+                        ? "Loading..."
+                        : displayProjectName || "Not set"}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              {/* Project Type & Industry - On same line */}
-              <div className="flex flex-col md:flex-row md:items-start">
-                <div className="md:w-1/4 mb-2 md:mb-0">
-                  <label className="block text-sm font-semibold text-[#4B5563]">
-                    Project Details
-                  </label>
-                </div>
-                <div className="md:w-3/4">
-                  <div className="flex flex-col sm:flex-row gap-4">
-                    <div className="flex-1">
+                {/* Project Type & Industry */}
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-2 md:items-start">
+                  <label className={`${labelCls} pt-3`}>Project Details</label>
+                  <div className="md:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <span className="text-[9px] font-bold text-gray-400 block mb-1">PROJECT TYPE</span>
                       <select
                         value={formData.projectType}
                         onChange={(e) =>
@@ -812,8 +1076,8 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
                             projectType: e.target.value as ProjectType,
                           }))
                         }
-                        className="w-full text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827]"
-                        style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
+                        className={inputCls}
+                        style={inputStyle}
                       >
                         <option value="PRODUCT">Product Development</option>
                         <option value="SERVICE">Service Delivery</option>
@@ -822,10 +1086,22 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
                         </option>
                       </select>
                     </div>
-                    <div className="flex-1">
+                    <div>
+                      <span className="text-[9px] font-bold text-gray-400 block mb-1">NIC CODE</span>
                       <div
-                        className="w-full text-base p-3 rounded-md bg-[#F9FAFB] text-[#111827]"
-                        style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
+                        className="w-full text-xs py-2 px-3 rounded-xl text-gray-700 font-medium"
+                        style={readonlyStyle}
+                      >
+                        {isLoadingMeta
+                          ? "Loading..."
+                          : displayNicCode || "Not set"}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-[9px] font-bold text-gray-400 block mb-1">INDUSTRY NAME</span>
+                      <div
+                        className="w-full text-xs py-2 px-3 rounded-xl text-gray-700 font-medium"
+                        style={readonlyStyle}
                       >
                         {isLoadingMeta
                           ? "Loading..."
@@ -834,590 +1110,478 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
                     </div>
                   </div>
                 </div>
-              </div>
 
-              {/* Project Aim - Left/Right */}
-              <div className="flex flex-col md:flex-row">
-                <div className="md:w-1/4 mb-2 md:mb-0">
-                  <label className="block text-sm font-semibold text-[#4B5563] pt-2">
-                    Project Aim *
-                  </label>
-                </div>
-                <div className="md:w-3/4">
-                  <textarea
-                    value={formData.aim}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, aim: e.target.value }))
-                    }
-                    className={`w-full text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827] min-h-[100px]`}
-                    style={{
-                      border: formErrors.aim
-                        ? `1px solid rgba(239, 68, 68, 0.5)`
-                        : `1px solid rgba(139, 105, 73, 0.3)`,
-                    }}
-                    placeholder="Describe the project's main purpose and objectives..."
-                  />
-                  {formErrors.aim && (
-                    <p className="text-sm text-red-500 mt-1">
-                      {formErrors.aim}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Mission & Vision - On same line */}
-              <div className="flex flex-col md:flex-row">
-                <div className="md:w-1/4 mb-2 md:mb-0">
-                  <label className="block text-sm font-semibold text-[#4B5563] pt-2">
-                    Mission & Vision
-                  </label>
-                </div>
-                <div className="md:w-3/4">
-                  <div className="flex flex-col sm:flex-row gap-4">
-                    <div className="flex-1">
-                      <textarea
-                        value={formData.mission}
-                        onChange={(e) =>
-                          setFormData((prev) => ({
-                            ...prev,
-                            mission: e.target.value,
-                          }))
-                        }
-                        className="w-full text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827] min-h-[80px]"
-                        style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
-                        placeholder="Mission"
-                      />
-                    </div>
-                    <div className="flex-1">
-                      <textarea
-                        value={formData.vision}
-                        onChange={(e) =>
-                          setFormData((prev) => ({
-                            ...prev,
-                            vision: e.target.value,
-                          }))
-                        }
-                        className="w-full text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827] min-h-[80px]"
-                        style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
-                        placeholder="Vision"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Problem Identified - Left/Right */}
-              <div className="flex flex-col md:flex-row">
-                <div className="md:w-1/4 mb-2 md:mb-0">
-                  <label className="block text-sm font-semibold text-[#4B5563] pt-2">
-                    Problem Identified
-                  </label>
-                </div>
-                <div className="md:w-3/4">
-                  <textarea
-                    value={formData.problemIdentified}
-                    onChange={(e) =>
-                      setFormData((prev) => ({
-                        ...prev,
-                        problemIdentified: e.target.value,
-                      }))
-                    }
-                    className="w-full text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827] min-h-[80px]"
-                    style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
-                    placeholder="What problem does this project solve?"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Timeline - Start Date & End Date on same line */}
-          <div
-            className="bg-white rounded-lg overflow-hidden shadow-sm"
-            style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-          >
-            <div
-              className="px-6 py-4 border-b"
-              style={{
-                borderColor: "rgba(139, 105, 73, 0.15)",
-                backgroundColor: "#F9FAFB",
-              }}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className="p-2 rounded-md bg-[#99330015]"
-                  style={{ border: `1px solid rgba(139, 105, 73, 0.2)` }}
-                >
-                  <Calendar size={20} style={{ color: "#993300" }} />
-                </div>
-                <h2 className="text-lg font-bold text-[#111827]">
-                  Project Timeline
-                </h2>
-              </div>
-            </div>
-            <div className="p-6">
-              <div className="flex flex-col md:flex-row md:items-center">
-                <div className="md:w-1/4 mb-2 md:mb-0">
-                  <label className="block text-sm font-semibold text-[#4B5563]">
-                    Timeline
-                  </label>
-                </div>
-                <div className="md:w-3/4">
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <input
-                      type="date"
-                      value={formData.timeline.startDate}
+                {/* Project Aim */}
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-2 md:items-start">
+                  <label className={`${labelCls} pt-3`}>Project Aim *</label>
+                  <div className="md:col-span-3">
+                    <textarea
+                      value={formData.aim}
                       onChange={(e) =>
-                        handleTimelineStartDateChange(e.target.value)
-                      }
-                      className="flex-1 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827]"
-                      style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
-                      placeholder="Start Date"
-                    />
-                    <span className="text-center text-[#6B7280] self-center hidden sm:block">
-                      →
-                    </span>
-                    <input
-                      type="date"
-                      value={formData.timeline.endDate}
-                      onChange={(e) =>
-                        handleTimelineEndDateChange(e.target.value)
-                      }
-                      className="flex-1 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827]"
-                      style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
-                      placeholder="End Date"
-                    />
-                  </div>
-                </div>
-              </div>
-              {formErrors.timeline && (
-                <p className="text-sm text-red-500 mt-2 md:ml-[25%]">
-                  {formErrors.timeline}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Roles & Responsibilities - Left/Right Layout with nested content */}
-          <div
-            className="bg-white rounded-lg overflow-hidden shadow-sm"
-            style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-          >
-            <div
-              className="px-6 py-4 border-b"
-              style={{
-                borderColor: "rgba(139, 105, 73, 0.15)",
-                backgroundColor: "#F9FAFB",
-              }}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div
-                    className="p-2 rounded-md bg-[#CC440015]"
-                    style={{ border: `1px solid rgba(139, 105, 73, 0.2)` }}
-                  >
-                    <Users size={20} style={{ color: "#CC4400" }} />
-                  </div>
-                  <h2 className="text-lg font-bold text-[#111827]">
-                    Roles & Responsibilities
-                  </h2>
-                </div>
-                <span
-                  className="text-sm px-3 py-1 rounded-full bg-[#E5E7EB] text-[#6B7280] font-semibold"
-                  style={{ border: `1px solid rgba(139, 105, 73, 0.2)` }}
-                >
-                  {formData.rolesAndResponsibilities.length} Role
-                  {formData.rolesAndResponsibilities.length !== 1 ? "s" : ""}
-                </span>
-              </div>
-            </div>
-            <div className="p-6">
-              {formErrors.roles && (
-                <p className="text-sm text-red-500 mb-4">{formErrors.roles}</p>
-              )}
-
-              {/* Roles List */}
-              <div className="space-y-4">
-                {formData.rolesAndResponsibilities.map((role) => (
-                  <div
-                    key={role.id}
-                    className="rounded-lg p-5 bg-[#F9FAFB]"
-                    style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-                  >
-                    <div className="flex items-start justify-between mb-4">
-                      <div className="flex items-center gap-3">
-                        <div
-                          className="w-10 h-10 rounded-md flex items-center justify-center bg-[#99330015]"
-                          style={{
-                            border: `1px solid rgba(139, 105, 73, 0.2)`,
-                          }}
-                        >
-                          <UserCheck size={18} style={{ color: "#993300" }} />
-                        </div>
-                        <h3 className="text-lg font-bold text-[#111827]">
-                          {role.role}
-                        </h3>
-                      </div>
-                      <button
-                        onClick={() => handleRemoveRole(role.id)}
-                        className="p-1.5 rounded-md text-[#EF4444] hover:bg-red-50 transition-colors"
-                        style={{ border: `1px solid rgba(139, 105, 73, 0.2)` }}
-                      >
-                        <Trash2 size={18} />
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                      {role.responsibilities?.length > 0 && (
-                        <div>
-                          <p className="text-sm font-semibold mb-2 flex items-center gap-2 text-[#4B5563]">
-                            <CheckSquare size={14} className="text-[#10B981]" />{" "}
-                            Responsibilities
-                          </p>
-                          <ul className="space-y-1.5">
-                            {role.responsibilities.map((resp, idx) => (
-                              <li
-                                key={idx}
-                                className="text-base flex items-start gap-2 text-[#6B7280]"
-                              >
-                                <span className="text-[#10B981]">•</span>
-                                <span>{resp}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                      {role.expectations?.length > 0 && (
-                        <div>
-                          <p className="text-sm font-semibold mb-2 flex items-center gap-2 text-[#4B5563]">
-                            <Target size={14} className="text-[#CC4400]" />{" "}
-                            Expectations
-                          </p>
-                          <ul className="space-y-1.5">
-                            {role.expectations.map((exp, idx) => (
-                              <li
-                                key={idx}
-                                className="text-base flex items-start gap-2 text-[#6B7280]"
-                              >
-                                <span className="text-[#CC4400]">→</span>
-                                <span>{exp}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Add New Role Form */}
-              <div
-                className="rounded-lg p-5 mt-4 bg-[#F9FAFB] border-2 border-dashed"
-                style={{ borderColor: "rgba(139, 105, 73, 0.4)" }}
-              >
-                <p className="text-base font-bold mb-4 flex items-center gap-2 text-[#4B5563]">
-                  <Plus size={16} style={{ color: "#993300" }} /> Add New Role
-                </p>
-
-                {/* Role Name - Left/Right */}
-                <div className="flex flex-col md:flex-row md:items-center mb-4">
-                  <div className="md:w-1/4 mb-2 md:mb-0">
-                    <label className="block text-sm font-semibold text-[#4B5563]">
-                      Role Name
-                    </label>
-                  </div>
-                  <div className="md:w-3/4">
-                    <input
-                      type="text"
-                      value={newRole.role}
-                      onChange={(e) =>
-                        setNewRole((prev) => ({
+                        setFormData((prev) => ({
                           ...prev,
-                          role: e.target.value,
+                          aim: e.target.value,
                         }))
                       }
-                      className="w-full md:w-1/2 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827]"
-                      style={{ border: `1px solid rgba(139, 105, 73, 0.3)` }}
-                      placeholder="e.g., Project Manager"
+                      className={`${inputCls} h-[88px] min-h-[88px] resize-none`}
+                      style={formErrors.aim ? inputStyleError : inputStyle}
+                      placeholder="Describe the project's main purpose and objectives..."
+                    />
+                    {formErrors.aim && (
+                      <p className="text-[11px] text-red-500 mt-1 font-medium">
+                        {formErrors.aim}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Mission & Vision */}
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-2 md:items-start">
+                  <label className={`${labelCls} pt-3`}>Mission & Vision</label>
+                  <div className="md:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <textarea
+                      value={formData.mission}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          mission: e.target.value,
+                        }))
+                      }
+                      className={`${inputCls} h-[76px] min-h-[76px] resize-none`}
+                      style={inputStyle}
+                      placeholder="Mission Statement"
+                    />
+                    <textarea
+                      value={formData.vision}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          vision: e.target.value,
+                        }))
+                      }
+                      className={`${inputCls} h-[76px] min-h-[76px] resize-none`}
+                      style={inputStyle}
+                      placeholder="Vision Statement"
                     />
                   </div>
                 </div>
 
-                {/* Responsibilities */}
-                <div className="flex flex-col md:flex-row mb-4">
-                  <div className="md:w-1/4 mb-2 md:mb-0">
-                    <label className="block text-sm font-semibold text-[#4B5563]">
-                      Responsibilities
-                    </label>
+                {/* Problem Identified */}
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-2 md:items-start">
+                  <label className={`${labelCls} pt-3`}>
+                    Problem Statement
+                  </label>
+                  <div className="md:col-span-3">
+                    <textarea
+                      value={formData.problemIdentified}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          problemIdentified: e.target.value,
+                        }))
+                      }
+                      className={`${inputCls} h-[76px] min-h-[76px] resize-none`}
+                      style={inputStyle}
+                      placeholder="What problem does this project solve?"
+                    />
                   </div>
-                  <div className="md:w-3/4">
-                    {newRole.responsibilities.map((resp, idx) => (
-                      <div key={idx} className="flex items-center gap-2 mb-2">
-                        <input
-                          type="text"
-                          value={resp}
-                          onChange={(e) =>
-                            handleUpdateResponsibility(idx, e.target.value)
-                          }
-                          className="flex-1 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827]"
-                          style={{
-                            border: `1px solid rgba(139, 105, 73, 0.3)`,
-                          }}
-                          placeholder={`Responsibility ${idx + 1}`}
-                        />
-                        {newRole.responsibilities.length > 1 && (
-                          <button
-                            onClick={() => handleRemoveResponsibility(idx)}
-                            className="p-1.5 rounded-md text-[#EF4444] hover:bg-red-50 transition-colors"
-                            style={{
-                              border: `1px solid rgba(139, 105, 73, 0.2)`,
-                            }}
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        )}
+                </div>
+              </motion.div>
+            )}
+
+            {currentStep === 2 && (
+              <motion.div
+                key="step2"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                transition={{ duration: 0.25 }}
+                className="space-y-8 max-w-3xl"
+              >
+                {/* Commencement Card */}
+                <div className="bg-white rounded-2xl p-6 border border-[#B8A790]/35 shadow-sm space-y-4">
+                  <div>
+                    <h4 className="text-sm font-black text-[#1B4332] leading-relaxed">
+                      When will your project officially begin? Specify the target launch date for when the core team and operations officially start.
+                    </h4>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Start Date *</label>
+                    <MaskedDateInput
+                      value={formData.timeline.startDate}
+                      onChange={handleTimelineStartDateChange}
+                      className={inputCls}
+                      style={inputStyle}
+                    />
+                  </div>
+                </div>
+
+                {/* Victory Completion Card */}
+                <div className="bg-white rounded-2xl p-6 border border-[#B8A790]/35 shadow-sm space-y-4">
+                  <div>
+                    <h4 className="text-sm font-black text-[#1B4332] leading-relaxed">
+                      When do you plan to conclude all deliverables? Specify the target completion deadline for closing deliverables and milestones.
+                    </h4>
+                  </div>
+                  <div>
+                    <label className={labelCls}>End Date *</label>
+                    <MaskedDateInput
+                      value={formData.timeline.endDate}
+                      onChange={handleTimelineEndDateChange}
+                      className={inputCls}
+                      style={inputStyle}
+                    />
+                  </div>
+                </div>
+
+                {formErrors.timeline && (
+                  <p className="text-xs text-red-500 mt-2 font-medium bg-red-50 border border-red-200 rounded-xl p-3">
+                    {formErrors.timeline}
+                  </p>
+                )}
+              </motion.div>
+            )}
+
+            {currentStep === 3 && (
+              <motion.div
+                key="step3"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                transition={{ duration: 0.25 }}
+                className="space-y-6 max-w-3xl"
+              >
+                {/* Roles & Responsibilities */}
+                <div>
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#1B4332] mb-3 flex items-center gap-1.5">
+                    Roles & Responsibilities
+                  </h3>
+
+                  {formErrors.roles && (
+                    <p className="text-[11px] text-red-500 mb-4 font-medium">
+                      {formErrors.roles}
+                    </p>
+                  )}
+
+                  {/* Existing roles list */}
+                  <div className="space-y-2 mb-3">
+                    {formData.rolesAndResponsibilities.map((role) => (
+                      <div
+                        key={role.id}
+                        className="p-2.5 rounded-xl border border-[#B8A790]/30 bg-white/50 flex items-start justify-between gap-4 shadow-sm"
+                      >
+                        <div className="flex-1 min-w-0">
+                          <h4 className="text-xs font-bold text-gray-800">
+                            {role.role}
+                          </h4>
+                          {role.responsibilities.length > 0 && (
+                            <div className="mt-1.5">
+                              <span className="text-[8px] font-bold text-gray-400 uppercase tracking-wider">
+                                Responsibilities
+                              </span>
+                              <ul className="list-disc list-inside mt-0.5 space-y-0.5">
+                                {role.responsibilities.map((resp, i) => (
+                                  <li
+                                    key={i}
+                                    className="text-[11px] text-gray-600 font-medium"
+                                  >
+                                    {resp}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                          {role.expectations.length > 0 && (
+                            <div className="mt-1.5">
+                              <span className="text-[8px] font-bold text-gray-400 uppercase tracking-wider">
+                                Expectations
+                              </span>
+                              <ul className="list-disc list-inside mt-0.5 space-y-0.5">
+                                {role.expectations.map((exp, i) => (
+                                  <li
+                                    key={i}
+                                    className="text-[11px] text-gray-600 font-medium"
+                                  >
+                                    {exp}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveRole(role.id)}
+                          className="p-1 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
+                        >
+                          <Trash2 size={14} />
+                        </button>
                       </div>
                     ))}
-                    <button
-                      onClick={handleAddResponsibility}
-                      className="text-sm flex items-center gap-1 mt-2 text-[#993300] font-semibold hover:underline"
-                    >
-                      <Plus size={14} /> Add Responsibility
-                    </button>
                   </div>
-                </div>
 
-                {/* Expectations */}
-                <div className="flex flex-col md:flex-row mb-4">
-                  <div className="md:w-1/4 mb-2 md:mb-0">
-                    <label className="block text-sm font-semibold text-[#4B5563]">
-                      Expectations
-                    </label>
-                  </div>
-                  <div className="md:w-3/4">
-                    {newRole.expectations.map((exp, idx) => (
-                      <div key={idx} className="flex items-center gap-2 mb-2">
-                        <input
-                          type="text"
-                          value={exp}
-                          onChange={(e) =>
-                            handleUpdateExpectation(idx, e.target.value)
-                          }
-                          className="flex-1 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827]"
-                          style={{
-                            border: `1px solid rgba(139, 105, 73, 0.3)`,
-                          }}
-                          placeholder={`Expectation ${idx + 1}`}
-                        />
-                        {newRole.expectations.length > 1 && (
-                          <button
-                            onClick={() => handleRemoveExpectation(idx)}
-                            className="p-1.5 rounded-md text-[#EF4444] hover:bg-red-50 transition-colors"
-                            style={{
-                              border: `1px solid rgba(139, 105, 73, 0.2)`,
-                            }}
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                    <button
-                      onClick={handleAddExpectation}
-                      className="text-sm flex items-center gap-1 mt-2 text-[#993300] font-semibold hover:underline"
-                    >
-                      <Plus size={14} /> Add Expectation
-                    </button>
-                  </div>
-                </div>
+                  {/* Form to add a new role */}
+                  <div className="p-3 rounded-xl border border-dashed border-[#B8A790] bg-[#DFD4C4]/20 space-y-3">
+                    <h4 className="text-xs font-bold text-[#1B4332] uppercase tracking-wider">
+                      Add New Role
+                    </h4>
 
-                <button
-                  onClick={handleAddRole}
-                  className="w-full px-4 py-3 rounded-md text-base font-semibold flex items-center justify-center gap-2 hover:shadow-md transition-all"
-                  style={{
-                    background: "linear-gradient(135deg, #993300, #CC4400)",
-                    color: "white",
-                  }}
-                  disabled={!newRole.role}
-                >
-                  <Plus size={18} /> Add Role
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Risks & Assumptions - Left/Right Layout */}
-          <div
-            className="bg-white rounded-lg overflow-hidden shadow-sm"
-            style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-          >
-            <div
-              className="px-6 py-4 border-b"
-              style={{
-                borderColor: "rgba(139, 105, 73, 0.15)",
-                backgroundColor: "#F9FAFB",
-              }}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className="p-2 rounded-md bg-[#F59E0B15]"
-                  style={{ border: `1px solid rgba(139, 105, 73, 0.2)` }}
-                >
-                  <AlertTriangle size={20} style={{ color: "#F59E0B" }} />
-                </div>
-                <h2 className="text-lg font-bold text-[#111827]">
-                  Risks & Assumptions
-                </h2>
-              </div>
-            </div>
-            <div className="p-6">
-              {formErrors.risks && (
-                <p className="text-sm text-red-500 mb-4">{formErrors.risks}</p>
-              )}
-
-              <div className="space-y-4">
-                {risks.map((risk, index) => (
-                  <div
-                    key={index}
-                    className="flex flex-col md:flex-row md:items-center gap-3"
-                  >
-                    <div className="md:w-1/4">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-[#6B7280]">
-                          Risk {index + 1}
-                        </span>
-                      </div>
+                    {/* Role Title */}
+                    <div>
+                      <label className={labelCls}>Role Name *</label>
+                      <input
+                        type="text"
+                        value={newRole.role}
+                        onChange={(e) =>
+                          setNewRole((prev) => ({ ...prev, role: e.target.value }))
+                        }
+                        className={inputCls}
+                        style={inputStyle}
+                        placeholder="e.g. Lead Developer, Product Designer"
+                      />
                     </div>
-                    <div className="md:w-3/4">
-                      <div className="flex items-center gap-2">
+
+                    {/* Responsibilities */}
+                    <div>
+                      <label className={labelCls}>Responsibilities</label>
+                      {newRole.responsibilities.map((resp, idx) => (
+                        <div key={idx} className="flex items-center gap-2 mb-1.5">
+                          <input
+                            type="text"
+                            value={resp}
+                            onChange={(e) =>
+                              handleUpdateResponsibility(idx, e.target.value)
+                            }
+                            className={`flex-1 ${inputCls}`}
+                            style={inputStyle}
+                            placeholder={`Responsibility ${idx + 1}`}
+                          />
+                          {newRole.responsibilities.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveResponsibility(idx)}
+                              className="p-1 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={handleAddResponsibility}
+                        className="text-[10px] flex items-center gap-1 mt-1 text-[#2D6A4F] font-bold hover:text-[#1B4332] transition-colors"
+                      >
+                        <Plus size={11} /> Add Responsibility
+                      </button>
+                    </div>
+
+                    {/* Expectations */}
+                    <div className="mb-3">
+                      <label className={labelCls}>Expectations</label>
+                      {newRole.expectations.map((exp, idx) => (
+                        <div key={idx} className="flex items-center gap-2 mb-1.5">
+                          <input
+                            type="text"
+                            value={exp}
+                            onChange={(e) =>
+                              handleUpdateExpectation(idx, e.target.value)
+                            }
+                            className={`flex-1 ${inputCls}`}
+                            style={inputStyle}
+                            placeholder={`Expectation ${idx + 1}`}
+                          />
+                          {newRole.expectations.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveExpectation(idx)}
+                              className="p-1 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={handleAddExpectation}
+                        className="text-[10px] flex items-center gap-1 mt-1 text-[#2D6A4F] font-bold hover:text-[#1B4332] transition-colors"
+                      >
+                        <Plus size={11} /> Add Expectation
+                      </button>
+                    </div>
+
+                    {/* Add Role button */}
+                    <button
+                      type="button"
+                      onClick={handleAddRole}
+                      className="w-full px-4 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all hover:shadow-md disabled:opacity-40 disabled:cursor-not-allowed text-white"
+                      style={{
+                        background: "linear-gradient(135deg, #2D6A4F, #1B4332)",
+                      }}
+                      disabled={!newRole.role}
+                    >
+                      <Plus size={14} /> Add Role
+                    </button>
+                  </div>
+                </div>
+
+                <hr className="border-[#B8A790]/35" />
+
+                {/* Risk Register */}
+                <div>
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#1B4332] mb-3 flex items-center gap-1.5">
+                    Risk Register & Assumptions
+                  </h3>
+
+                  {formErrors.risks && (
+                    <p className="text-[11px] text-red-500 mb-4 font-medium">
+                      {formErrors.risks}
+                    </p>
+                  )}
+
+                  <div className="space-y-3">
+                    {risks.map((risk, index) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <span className="text-[10px] font-bold text-[#1B4332]/65 w-8 flex-shrink-0">
+                          #{index + 1}
+                        </span>
                         <input
                           type="text"
                           value={risk}
                           onChange={(e) =>
                             handleUpdateRisk(index, e.target.value)
                           }
-                          className="flex-1 text-base p-3 rounded-md focus:outline-none focus:ring-2 focus:ring-[#993300] bg-white text-[#111827]"
-                          style={{
-                            border: `1px solid rgba(139, 105, 73, 0.3)`,
-                          }}
+                          className={`flex-1 ${inputCls}`}
+                          style={inputStyle}
                           placeholder="Describe a risk or assumption..."
                         />
                         {risks.length > 1 && (
                           <button
+                            type="button"
                             onClick={() => handleRemoveRisk(index)}
-                            className="p-1.5 rounded-md text-[#EF4444] hover:bg-red-50 transition-colors"
-                            style={{
-                              border: `1px solid rgba(139, 105, 73, 0.2)`,
-                            }}
+                            className="p-1.5 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors"
                           >
-                            <Trash2 size={16} />
+                            <Trash2 size={14} />
                           </button>
                         )}
                       </div>
-                    </div>
-                  </div>
-                ))}
+                    ))}
 
-                {/* Add Risk Button */}
-                <div className="flex flex-col md:flex-row md:items-start">
-                  <div className="md:w-1/4 mb-2 md:mb-0"></div>
-                  <div className="md:w-3/4">
                     <button
+                      type="button"
                       onClick={handleAddRisk}
-                      className="text-sm flex items-center gap-2 text-[#993300] font-semibold hover:underline"
+                      className="text-xs flex items-center gap-1.5 text-[#2D6A4F] font-bold hover:text-[#1B4332] transition-colors"
                     >
-                      <Plus size={16} /> Add Risk or Assumption
+                      <Plus size={14} /> Add Risk or Assumption
                     </button>
                   </div>
                 </div>
-              </div>
-            </div>
-          </div>
+              </motion.div>
+            )}
 
-          {/* CSFs Section */}
-          <div
-            className="bg-white rounded-lg overflow-hidden shadow-sm"
-            style={{ border: `1px solid rgba(139, 105, 73, 0.25)` }}
-          >
-            <div
-              className="px-6 py-4 border-b"
-              style={{
-                borderColor: "rgba(139, 105, 73, 0.15)",
-                backgroundColor: "#F9FAFB",
-              }}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className="p-2 rounded-md bg-[#99330015]"
-                  style={{ border: `1px solid rgba(139, 105, 73, 0.2)` }}
-                >
-                  <TrendingUp size={20} style={{ color: "#993300" }} />
-                </div>
-                <h2 className="text-lg font-bold text-[#111827]">
-                  Critical Success Factors
-                </h2>
-              </div>
-            </div>
-            <div className="p-6">
-              {formErrors.csfs && (
-                <div
-                  className="p-3 mb-4 rounded-md bg-[#FEF3C7]"
-                  style={{ border: `1px solid rgba(245, 158, 11, 0.4)` }}
-                >
-                  <p className="text-sm text-[#F59E0B] font-medium">
-                    {formErrors.csfs}
-                  </p>
-                </div>
-              )}
-              {formErrors.weight && (
-                <div
-                  className="p-3 mb-4 rounded-md bg-[#FEE2E2]"
-                  style={{ border: `1px solid rgba(239, 68, 68, 0.4)` }}
-                >
-                  <p className="text-sm text-[#EF4444] font-medium">
-                    {formErrors.weight}
-                  </p>
-                </div>
-              )}
-              <CSFTable
-                successFactors={formData.successFactors}
-                readOnly={false}
-                onUpdate={handleCSFUpdate}
-                onValidationChange={handleCSFValidationChange}
-              />
-            </div>
-          </div>
+            {currentStep === 4 && (
+              <motion.div
+                key="step4"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                transition={{ duration: 0.25 }}
+                className="space-y-5 max-w-3xl"
+              >
+                {formErrors.csfs && (
+                  <div
+                    className="p-3 mb-4 rounded-xl"
+                    style={{
+                      background: "linear-gradient(135deg, #FFFBEB, #FFF8E1)",
+                      border: "1px solid rgba(245, 158, 11, 0.25)",
+                    }}
+                  >
+                    <p className="text-xs text-amber-600 font-semibold">
+                      {formErrors.csfs}
+                    </p>
+                  </div>
+                )}
+                {formErrors.weight && (
+                  <div
+                    className="p-3 mb-4 rounded-xl"
+                    style={{
+                      background: "linear-gradient(135deg, #FEF2F2, #FFF1F2)",
+                      border: "1px solid rgba(239, 68, 68, 0.2)",
+                    }}
+                  >
+                    <p className="text-xs text-red-500 font-semibold">
+                      {formErrors.weight}
+                    </p>
+                  </div>
+                )}
+                <CSFTable
+                  successFactors={formData.successFactors}
+                  readOnly={false}
+                  onUpdate={handleCSFUpdate}
+                  onValidationChange={handleCSFValidationChange}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
 
-          {/* Action Buttons at Bottom */}
-          <div
-            className="flex items-center justify-end gap-4 pt-4 border-t"
-            style={{ borderColor: "rgba(139, 105, 73, 0.15)" }}
-          >
+        {/* Footer actions bar */}
+        <div className="px-6 py-3 bg-[#EAE3DB] border-t border-[#B8A790]/40 flex items-center justify-between">
+          <div>
+            {currentStep > 1 && (
+              <button
+                type="button"
+                onClick={() => setCurrentStep((prev) => prev - 1)}
+                className="px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 bg-white text-[#1B4332] border border-[#B8A790] hover:bg-[#EAE3DB] transition-all shadow-sm"
+              >
+                <ArrowLeft size={14} /> Back
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
             <button
+              type="button"
               onClick={onCancel}
-              className="px-6 py-3 rounded-md text-base font-semibold transition-all"
-              style={{
-                border: `1px solid rgba(139, 105, 73, 0.3)`,
-                color: "#4B5563",
-                backgroundColor: "white",
-              }}
+              className="px-4 py-2.5 rounded-xl text-xs font-bold text-gray-500 bg-white/60 hover:bg-white hover:text-gray-700 transition-all border border-[#B8A790]/50"
             >
-              Cancel
+              Cancel & Discard
             </button>
-            <button
-              onClick={handleSubmit}
-              className="px-8 py-3 rounded-md text-base font-semibold flex items-center gap-2 hover:shadow-md transition-all"
-              style={{
-                background: "linear-gradient(135deg, #993300, #CC4400)",
-                color: "white",
-              }}
-            >
-              <Save size={18} />
-              {isCreatingNewVersion ? "Create Version" : "Save Charter"}
-            </button>
+            {currentStep < 4 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  if (validateStep(currentStep)) {
+                    setCurrentStep((prev) => prev + 1);
+                  }
+                }}
+                className="px-5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 text-white transition-all hover:shadow-md"
+                style={{
+                  background: "linear-gradient(135deg, #2D6A4F, #1B4332)",
+                }}
+              >
+                Next <ArrowRight size={14} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSubmit}
+                className="px-5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 text-white transition-all hover:shadow-md"
+                style={{
+                  background: "linear-gradient(135deg, #2D6A4F, #1B4332)",
+                }}
+              >
+                <Save size={14} />
+                {isCreatingNewVersion ? "Create Version" : "Save Charter"}
+              </button>
+            )}
           </div>
         </div>
       </div>
     </div>
   );
 };
+
+
+
+

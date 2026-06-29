@@ -9,6 +9,7 @@ import {
   LogOut,
   HelpCircle,
   Activity,
+  Sparkles,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { routes } from "@/config/routes";
@@ -113,12 +114,9 @@ const MentorSidebar: React.FC = () => {
         className="h-screen w-20 fixed left-0 top-0 z-50 flex flex-col items-center py-6 border-r"
         style={{ backgroundColor: colors.beige, borderColor: 'rgba(139, 105, 73, 0.1)' }}
       >
-        {/* Mentor Logo */}
-        <div className="mb-10">
-          <div className="w-10 h-10 rounded-xl flex items-center justify-center shadow-md bg-white border"
-               style={{ borderColor: 'rgba(139, 105, 73, 0.1)' }}>
-            <LayoutDashboard className="w-5 h-5" style={{ color: colors.desertSaddle }} />
-          </div>
+        {/* Top spacer to preserve layout alignment */}
+        <div className="h-11 mb-10 flex-shrink-0 flex items-center justify-center">
+          <Sparkles className="w-6 h-6" style={{ color: colors.weatheredSaddle }} />
         </div>
 
         {/* Navigation */}

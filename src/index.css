@@ -10,6 +10,41 @@
   scrollbar-width: none !important;
 }
 
+/* Disable text selection cursor on static text throughout the application */
+body,
+div,
+span,
+p,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+label,
+li,
+a:not([href]),
+td,
+th {
+  cursor: default;
+}
+
+/* Permit pointer cursor for links and interactive buttons */
+a[href],
+button,
+[role="button"],
+.cursor-pointer {
+  cursor: pointer;
+}
+
+/* Only allow I-beam text selection cursor in input controls */
+input,
+textarea,
+[contenteditable="true"],
+.cursor-text {
+  cursor: text;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -593,6 +628,284 @@ hr {
 .line-clamp-2 {
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* ──────────────────────────────────────────────
+ *  Chatroom Styling (Scoped under .chatroom-wrapper)
+ * ────────────────────────────────────────────── */
+
+.chatroom-wrapper {
+  --surface-950: 249 250 251; /* #F9FAFB page background */
+  --surface-900: 245 240 233; /* #F5F0E9 sidebar background */
+  --surface-800: 234 222 201; /* hover backgrounds */
+  --surface-700: 219 211 195; /* border color */
+  --surface-600: 107 114 128; /* muted text */
+  --surface-100: 17 24 39;    /* #111827 main dark text */
+  --brand-500: 153 51 0;      /* #993300 terracotta brand primary */
+  
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+.chatroom-wrapper.theme-light,
+.chatroom-wrapper.theme-dark,
+.chatroom-wrapper.theme-midnight {
+  --surface-950: 249 250 251;
+  --surface-900: 245 240 233;
+  --surface-800: 234 222 201;
+  --surface-700: 219 211 195;
+  --surface-600: 107 114 128;
+  --surface-100: 17 24 39;
+  --brand-500: 153 51 0;
+}
+
+/* Force light-theme styling on hardcoded white styles inside chatroom */
+.chatroom-wrapper .text-white {
+  color: rgb(var(--surface-100)) !important;
+}
+.chatroom-wrapper [class*="text-white/"] {
+  color: rgb(var(--surface-100) / 0.6) !important;
+}
+.chatroom-wrapper .bg-white\/5,
+.chatroom-wrapper .bg-white\/10 {
+  background-color: rgba(0, 0, 0, 0.04) !important;
+}
+.chatroom-wrapper .border-white\/5,
+.chatroom-wrapper .border-white\/10 {
+  border-color: rgba(0, 0, 0, 0.08) !important;
+}
+.chatroom-wrapper .btn-primary,
+.chatroom-wrapper .btn-primary *,
+.chatroom-wrapper .badge,
+.chatroom-wrapper .badge * {
+  color: #ffffff !important;
+}
+.chatroom-wrapper .badge-primary {
+  background-color: rgb(var(--brand-500)) !important;
+}
+
+.chatroom-wrapper {
+  /* Custom scrollbar inside chatroom */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--surface-700));
+    border-radius: 9999px;
+    transition: background 0.2s;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--surface-600));
+  }
+
+  /* Glassmorphism card */
+  .glass-card {
+    background-color: rgb(var(--surface-900) / 0.6);
+    backdrop-filter: blur(24px);
+    border: 1px solid rgb(var(--surface-700) / 0.5);
+    border-radius: 0.75rem;
+  }
+
+  /* Glassmorphism card with hover */
+  .glass-card-hover {
+    background-color: rgb(var(--surface-900) / 0.6);
+    backdrop-filter: blur(24px);
+    border: 1px solid rgb(var(--surface-700) / 0.5);
+    border-radius: 0.75rem;
+    transition: all 0.2s;
+  }
+  .glass-card-hover:hover {
+    background-color: rgb(var(--surface-800) / 0.7);
+    border-color: rgb(var(--surface-600) / 0.5);
+  }
+
+  /* Primary button */
+  .btn-primary {
+    padding: 0.625rem 1rem;
+    background-color: rgb(var(--brand-500));
+    color: white;
+    font-weight: 500;
+    border-radius: 0.5rem;
+    transition: all 0.2s;
+  }
+  .btn-primary:hover {
+    background-color: rgb(var(--brand-500) / 0.9);
+    box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.25);
+  }
+  .btn-primary:active {
+    transform: scale(0.98);
+  }
+
+  /* Ghost button */
+  .btn-ghost {
+    padding: 0.625rem 1rem;
+    color: rgb(var(--surface-100) / 0.6);
+    font-weight: 500;
+    border-radius: 0.5rem;
+    transition: all 0.2s;
+  }
+  .btn-ghost:hover {
+    background-color: rgb(var(--surface-800));
+    color: rgb(var(--surface-100));
+  }
+
+  /* Danger button */
+  .btn-danger {
+    padding: 0.625rem 1rem;
+    background-color: rgb(220 38 38 / 0.2);
+    color: rgb(248 113 113);
+    font-weight: 500;
+    border-radius: 0.5rem;
+    border: 1px solid rgb(239 68 68 / 0.2);
+    transition: all 0.2s;
+  }
+  .btn-danger:hover {
+    background-color: rgb(220 38 38 / 0.3);
+    border-color: rgb(239 68 68 / 0.3);
+  }
+
+  /* Input field */
+  .input-field {
+    width: 100%;
+    padding: 0.625rem 1rem;
+    background-color: rgb(var(--surface-800) / 0.8);
+    border: 1px solid rgb(var(--surface-700) / 0.6);
+    border-radius: 0.5rem;
+    color: rgb(var(--surface-100));
+    transition: all 0.2s;
+  }
+  .input-field::placeholder {
+    color: rgb(var(--surface-100) / 0.4);
+  }
+  .input-field:focus {
+    outline: 2px solid transparent;
+    border-color: rgb(var(--brand-500) / 0.6);
+    box-shadow: 0 0 0 2px rgb(var(--brand-500) / 0.2);
+  }
+
+  /* Sidebar item */
+  .sidebar-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
+    color: rgb(var(--surface-100) / 0.6);
+    transition: all 0.15s;
+    cursor: pointer;
+  }
+  .sidebar-item:hover {
+    background-color: rgb(var(--surface-800) / 0.8);
+    color: rgb(var(--surface-100) / 0.9);
+  }
+  .sidebar-item.active {
+    background-color: rgb(var(--brand-500) / 0.15);
+    color: rgb(var(--brand-500));
+    border-left: 2px solid rgb(var(--brand-500));
+  }
+
+  /* Badge */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    border-radius: 9999px;
+  }
+  .badge-primary {
+    background-color: rgb(var(--brand-500));
+    color: white;
+  }
+  .badge-danger {
+    background-color: rgb(239 68 68);
+    color: white;
+  }
+
+  /* Tooltip */
+  .tooltip {
+    position: absolute;
+    z-index: 50;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: white;
+    background-color: rgb(var(--surface-800));
+    border-radius: 0.375rem;
+    border: 1px solid rgb(var(--surface-700));
+    pointer-events: none;
+  }
+
+  /* Online status dot */
+  .status-dot {
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 9999px;
+    border: 2px solid rgb(var(--surface-900));
+  }
+  .status-online {
+    background-color: rgb(16 185 129);
+  }
+  .status-idle {
+    background-color: rgb(245 158 11);
+  }
+  .status-dnd {
+    background-color: rgb(239 68 68);
+  }
+  .status-offline {
+    background-color: rgb(var(--surface-600));
+  }
+
+  .text-gradient {
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    background-image: linear-gradient(to right, rgb(129 140 248), rgb(192 132 252));
+  }
+
+  .glow-brand {
+    box-shadow: 0 0 20px rgba(99, 102, 241, 0.15), 0 0 60px rgba(99, 102, 241, 0.05);
+  }
+
+  /* Typography System */
+  .heading-xl {
+    font-size: 1.5rem;
+    font-weight: 900;
+    letter-spacing: -0.025em;
+    text-transform: uppercase;
+  }
+  .heading-lg {
+    font-size: 1.25rem;
+    font-weight: 900;
+    letter-spacing: -0.025em;
+  }
+  .heading-md {
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  .text-main {
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.625;
+  }
+  .text-sub {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: rgb(var(--surface-100) / 0.5);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+}
+

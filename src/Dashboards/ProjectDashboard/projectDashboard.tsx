@@ -106,7 +106,7 @@ const ProjectDashboard: React.FC = () => {
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 select-none">
         <div 
           className="w-full max-w-md p-6 rounded-2xl shadow-xl border text-center relative overflow-hidden animate-in fade-in duration-200"
-          style={{ backgroundColor: '#FDF6E9', borderColor: 'rgba(139, 105, 73, 0.2)' }}
+          style={{ backgroundColor: '#FDF6E9', borderColor: 'rgba(55, 255, 0, 0.2)' }}
         >
           {/* Subtle decoration */}
           <div className="absolute -top-12 -right-12 w-24 h-24 bg-[#C66B3D]/10 rounded-full blur-xl pointer-events-none" />

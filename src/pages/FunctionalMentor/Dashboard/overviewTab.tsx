@@ -206,6 +206,59 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ colors, projects, isLoading, 
         </motion.div>
       )}
 
+      {/* Needs Attention Alert Area - Elevated to top for Mentor priority action */}
+      {attentionItems.length > 0 && (
+        <div className="rounded-3xl p-6 shadow-lg shadow-orange-900/5 overflow-hidden relative text-left" style={{ backgroundColor: `${colors.desertSaddle}05`, border: `1px solid ${colors.desertSaddle}30` }}>
+          <div className="flex items-center justify-between mb-4 relative z-10">
+            <div className="flex items-center space-x-2">
+              <AlertTriangle className="w-5 h-5" style={{ color: colors.desertSaddle }} />
+              <h2 className="text-lg font-bold" style={{ color: colors.espresso }}>Immediate Attention Required</h2>
+            </div>
+            <span className="text-[10px] px-2.5 py-1 rounded-full font-bold text-white bg-orange-600 animate-pulse">
+              {attentionItems.length} Critical Actions
+            </span>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 relative z-10">
+            {attentionItems.map((item, index) => {
+              const Icon = item.icon;
+              const projectId = item.id.split('-').pop();
+              return (
+                <motion.div
+                  key={item.id}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: index * 0.1 }}
+                  whileHover={{ y: -2, scale: 1.02 }}
+                  className="rounded-xl p-4 border-l-4 group shadow-sm hover:shadow-md transition-all cursor-pointer bg-white"
+                  style={{ 
+                    borderLeftColor: item.severity === 'high' ? colors.desertSaddle : colors.weatheredSaddle,
+                  }}
+                  onClick={() => {
+                    navigate(`/projects/${projectId}`);
+                  }}
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-start space-x-3">
+                      <div className="p-2 rounded-lg" style={{ backgroundColor: item.severity === 'high' ? `${colors.desertSaddle}15` : `${colors.weatheredSaddle}15` }}>
+                        <Icon className="w-4 h-4" style={{ color: item.severity === 'high' ? colors.desertSaddle : colors.weatheredSaddle }} />
+                      </div>
+                      <div>
+                        <h4 className="font-bold text-xs" style={{ color: colors.espresso }}>{item.title}</h4>
+                        <p className="text-[10px] mt-1 line-clamp-2" style={{ color: colors.weatheredSaddle }}>{item.issue}</p>
+                      </div>
+                    </div>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
+          
+          {/* Background Accent */}
+          <div className="absolute top-0 right-0 w-32 h-full bg-gradient-to-l from-orange-500/5 to-transparent pointer-events-none"></div>
+        </div>
+      )}
+
       {/* Main projects metrics or empty state */}
       {projects.length === 0 ? (
         <motion.div
@@ -431,54 +484,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ colors, projects, isLoading, 
             )}
           </div>
 
-          {/* Needs Attention Alert Area */}
-          {attentionItems.length > 0 && (
-            <div className="rounded-3xl p-6 shadow-lg shadow-orange-900/5 overflow-hidden relative" style={{ backgroundColor: `${colors.desertSaddle}05`, border: `1px solid ${colors.desertSaddle}30` }}>
-              <div className="flex items-center justify-between mb-4 relative z-10">
-                <div className="flex items-center space-x-2">
-                  <AlertTriangle className="w-5 h-5" style={{ color: colors.desertSaddle }} />
-                  <h2 className="text-lg font-bold" style={{ color: colors.espresso }}>Immediate Attention Required</h2>
-                </div>
-                <span className="text-[10px] px-2.5 py-1 rounded-full font-bold text-white bg-orange-600 animate-pulse">
-                  {attentionItems.length} Critical Notifications
-                </span>
-              </div>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 relative z-10">
-                {attentionItems.map((item, index) => {
-                  const Icon = item.icon;
-                  return (
-                    <motion.div
-                      key={item.id}
-                      initial={{ opacity: 0, x: -20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: index * 0.1 }}
-                      className="rounded-xl p-4 border-l-4 group shadow-sm hover:shadow-md transition-all"
-                      style={{ 
-                        backgroundColor: 'white',
-                        borderLeftColor: item.severity === 'high' ? colors.desertSaddle : colors.weatheredSaddle,
-                      }}
-                    >
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-start space-x-3">
-                          <div className="p-2 rounded-lg" style={{ backgroundColor: item.severity === 'high' ? `${colors.desertSaddle}15` : `${colors.weatheredSaddle}15` }}>
-                            <Icon className="w-4 h-4" style={{ color: item.severity === 'high' ? colors.desertSaddle : colors.weatheredSaddle }} />
-                          </div>
-                          <div>
-                            <h4 className="font-bold text-xs" style={{ color: colors.espresso }}>{item.title}</h4>
-                            <p className="text-[10px] mt-1 line-clamp-2" style={{ color: colors.weatheredSaddle }}>{item.issue}</p>
-                          </div>
-                        </div>
-                      </div>
-                    </motion.div>
-                  );
-                })}
-              </div>
-              
-              {/* Background Accent */}
-              <div className="absolute top-0 right-0 w-32 h-full bg-gradient-to-l from-orange-500/5 to-transparent pointer-events-none"></div>
-            </div>
-          )}
+
         </>
       )}
     </div>

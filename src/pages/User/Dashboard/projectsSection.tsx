@@ -216,10 +216,10 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
             className="text-xl md:text-2xl font-extrabold tracking-tight"
             style={{ color: colors.textPrimary }}
           >
-            Active Projects
+            Here's what you're building
           </h2>
           <p className="text-xs mt-0.5" style={{ color: colors.textSecondary }}>
-            {projects.length} active project{projects.length !== 1 ? "s" : ""}
+            {projects.length} project{projects.length !== 1 ? "s" : ""} active in your pipeline
           </p>
         </div>
 
@@ -245,7 +245,7 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
 
       {/* Project Slider - Scrollbar-free */}
       <div 
-        className="flex flex-row overflow-x-auto gap-5 pb-4 snap-x select-none carousel-no-scrollbar"
+        className="flex flex-row overflow-x-auto gap-5 pt-4 pb-4 px-2 -mt-4 -mx-2 snap-x select-none carousel-no-scrollbar"
         style={{ msOverflowStyle: "none", scrollbarWidth: "none" }}
       >
         {displayProjects.map((project, index) => {
@@ -259,7 +259,7 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
           return (
             <div 
               key={project.id || index} 
-              className="min-w-[300px] md:min-w-[340px] snap-start flex-shrink-0"
+              className="w-[300px] md:w-[340px] snap-start flex-shrink-0"
             >
               <ProjectCard
                 project={project}
@@ -277,7 +277,7 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
         })}
 
         {/* Unconditional Add Project Card at the end */}
-        <div className="min-w-[300px] md:min-w-[340px] snap-start flex-shrink-0">
+        <div className="w-[300px] md:w-[340px] snap-start flex-shrink-0">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -287,19 +287,20 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
             className="relative cursor-pointer h-full"
           >
             <div
-              className="rounded-2xl transition-all duration-300 flex flex-col items-center justify-center p-10 bg-white border border-dashed shadow-sm hover:shadow-md h-full min-h-[220px]"
+              className="rounded-2xl transition-all duration-300 flex flex-col items-center justify-center p-10 bg-white border border-dashed shadow-sm hover:shadow-md h-full"
               style={{
-                borderColor: "rgba(139, 105, 73, 0.3)",
+                borderColor: "rgba(45, 106, 79, 0.25)",
+                height: "320px"
               }}
             >
               <motion.div
                 whileHover={{ rotate: 90, scale: 1.1 }}
                 transition={{ duration: 0.3 }}
-                className="w-12 h-12 rounded-full flex items-center justify-center mb-3 bg-orange-50 border border-orange-200 shadow-sm"
+                className="w-12 h-12 rounded-full flex items-center justify-center mb-3 bg-emerald-50 border border-emerald-100 shadow-sm"
               >
                 <FolderPlus
                   className="w-5 h-5"
-                  style={{ color: colors.primary }}
+                  style={{ color: "#2D6A4F" }}
                 />
               </motion.div>
               <h3
@@ -319,7 +320,7 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                 whileTap={{ scale: 0.95 }}
                 className="px-4 py-1.5 rounded-xl font-bold text-xs text-white shadow-sm"
                 style={{
-                  background: colors.gradientPrimary,
+                  background: "linear-gradient(135deg, #2D6A4F, #1B4332)",
                 }}
               >
                 Create Project

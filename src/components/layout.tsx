@@ -68,9 +68,15 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         <div 
           className="flex-grow min-w-0 min-h-screen w-full pt-16 pb-16 xl:pb-0 z-20 ml-0 xl:ml-20"
         >
-          <main className="p-2 md:p-4">
+          <main className="p-1 md:p-2">
             <div className="max-w-[2500px] mx-auto">
-              {children}
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3, ease: "easeOut" }}
+              >
+                {children}
+              </motion.div>
             </div>
           </main>
         </div>

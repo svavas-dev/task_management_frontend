@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { MaskedDateInput } from "@/components/MaskedDateInput";
 import ReactDOM from "react-dom";
 import {
   CheckSquare,
@@ -22,7 +23,6 @@ import {
   Shield,
   ShieldAlert,
   Handshake,
-  Ban,
   Eye,
   MoreHorizontal,
   TrendingUp,
@@ -661,33 +661,6 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
             style={{ backgroundColor: colors.danger, color: "white" }}
           >
             <Shield size={12} /> Raise Blocker
-          </button>,
-        );
-      }
-
-      if (task.status === "NEGOTIATION") {
-        buttons.push(
-          <button
-            key="update"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenBlockNegotiateModal(task, "NEGOTIATE");
-            }}
-            className="px-3 py-1.5 rounded-lg text-xs font-medium transition-all hover:shadow-md flex items-center gap-1"
-            style={{ backgroundColor: colors.warning, color: "white" }}
-          >
-            <Handshake size={12} /> Update
-          </button>,
-          <button
-            key="cancel"
-            onClick={(e) => {
-              e.stopPropagation();
-              onCancelNegotiation(task.id);
-            }}
-            className="px-3 py-1.5 rounded-lg text-xs font-medium transition-all hover:shadow-md flex items-center gap-1"
-            style={{ backgroundColor: colors.danger, color: "white" }}
-          >
-            <Ban size={12} /> Cancel
           </button>,
         );
       }
@@ -1518,17 +1491,16 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                           <label className="block text-sm font-medium text-gray-700 mb-1">
                             Suggested Deadline *
                           </label>
-                          <input
-                            type="date"
+                          <MaskedDateInput
                             value={
                               blockNegotiateData.suggestedDeadline?.split(
                                 "T",
                               )[0] || ""
                             }
-                            onChange={(e) => {
+                            onChange={(val) => {
                               onSetBlockNegotiateData((prev) => ({
                                 ...prev,
-                                suggestedDeadline: e.target.value,
+                                suggestedDeadline: val,
                               }));
                               if (formErrors.suggestedDeadline) {
                                 setFormErrors((prev) => ({ ...prev, suggestedDeadline: "" }));
@@ -1706,17 +1678,16 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
                             <label className="block text-sm font-medium text-gray-700 mb-1">
                               Expected ETA
                             </label>
-                            <input
-                              type="date"
+                            <MaskedDateInput
                               value={
                                 blockNegotiateData.externalDependencyEta
                                   ? blockNegotiateData.externalDependencyEta.split("T")[0]
                                   : ""
                               }
-                              onChange={(e) =>
+                              onChange={(val) =>
                                 onSetBlockNegotiateData((prev) => ({
                                   ...prev,
-                                  externalDependencyEta: e.target.value,
+                                  externalDependencyEta: val,
                                 }))
                               }
                               className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"

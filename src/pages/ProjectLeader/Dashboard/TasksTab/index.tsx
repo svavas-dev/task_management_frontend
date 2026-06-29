@@ -22,7 +22,6 @@ import {
   getTaskDetail,
   performTaskAction,
   getSubtasks,
-  editTask,
 } from "@/services/tms.service";
 
 // Import subcomponents
@@ -149,20 +148,6 @@ const TasksTab: React.FC<TasksTabProps> = ({
       };
     });
   }, [tasks, projectMembers]);
-
-  const [newTask, setNewTask] = useState<TaskModalData>({
-    title: "",
-    description: "",
-    expectedOutcome: [],
-    priority: "medium",
-    assigneeIds: [],
-    startDate: "",
-    deadline: "",
-    csfId: "",
-    projectId: projectId || "",
-  });
-
-  const [duration, setDuration] = useState<number>(0);
 
   const [loading, setLoading] = useState({
     tasks: false,
@@ -515,35 +500,23 @@ const TasksTab: React.FC<TasksTabProps> = ({
     }
   }, [initialOpenTaskId, loading.tasks, loading.members]);
 
-  useEffect(() => {
-    if (newTask.startDate && newTask.deadline) {
-      const start = new Date(newTask.startDate);
-      const end = new Date(newTask.deadline);
-      const diffTime = Math.abs(end.getTime() - start.getTime());
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-      setDuration(diffDays);
-    } else {
-      setDuration(0);
-    }
-  }, [newTask.startDate, newTask.deadline]);
-
-  const handleCreateTask = async (): Promise<void> => {
+  const handleCreateTask = async (taskData: TaskModalData, taskDuration: number): Promise<void> => {
     if (!projectId) {
       toast.error("Project ID is missing. Cannot create task.");
       return;
     }
 
-    if (!newTask.title.trim()) {
+    if (!taskData.title.trim()) {
       toast.error("Task title is required");
       return;
     }
 
-    if (!newTask.assigneeIds || newTask.assigneeIds.length === 0) {
+    if (!taskData.assigneeIds || taskData.assigneeIds.length === 0) {
       toast.error("Please select at least one assignee");
       return;
     }
 
-    if (!newTask.startDate || !newTask.deadline) {
+    if (!taskData.startDate || !taskData.deadline) {
       toast.error("Start and end dates are required");
       return;
     }
@@ -552,22 +525,22 @@ const TasksTab: React.FC<TasksTabProps> = ({
     setErrors((prev) => ({ ...prev, createTask: "" }));
 
     try {
-      const expectedOutcomeArray = Array.isArray(newTask.expectedOutcome)
-        ? newTask.expectedOutcome
-        : [newTask.expectedOutcome];
+      const expectedOutcomeArray = Array.isArray(taskData.expectedOutcome)
+        ? taskData.expectedOutcome
+        : [taskData.expectedOutcome];
 
       const payload = {
-        title: newTask.title,
-        description: newTask.description,
+        title: taskData.title,
+        description: taskData.description,
         expectedOutcome: expectedOutcomeArray,
-        priority: newTask.priority.toUpperCase(),
-        assigneeIds: newTask.assigneeIds,
-        startDate: newTask.startDate,
-        deadline: newTask.deadline,
-        csfId: newTask.csfId,
+        priority: taskData.priority.toUpperCase(),
+        assigneeIds: taskData.assigneeIds,
+        startDate: taskData.startDate,
+        deadline: taskData.deadline,
+        csfId: taskData.csfId,
         projectId: projectId,
         status: "ASSIGNED",
-        duration: duration,
+        duration: taskDuration,
       };
 
       const response = (await createTask(payload)) as ApiResponse;
@@ -590,16 +563,16 @@ const TasksTab: React.FC<TasksTabProps> = ({
           id: createdTask.id as string,
           title: createdTask.title as string,
           description: (createdTask.description ||
-            newTask.description) as string,
+            taskData.description) as string,
           expectedOutcome: taskExpectedOutcome,
           status: "assigned",
-          priority: newTask.priority,
+          priority: taskData.priority,
           assignee: displayAssignee,
-          assigneeIds: newTask.assigneeIds,
-          startDate: newTask.startDate,
-          deadline: newTask.deadline,
-          duration: duration,
-          csfId: newTask.csfId,
+          assigneeIds: taskData.assigneeIds,
+          startDate: taskData.startDate,
+          deadline: taskData.deadline,
+          duration: taskDuration,
+          csfId: taskData.csfId,
           createdAt: new Date().toISOString().split("T")[0],
           tags: [],
         };
@@ -611,7 +584,6 @@ const TasksTab: React.FC<TasksTabProps> = ({
         } else {
           setInternalShowTaskModal(false);
         }
-        resetNewTaskForm();
       }
     } catch (error: unknown) {
       console.error("Failed to create task:", error);
@@ -624,21 +596,6 @@ const TasksTab: React.FC<TasksTabProps> = ({
     } finally {
       setLoading((prev) => ({ ...prev, creatingTask: false }));
     }
-  };
-
-  const resetNewTaskForm = () => {
-    setNewTask({
-      title: "",
-      description: "",
-      expectedOutcome: [],
-      priority: "medium",
-      assigneeIds: [],
-      startDate: "",
-      deadline: "",
-      csfId: "",
-      projectId: projectId || "",
-    });
-    setDuration(0);
   };
 
   const convertBackendToFrontendStatus = (
@@ -901,22 +858,9 @@ const TasksTab: React.FC<TasksTabProps> = ({
     }
   };
 
-  // Handle task update after edit
-  const handleTaskUpdate = async (updatedTask: Task) => {
+  const handleTaskUpdate = async (_updatedTask: Task) => {
     setIsUpdatingTask(true);
     try {
-      const updates = {
-        title: updatedTask.title,
-        description: updatedTask.description,
-        expectedOutcome: updatedTask.expectedOutcome,
-        priority: updatedTask.priority.toUpperCase(),
-        assigneeIds: updatedTask.assigneeIds,
-        startDate: updatedTask.startDate,
-        deadline: updatedTask.deadline,
-        csfId: updatedTask.csfId,
-      };
-
-      await editTask(updatedTask.id, updates);
       toast.success("Task updated successfully!");
       await fetchTasks();
       setShowEditModal(false);
@@ -924,7 +868,6 @@ const TasksTab: React.FC<TasksTabProps> = ({
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : "Failed to update task";
       toast.error(errorMessage);
-      throw error;
     } finally {
       setIsUpdatingTask(false);
     }
@@ -1396,9 +1339,6 @@ const TasksTab: React.FC<TasksTabProps> = ({
         {showTaskModal && (
           <TaskCreateModal
             projectId={projectId}
-            newTask={newTask}
-            setNewTask={setNewTask}
-            duration={duration}
             projectMembers={projectMembers}
             csfs={csfs}
             loading={loading}

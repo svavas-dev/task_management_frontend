@@ -140,7 +140,6 @@ const NegotiationDetailsModal: React.FC<NegotiationDetailsModalProps> = ({
   projectId: propProjectId,
   projectMembers = []
 }) => {
-  const negotiationColor = colors.statusInProgress || "#8FA4B3";
   const params = useParams<{ projectId: string }>();
   const projectId = propProjectId || params.projectId;
   const [localProjectMembers, setLocalProjectMembers] = useState<any[]>([]);
@@ -211,13 +210,6 @@ const NegotiationDetailsModal: React.FC<NegotiationDetailsModalProps> = ({
     return queryId;
   }, [projectMembers, localProjectMembers]);
 
-  // Handle click outside modal
-  const handleClickOutside = useCallback((event: MouseEvent) => {
-    if (modalContentRef.current && !modalContentRef.current.contains(event.target as Node)) {
-      onClose();
-    }
-  }, [onClose]);
-
   // Handle escape key press
   const handleEscapeKey = useCallback((event: KeyboardEvent) => {
     if (event.key === 'Escape') {
@@ -227,18 +219,16 @@ const NegotiationDetailsModal: React.FC<NegotiationDetailsModalProps> = ({
 
   // Add event listeners when modal is open
   useEffect(() => {
-    document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleEscapeKey);
     
     // Prevent body scroll when modal is open
     document.body.style.overflow = 'hidden';
     
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleEscapeKey);
       document.body.style.overflow = 'unset';
     };
-  }, [handleClickOutside, handleEscapeKey]);
+  }, [handleEscapeKey]);
 
   useEffect(() => {
     const fetchNegotiationDetails = async () => {
@@ -395,26 +385,6 @@ const NegotiationDetailsModal: React.FC<NegotiationDetailsModalProps> = ({
     }
   };
 
-  const getActionTypeColor = (actionType: string) => {
-    switch(actionType?.toLowerCase()) {
-      case 'approved':
-      case 'approve':
-        return colors.deepGreen;
-      case 'rejected':
-      case 'reject':
-        return colors.danger;
-      case 'pending':
-        return negotiationColor;
-      default:
-        return negotiationColor;
-    }
-  };
-
-  const formatActionType = (actionType: string) => {
-    if (!actionType) return 'Pending';
-    return actionType.charAt(0).toUpperCase() + actionType.slice(1).toLowerCase();
-  };
-
   const rawNegotiationReason = parsedNegData?.reason || (negotiation
     ? (negotiation.reason || 
        negotiation.payload?.reason || 
@@ -494,6 +464,7 @@ const NegotiationDetailsModal: React.FC<NegotiationDetailsModalProps> = ({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
+        onClick={onClose}
         className="fixed inset-0 z-[9998]"
         style={{ 
           backgroundColor: 'rgba(0, 0, 0, 0.4)',
@@ -511,6 +482,7 @@ const NegotiationDetailsModal: React.FC<NegotiationDetailsModalProps> = ({
       >
         <div 
           ref={modalContentRef}
+          onClick={(e) => e.stopPropagation()}
           className="rounded-xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col pointer-events-auto"
           style={{ 
             backgroundColor: colors.surface,
@@ -531,8 +503,8 @@ const NegotiationDetailsModal: React.FC<NegotiationDetailsModalProps> = ({
                 <div 
                   className="p-2 rounded-lg"
                   style={{ 
-                    backgroundColor: `${negotiationColor}15`,
-                    color: negotiationColor
+                    backgroundColor: `${colors.primary}15`,
+                    color: colors.primary
                   }}
                 >
                   <AlertCircle size={20} />
@@ -570,20 +542,6 @@ const NegotiationDetailsModal: React.FC<NegotiationDetailsModalProps> = ({
               </div>
             ) : negotiation ? (
               <div className="space-y-6">
-                {/* Action Type Badge */}
-                {negotiation.actionType && (
-                  <div className="flex justify-end">
-                    <span 
-                      className="px-3 py-1 rounded-full text-xs font-medium"
-                      style={{ 
-                        backgroundColor: `${getActionTypeColor(negotiation.actionType)}20`,
-                        color: getActionTypeColor(negotiation.actionType)
-                      }}
-                    >
-                      {formatActionType(negotiation.actionType)}
-                    </span>
-                  </div>
-                )}
 
                   {/* Reason for Negotiation */}
                   <div>
@@ -635,7 +593,7 @@ const NegotiationDetailsModal: React.FC<NegotiationDetailsModalProps> = ({
                         border: `1px solid ${colors.border}`,
                       }}
                     >
-                      <Calendar size={18} style={{ color: negotiationColor }} />
+                      <Calendar size={18} style={{ color: colors.primary }} />
                       <span className="text-sm font-medium" style={{ color: colors.textPrimary }}>
                         {proposedDeadline
                           ? formatDate(proposedDeadline)
@@ -657,8 +615,8 @@ const NegotiationDetailsModal: React.FC<NegotiationDetailsModalProps> = ({
                             href={file.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center justify-between p-3 rounded-lg border text-xs bg-white hover:bg-gray-50 transition-colors shadow-sm pointer-events-auto"
-                            style={{ borderColor: colors.border }}
+                            className="flex items-center justify-between p-3 rounded-lg border text-xs transition-colors shadow-sm pointer-events-auto"
+                            style={{ borderColor: colors.border, backgroundColor: colors.cardBg }}
                           >
                             <div className="flex items-center gap-2 flex-1 min-w-0">
                               <FileText size={14} style={{ color: colors.primary }} />

@@ -2,27 +2,36 @@
 import React, { useState, useRef, useEffect } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
-  LayoutDashboard,
+  BarChart3,
+  LayoutGrid,
+  MessageSquare,
+  FileText,
+  UserPlus,
+  FolderPlus,
   UserCircle,
-  PieChart,
-  Settings,
   LogOut,
   HelpCircle,
-  Activity,
-  Bell,
+  Settings,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
+import CreateProjectModal from "@/pages/User/Dashboard/CreateProjectModal/createProjectModal";
+import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/joinProjectModal";
+import { registerProject } from "@/services/pis.service";
+import { toast } from "react-hot-toast";
 
-// Savanna Earthy Palette
+// Unified Brand Theme (matching user sidebar)
 const colors = {
-  espresso: "#2C1810",
-  weatheredSaddle: "#8B5A2B",
-  desertSaddle: "#C66B3D",
-  cream: "#FDF6E9",
-  beige: "#FAF3E5",
-  forest: "#3D4B3D",
-  surface: "#FFFFFF",
+  espresso: "rgb(79, 60, 42)", // Deep brown for primary text
+  weatheredSaddle: "rgb(124, 94, 66)", // Medium brown
+  desertSaddle: "rgb(139, 105, 73)", // Primary cocoa
+  cream: "rgb(255, 253, 250)", // Almost white surface
+  beige: "rgb(245, 240, 233)", // Warm cream background
+  background: "rgb(245, 240, 233)",
+  border: "rgba(139, 105, 73, 0.15)", // Subtle cocoa borders
+  divider: "rgba(139, 105, 73, 0.08)",
+  surface: "rgb(255, 253, 250)",
+  success: "rgb(135, 157, 115)",
 };
 
 const MenuItem = ({ item, isActive }: { item: any; isActive: boolean }) => {
@@ -35,14 +44,14 @@ const MenuItem = ({ item, isActive }: { item: any; isActive: boolean }) => {
       onMouseLeave={() => setIsHovered(false)}
       className="relative flex items-center justify-center w-12 h-12 mb-2 rounded-xl transition-all duration-200 group"
       style={{
-        backgroundColor: isActive ? 'rgba(44, 24, 16, 0.08)' : "transparent",
+        backgroundColor: isActive ? "rgba(153, 51, 0, 0.16)" : "transparent",
       }}
     >
       <item.icon
         className="w-5 h-5 transition-all duration-200"
         style={{ 
-          color: isActive ? colors.espresso : colors.weatheredSaddle,
-          strokeWidth: isActive ? 2.5 : 2
+          color: isActive ? "rgb(153, 51, 0)" : colors.espresso,
+          strokeWidth: isActive ? 3 : 2.4
         }}
       />
       
@@ -53,7 +62,7 @@ const MenuItem = ({ item, isActive }: { item: any; isActive: boolean }) => {
             initial={{ opacity: 0, x: 5 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 5 }}
-            className="absolute left-16 px-3 py-1.5 rounded-lg text-[10px] font-bold whitespace-nowrap shadow-xl z-50 uppercase tracking-wider border"
+            className="absolute left-16 px-3 py-1.5 rounded-lg text-[10px] font-bold whitespace-nowrap shadow-xl z-50 uppercase tracking-wider border pointer-events-none"
             style={{ 
               backgroundColor: colors.surface, 
               color: colors.espresso,
@@ -64,15 +73,6 @@ const MenuItem = ({ item, isActive }: { item: any; isActive: boolean }) => {
           </motion.div>
         )}
       </AnimatePresence>
-
-      {/* Active Indicator */}
-      {isActive && (
-        <motion.div
-          layoutId="activeTabIndicatorMentor"
-          className="absolute left-0 w-1 h-6 rounded-r-full"
-          style={{ backgroundColor: colors.desertSaddle }}
-        />
-      )}
     </NavLink>
   );
 };
@@ -84,6 +84,15 @@ const MentorAdvisorSidebar: React.FC = () => {
   const [showUserMenu, setShowUserMenu] = useState(false);
   const userButtonRef = useRef<HTMLDivElement>(null);
   const [userDropdownPosition, setUserDropdownPosition] = useState({ top: 0, left: 0 });
+
+  // Modal states
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showJoinModal, setShowJoinModal] = useState(false);
+  const [teamName, setTeamName] = useState("");
+  const [projectTitle, setProjectTitle] = useState("");
+  const [projectCategory, setProjectCategory] = useState("");
+  const [isCreating, setIsCreating] = useState(false);
+  const [isJoining, setIsJoining] = useState(false);
 
   useEffect(() => {
     if (showUserMenu && userButtonRef.current) {
@@ -112,11 +121,10 @@ const MentorAdvisorSidebar: React.FC = () => {
   }
 
   const menuItems = [
-    { name: "Dashboard", icon: LayoutDashboard, href: baseDashboard },
-    { name: "Advisory Tasks", icon: Activity, href: "/mentor-dashboard/advisory" },
-    { name: "Notifications", icon: Bell, href: "/mentor-dashboard/notifications" },
-    { name: "Analytics", icon: PieChart, href: "/mentor-dashboard/analytics" },
-    { name: "Settings", icon: Settings, href: "/mentor-dashboard/settings" },
+    { name: "Dashboard", icon: BarChart3, href: baseDashboard },
+    { name: "Projects", icon: LayoutGrid, href: "/my-projects" },
+    { name: "Messages", icon: MessageSquare, href: "/messages" },
+    { name: "Form Builder", icon: FileText, href: "/forms" },
   ];
 
   const userMenuItems = [
@@ -126,6 +134,32 @@ const MentorAdvisorSidebar: React.FC = () => {
     { name: "Logout", icon: LogOut, action: () => logout(), isSignOut: true },
   ];
 
+  const handleCreateProjectSubmit = async () => {
+    if (!teamName.trim() || !projectTitle.trim() || !projectCategory.trim())
+      return;
+    setIsCreating(true);
+    try {
+      const res = await registerProject({
+        Teamname: teamName,
+        projectTitle: projectTitle,
+        projectCategory: projectCategory,
+      });
+      if (res.data) {
+        toast.success("Project created successfully!");
+        setShowCreateModal(false);
+        setTeamName("");
+        setProjectTitle("");
+        setProjectCategory("");
+        window.location.reload();
+      }
+    } catch (err: any) {
+      console.error(err);
+      toast.error(err.response?.data?.message || "Failed to create project");
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
   const userInitials = user?.name
     ? user.name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)
     : user?.email?.slice(0, 2).toUpperCase() || "MA";
@@ -133,19 +167,14 @@ const MentorAdvisorSidebar: React.FC = () => {
   return (
     <>
       <aside 
-        className="h-screen w-20 fixed left-0 top-0 z-50 flex flex-col items-center py-6 border-r"
-        style={{ backgroundColor: colors.beige, borderColor: 'rgba(139, 105, 73, 0.1)' }}
+        className="h-screen w-20 fixed left-0 top-0 z-50 flex flex-col items-center border-r"
+        style={{ backgroundColor: colors.background, borderColor: colors.border }}
       >
-        {/* Mentor/Advisor Logo */}
-        <div className="mb-10">
-          <div className="w-10 h-10 rounded-xl flex items-center justify-center shadow-md bg-white border"
-               style={{ borderColor: 'rgba(139, 105, 73, 0.1)' }}>
-            <LayoutDashboard className="w-5 h-5" style={{ color: colors.desertSaddle }} />
-          </div>
-        </div>
+        {/* Top-left spacer (h-16) to align with Header height */}
+        <div className="h-16 flex-shrink-0" />
 
         {/* Navigation */}
-        <nav className="flex-1 flex flex-col items-center w-full px-2 overflow-y-auto overflow-x-hidden no-scrollbar">
+        <nav className="flex-1 flex flex-col items-center w-full px-2 py-4 overflow-y-auto overflow-x-hidden no-scrollbar">
           {menuItems.map((item) => (
             <MenuItem 
               key={item.name} 
@@ -155,17 +184,48 @@ const MentorAdvisorSidebar: React.FC = () => {
           ))}
         </nav>
 
+        {/* Project Action Buttons */}
+        <div className="py-4 space-y-3 w-full flex flex-col items-center border-t" style={{ borderColor: colors.divider }}>
+          {/* Join Project */}
+          <button
+            onClick={() => setShowJoinModal(true)}
+            className="w-12 h-12 rounded-xl flex items-center justify-center transition-all hover:bg-black/5"
+            title="Join Project"
+          >
+            <UserPlus className="w-5 h-5" style={{ color: colors.espresso }} />
+          </button>
+          
+          {/* Create Project */}
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="w-12 h-12 rounded-xl flex items-center justify-center transition-all hover:bg-black/5"
+            title="Create Project"
+          >
+            <FolderPlus className="w-5 h-5" style={{ color: colors.espresso }} />
+          </button>
+        </div>
+
         {/* Footer Profile Section */}
-        <div className="mt-auto pt-6 border-t w-full flex flex-col items-center" style={{ borderColor: 'rgba(139, 105, 73, 0.05)' }}>
+        <div className="pb-6 w-full flex flex-col items-center border-t pt-4" style={{ borderColor: colors.divider }}>
            <div ref={userButtonRef} className="relative mb-4">
               <button 
                 onClick={() => setShowUserMenu(!showUserMenu)}
                 className="w-12 h-12 rounded-xl flex items-center justify-center shadow-lg transition-all active:scale-95 group overflow-hidden relative"
-                style={{ backgroundColor: colors.espresso }}
+                style={{ backgroundColor: "transparent" }}
               >
-                <div className="text-white text-xs font-bold uppercase tracking-tighter">{userInitials}</div>
-                {/* Visual indicator for online/active status */}
-                <div className="absolute bottom-1 right-1 w-2.5 h-2.5 rounded-full border-2 border-white bg-green-500 shadow-sm" />
+                <div className="relative">
+                  <div 
+                    className="w-10 h-10 rounded-xl flex items-center justify-center text-xs font-bold uppercase tracking-tighter"
+                    style={{ background: "linear-gradient(135deg, rgb(153, 51, 0), rgb(204, 68, 0))", color: "rgb(255, 253, 245)" }}
+                  >
+                    {userInitials}
+                  </div>
+                  {/* Visual indicator for online/active status */}
+                  <div 
+                    className="absolute bottom-0 right-0 w-3 h-3 rounded-full border-2" 
+                    style={{ backgroundColor: colors.success, borderColor: colors.background }}
+                  />
+                </div>
               </button>
            </div>
         </div>
@@ -222,6 +282,33 @@ const MentorAdvisorSidebar: React.FC = () => {
           onClick={() => setShowUserMenu(false)} 
         />
       )}
+
+      {/* Modals */}
+      <CreateProjectModal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        teamName={teamName}
+        setTeamName={setTeamName}
+        projectTitle={projectTitle}
+        setProjectTitle={setProjectTitle}
+        projectCategory={projectCategory}
+        setProjectCategory={setProjectCategory}
+        isCreating={isCreating}
+        setIsCreating={setIsCreating}
+        handleCreateProjectSubmit={handleCreateProjectSubmit}
+      />
+
+      <JoinProjectModal
+        isOpen={showJoinModal}
+        onClose={() => setShowJoinModal(false)}
+        isJoining={isJoining}
+        setIsJoining={setIsJoining}
+        setUserHasProjects={(hasProjects) => {
+          if (hasProjects) {
+            window.location.reload();
+          }
+        }}
+      />
     </>
   );
 };

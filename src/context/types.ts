@@ -25,11 +25,15 @@ export interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   userProjectsCount: number | null;
+  isMentorOrAdvisor: boolean | null;
+  isNormalUser: boolean | null;
+  mentorDashboardPath: string;
   setUser: (user: User | null) => void;
   setToken: (token: string | null) => void;
-  login: (token: string, userData: UserDataFromAPI) => void;
+  login: (token: string, userData: UserDataFromAPI) => Promise<void>;
   logout: () => void;
   refreshUserProjectsCount: () => Promise<void>;
+  refreshRolesAndProjects: () => Promise<void>;
 }
 
 

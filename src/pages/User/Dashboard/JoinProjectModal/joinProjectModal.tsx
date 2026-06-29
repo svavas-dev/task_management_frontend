@@ -69,12 +69,19 @@ const colors = {
 const formatProjectPhase = (phase?: string) => {
   if (!phase) return "";
   switch (phase.toLowerCase()) {
+    case "ideation": return "Ideation";
     case "initiation": return "Initiation";
     case "planning": return "Planning";
-    case "execution_phase1": return "Early Execution";
-    case "execution_phase2": return "Active Development";
-    case "control_monitoring": return "Monitoring & Control";
-    default: return phase.charAt(0).toUpperCase() + phase.slice(1);
+    case "early_execution":
+    case "execution_phase1":
+    case "execution1": return "Early Execution";
+    case "active_development":
+    case "execution_phase2":
+    case "execution2": return "Active Development";
+    case "monitoring_control":
+    case "control_monitoring":
+    case "monitoring": return "Monitoring & Control";
+    default: return phase.charAt(0).toUpperCase() + phase.slice(1).toLowerCase().replace(/_/g, ' ');
   }
 };
 

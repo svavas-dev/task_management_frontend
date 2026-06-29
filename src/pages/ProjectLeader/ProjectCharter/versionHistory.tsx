@@ -32,7 +32,7 @@ const StatusBadgeSmall: React.FC<{
       case "REJECTED":
         return { color: "#EF4444", bg: "#FEE2E2", label: "Rejected" };
       case "SUBMITTED":
-        return { color: "#CC4400", bg: "#FEF3E8", label: "Submitted" };
+        return { color: "#2D6A4F", bg: "#2D6A4F15", label: "Under Review" };
       default:
         return { color: "#6B7280", bg: "#F3F4F6", label: status };
     }
@@ -44,7 +44,7 @@ const StatusBadgeSmall: React.FC<{
       style={{
         backgroundColor: config.bg,
         color: config.color,
-        border: `1px solid rgba(139, 105, 73, 0.2)`,
+        border: `1px solid rgba(45, 106, 79, 0.2)`,
       }}
     >
       {config.label}
@@ -93,40 +93,40 @@ export const VersionHistory: React.FC<VersionHistoryProps> = ({
             key={version.id}
             className="relative p-4 rounded-lg transition-all hover:shadow-md"
             style={{
-              backgroundColor: "#FFFFFF",
-              border: `1px solid ${isActive ? "rgba(139, 105, 73, 0.5)" : "rgba(139, 105, 73, 0.25)"}`,
+              backgroundColor: "#D8CBB5",
+              border: `1px solid ${isActive ? "#1B4332" : "#B8A790"}`,
               boxShadow: isActive
-                ? "0 0 0 2px rgba(139, 105, 73, 0.1)"
+                ? "0 0 0 2px rgba(45, 106, 79, 0.15)"
                 : "none",
             }}
           >
             <div className="flex items-start justify-between mb-3">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-bold text-[#111827]">
+                <span className="text-sm font-black text-[#1B4332]">
                   Version {version.versionNumber}
                 </span>
                 <StatusBadgeSmall status={version.status} isActive={isActive} />
               </div>
               <div className="flex items-center gap-1.5">
-                <Calendar size={12} className="text-[#6B7280]" />
-                <span className="text-xs text-[#6B7280]">
+                <Calendar size={12} className="text-[#2D6A4F]" />
+                <span className="text-xs text-[#2D6A4F] font-bold">
                   {new Date(version.createdAt).toLocaleDateString()}
                 </span>
               </div>
             </div>
 
-            <p className="text-sm line-clamp-2 mb-3 text-[#4B5563]">
+            <p className="text-sm line-clamp-2 mb-3 text-[#1B4332] font-semibold">
               {version.projectAim || version.aim || "No description provided"}
             </p>
 
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-4 text-xs">
-                <span className="flex items-center gap-1.5 text-[#6B7280]">
-                  <GitBranch size={12} style={{ color: "#993300" }} />
+                <span className="flex items-center gap-1.5 text-[#2D6A4F] font-bold">
+                  <GitBranch size={12} style={{ color: "#2D6A4F" }} />
                   <span>{version.successFactors?.length || 0} CSFs</span>
                 </span>
-                <span className="flex items-center gap-1.5 text-[#6B7280]">
-                  <Users size={12} style={{ color: "#662200" }} />
+                <span className="flex items-center gap-1.5 text-[#2D6A4F] font-bold">
+                  <Users size={12} style={{ color: "#1B4332" }} />
                   <span>
                     {version.rolesAndResponsibilities?.length || 0} Roles
                   </span>
@@ -136,15 +136,15 @@ export const VersionHistory: React.FC<VersionHistoryProps> = ({
 
             <div
               className="flex items-center justify-end gap-2 pt-3 border-t"
-              style={{ borderColor: "rgba(139, 105, 73, 0.15)" }}
+              style={{ borderColor: "rgba(45, 106, 79, 0.15)" }}
             >
               <button
                 onClick={() => onViewVersion(version.id)}
-                className="px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-all hover:scale-105"
+                className="px-3 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition-all hover:scale-105"
                 style={{
-                  backgroundColor: "#E5E7EB",
-                  color: "#4B5563",
-                  border: `1px solid rgba(139, 105, 73, 0.2)`,
+                  backgroundColor: "#BFB09C",
+                  color: "#1B4332",
+                  border: `1px solid #B8A790`,
                 }}
                 title="View Version"
               >
@@ -156,8 +156,8 @@ export const VersionHistory: React.FC<VersionHistoryProps> = ({
                 <>
                   <button
                     onClick={() => onAcceptVersion(version.id)}
-                    className="px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-all hover:scale-105"
-                    style={{ backgroundColor: "#10B981", color: "white" }}
+                    className="px-3 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition-all hover:scale-105"
+                    style={{ backgroundColor: "#2D6A4F", color: "white" }}
                     title="Accept Version"
                   >
                     <CheckCircle size={12} />
@@ -165,8 +165,8 @@ export const VersionHistory: React.FC<VersionHistoryProps> = ({
                   </button>
                   <button
                     onClick={() => onEditVersion(version.id)}
-                    className="px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-all hover:scale-105"
-                    style={{ backgroundColor: "#993300", color: "white" }}
+                    className="px-3 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition-all hover:scale-105"
+                    style={{ backgroundColor: "#1B4332", color: "white" }}
                     title="Edit Version"
                   >
                     <Edit2 size={12} />
@@ -174,7 +174,7 @@ export const VersionHistory: React.FC<VersionHistoryProps> = ({
                   </button>
                   <button
                     onClick={() => onDeleteVersion(version.id)}
-                    className="px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-all hover:scale-105"
+                    className="px-3 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition-all hover:scale-105"
                     style={{ backgroundColor: "#EF4444", color: "white" }}
                     title="Delete Version"
                   >
@@ -187,8 +187,8 @@ export const VersionHistory: React.FC<VersionHistoryProps> = ({
               {isLeader && isAcceptable && !isEditable && (
                 <button
                   onClick={() => onAcceptVersion(version.id)}
-                  className="px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-all hover:scale-105"
-                  style={{ backgroundColor: "#10B981", color: "white" }}
+                  className="px-3 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition-all hover:scale-105"
+                  style={{ backgroundColor: "#2D6A4F", color: "white" }}
                   title="Accept Version"
                 >
                   <CheckCircle size={12} />
@@ -199,8 +199,8 @@ export const VersionHistory: React.FC<VersionHistoryProps> = ({
               {isLeader && isActivatable && (
                 <button
                   onClick={() => onMakeActive(version.id)}
-                  className="px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-all hover:scale-105"
-                  style={{ backgroundColor: "#059669", color: "white" }}
+                  className="px-3 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition-all hover:scale-105"
+                  style={{ backgroundColor: "#2D6A4F", color: "white" }}
                   title="Make Active"
                 >
                   <Check size={12} />
@@ -215,13 +215,13 @@ export const VersionHistory: React.FC<VersionHistoryProps> = ({
         <div
           className="text-center py-8 rounded-lg"
           style={{
-            border: `1px solid rgba(139, 105, 73, 0.25)`,
-            backgroundColor: "#F9FAFB",
+            border: `1px solid #B8A790`,
+            backgroundColor: "#DFD4C4",
           }}
         >
-          <History size={32} className="mx-auto mb-3 text-[#6B7280]" />
-          <p className="text-sm text-[#4B5563]">No versions created yet</p>
-          <p className="text-xs mt-1 text-[#6B7280]">
+          <History size={32} className="mx-auto mb-3 text-[#1B4332]" />
+          <p className="text-sm text-[#1B4332] font-black">No versions created yet</p>
+          <p className="text-xs mt-1 text-[#2D6A4F] font-bold">
             Create your first charter version to get started
           </p>
         </div>

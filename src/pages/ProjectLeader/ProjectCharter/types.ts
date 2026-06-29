@@ -80,6 +80,7 @@ export interface CharterVersion {
   projectName: string;
   projectType: ProjectType;
   industry: string;
+  nicCode?: string;
   
   aim: string;
   mission: string;

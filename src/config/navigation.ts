@@ -9,6 +9,12 @@ import {
   Settings,
   HelpCircle,
   User,
+  Hash,
+  Lock,
+  Megaphone,
+  Bell,
+  Plus,
+  LogIn,
   type LucideIcon,
 } from 'lucide-react';
 import { routes } from '@/config/routes';
@@ -184,3 +190,34 @@ export function filterNavSectionsByRole(
     }))
     .filter(section => section.items.length > 0);
 }
+
+/* ──────────────────────────────────────────────
+ *  Chatroom Navigation Definitions
+ * ────────────────────────────────────────────── */
+
+export const SIDEBAR_SECTIONS = {
+  CHANNELS: 'channels',
+  DIRECT_MESSAGES: 'direct-messages',
+} as const;
+
+export const CHANNEL_ICONS = {
+  public: Hash,
+  private: Lock,
+  announcement: Megaphone,
+} as const;
+
+export const CHANNEL_ACTIONS = [
+  { id: 'create', label: 'Create channel', icon: Plus },
+  { id: 'join', label: 'Join channel', icon: LogIn },
+] as const;
+
+export const TOPBAR_ACTIONS = [
+  { id: 'members', label: 'Toggle members panel', icon: Users },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'settings', label: 'Settings', icon: Settings },
+] as const;
+
+export const BOTTOM_ACTIONS = [
+  { id: 'settings', label: 'Settings', icon: Settings, path: '/settings' },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
+] as const;

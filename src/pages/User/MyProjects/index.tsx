@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Plus, LogIn } from "lucide-react";
 import { toast } from "react-hot-toast";
-import { getMyProjects, registerProject } from "@/services/pis.service";
+import { getMyProjects, registerProject, getUserRoleInProject } from "@/services/pis.service";
 import { DashboardProject } from "@/pages/User/Dashboard/types";
 import CreateProjectModal from "@/pages/User/Dashboard/CreateProjectModal/createProjectModal";
 import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/joinProjectModal";
@@ -45,7 +45,26 @@ const MyProjects: React.FC = () => {
       setIsLoading(true);
       const projectsRes = await getMyProjects();
       const projectData: DashboardProject[] = projectsRes.data.data || [];
-      setProjects(projectData);
+
+      // Fetch user role for each project in parallel
+      const projectsWithRoles = await Promise.all(
+        projectData.map(async (project: any) => {
+          try {
+            const roleRes = await getUserRoleInProject(project.id);
+            return { ...project, userRole: roleRes?.role || "" };
+          } catch {
+            return { ...project, userRole: "" };
+          }
+        })
+      );
+
+      // Filter out mentor/advisor projects
+      const normalProjects = projectsWithRoles.filter((p: any) => {
+        const roleStr = p.userRole?.toLowerCase() || "";
+        return !roleStr.includes("mentor") && !roleStr.includes("advisor");
+      });
+
+      setProjects(normalProjects);
     } catch (err) {
       console.error("Failed to fetch projects", err);
       setProjects([]);

@@ -3,6 +3,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Save, X } from 'lucide-react';
 import { BudgetPlan, NewExpense } from '@/pages/ProjectLeader/Dashboard/ResourcesTab/BudgetPlanner/types';
+import { MaskedDateInput } from "@/components/MaskedDateInput";
 
 interface ExpenseModalProps {
   showNewExpenseModal: boolean;
@@ -76,11 +77,10 @@ const ExpenseModal: React.FC<ExpenseModalProps> = ({
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-[#8B4513] mb-2">Date *</label>
-                    <input
-                      type="date"
-                      className="w-full px-3 py-2.5 bg-white border border-[#8B4513]/20 rounded-lg focus:outline-none focus:border-[#8B4513] focus:ring-1 focus:ring-[#8B4513]/20 text-sm"
+                    <MaskedDateInput
                       value={newExpense.date}
-                      onChange={(e) => setNewExpense({ ...newExpense, date: e.target.value })}
+                      onChange={(val) => setNewExpense({ ...newExpense, date: val })}
+                      className="w-full px-3 py-2.5 bg-white border border-[#8B4513]/20 rounded-lg focus:outline-none focus:border-[#8B4513] focus:ring-1 focus:ring-[#8B4513]/20 text-sm"
                     />
                   </div>
                 </div>

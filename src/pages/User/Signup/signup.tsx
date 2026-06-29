@@ -1,6 +1,7 @@
 // src/pages/User/Register/register.tsx
 import React, { useState, useEffect } from "react";
 import { useNavigate, Link, useLocation } from "react-router-dom";
+import logoImg from "@/assets/Sthitih_Logo.jpeg";
 import { motion } from "framer-motion";
 import {
   Mail,
@@ -10,7 +11,6 @@ import {
   Users,
   Globe,
   Zap,
-  Fingerprint,
 } from "lucide-react";
 import { routes } from "@/config/routes";
 import { registerTeam } from "@/services/auth.service";
@@ -652,16 +652,13 @@ const handleSuccessfulRegistration = async (_response: any) => {
             animate={{ opacity: 1, y: 0 }}
             className="lg:hidden text-center mb-6"
           >
-            <motion.div
-              whileHover={{ rotate: 360 }}
-              transition={{ duration: 0.6 }}
-              className="inline-flex items-center justify-center w-12 h-12 rounded-xl mb-3 shadow-lg"
-              style={{
-                backgroundColor: colors.espresso,
-              }}
-            >
-              <Fingerprint className="w-6 h-6" style={{ color: colors.cream }} />
-            </motion.div>
+            <motion.img
+              whileHover={{ scale: 1.08, rotate: 5 }}
+              transition={{ type: "spring", stiffness: 300 }}
+              src={logoImg}
+              alt="Sthitih Logo"
+              className="inline-block w-24 h-10 rounded-xl mb-3 shadow-md object-contain bg-white px-2 py-1"
+            />
             <h2
               className="text-xl font-bold"
               style={{ color: colors.espresso }}
@@ -676,16 +673,13 @@ const handleSuccessfulRegistration = async (_response: any) => {
             animate={{ opacity: 1, y: 0 }}
             className="hidden lg:block text-center mb-6"
           >
-            <motion.div
-              whileHover={{ rotate: 360 }}
-              transition={{ duration: 0.6 }}
-              className="inline-flex items-center justify-center w-14 h-14 rounded-2xl mb-3 shadow-lg"
-              style={{
-                backgroundColor: colors.espresso,
-              }}
-            >
-              <Fingerprint className="w-7 h-7" style={{ color: colors.cream }} />
-            </motion.div>
+            <motion.img
+              whileHover={{ scale: 1.08, rotate: 5 }}
+              transition={{ type: "spring", stiffness: 300 }}
+              src={logoImg}
+              alt="Sthitih Logo"
+              className="inline-block w-28 h-12 rounded-xl mb-3 shadow-md object-contain bg-white px-3 py-1.5"
+            />
             <h2
               className="text-2xl font-bold mb-1"
               style={{ color: colors.espresso }}

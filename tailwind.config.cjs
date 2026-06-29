@@ -21,6 +21,33 @@ module.exports = {
         cream: '#F4F1DE',
         terracotta: '#BC6C25',
         olive: '#606C38',
+        brand: {
+          50: '#eef2ff',
+          100: '#e0e7ff',
+          200: '#c7d2fe',
+          300: '#a5b4fc',
+          400: '#818cf8',
+          500: '#6366f1',
+          600: '#4f46e5',
+          700: '#4338ca',
+          800: '#3730a3',
+          900: '#312e81',
+          950: '#1e1b4b',
+        },
+        surface: {
+          50: 'rgb(var(--surface-100) / 0.05)',
+          100: 'rgb(var(--surface-100))',
+          200: 'rgb(var(--surface-100) / 0.8)',
+          300: 'rgb(var(--surface-100) / 0.6)',
+          400: 'rgb(var(--surface-100) / 0.4)',
+          500: 'rgb(var(--surface-600))',
+          600: 'rgb(var(--surface-600) / 0.8)',
+          700: 'rgb(var(--surface-700))',
+          800: 'rgb(var(--surface-800))',
+          850: 'rgb(var(--surface-800) / 0.9)',
+          900: 'rgb(var(--surface-900))',
+          950: 'rgb(var(--surface-950))',
+        },
       },
 
       /* --------------------
@@ -39,6 +66,12 @@ module.exports = {
         'pulse-glow': 'pulse-glow 2s ease-in-out infinite',
         shimmer: 'shimmer 2s infinite',
         slideInRight: 'slideInRight 0.4s ease-out',
+        'fade-in': 'fadeIn 0.2s ease-out',
+        'slide-in-right': 'slideInRightChat 0.3s ease-out',
+        'slide-in-left': 'slideInLeftChat 0.3s ease-out',
+        'slide-up': 'slideUpChat 0.2s ease-out',
+        'pulse-soft': 'pulseSoftChat 2s ease-in-out infinite',
+        'bounce-subtle': 'bounceSubtleChat 0.5s ease-out',
       },
 
       /* --------------------
@@ -64,6 +97,30 @@ module.exports = {
         slideInRight: {
           from: { transform: 'translateX(20px)', opacity: '0' },
           to: { transform: 'translateX(0)', opacity: '1' },
+        },
+        fadeIn: {
+          '0%': { opacity: '0' },
+          '100%': { opacity: '1' },
+        },
+        slideInRightChat: {
+          '0%': { transform: 'translateX(100%)', opacity: '0' },
+          '100%': { transform: 'translateX(0)', opacity: '1' },
+        },
+        slideInLeftChat: {
+          '0%': { transform: 'translateX(-100%)', opacity: '0' },
+          '100%': { transform: 'translateX(0)', opacity: '1' },
+        },
+        slideUpChat: {
+          '0%': { transform: 'translateY(10px)', opacity: '0' },
+          '100%': { transform: 'translateY(0)', opacity: '1' },
+        },
+        pulseSoftChat: {
+          '0%, 100%': { opacity: '1' },
+          '50%': { opacity: '0.7' },
+        },
+        bounceSubtleChat: {
+          '0%, 100%': { transform: 'translateY(0)' },
+          '50%': { transform: 'translateY(-4px)' },
         },
       },
 

@@ -2,6 +2,7 @@
 import React, { ReactNode } from 'react';
 import MentorAdvisorSidebar from '@/components/sidebar/mentorAdvisorSidebar';
 import MentorAdvisorHeader from '@/components/Header/mentorAdvisorHeader';
+import { motion } from 'framer-motion';
 
 interface MentorAdvisorLayoutProps {
   children: ReactNode;
@@ -20,7 +21,7 @@ const MentorAdvisorLayout: React.FC<MentorAdvisorLayoutProps> = ({ children }) =
         
         {/* Header */}
         <div 
-          className="fixed top-0 left-0 right-0 z-40 h-20"
+          className="fixed top-0 left-0 right-0 z-40 h-16"
           style={{ marginLeft: sidebarWidth }}
         >
           <MentorAdvisorHeader />
@@ -28,11 +29,17 @@ const MentorAdvisorLayout: React.FC<MentorAdvisorLayoutProps> = ({ children }) =
         
         {/* Main Content Area */}
         <main 
-          className="flex-1 min-h-screen w-full pt-20 z-20"
+          className="flex-1 min-h-screen w-full pt-16 z-20"
           style={{ marginLeft: sidebarWidth }}
         >
           <div className="p-2 max-w-[2500px] mx-auto">
-            {children}
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, ease: "easeOut" }}
+            >
+              {children}
+            </motion.div>
           </div>
         </main>
       </div>

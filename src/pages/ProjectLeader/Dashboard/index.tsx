@@ -31,45 +31,44 @@ const DashboardIndex: React.FC = () => {
 
   // Updated color palette with #993300 as primary
   const colors = {
-    // Primary colors - #993300 based
-    primary: "#993300", // Rich burnt orange/brown
-    primaryLight: "#CC4400", // Lighter burnt orange
-    primaryDark: "#662200", // Darker burnt orange
+    primary: "#2D6A4F", // Rich forest green
+    primaryLight: "#52B788",
+    primaryDark: "#1B4332",
 
     // Secondary colors - Warm neutrals
-    secondary: "rgb(181, 153, 127)", // Warm taupe
-    tertiary: "rgb(198, 175, 154)", // Soft beige
+    secondary: "#BFB09C", // Warm sand-beige
+    tertiary: "#EAE3DB", // Soft beige
 
     // Background colors
-    background: "#F9FAFB", // Warm cream background
-    surface: "#FFFFFF", // Almost white surface
-    cardBg: "rgb(251, 247, 242)", // Slightly tinted card background
+    background: "#FFFFFF", // White background
+    surface: "#FFFFFF", // White surface
+    cardBg: "#F5F0E9", // Light cream card background
 
-    // Text colors - All from the brown family
-    textPrimary: "rgb(79, 60, 42)", // Deep brown for primary text
-    textSecondary: "rgb(124, 94, 66)", // Medium brown
-    textTertiary: "rgb(156, 133, 109)", // Light brown for subtle text
-    textLight: "rgb(198, 175, 154)", // Very light brown for disabled
+    // Text colors
+    textPrimary: "#1B4332", // Forest green text
+    textSecondary: "#2D6A4F",
+    textTertiary: "#4B5563",
+    textLight: "#9CA3AF",
 
-    // Accent colors - Subtle, harmonious
-    accentWarm: "#CC4400", // Warm amber-brown (matching new theme)
-    accentCool: "rgb(156, 141, 124)", // Cool taupe
-    success: "rgb(135, 157, 115)", // Muted sage green
-    warning: "rgb(204, 160, 85)", // Golden amber
-    danger: "rgb(200, 130, 120)", // Muted coral
-    info: "rgb(138, 158, 188)", // Muted blue
+    // Accent colors
+    accentWarm: "#2D6A4F",
+    accentCool: "#BFB09C",
+    success: "#10B981",
+    warning: "#FBBF24",
+    danger: "#EF4444",
+    info: "#3B82F6",
 
     // UI elements
-    border: "rgba(153, 51, 0, 0.15)", // #993300 based borders
-    divider: "rgba(153, 51, 0, 0.08)", // Very subtle #993300 dividers
-    shadow: "rgba(0, 0, 0, 0.04)", // Soft shadow
-    shadowStrong: "rgba(0, 0, 0, 0.08)", // Stronger shadow
+    border: "#B8A790",
+    divider: "rgba(184, 167, 144, 0.2)",
+    shadow: "rgba(0, 0, 0, 0.04)",
+    shadowStrong: "rgba(0, 0, 0, 0.08)",
 
-    // Gradients - Updated with #993300
-    gradientPrimary: "linear-gradient(135deg, #993300, #CC4400)",
-    gradientSecondary: "linear-gradient(135deg, #CC4400, #E55A1A)",
+    // Gradients
+    gradientPrimary: "linear-gradient(135deg, #1B4332, #2D6A4F)",
+    gradientSecondary: "linear-gradient(135deg, #2D6A4F, #52B788)",
     gradientSubtle:
-      "linear-gradient(135deg, rgba(153, 51, 0, 0.05), rgba(204, 68, 0, 0.05))",
+      "linear-gradient(135deg, rgba(45, 106, 79, 0.05), rgba(82, 183, 136, 0.05))",
   };
 
   const getInitialTab = () => {

@@ -18,7 +18,7 @@ export default function DynamicField({ field, value, onChange, error }: DynamicF
     'w-full px-4 py-3 text-sm border rounded-xl outline-none transition-all duration-200 bg-white ' +
     (error
       ? 'border-red-400 focus:ring-2 focus:ring-red-300'
-      : 'border-surface-300 focus:ring-2 focus:ring-primary-400 focus:border-primary-400');
+      : 'border-surface-300 focus:ring-2 focus:ring-[#993300]/50 focus:border-[#993300]');
 
   const renderField = () => {
     switch (field.type) {
@@ -52,12 +52,12 @@ export default function DynamicField({ field, value, onChange, error }: DynamicF
                 key={opt.id}
                 className={`flex items-center gap-3 px-4 py-3 rounded-xl border-2 cursor-pointer transition-all duration-150
                   ${value === opt.value
-                    ? 'border-primary-500 bg-primary-50'
-                    : 'border-surface-200 hover:border-primary-300 hover:bg-surface-50'}`}
+                    ? 'border-[#993300] bg-[#993300]/10 text-[#993300]'
+                    : 'border-surface-200 hover:border-[#993300]/40 hover:bg-surface-50'}`}
               >
                 <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors
-                  ${value === opt.value ? 'border-primary-500' : 'border-surface-300'}`}>
-                  {value === opt.value && <div className="w-2.5 h-2.5 rounded-full bg-primary-500" />}
+                  ${value === opt.value ? 'border-[#993300]' : 'border-surface-300'}`}>
+                  {value === opt.value && <div className="w-2.5 h-2.5 rounded-full bg-[#993300]" />}
                 </div>
                 <span className="text-sm text-surface-700">{opt.label}</span>
               </label>
@@ -76,11 +76,11 @@ export default function DynamicField({ field, value, onChange, error }: DynamicF
                   key={opt.id}
                   className={`flex items-center gap-3 px-4 py-3 rounded-xl border-2 cursor-pointer transition-all duration-150
                     ${isChecked
-                      ? 'border-primary-500 bg-primary-50'
-                      : 'border-surface-200 hover:border-primary-300 hover:bg-surface-50'}`}
+                      ? 'border-[#993300] bg-[#993300]/10 text-[#993300]'
+                      : 'border-surface-200 hover:border-[#993300]/40 hover:bg-surface-50'}`}
                 >
                   <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-colors
-                    ${isChecked ? 'border-primary-500 bg-primary-500' : 'border-surface-300'}`}>
+                    ${isChecked ? 'border-[#993300] bg-[#993300]' : 'border-surface-300'}`}>
                     {isChecked && (
                       <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
@@ -121,6 +121,8 @@ export default function DynamicField({ field, value, onChange, error }: DynamicF
         return (
           <input
             type="date"
+            min="1950-01-01"
+            max="2200-12-31"
             value={value || ''}
             onChange={(e) => onChange(e.target.value)}
             className={baseInputClass}
@@ -192,8 +194,8 @@ export default function DynamicField({ field, value, onChange, error }: DynamicF
                 file:mr-4 file:py-2.5 file:px-4
                 file:rounded-xl file:border-0
                 file:text-sm file:font-semibold
-                file:bg-primary-50 file:text-primary-700
-                hover:file:bg-primary-100 transition-colors cursor-pointer"
+                file:bg-[#993300]/10 file:text-[#993300]
+                hover:file:bg-[#993300]/20 transition-colors cursor-pointer"
             />
             {value && typeof value === 'string' && value.startsWith('data:') && (
               <p className="text-xs text-emerald-600 font-medium">✓ File attached successfully</p>

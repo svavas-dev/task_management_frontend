@@ -13,7 +13,7 @@ import ProjectsSection from "@/pages/User/Dashboard/projectsSection";
 import CreateProjectModal from "@/pages/User/Dashboard/CreateProjectModal/createProjectModal";
 import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/index";
 import ProjectDetailsModal from "@/pages/User/Dashboard/projectDetailsModal";
-import { getMyProjects, getUserRoleInProject, getProjectCharterVersions } from "@/services/pis.service";
+import { getMyProjects, getUserRoleInProject } from "@/services/pis.service";
 import { getMypersonalTasks, performTaskAction } from "@/services/tms.service";
 import {
   DashboardProject,
@@ -22,36 +22,12 @@ import {
   ApiTask,
 } from "@/pages/User/Dashboard/types";
 
-// Clean White & Brand Theme (matching Project Member Dashboard)
-const colors = {
-  primary: "#993300",
-  primaryLight: "#CC4400",
-  primaryDark: "#662200",
-  secondary: "#B45309",
-  tertiary: "#D97706",
-  background: "#F9FAFB",
-  surface: "#FFFFFF",
-  cardBg: "#FFFFFF",
-  textPrimary: "#111827",
-  textSecondary: "#6B7280",
-  textTertiary: "#9CA3AF",
-  textLight: "#D1D5DB",
-  accentWarm: "#F59E0B",
-  accentCool: "#6B7280",
-  success: "#10B981",
-  warning: "#F59E0B",
-  danger: "#EF4444",
-  border: "#E5E7EB",
-  divider: "#F3F4F6",
-  shadow: "rgba(0, 0, 0, 0.05)",
-  shadowStrong: "rgba(0, 0, 0, 0.1)",
-  highlight: "rgba(153, 51, 0, 0.04)",
-  gradientPrimary:
-    "linear-gradient(135deg, #993300 0%, #CC4400 100%)",
-  gradientSecondary:
-    "linear-gradient(135deg, #CC4400 0%, #993300 100%)",
-  gradientLight:
-    "linear-gradient(to right, rgba(153, 51, 0, 0.03), rgba(204, 68, 0, 0.03))",
+const statusColors: Record<string, string> = {
+  assigned: "#E3C565",
+  accepted: "#FA9D5A",
+  "in-progress": "#BDB76B",
+  "under-review": "#D99B82",
+  negotiation: "#8FA4B3",
 };
 
 const Dashboard: React.FC = () => {
@@ -84,8 +60,7 @@ const Dashboard: React.FC = () => {
   const [isMentorProfileComplete, setIsMentorProfileComplete] = useState<boolean>(true);
   const [showMentorProfileBanner, setShowMentorProfileBanner] = useState<boolean>(true);
   const [isMentorOrAdvisor, setIsMentorOrAdvisor] = useState<boolean>(false);
-  const [pendingCharterProjects, setPendingCharterProjects] = useState<any[]>([]);
-  const [showCharterBanner, setShowCharterBanner] = useState<boolean>(true);
+
 
   // Personalization & Scratchpad State
   const [notes, setNotes] = useState<string>(() => {
@@ -191,7 +166,25 @@ const Dashboard: React.FC = () => {
       const projectData: DashboardProject[] = projectsRes.data.data || [];
       console.log("Raw project data:", projectData);
 
-      const normalizedData = projectData.map((project) => ({
+      // Fetch user role for each project in parallel
+      const projectsWithRoles = await Promise.all(
+        projectData.map(async (project: any) => {
+          try {
+            const roleRes = await getUserRoleInProject(project.id);
+            return { ...project, userRole: roleRes?.role || "" };
+          } catch {
+            return { ...project, userRole: "" };
+          }
+        })
+      );
+
+      // Filter out mentor/advisor projects
+      const normalProjects = projectsWithRoles.filter((p: any) => {
+        const roleStr = p.userRole?.toLowerCase() || "";
+        return !roleStr.includes("mentor") && !roleStr.includes("advisor");
+      });
+
+      const normalizedData = normalProjects.map((project) => ({
         ...project,
         memberCount:
           typeof project.memberCount === "number" ? project.memberCount : 1,
@@ -277,25 +270,7 @@ const Dashboard: React.FC = () => {
       const hasMentorOrAdvisorRole = mentorOrAdvisorProjects.length > 0;
       setIsMentorOrAdvisor(hasMentorOrAdvisorRole);
 
-      const pendingApprovals: any[] = [];
-      if (hasMentorOrAdvisorRole) {
-        await Promise.all(
-          mentorOrAdvisorProjects.map(async (p: any) => {
-            try {
-              const pid = p.id || p._id;
-              const res = await getProjectCharterVersions(pid);
-              const versions = res.data?.versions || [];
-              const hasSubmitted = versions.some((v: any) => v.validationStatus === "SUBMITTED");
-              if (hasSubmitted) {
-                pendingApprovals.push(p);
-              }
-            } catch (err) {
-              console.error("Failed to check charter versions for dashboard:", err);
-            }
-          })
-        );
-      }
-      setPendingCharterProjects(pendingApprovals);
+
 
       if (hasMentorOrAdvisorRole) {
         const isMentorComplete = !!(
@@ -326,8 +301,11 @@ const Dashboard: React.FC = () => {
       }
 
       // ============ PROJECTS ============
-      const projectData: DashboardProject[] = projectsRes.data.data || [];
-      const normalizedProjects = projectData.map((project) => ({
+      const normalProjects = projectsWithRoles.filter((p: any) => {
+        const roleStr = p.userRole?.toLowerCase() || "";
+        return !roleStr.includes("mentor") && !roleStr.includes("advisor");
+      });
+      const normalizedProjects = normalProjects.map((project) => ({
         ...project,
         memberCount:
           typeof project.memberCount === "number" ? project.memberCount : 1,
@@ -501,13 +479,11 @@ const Dashboard: React.FC = () => {
     );
   }
 
-  const hasAnyBanner = (!isProfileComplete && showProfileBanner) || 
-                       (isMentorOrAdvisor && !isMentorProfileComplete && showMentorProfileBanner) || 
-                       (pendingCharterProjects.length > 0 && showCharterBanner);
+
 
   return (
     <div className="min-h-screen">
-      <div className={`px-3 ${hasAnyBanner ? "pt-3" : "pt-0"} pb-4 relative`}>
+      <div className="px-3 pt-1 pb-4 relative">
         {/* Profile Completion Banner */}
         {showProfileBanner && !isProfileComplete && (
           <motion.div
@@ -519,22 +495,22 @@ const Dashboard: React.FC = () => {
               }
               navigate(routes.profile);
             }}
-            className="mb-6 p-4 rounded-xl flex items-center justify-between shadow-md relative overflow-hidden cursor-pointer"
+            className="mb-6 p-4 rounded-xl flex items-center justify-between shadow-sm relative overflow-hidden cursor-pointer transition-all hover:shadow-md"
             style={{
-              background: "linear-gradient(135deg, #993300, #CC4400)",
-              color: "white",
+              background: "#F5F0E9",
+              color: "#4A3B32",
               border: "1px solid rgba(153, 51, 0, 0.2)"
             }}
           >
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full blur-2xl pointer-events-none" />
+            <div className="absolute top-0 right-0 w-32 h-32 bg-[#993300]/5 rounded-full blur-2xl pointer-events-none" />
             
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-white/10 flex-shrink-0">
-                <UserIcon className="w-5 h-5 text-white" />
+              <div className="p-2 rounded-lg bg-[#993300]/10 flex-shrink-0">
+                <UserIcon className="w-5 h-5 text-[#993300]" />
               </div>
               <div>
-                <h4 className="font-semibold text-sm">Complete Your Profile</h4>
-                <p className="text-xs text-white/90 mt-0.5">
+                <h4 className="font-bold text-sm text-[#993300]">Complete Your Profile</h4>
+                <p className="text-xs text-[#4A3B32]/95 mt-0.5">
                   Please complete your profile to enable full access to all platform features.
                 </p>
               </div>
@@ -543,16 +519,16 @@ const Dashboard: React.FC = () => {
             <div className="flex items-center gap-3">
               <button
                 onClick={() => navigate(routes.profile)}
-                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-white text-[#993300] hover:bg-white/90 transition-colors shadow-sm"
+                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#993300] text-white hover:bg-[#CC4400] transition-colors shadow-sm"
               >
                 Go to Profile
               </button>
               <button
                 onClick={() => setShowProfileBanner(false)}
-                className="p-1.5 rounded-lg hover:bg-white/10 transition-colors dismiss-btn"
+                className="p-1.5 rounded-lg hover:bg-[#993300]/10 transition-colors dismiss-btn"
                 title="Dismiss"
               >
-                <X className="w-4 h-4 text-white" />
+                <X className="w-4 h-4 text-[#4A3B32]" />
               </button>
             </div>
           </motion.div>
@@ -608,53 +584,6 @@ const Dashboard: React.FC = () => {
           </motion.div>
         )}
 
-        {/* Pending Charter Reviews Banner */}
-        {pendingCharterProjects.length > 0 && showCharterBanner && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mb-6 p-4 rounded-xl flex items-center justify-between shadow-md relative overflow-hidden cursor-pointer border text-left"
-            style={{
-              background: "linear-gradient(135deg, #2C1810, #8B5A2B)",
-              color: "white",
-              borderColor: "rgba(139, 90, 43, 0.2)"
-            }}
-          >
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full blur-2xl pointer-events-none" />
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-white/10 flex-shrink-0 animate-pulse">
-                <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-              </div>
-              <div>
-                <h4 className="font-semibold text-sm">Charter Review Pending Approval</h4>
-                <p className="text-xs text-white/90 mt-0.5">
-                  You have {pendingCharterProjects.length} charter review request(s) awaiting your feedback/approval.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => {
-                  const firstProj = pendingCharterProjects[0];
-                  navigate(`/projects/${firstProj.id || firstProj._id}?tab=charter`);
-                }}
-                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-white text-[#2C1810] hover:bg-white/90 transition-colors shadow-sm"
-              >
-                Review First Document
-              </button>
-              <button
-                onClick={() => setShowCharterBanner(false)}
-                className="p-1.5 rounded-lg hover:bg-white/10 transition-colors dismiss-btn"
-                title="Dismiss"
-              >
-                <X className="w-4 h-4 text-white" />
-              </button>
-            </div>
-          </motion.div>
-        )}
 
         {/* Projects Section - Compact Horizontal Cards */}
         <div className="mb-8">
@@ -669,89 +598,101 @@ const Dashboard: React.FC = () => {
         {/* Focus Task & Scratchpad Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           {/* Today's Focus Task Card */}
-          <div className="md:col-span-2 rounded-2xl p-5 border flex flex-col bg-white shadow-sm min-h-[200px]" style={{ borderColor: colors.border }}>
-            <div className="flex justify-between items-center mb-2">
-              <h4 className="text-sm font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: colors.primary }}>
-                <Clock className="w-4 h-4" style={{ color: colors.primaryLight }} /> Focus Queue for Today
+          <div className="md:col-span-2 rounded-[2rem] p-6 border flex flex-col bg-[#D8CBB5] shadow-sm min-h-[250px]" style={{ borderColor: "#B8A790" }}>
+            <div className="flex justify-between items-center mb-3">
+              <h4 className="text-sm font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: "#1B4332" }}>
+                <Clock className="w-4 h-4" style={{ color: "#2D6A4F" }} /> Focus Queue for Today
               </h4>
-              <span className="text-[10px] font-semibold" style={{ color: colors.textSecondary }}>
+              <span className="text-xs font-bold" style={{ color: "#3B5B47" }}>
                 {focusTasks.length} task{focusTasks.length !== 1 ? "s" : ""} pending focus
               </span>
             </div>
 
-
-
             {focusTasks.length > 0 ? (
-              <div className="space-y-3 overflow-y-auto pr-1 flex-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 overflow-y-auto pr-1 flex-grow py-1">
                 {focusTasks.map(({ task, quadrant }, i) => (
-                  <div 
-                    key={task.id || i} 
+                  <motion.div
+                    key={task.id || i}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.03 }}
+                    whileHover={{ y: -4, scale: 1.01, boxShadow: "0 12px 24px rgba(27,67,50,0.06)" }}
                     onClick={() => {
                       navigate(`/projects/${task.projectId}?tab=tasks&taskId=${task.id}`);
                     }}
-                    className="p-3.5 rounded-xl border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white hover:bg-gray-50 hover:shadow-sm transition-all duration-200 cursor-pointer" 
-                    style={{ borderColor: colors.border }}
+                    className="p-4 rounded-2xl border bg-white flex flex-col justify-between cursor-pointer transition-all h-[145px]"
+                    style={{ 
+                      borderColor: "rgba(45, 106, 79, 0.15)",
+                      borderLeft: `5px solid ${statusColors[task.status] || "#2D6A4F"}`
+                    }}
                   >
-                    <div className="flex-grow min-w-0">
-                      <div className="flex items-center gap-2 mb-1 flex-wrap">
-                        <h3 className="font-bold text-sm truncate max-w-[200px] md:max-w-[280px]" style={{ color: colors.textPrimary }}>
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="font-extrabold text-sm text-[#1B4332] line-clamp-1 flex-1">
                           {task.title}
                         </h3>
-                        <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-extrabold uppercase tracking-wide ${quadrant.colorClass}`}>
-                          {quadrant.action}
-                        </span>
-                        <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wide bg-gray-100/80 text-gray-600 border border-gray-200/50">
-                          {task.status}
-                        </span>
+                        <div className="flex items-center gap-1.5 flex-shrink-0">
+                          <span 
+                            className="text-[9px] px-1.5 py-0.5 rounded font-black uppercase tracking-wider border"
+                            style={{
+                              backgroundColor: (statusColors[task.status] || "#2D6A4F") + "20",
+                              color: statusColors[task.status] || "#2D6A4F",
+                              borderColor: (statusColors[task.status] || "#2D6A4F") + "40"
+                            }}
+                          >
+                            {task.status}
+                          </span>
+                          <span className={`text-[9px] px-1.5 py-0.5 rounded font-black uppercase tracking-wider ${quadrant.colorClass} border border-current/20`}>
+                            {quadrant.action}
+                          </span>
+                        </div>
                       </div>
-                      <p className="text-[11px] line-clamp-1" style={{ color: colors.textSecondary }}>
+                      <p className="text-[11px] text-gray-500 font-semibold line-clamp-2 mt-1.5 leading-relaxed">
                         {task.description || "No description provided."}
                       </p>
-                      <div className="flex items-center gap-2 mt-1.5 text-[10px] text-gray-400">
-                        <Clock className="w-3.5 h-3.5" style={{ color: colors.primaryLight }} />
-                        <span className="font-semibold">Due: {new Date(task.deadline).toLocaleDateString()}</span>
-                        {task.tags && task.tags.length > 0 && (
-                          <span className="truncate">
-                            | {task.tags.slice(0, 2).map(t => `#${t}`).join(' ')}
-                          </span>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-gray-100 mt-2">
+                      <div className="flex items-center gap-1 text-[10px] text-gray-400 font-bold">
+                        <Clock className="w-3.5 h-3.5 text-[#2D6A4F]" />
+                        <span>{new Date(task.deadline).toLocaleDateString()}</span>
+                      </div>
+                      
+                      <div className="flex-shrink-0">
+                        {task.status === "assigned" && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleFocusTaskAction(task, "ACCEPT_TASK");
+                            }}
+                            className="px-3 py-1.5 rounded-lg text-[10px] font-extrabold text-white transition-all hover:scale-105 active:scale-95"
+                            style={{ background: "linear-gradient(135deg, #2D6A4F, #1B4332)" }}
+                          >
+                            Accept
+                          </button>
+                        )}
+                        {task.status === "accepted" && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleFocusTaskAction(task, "START_WORK");
+                            }}
+                            className="px-3 py-1.5 rounded-lg text-[10px] font-extrabold text-white transition-all hover:scale-105 active:scale-95"
+                            style={{ background: "linear-gradient(135deg, #2D6A4F, #1B4332)" }}
+                          >
+                            Start
+                          </button>
                         )}
                       </div>
                     </div>
-
-                    <div className="flex gap-2 flex-shrink-0 self-end sm:self-center">
-                      {task.status === "assigned" && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleFocusTaskAction(task, "ACCEPT_TASK");
-                          }}
-                          className="px-3 py-1.5 rounded-lg text-[10px] font-bold text-white transition-all hover:scale-105"
-                          style={{ background: colors.gradientPrimary }}
-                        >
-                          Accept
-                        </button>
-                      )}
-                      {task.status === "accepted" && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleFocusTaskAction(task, "START_WORK");
-                          }}
-                          className="px-3 py-1.5 rounded-lg text-[10px] font-bold text-white transition-all hover:scale-105"
-                          style={{ background: "linear-gradient(135deg, #10B981, #059669)" }}
-                        >
-                          Start
-                        </button>
-                      )}
-                    </div>
-                  </div>
+                  </motion.div>
                 ))}
               </div>
             ) : (
-              <div className="py-8 text-center bg-gray-50 border border-dashed rounded-xl flex-grow flex flex-col justify-center" style={{ borderColor: colors.border }}>
-                <CheckCircle className="w-10 h-10 mx-auto text-emerald-500 mb-2" />
-                <p className="text-xs font-bold" style={{ color: colors.textPrimary }}>All focus tasks completed!</p>
-                <p className="text-[10px] mt-1" style={{ color: colors.textTertiary }}>You're fully up to date on today's goals.</p>
+              <div className="py-8 text-center bg-white/70 border border-dashed rounded-2xl flex-grow flex flex-col justify-center" style={{ borderColor: "#B8A790" }}>
+                <CheckCircle className="w-10 h-10 mx-auto text-[#2D6A4F] mb-2" />
+                <p className="text-xs font-bold text-[#1B4332]">All focus tasks completed!</p>
+                <p className="text-[10px] mt-1 text-[#3B5B47]/80">You're fully up to date on today's goals.</p>
               </div>
             )}
           </div>
@@ -760,24 +701,22 @@ const Dashboard: React.FC = () => {
           <div className="flex flex-col gap-6">
             {/* Private Notepad Card */}
             <div
-              className="rounded-2xl p-5 border flex flex-col justify-between bg-white shadow-sm min-h-[200px]"
-              style={{ borderColor: colors.border }}
+              className="rounded-[2rem] p-6 border flex flex-col justify-between bg-[#D8CBB5] shadow-sm min-h-[200px]"
+              style={{ borderColor: "#B8A790" }}
             >
               <div className="flex justify-between items-center mb-3">
-                <h4 className="text-sm font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: colors.primary }}>
-                  <PenTool className="w-4 h-4" style={{ color: colors.primaryLight }} /> Private Notepad
+                <h4 className="text-sm font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: "#1B4332" }}>
+                  <PenTool className="w-4 h-4" style={{ color: "#2D6A4F" }} /> Private Notepad
                 </h4>
-                <span className="text-[10px]" style={{ color: colors.textTertiary }}>Auto-saves locally</span>
+                <span className="text-[10px] font-bold text-[#3B5B47]/80">Auto-saves locally</span>
               </div>
               <textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Jot down quick thoughts, temporary checklists, or scrap notes..."
-                className="w-full flex-grow text-xs p-2.5 rounded-xl border border-dashed resize-none focus:outline-none focus:ring-1"
+                className="w-full flex-grow text-xs p-2.5 rounded-xl border border-dashed resize-none focus:outline-none focus:ring-1 bg-white/90 border-gray-200/50 shadow-inner"
                 style={{
-                  backgroundColor: colors.background,
-                  borderColor: colors.border,
-                  color: colors.textPrimary,
+                  color: "#1B4332",
                   height: "120px"
                 }}
               />
@@ -785,23 +724,23 @@ const Dashboard: React.FC = () => {
 
             {/* Pomodoro Timer */}
             <div 
-              className="rounded-2xl p-5 border flex flex-col bg-white shadow-sm"
-              style={{ borderColor: colors.border }}
+              className="rounded-[2rem] p-6 border flex flex-col bg-[#D3E2DB] shadow-sm"
+              style={{ borderColor: "#A4C3B2" }}
             >
               <div className="flex justify-between items-center mb-3">
-                <h4 className="text-sm font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: colors.primary }}>
-                  <Clock className="w-4 h-4 animate-pulse" style={{ color: colors.primaryLight }} /> Focus Timer
+                <h4 className="text-sm font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: "#1B4332" }}>
+                  <Clock className="w-4 h-4 animate-pulse" style={{ color: "#1B4332" }} /> Focus Timer
                 </h4>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{
-                  backgroundColor: isBreak ? "rgba(16, 185, 129, 0.1)" : "rgba(153, 51, 0, 0.08)",
-                  color: isBreak ? colors.success : colors.primary
+                  backgroundColor: isBreak ? "rgba(16, 185, 129, 0.15)" : "rgba(27, 67, 50, 0.1)",
+                  color: isBreak ? "#10B981" : "#1B4332"
                 }}>
                   {isBreak ? "Break Mode" : "Focus Mode"}
                 </span>
               </div>
 
               <div className="flex flex-col items-center py-3">
-                <div className="text-3xl font-extrabold tracking-widest mb-3 select-none" style={{ color: colors.textPrimary }}>
+                <div className="text-3xl font-extrabold tracking-widest mb-3 select-none text-[#1B4332]">
                   {formatTime(timeLeft)}
                 </div>
 
@@ -809,7 +748,7 @@ const Dashboard: React.FC = () => {
                   <button
                     onClick={() => setPomodoroRunning(!pomodoroRunning)}
                     className="p-2 rounded-xl text-white transition-all hover:scale-105 shadow-sm"
-                    style={{ background: pomodoroRunning ? "linear-gradient(135deg, #EF4444, #F59E0B)" : colors.gradientPrimary }}
+                    style={{ background: pomodoroRunning ? "linear-gradient(135deg, #EF4444, #F59E0B)" : "linear-gradient(135deg, #2D6A4F, #1B4332)" }}
                     title={pomodoroRunning ? "Pause" : "Start"}
                   >
                     {pomodoroRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
@@ -821,7 +760,7 @@ const Dashboard: React.FC = () => {
                       setTimeLeft(isBreak ? 5 * 60 : 25 * 60);
                     }}
                     className="p-2 rounded-xl border transition-all hover:scale-105 bg-white shadow-sm"
-                    style={{ borderColor: colors.border, color: colors.textPrimary }}
+                    style={{ borderColor: "rgba(45, 106, 79, 0.25)", color: "#1B4332" }}
                     title="Reset"
                   >
                     <RotateCcw className="w-4 h-4" />
@@ -835,7 +774,7 @@ const Dashboard: React.FC = () => {
                       setTimeLeft(nextMode ? 5 * 60 : 25 * 60);
                     }}
                     className="text-[10px] px-3 py-2 rounded-xl border transition-all hover:scale-105 bg-white shadow-sm font-bold"
-                    style={{ borderColor: colors.border, color: colors.textSecondary }}
+                    style={{ borderColor: "rgba(45, 106, 79, 0.25)", color: "#3B5B47" }}
                   >
                     Skip to {isBreak ? "Focus" : "Break"}
                   </button>
@@ -843,19 +782,19 @@ const Dashboard: React.FC = () => {
               </div>
             </div>
 
-            {/* Daily Micro-Goals */}
+            {/* Daily Focus Checklist */}
             <div 
-              className="rounded-2xl p-5 border flex flex-col bg-white shadow-sm"
-              style={{ borderColor: colors.border }}
+              className="rounded-[2rem] p-6 border flex flex-col bg-[#D8CBB5] shadow-sm"
+              style={{ borderColor: "#B8A790" }}
             >
               <div className="flex justify-between items-center mb-3">
-                <h4 className="text-sm font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: colors.primary }}>
-                  <CheckCircle className="w-4 h-4 text-emerald-600" /> Daily Focus Checklist
+                <h4 className="text-sm font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: "#1B4332" }}>
+                  <CheckCircle className="w-4 h-4 text-[#2D6A4F]" /> Daily Focus Checklist
                 </h4>
                 {microGoals.some(g => g.completed) && (
                   <button 
                     onClick={clearCompletedGoals}
-                    className="text-[9px] font-bold text-red-500 hover:text-red-600 hover:underline"
+                    className="text-[9px] font-bold text-red-600 hover:text-red-700 hover:underline"
                   >
                     Clear Done
                   </button>
@@ -868,16 +807,16 @@ const Dashboard: React.FC = () => {
                   microGoals.map((goal) => (
                     <div 
                       key={goal.id} 
-                      className="flex items-center justify-between gap-2 p-2 rounded-lg bg-gray-50 border border-gray-100 hover:bg-gray-100 transition-colors"
+                      className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white/90 border border-gray-200/50 hover:bg-white shadow-sm transition-colors"
                     >
                       <label className="flex items-center gap-2 cursor-pointer min-w-0 flex-grow">
                         <input
                           type="checkbox"
                           checked={goal.completed}
                           onChange={() => toggleGoal(goal.id)}
-                          className="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-emerald-500 border-gray-300 cursor-pointer"
+                          className="w-3.5 h-3.5 rounded text-[#2D6A4F] focus:ring-[#2D6A4F] border-gray-300 cursor-pointer"
                         />
-                        <span className={`text-[11px] truncate select-none ${goal.completed ? "line-through text-gray-400 font-medium" : "text-gray-700 font-bold"}`}>
+                        <span className={`text-[11px] truncate select-none ${goal.completed ? "line-through text-gray-400 font-medium" : "text-[#1B4332] font-extrabold"}`}>
                           {goal.text}
                         </span>
                       </label>
@@ -891,7 +830,7 @@ const Dashboard: React.FC = () => {
                     </div>
                   ))
                 ) : (
-                  <div className="py-6 text-center text-[10px] text-gray-400 italic">
+                  <div className="py-6 text-center text-[10px] text-[#3B5B47]/80 italic">
                     No items for today. Add one below!
                   </div>
                 )}
@@ -904,18 +843,16 @@ const Dashboard: React.FC = () => {
                   value={newGoalText}
                   onChange={(e) => setNewGoalText(e.target.value)}
                   placeholder="Add a daily micro-goal..."
-                  className="flex-grow text-xs px-2.5 py-1.5 rounded-xl border focus:outline-none focus:ring-1 focus:ring-[#993300]"
+                  className="flex-grow text-xs px-2.5 py-1.5 rounded-xl border focus:outline-none focus:ring-1 focus:ring-[#2D6A4F] bg-white/90 border-gray-200/50"
                   style={{
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                    color: colors.textPrimary
+                    color: "#1B4332"
                   }}
                   maxLength={50}
                 />
                 <button
                   type="submit"
                   className="p-1.5 rounded-xl text-white transition-all hover:scale-105 flex items-center justify-center animate-none"
-                  style={{ background: colors.gradientPrimary }}
+                  style={{ background: "linear-gradient(135deg, #2D6A4F, #1B4332)" }}
                 >
                   <Plus className="w-4 h-4" />
                 </button>

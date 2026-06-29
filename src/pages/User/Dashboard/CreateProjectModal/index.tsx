@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   X, Loader2, Users, Target, Briefcase, Map, ArrowRight,
-  Compass, Rocket, Layers, BarChart
+  Compass, Rocket, Layers, BarChart, Lightbulb
 } from "lucide-react";
 import ReactDOM from "react-dom";
 import { registerProject } from "@/services/pis.service";
@@ -72,6 +72,15 @@ interface ProjectPhase {
 
 const projectPhases: ProjectPhase[] = [
   {
+    id: "ideation",
+    name: "Ideation",
+    icon: Lightbulb,
+    description: "Brainstorming and conceptualizing ideas",
+    color: colors.primary.DEFAULT,
+    details: "Exploring new concepts, brainstorming features, and defining the initial vision of the project.",
+    gradient: "linear-gradient(135deg, rgb(220, 180, 120), rgb(206, 158, 106))",
+  },
+  {
     id: "initiation",
     name: "Initiation",
     icon: Target,
@@ -129,7 +138,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
   const [teamName, setTeamName] = useState("");
   const [projectTitle, setProjectTitle] = useState("");
   const [industryCode, setIndustryCode] = useState("");
-  const [projectPhase, setProjectPhase] = useState("");
+  const [projectPhase, setProjectPhase] = useState("ideation");
   const [isCreating, setIsCreating] = useState(false);
   
   const [showSuccess, setShowSuccess] = useState(false);
@@ -142,6 +151,31 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
     setShowModal(isOpen);
   }, [isOpen]);
 
+  const mapPhaseToBackend = (phase: string): string => {
+    switch (phase.toLowerCase()) {
+      case "ideation":
+        return "IDEATION";
+      case "initiation":
+        return "INITIATION";
+      case "planning":
+        return "PLANNING";
+      case "execution1":
+      case "execution_phase1":
+      case "early_execution":
+        return "EARLY_EXECUTION";
+      case "execution2":
+      case "execution_phase2":
+      case "active_development":
+        return "ACTIVE_DEVELOPMENT";
+      case "monitoring":
+      case "control_monitoring":
+      case "monitoring_control":
+        return "MONITORING_CONTROL";
+      default:
+        return phase.toUpperCase();
+    }
+  };
+
   const handleCreateProjectSubmit = async () => {
     if (!teamName.trim() || !projectTitle.trim() || !industryCode || !projectPhase)
       return;
@@ -153,7 +187,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
         Teamname: teamName,
         projectTitle,
         projectCategory: industryCode,
-        projectPhase,
+        projectPhase: mapPhaseToBackend(projectPhase),
       };
 
       const response = await registerProject(payload);
@@ -161,20 +195,14 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
 
       // IMPORTANT: Call refreshProjects first to update the projects list
       if (refreshProjects) {
-        console.log("Calling refreshProjects...");
         await refreshProjects();
-        console.log("refreshProjects completed");
       }
       
-      // Then update userHasProjects state
       if (setUserHasProjects) {
-        console.log("Setting userHasProjects to true");
         setUserHasProjects(true);
       }
       
-      // Finally refresh the project count
       await refreshUserProjectsCount();
-      console.log("User projects count refreshed");
       
       // Close modal and show success notification
       setShowModal(false);
@@ -196,13 +224,14 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
     setTeamName("");
     setProjectTitle("");
     setIndustryCode("");
-    setProjectPhase("");
+    setProjectPhase("ideation");
     setShowSuccess(false);
     onClose();
   };
 
   const handleSuccessClose = () => {
     setShowSuccess(false);
+    window.location.reload();
   };
 
   const handleOverlayClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -387,7 +416,15 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                     }
                     className="flex-1 px-4 py-3 text-white font-medium rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
                     style={{
-                      background: colors.gradients.primary,
+                      backgroundColor: colors.primary.DEFAULT,
+                    }}
+                    onMouseEnter={(e) => {
+                      if (!isCreating && teamName.trim() && projectTitle.trim() && industryCode && projectPhase) {
+                        e.currentTarget.style.backgroundColor = colors.primary.dark;
+                      }
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.backgroundColor = colors.primary.DEFAULT;
                     }}
                   >
                     {isCreating ? (

@@ -72,6 +72,7 @@ const formatCharterVersion = (
   v: any,
   projectName: string,
   projectIndustry: string,
+  projectNicCode: string,
 ): CharterVersion => {
   const risksText = v.risksAndAssumptions || v.risksAndChallenges || "";
   return {
@@ -82,6 +83,7 @@ const formatCharterVersion = (
     projectName: v.projectName || projectName,
     projectType: v.projectType || "PRODUCT",
     industry: v.industry || projectIndustry,
+    nicCode: v.nicCode || projectNicCode,
     aim: v.aim || v.projectAim || "",
     mission: v.mission || "",
     vision: v.vision || "",
@@ -223,6 +225,7 @@ const ProjectCharter: React.FC = () => {
   const [userRole, setUserRole] = useState<UserRole>("MEMBER");
   const [projectName, setProjectName] = useState("Project");
   const [projectIndustry, setProjectIndustry] = useState("");
+  const [projectNicCode, setProjectNicCode] = useState("");
   const [editingVersion, setEditingVersion] = useState<CharterVersion | null>(
     null,
   );
@@ -258,8 +261,17 @@ const ProjectCharter: React.FC = () => {
     error: null,
   });
 
-  const loadCharterData = async (projectId: string) => {
+  const loadCharterData = async (
+    projectId: string,
+    currentProjName?: string,
+    currentIndustry?: string,
+    currentNicCode?: string
+  ) => {
     try {
+      const finalProjName = currentProjName || projectName || "Project";
+      const finalIndustry = currentIndustry || projectIndustry || "";
+      const finalNicCode = currentNicCode || projectNicCode || "";
+
       setState((prev) => ({ ...prev, isLoading: true }));
 
       const versionsRes = await getProjectCharterVersions(projectId);
@@ -304,7 +316,7 @@ const ProjectCharter: React.FC = () => {
       }
 
       let versions = (versionsRes.data.versions as BackendVersion[]).map(
-        (v) => formatCharterVersion(v, projectName, projectIndustry)
+        (v) => formatCharterVersion(v, finalProjName, finalIndustry, finalNicCode)
       );
 
       const activeVersionId = versionsRes.data.activeVersionId;
@@ -312,7 +324,12 @@ const ProjectCharter: React.FC = () => {
       if (activeVersionId) {
         try {
           const activeDetailRes = await getCharterVersionById(activeVersionId);
-          const detailedActive = formatCharterVersion(activeDetailRes.data.version, projectName, projectIndustry);
+          const detailedActive = formatCharterVersion(
+            activeDetailRes.data.version,
+            finalProjName,
+            finalIndustry,
+            finalNicCode
+          );
           versions = versions.map((v) => v.id === activeVersionId ? detailedActive : v);
         } catch (detailErr) {
           console.error("Failed to load detailed active version:", detailErr);
@@ -348,11 +365,20 @@ const ProjectCharter: React.FC = () => {
     }
   };
 
-  const loadVersionForEdit = async (versionId: string) => {
+  const loadVersionForEdit = async (
+    versionId: string,
+    currentProjName?: string,
+    currentIndustry?: string,
+    currentNicCode?: string
+  ) => {
     try {
+      const finalProjName = currentProjName || projectName || "Project";
+      const finalIndustry = currentIndustry || projectIndustry || "";
+      const finalNicCode = currentNicCode || projectNicCode || "";
+
       const res = await getCharterVersionById(versionId);
       const v = res.data.version;
-      const formatted = formatCharterVersion(v, projectName, projectIndustry);
+      const formatted = formatCharterVersion(v, finalProjName, finalIndustry, finalNicCode);
       setEditingVersion(formatted);
     } catch (err) {
       console.error("Failed to load version for edit", err);
@@ -360,12 +386,21 @@ const ProjectCharter: React.FC = () => {
     }
   };
 
-  const loadVersionForView = async (versionId: string) => {
+  const loadVersionForView = async (
+    versionId: string,
+    currentProjName?: string,
+    currentIndustry?: string,
+    currentNicCode?: string
+  ) => {
     try {
+      const finalProjName = currentProjName || projectName || "Project";
+      const finalIndustry = currentIndustry || projectIndustry || "";
+      const finalNicCode = currentNicCode || projectNicCode || "";
+
       setState((prev) => ({ ...prev, isLoading: true }));
       const res = await getCharterVersionById(versionId);
       const v = res.data.version;
-      const formatted = formatCharterVersion(v, projectName, projectIndustry);
+      const formatted = formatCharterVersion(v, finalProjName, finalIndustry, finalNicCode);
 
       setViewingVersion(formatted);
       setIsViewingSpecificVersion(true);
@@ -409,17 +444,18 @@ const ProjectCharter: React.FC = () => {
       try {
         setIsLoading(true);
         const metaData = await getProjectmeta(projectId);
+        let currentProjName = "Project";
+        let currentIndustry = "";
+        let currentNicCode = "";
 
-        if (metaData?.data) {
-          setProjectName(
-            metaData.data.projectName || metaData.data.name || "Project",
-          );
-          setProjectIndustry(
-            metaData.data.industry || metaData.data.sector || "",
-          );
-        } else if (metaData?.projectName) {
-          setProjectName(metaData.projectName || "Project");
-          setProjectIndustry(metaData.industry || "");
+        if (metaData) {
+          const nested = metaData.data || metaData;
+          currentProjName = nested.projectName || nested.name || "Project";
+          currentIndustry = nested.industry || nested.sector || "";
+          currentNicCode = nested.nicCode || nested.niccode || "";
+          setProjectName(currentProjName);
+          setProjectIndustry(currentIndustry);
+          setProjectNicCode(currentNicCode);
         }
 
         const res = await getProjectById(projectId);
@@ -427,11 +463,11 @@ const ProjectCharter: React.FC = () => {
         const projectRole = role?.projectRole;
 
         if (
-          !metaData?.data?.projectName &&
-          !metaData?.projectName &&
+          (!metaData || (!metaData.data?.projectName && !metaData.projectName)) &&
           (data.projectTitle || data.Teamname)
         ) {
-          setProjectName(data.projectTitle || data.Teamname || "Project");
+          currentProjName = data.projectTitle || data.Teamname || "Project";
+          setProjectName(currentProjName);
         }
 
         const normalizedRole = String(projectRole || "").toLowerCase();
@@ -460,11 +496,11 @@ const ProjectCharter: React.FC = () => {
           setProjectMentors([]);
         }
 
-        await loadCharterData(projectId);
+        await loadCharterData(projectId, currentProjName, currentIndustry, currentNicCode);
 
         // If in edit mode, load the specific version
         if (isEditMode && versionId) {
-          await loadVersionForEdit(versionId);
+          await loadVersionForEdit(versionId, currentProjName, currentIndustry, currentNicCode);
         }
       } catch (err) {
         console.error("Failed to load project", err);
@@ -475,7 +511,7 @@ const ProjectCharter: React.FC = () => {
     };
 
     fetchProjectData();
-  }, [projectId, navigate, isEditMode, versionId]);
+  }, [projectId, navigate, isEditMode, versionId, projectNicCode]);
 
   const handleBackToDashboard = () => {
     navigate(`/projects/${projectId}`);
@@ -657,6 +693,7 @@ const ProjectCharter: React.FC = () => {
         ...data,
         projectName: data.projectName || projectName,
         industry: data.industry || projectIndustry,
+        nicCode: data.nicCode || projectNicCode,
       };
 
       if (isEditMode && editingVersion) {
@@ -722,6 +759,7 @@ const ProjectCharter: React.FC = () => {
         projectName: baseVersion.projectName || projectName,
         projectType: baseVersion.projectType || "PRODUCT",
         industry: baseVersion.industry || projectIndustry,
+        nicCode: baseVersion.nicCode || projectNicCode,
         timeline: baseVersion.timeline || {
           startDate: baseVersion.projectstart || "",
           endDate: baseVersion.projectend || "",
@@ -751,7 +789,7 @@ const ProjectCharter: React.FC = () => {
   // Show edit mode (when URL has /edit)
   if (isEditMode && editingVersion) {
     return (
-      <div style={containerStyle}>
+      <div className="w-full md:min-h-[calc(100vh-64px)] -m-1 md:-m-2 p-4 md:p-6 bg-white flex flex-col flex-grow">
         <CharterEditMode
           initialData={editingVersion}
           userRole={userRole}
@@ -767,7 +805,7 @@ const ProjectCharter: React.FC = () => {
   // Show create mode (when URL has /create)
   if (isCreateMode) {
     return (
-      <div style={containerStyle}>
+      <div className="w-full md:min-h-[calc(100vh-64px)] -m-1 md:-m-2 p-4 md:p-6 bg-white flex flex-col flex-grow">
         <CharterEditMode
           userRole={userRole}
           isCreatingNewVersion={true}

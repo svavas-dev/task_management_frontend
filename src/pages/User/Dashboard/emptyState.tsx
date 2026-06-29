@@ -74,22 +74,22 @@ const EmptyState: React.FC<EmptyStateProps> = ({
               }
               navigate(routes.profile);
             }}
-            className="mb-4 p-4 rounded-xl flex items-center justify-between shadow-md relative overflow-hidden cursor-pointer"
+            className="mb-4 p-4 rounded-xl flex items-center justify-between shadow-sm relative overflow-hidden cursor-pointer transition-all hover:shadow-md"
             style={{
-              background: "linear-gradient(135deg, #993300, #CC4400)",
-              color: "white",
+              background: "#F5F0E9",
+              color: "#4A3B32",
               border: "1px solid rgba(153, 51, 0, 0.2)"
             }}
           >
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full blur-2xl pointer-events-none" />
+            <div className="absolute top-0 right-0 w-32 h-32 bg-[#993300]/5 rounded-full blur-2xl pointer-events-none" />
             
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-white/10 flex-shrink-0">
-                <UserIcon className="w-5 h-5 text-white" />
+              <div className="p-2 rounded-lg bg-[#993300]/10 flex-shrink-0">
+                <UserIcon className="w-5 h-5 text-[#993300]" />
               </div>
               <div>
-                <h4 className="font-semibold text-sm">Complete Your Profile</h4>
-                <p className="text-xs text-white/90 mt-0.5">
+                <h4 className="font-bold text-sm text-[#993300]">Complete Your Profile</h4>
+                <p className="text-xs text-[#4A3B32]/95 mt-0.5">
                   Please complete your profile to enable full access to all platform features.
                 </p>
               </div>
@@ -98,16 +98,16 @@ const EmptyState: React.FC<EmptyStateProps> = ({
             <div className="flex items-center gap-3">
               <button
                 onClick={() => navigate(routes.profile)}
-                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-white text-[#993300] hover:bg-white/90 transition-colors shadow-sm"
+                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#993300] text-white hover:bg-[#CC4400] transition-colors shadow-sm"
               >
                 Go to Profile
               </button>
               <button
                 onClick={() => setShowProfileBanner(false)}
-                className="p-1.5 rounded-lg hover:bg-white/10 transition-colors dismiss-btn"
+                className="p-1.5 rounded-lg hover:bg-[#993300]/10 transition-colors dismiss-btn"
                 title="Dismiss"
               >
-                <X className="w-4 h-4 text-white" />
+                <X className="w-4 h-4 text-[#4A3B32]" />
               </button>
             </div>
           </motion.div>

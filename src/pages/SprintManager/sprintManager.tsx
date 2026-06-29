@@ -1,6 +1,7 @@
 // SprintManager.tsx
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { MaskedDateInput } from "@/components/MaskedDateInput";
 
 // ==================== Types ====================
 export type TaskStatus =
@@ -1836,11 +1837,12 @@ const CreateSprintModal: React.FC<CreateSprintModalProps> = ({
                     >
                       Start Date *
                     </label>
-                    <input
-                      type="date"
-                      name="startDate"
+                    <MaskedDateInput
                       value={formData.startDate}
-                      onChange={handleChange}
+                      onChange={(val) => {
+                        setFormData((prev) => ({ ...prev, startDate: val }));
+                        if (errors.startDate) setErrors((prev) => ({ ...prev, startDate: "" }));
+                      }}
                       className={`w-full px-4 py-3 border rounded-lg transition-all focus:outline-none focus:ring-2`}
                       style={{
                         backgroundColor: colors.background,
@@ -1867,12 +1869,12 @@ const CreateSprintModal: React.FC<CreateSprintModalProps> = ({
                     >
                       End Date *
                     </label>
-                    <input
-                      type="date"
-                      name="deadline"
+                    <MaskedDateInput
                       value={formData.deadline}
-                      onChange={handleChange}
-                      min={formData.startDate}
+                      onChange={(val) => {
+                        setFormData((prev) => ({ ...prev, deadline: val }));
+                        if (errors.deadline) setErrors((prev) => ({ ...prev, deadline: "" }));
+                      }}
                       className={`w-full px-4 py-3 border rounded-lg transition-all focus:outline-none focus:ring-2`}
                       style={{
                         backgroundColor: colors.background,

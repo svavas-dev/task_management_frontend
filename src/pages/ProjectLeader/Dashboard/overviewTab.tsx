@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getUpcomingMilestones } from "@/services/tms.service";
-import { getProjectInfoCard, getallprojectmembers } from "@/services/pis.service";
+import { getProjectInfoCard, getallprojectmembers, getProjectTeamMembers } from "@/services/pis.service";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   getProjectActivity,
@@ -42,21 +42,21 @@ const formatINR = (amount: number | string) => {
   }).format(numAmount);
 };
 
-// Professional color palette with #993300 as primary
+// Professional color palette matching the Project Charter theme exactly
 const colors = {
-  // Primary brand colors - #993300 (Burnt Orange/Brown)
+  // Primary brand colors - #2D6A4F (Forest/Emerald Green)
   primary: {
-    main: "#993300",
-    light: "#CC4400",
-    dark: "#662200",
-    hover: "#7F2A00",
-    bg: "#FFF5F0",
+    main: "#2D6A4F",
+    light: "#52B788",
+    dark: "#1B4332",
+    hover: "#1B4332",
+    bg: "#E2ECE9",
   },
   secondary: {
-    main: "#6366F1",
-    light: "#818CF8",
-    dark: "#4F46E5",
-    bg: "#EEF2FF",
+    main: "#BFB09C", // Sand-beige
+    light: "#EAE3DB",
+    dark: "#B0A18E",
+    bg: "#F5F0E9",
   },
   success: {
     main: "#10B981",
@@ -77,10 +77,10 @@ const colors = {
     bg: "#FEF2F2",
   },
   info: {
-    main: "#8B5CF6",
-    light: "#A78BFA",
-    dark: "#7C3AED",
-    bg: "#F5F3FF",
+    main: "#3B82F6",
+    light: "#60A5FA",
+    dark: "#2563EB",
+    bg: "#EFF6FF",
   },
 
   // Task status colors
@@ -99,40 +99,40 @@ const colors = {
     rejected: "#DC2626",
   },
 
-  // Neutral colors
+  // Neutral colors matching the sand-beige/cream shades
   neutral: {
     0: "#FFFFFF",
-    50: "#F9FAFB",
-    100: "#F3F4F6",
-    200: "#E5E7EB",
-    300: "#D1D5DB",
+    50: "#F5F0E9", // Cream bg
+    100: "#EAE3DB", // Beige accent
+    200: "#BFB09C", // Sand-beige
+    300: "#B8A790", // Border shade
     400: "#9CA3AF",
     500: "#6B7280",
     600: "#4B5563",
-    700: "#374151",
-    800: "#1F2937",
-    900: "#111827",
-    950: "#030712",
+    700: "#1B4332", // Forest green dark text
+    800: "#1B4332",
+    900: "#1B4332",
+    950: "#0A1D15",
   },
 
   // Text colors
   text: {
-    primary: "#111827",
-    secondary: "#4B5563",
-    tertiary: "#6B7280",
+    primary: "#1B4332", // Forest green text
+    secondary: "#2D6A4F",
+    tertiary: "#4B5563",
     disabled: "#9CA3AF",
     inverse: "#FFFFFF",
   },
 
   // Border & Divider
-  border: "#E5E7EB",
-  divider: "#F3F4F6",
-  shadow: "rgba(0, 0, 0, 0.08)",
+  border: "#B8A790",
+  divider: "#EAE3DB",
+  shadow: "rgba(0, 0, 0, 0.04)",
 
   // Backgrounds
-  background: "#F9FAFB",
+  background: "#F5F0E9",
   surface: "#FFFFFF",
-  highlight: "#F9FAFB",
+  highlight: "#E2ECE9",
 };
 
 // Color dots by action type
@@ -208,7 +208,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
   const [loadingActivity, setLoadingActivity] = useState(false);
 
   const isMentor = (member: any) => {
-    const role = (member.role || "").toLowerCase();
+    const role = (member.projectRole || member.role || member.project_role || "").toLowerCase();
     const category = (member.category || "").toUpperCase();
     return (
       category === "MENTORSHIP_AND_ADVISORY" ||
@@ -219,6 +219,50 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
 
   const coreTeamCount = projectMembers.filter(m => !isMentor(m)).length;
   const mentorsCount = projectMembers.filter(m => isMentor(m)).length;
+
+  const resolveMemberName = (userVal: any) => {
+    if (!userVal) return "Unknown User";
+    if (typeof userVal === "object") {
+      return userVal.fullName || userVal.name || userVal.username || "Unknown User";
+    }
+    const id = String(userVal).trim();
+    if (id.toLowerCase() === "unknown") return "Unknown";
+    
+    // Find member by ID (supporting nested fields and prefix matches for truncated IDs)
+    const member = projectMembers.find((m: any) => {
+      if (!m) return false;
+      const getStrId = (val: any): string => {
+        if (!val) return "";
+        if (typeof val === "object") return String(val.id || val._id || "");
+        return String(val);
+      };
+      
+      const memberId = getStrId(m.userId || m.id || m.user_id || m._id || m.userId?.id || m.userId?._id).toLowerCase();
+      const nestedId = (m.userId && typeof m.userId === "object" ? getStrId(m.userId) : "").toLowerCase();
+      const targetId = id.toLowerCase();
+      
+      return (
+        memberId === targetId ||
+        nestedId === targetId ||
+        (memberId && targetId && (memberId.includes(targetId) || targetId.includes(memberId))) ||
+        (nestedId && targetId && (nestedId.includes(targetId) || targetId.includes(nestedId)))
+      );
+    });
+
+    if (member) {
+      const profile = member.profile || member.userId?.profile;
+      if (profile) {
+        const name = [profile.Firstname, profile.Lastname].filter(Boolean).join(" ");
+        return name || profile.username || member.fullName || member.name || id;
+      }
+      return member.fullName || member.name || member.username || id;
+    }
+    
+    if (id.includes("@") || id.length > 24 || !/^[0-9a-fA-F]{24}$/.test(id)) {
+      return id;
+    }
+    return "Unknown User";
+  };
 
   const [projectInfo, setProjectInfo] = useState<any>(null);
   const [loadingProjectInfo, setLoadingProjectInfo] = useState(false);
@@ -294,7 +338,12 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
     const fetchMembers = async () => {
       if (!projectId) return;
       try {
-        const members = await getallprojectmembers(projectId);
+        let members = await getallprojectmembers(projectId);
+        if (!Array.isArray(members) || members.length === 0) {
+          const teamRes = await getProjectTeamMembers(projectId);
+          const data = teamRes?.data?.data || teamRes?.data || [];
+          members = Array.isArray(data) ? data : (data.members || []);
+        }
         if (Array.isArray(members)) {
           setProjectMembers(members);
         }
@@ -480,37 +529,37 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
           icon: CalendarDays,
           label: "End Date",
           value: "Loading...",
-          color: colors.danger.main,
+          color: colors.secondary.main,
         },
         {
           icon: Clock,
           label: "Duration",
           value: "Loading...",
-          color: colors.warning.main,
+          color: colors.primary.dark,
         },
         {
           icon: Wallet,
           label: "Budget",
           value: "Loading...",
-          color: colors.secondary.main,
+          color: colors.primary.main,
         },
         {
           icon: Award,
           label: "Success Factors",
           value: "Loading...",
-          color: colors.info.main,
+          color: colors.secondary.main,
         },
         {
           icon: Users,
           label: "Core Team",
           value: "Loading...",
-          color: colors.success.main,
+          color: colors.primary.dark,
         },
         {
           icon: Users,
           label: "Mentors & Advisors",
           value: "Loading...",
-          color: colors.info.main,
+          color: colors.secondary.main,
         },
       ];
     }
@@ -527,37 +576,37 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
           icon: CalendarDays,
           label: "End Date",
           value: "N/A",
-          color: colors.danger.main,
+          color: colors.secondary.main,
         },
         {
           icon: Clock,
           label: "Duration",
           value: "N/A",
-          color: colors.warning.main,
+          color: colors.primary.dark,
         },
         {
           icon: Wallet,
           label: "Budget",
           value: "N/A",
-          color: colors.secondary.main,
+          color: colors.primary.main,
         },
         {
           icon: Award,
           label: "Success Factors",
           value: "N/A",
-          color: colors.info.main,
+          color: colors.secondary.main,
         },
         {
           icon: Users,
           label: "Core Team",
           value: "N/A",
-          color: colors.success.main,
+          color: colors.primary.dark,
         },
         {
           icon: Users,
           label: "Mentors & Advisors",
           value: "N/A",
-          color: colors.info.main,
+          color: colors.secondary.main,
         },
       ];
     }
@@ -585,25 +634,25 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
               year: "numeric",
             })
           : "N/A",
-        color: colors.danger.main,
+        color: colors.secondary.main,
       },
       {
         icon: Clock,
         label: "Duration",
         value: projectInfo.duration || "N/A",
-        color: colors.warning.main,
+        color: colors.primary.dark,
       },
       {
         icon: Wallet,
         label: "Budget",
         value: projectInfo.budget ? formatINR(projectInfo.budget) : "N/A",
-        color: colors.secondary.main,
+        color: colors.primary.main,
       },
       {
         icon: Award,
         label: "Success Factors",
         value: projectInfo.csfs?.toString() || "0",
-        color: colors.info.main,
+        color: colors.secondary.main,
       },
       {
         icon: Users,
@@ -611,7 +660,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
         value: projectMembers.length > 0 
           ? coreTeamCount.toString() 
           : (projectInfo.team?.toString() || "0"),
-        color: colors.success.main,
+        color: colors.primary.dark,
       },
       {
         icon: Users,
@@ -619,7 +668,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
         value: projectMembers.length > 0 
           ? mentorsCount.toString() 
           : "0",
-        color: colors.info.main,
+        color: colors.secondary.main,
       },
     ];
   };
@@ -658,7 +707,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
             return (
               <motion.div
                 key={index}
-                whileHover={{ scale: 1.02, backgroundColor: "rgba(153, 51, 0, 0.02)" }}
+                whileHover={{ scale: 1.02, backgroundColor: "rgba(45, 106, 79, 0.02)" }}
                 className="relative rounded-xl p-3 flex flex-col justify-between transition-all duration-200 h-32 md:h-28 xl:h-24"
               >
                 {/* Accent line on left */}
@@ -712,11 +761,11 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
             className="rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden flex flex-col"
           >
             {/* Gradient border top */}
-            <div className="h-1 bg-gradient-to-r from-[#993300] via-[#CC4400] to-[#F59E0B]" />
+            <div className="h-1 bg-gradient-to-r from-[#2D6A4F] via-[#52B788] to-[#BFB09C]" />
             
             <div className="p-5 border-b border-gray-100 flex items-center justify-between flex-wrap gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center text-[#993300]">
+                <div className="w-10 h-10 rounded-xl bg-[#E2ECE9] flex items-center justify-center text-[#2D6A4F]">
                   <BarChart3 size={20} />
                 </div>
                 <div>
@@ -729,11 +778,11 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
                 </div>
               </div>
 
-              <div className="px-4 py-2 bg-orange-50/50 rounded-xl border border-orange-100 text-right">
+              <div className="px-4 py-2 bg-[#E2ECE9]/50 rounded-xl border border-[#B8A790]/30 text-right">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
                   Overall Completion
                 </span>
-                <div className="text-2xl font-black text-[#993300] leading-none mt-0.5">
+                <div className="text-2xl font-black text-[#1B4332] leading-none mt-0.5">
                   {loadingProgress ? "..." : projectProgress?.overallProgress || 0}%
                 </div>
               </div>
@@ -753,7 +802,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
                       width: `${loadingProgress ? 0 : projectProgress?.overallProgress || 0}%`,
                     }}
                     transition={{ duration: 0.8, ease: "easeOut" }}
-                    className="absolute h-full rounded-full bg-gradient-to-r from-[#993300] to-[#CC4400]"
+                    className="absolute h-full rounded-full bg-gradient-to-r from-[#2D6A4F] to-[#52B788]"
                   />
                 </div>
               </div>
@@ -864,7 +913,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
                               })}`;
 
                               const colorPalette = [
-                                "#993300",
+                                "#2D6A4F",
                                 "#B45309",
                                 "#6366F1",
                                 "#10B981",
@@ -989,7 +1038,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
             >
               <div className="p-4 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center text-[#993300]">
+                  <div className="w-8 h-8 rounded-lg bg-[#E2ECE9] flex items-center justify-center text-[#2D6A4F]">
                     <Calendar size={16} />
                   </div>
                   <h3 className="text-sm font-bold text-gray-900">
@@ -1072,7 +1121,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
             >
               <div className="p-4 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center text-[#993300]">
+                  <div className="w-8 h-8 rounded-lg bg-[#E2ECE9] flex items-center justify-center text-[#2D6A4F]">
                     <IndianRupee size={16} />
                   </div>
                   <h3 className="text-sm font-bold text-gray-900">
@@ -1108,9 +1157,9 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
                           {formatINR(budgetUtilization.totalBudget)}
                         </p>
                       </div>
-                      <div className="bg-orange-50/30 p-2 rounded-xl border border-orange-100/50 text-center">
-                        <span className="text-[9px] font-bold text-orange-600/80 uppercase">Burned</span>
-                        <p className="text-xs font-black text-orange-700 mt-0.5 truncate">
+                      <div className="bg-red-50/30 p-2 rounded-xl border border-red-100/50 text-center">
+                        <span className="text-[9px] font-bold text-red-650/80 uppercase">Burned</span>
+                        <p className="text-xs font-black text-red-700 mt-0.5 truncate">
                           {formatINR(budgetUtilization.spent)}
                         </p>
                       </div>
@@ -1126,14 +1175,14 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
                     <div className="bg-gray-50/50 p-3 rounded-xl border border-gray-100">
                       <div className="flex items-center justify-between text-xs font-bold text-gray-600 mb-1.5">
                         <span>Utilization Burn Rate</span>
-                        <span className="text-[#993300]">{Math.round(budgetUtilization.percentageSpent)}%</span>
+                        <span className="text-[#2D6A4F]">{Math.round(budgetUtilization.percentageSpent)}%</span>
                       </div>
                       <div className="h-2 rounded-full bg-gray-200 overflow-hidden relative">
                         <motion.div
                           initial={{ width: 0 }}
                           animate={{ width: `${Math.min(budgetUtilization.percentageSpent, 100)}%` }}
                           transition={{ duration: 0.8, ease: "easeOut" }}
-                          className="absolute h-full rounded-full bg-gradient-to-r from-[#993300] to-[#F59E0B]"
+                          className="absolute h-full rounded-full bg-gradient-to-r from-[#2D6A4F] to-[#52B788]"
                         />
                       </div>
                     </div>
@@ -1191,7 +1240,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
           >
             <div className="p-4 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center text-[#993300]">
+                <div className="w-8 h-8 rounded-lg bg-[#E2ECE9] flex items-center justify-center text-[#2D6A4F]">
                   <FileCheck size={16} />
                 </div>
                 <h3 className="text-sm font-bold text-gray-900">
@@ -1200,7 +1249,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
               </div>
               <button
                 onClick={() => onReviewTask && onReviewTask("")}
-                className="text-xs font-bold text-[#993300] hover:text-[#CC4400] transition-colors"
+                className="text-xs font-bold text-[#2D6A4F] hover:text-[#52B788] transition-colors"
               >
                 View All
               </button>
@@ -1272,14 +1321,14 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
                             </span>
                           </div>
 
-                          <h4 className="text-xs font-bold text-gray-800 mt-2 truncate group-hover:text-[#993300] transition-colors">
+                          <h4 className="text-xs font-bold text-gray-800 mt-2 truncate group-hover:text-[#2D6A4F] transition-colors">
                             {approval.title}
                           </h4>
 
                           <div className="flex items-center justify-between mt-3">
                             <div className="flex items-center gap-1.5">
                               {/* Small styled avatar circle */}
-                              <div className="w-5 h-5 rounded-full bg-orange-100 flex items-center justify-center text-[9px] font-black text-[#993300] border border-orange-200">
+                              <div className="w-5 h-5 rounded-full bg-[#E2ECE9] flex items-center justify-center text-[9px] font-black text-[#2D6A4F] border border-[#B8A790]/30">
                                 {approval.submittedBy?.slice(0, 2).toUpperCase() || "TM"}
                               </div>
                               <span className="text-[10px] text-gray-500 font-semibold truncate max-w-[100px]">
@@ -1289,10 +1338,10 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
 
                             <button
                               onClick={(e) => {
-                                e.stopPropagation();
-                                onReviewTask && onReviewTask(approval.id);
+                                  e.stopPropagation();
+                                  onReviewTask && onReviewTask(approval.id);
                               }}
-                              className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-[#993300] text-white hover:bg-[#CC4400] transition-all shadow-sm"
+                              className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-[#2D6A4F] text-white hover:bg-[#1B4332] transition-all shadow-sm"
                             >
                               Review
                             </button>
@@ -1316,7 +1365,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
           >
             <div className="p-4 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center text-[#993300]">
+                <div className="w-8 h-8 rounded-lg bg-[#E2ECE9] flex items-center justify-center text-[#2D6A4F]">
                   <Activity size={16} />
                 </div>
                 <h3 className="text-sm font-bold text-gray-900">
@@ -1325,7 +1374,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
               </div>
               <button
                 onClick={() => navigate(`/projects/${projectId}/logs`)}
-                className="text-xs font-bold text-[#993300] hover:text-[#CC4400] transition-colors"
+                className="text-xs font-bold text-[#2D6A4F] hover:text-[#52B788] transition-colors"
               >
                 View All
               </button>
@@ -1372,14 +1421,14 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
 
                         <div>
                           <div className="flex items-center justify-between">
-                            <span className="text-[10px] font-extrabold text-gray-800">
-                              {activity.performedBy}
+                            <span className="text-xs font-bold text-gray-800">
+                              {resolveMemberName(activity.performedBy)}
                             </span>
-                            <span className="text-[8px] text-gray-400 font-semibold">
+                            <span className="text-[10px] text-gray-400 font-semibold">
                               {activity.timeAgo}
                             </span>
                           </div>
-                          <p className="text-[10px] text-gray-500 mt-1 leading-relaxed bg-gray-50/50 p-2 rounded-lg border border-gray-100">
+                          <p className="text-xs text-gray-600 mt-1 leading-relaxed bg-gray-50/50 p-2.5 rounded-lg border border-gray-100">
                             {activity.message}
                           </p>
                         </div>

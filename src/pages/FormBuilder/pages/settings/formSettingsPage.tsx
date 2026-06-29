@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { formApi, responseApi } from "@/services/formBuilder.service";
-import { routes } from "@/config/routes";
+import { routes, formRoutes } from "@/config/routes";
 import { TableSkeleton } from "@/components/skeleton";
+import { MaskedDateInput } from "@/components/MaskedDateInput";
 import {
   ArrowLeft,
   Save,
@@ -214,28 +215,56 @@ export default function FormSettingsPage() {
   return (
     <div className="w-full px-8 py-8 animate-fade-in pb-12">
       {/* Header */}
-      <div className="flex items-center justify-between mb-8">
+      <div className="w-full bg-white border-b border-[#264653]/10 -mx-8 -mt-8 px-8 py-2.5 mb-8 flex items-center justify-between gap-4">
+        {/* Left: Back & Title */}
         <div className="flex items-center gap-3">
           <button
-            onClick={() => navigate(routes.dashboard)}
-            className="p-2 rounded-lg hover:bg-surface-100 text-surface-400"
+            onClick={() => navigate(routes.formBuilder)}
+            className="p-2 rounded-lg hover:bg-[#264653]/5 text-[#264653]/60 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <h1 className="text-xl font-bold text-surface-900">{form.title}</h1>
-            <p className="text-xs text-surface-400">
-              Form Settings & Distribution
-            </p>
+            <h1 className="text-base font-bold text-[#264653]">{form.title}</h1>
+            <p className="text-[11px] text-[#264653]/50">Settings</p>
           </div>
         </div>
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="flex items-center gap-1.5 px-5 py-2.5 text-sm font-semibold text-white bg-primary-500 rounded-xl hover:bg-primary-600 shadow-md disabled:opacity-50"
-        >
-          <Save className="w-4 h-4" /> {saving ? "Saving..." : "Save Settings"}
-        </button>
+
+        {/* Center Navigation Tabs (Google Forms Style) */}
+        <div className="hidden sm:flex items-center gap-1">
+          <button
+            onClick={() => navigate(formRoutes.edit(form.id))}
+            className="px-4 py-2 text-xs font-bold border-b-2 border-transparent text-[#264653]/60 hover:text-[#264653] uppercase tracking-wider transition-all"
+          >
+            Questions
+          </button>
+          <button
+            onClick={() => navigate(formRoutes.responses(form.id))}
+            className="px-4 py-2 text-xs font-bold border-b-2 border-transparent text-[#264653]/60 hover:text-[#264653] uppercase tracking-wider transition-all"
+          >
+            Responses
+          </button>
+          <button className="px-4 py-2 text-xs font-bold border-b-2 border-[#993300] text-[#993300] uppercase tracking-wider">
+            Settings
+          </button>
+          <button
+            onClick={() => navigate(formRoutes.analytics(form.id))}
+            className="px-4 py-2 text-xs font-bold border-b-2 border-transparent text-[#264653]/60 hover:text-[#264653] uppercase tracking-wider transition-all"
+          >
+            Analytics
+          </button>
+        </div>
+
+        {/* Right: Save Settings Button */}
+        <div>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-[#993300] hover:bg-[#993300]/90 rounded-lg shadow-md disabled:opacity-50 transition-colors"
+          >
+            <Save className="w-3.5 h-3.5" /> {saving ? "Saving..." : "Save"}
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -262,7 +291,7 @@ export default function FormSettingsPage() {
                     })
                   }
                   rows={3}
-                  className="w-full px-3 py-2 text-sm border border-surface-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none resize-none"
+                  className="w-full px-3 py-2 text-sm border border-surface-300 rounded-lg focus:ring-2 focus:ring-[#993300]/50 focus:border-[#993300] outline-none resize-none text-[#264653]"
                   placeholder="Message shown after submission..."
                 />
               </div>
@@ -360,7 +389,7 @@ export default function FormSettingsPage() {
                           </div>
                         ) : (
                           <label className="aspect-video rounded-lg border border-dashed border-surface-300 flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-white transition-colors group/upload">
-                            <Plus className="w-6 h-6 text-surface-300 group-hover/upload:text-primary-500" />
+                            <Plus className="w-6 h-6 text-surface-300 group-hover/upload:text-[#993300]" />
                             <span className="text-[10px] font-bold text-surface-400 uppercase">
                               Upload {media.type}
                             </span>
@@ -391,7 +420,7 @@ export default function FormSettingsPage() {
                   </label>
                   <button
                     onClick={addLink}
-                    className="flex items-center gap-1 px-2 py-1 text-[11px] font-bold text-primary-600 bg-primary-50 rounded-md hover:bg-primary-100 transition-colors uppercase tracking-wider"
+                    className="flex items-center gap-1 px-2 py-1 text-[11px] font-bold text-[#993300] bg-[#993300]/10 rounded-md hover:bg-[#993300]/20 transition-colors uppercase tracking-wider"
                   >
                     <Plus className="w-3.5 h-3.5" /> Add Link
                   </button>
@@ -468,7 +497,7 @@ export default function FormSettingsPage() {
                       limitResponses: !settings.limitResponses,
                     })
                   }
-                  className={`relative w-11 h-6 rounded-full transition-colors duration-200 ${settings.limitResponses ? "bg-primary-500" : "bg-surface-300"}`}
+                  className={`relative w-11 h-6 rounded-full transition-colors duration-200 ${settings.limitResponses ? "bg-[#993300]" : "bg-surface-300"}`}
                 >
                   <div
                     className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform duration-200 ${settings.limitResponses ? "translate-x-5.5" : "translate-x-0.5"}`}
@@ -477,7 +506,7 @@ export default function FormSettingsPage() {
               </div>
 
               {settings.limitResponses && (
-                <div className="pl-4 border-l-2 border-primary-200 animate-slide-in-right">
+                <div className="pl-4 border-l-2 border-[#993300]/40 animate-slide-in-right">
                   <label className="block text-xs font-medium text-surface-700 mb-1.5">
                     Maximum Responses
                   </label>
@@ -491,7 +520,7 @@ export default function FormSettingsPage() {
                         maxResponses: parseInt(e.target.value) || undefined,
                       })
                     }
-                    className="w-32 px-3 py-1.5 text-sm border border-surface-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none"
+                    className="w-32 px-3 py-1.5 text-sm border border-surface-300 rounded-lg focus:ring-2 focus:ring-[#993300]/50 focus:border-[#993300] text-[#264653] outline-none"
                     placeholder="e.g. 100"
                   />
                 </div>
@@ -534,15 +563,14 @@ export default function FormSettingsPage() {
                       <label className="block text-[10px] font-bold text-amber-700 uppercase mb-1">
                         Close Date
                       </label>
-                      <input
-                        type="date"
+                      <MaskedDateInput
                         value={settings.expiresAt.split("T")[0]}
-                        onChange={(e) => {
+                        onChange={(val) => {
                           const time =
                             settings.expiresAt?.split("T")[1] || "00:00";
                           setSettings({
                             ...settings,
-                            expiresAt: `${e.target.value}T${time}`,
+                            expiresAt: val ? `${val}T${time}` : "",
                           });
                         }}
                         className="w-full px-3 py-2 text-sm border border-amber-200 rounded-lg outline-none focus:ring-2 focus:ring-amber-500/20 bg-white"
@@ -604,7 +632,7 @@ export default function FormSettingsPage() {
                       webhookUrl: e.target.value || null,
                     })
                   }
-                  className="w-full px-3 py-2 text-sm border border-surface-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none"
+                  className="w-full px-3 py-2 text-sm border border-surface-300 rounded-lg focus:ring-2 focus:ring-[#993300]/50 focus:border-[#993300] text-[#264653] outline-none"
                   placeholder="https://your-api.com/webhook"
                 />
               </div>
@@ -720,7 +748,7 @@ export default function FormSettingsPage() {
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     onClick={copyLink}
-                    className="flex items-center justify-center gap-1.5 py-2 text-xs font-semibold text-primary-600 bg-primary-50 rounded-lg hover:bg-primary-100"
+                    className="flex items-center justify-center gap-1.5 py-2 text-xs font-semibold text-[#993300] bg-[#993300]/10 rounded-lg hover:bg-[#993300]/20 transition-colors"
                   >
                     <Copy className="w-3.5 h-3.5" /> Copy Link
                   </button>
@@ -745,7 +773,7 @@ export default function FormSettingsPage() {
 
       {/* Delete Responses Modal */}
       {deleteResponsesModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface-900/40 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-surface-900/40 backdrop-blur-sm p-4 animate-fade-in">
           <div className="bg-white rounded-2xl w-full max-w-md shadow-glass-xl overflow-hidden p-6 text-center">
             <div className="w-16 h-16 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
               <AlertTriangle className="w-8 h-8" />
@@ -777,7 +805,7 @@ export default function FormSettingsPage() {
 
       {/* Delete Form Modal */}
       {deleteFormModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface-900/40 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-surface-900/40 backdrop-blur-sm p-4 animate-fade-in">
           <div className="bg-white rounded-2xl w-full max-w-md shadow-glass-xl overflow-hidden p-6 text-center">
             <div className="w-16 h-16 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
               <Trash2 className="w-8 h-8" />

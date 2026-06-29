@@ -46,6 +46,7 @@ import {
   ProjectType,
   KRA,
 } from "@/pages/ProjectLeader/ProjectCharter/types";
+import { MaskedDateInput } from "@/components/MaskedDateInput";
 import { getProjectmeta } from "@/services/pis.service";
 
 // ============================================================================
@@ -1536,10 +1537,9 @@ const CSFTable: React.FC<{
               >
                 Start Date
               </label>
-              <input
-                type="date"
+              <MaskedDateInput
                 value={csf.startDate}
-                onChange={(e) => updateCSF(idx, "startDate", e.target.value)}
+                onChange={(val) => updateCSF(idx, "startDate", val)}
                 disabled={readOnly}
                 className="w-full text-sm p-2 rounded-md border focus:outline-none focus:ring-2"
                 style={{
@@ -1556,10 +1556,9 @@ const CSFTable: React.FC<{
               >
                 Deadline
               </label>
-              <input
-                type="date"
+              <MaskedDateInput
                 value={csf.deadline}
-                onChange={(e) => updateCSF(idx, "deadline", e.target.value)}
+                onChange={(val) => updateCSF(idx, "deadline", val)}
                 disabled={readOnly}
                 className="w-full text-sm p-2 rounded-md border focus:outline-none focus:ring-2"
                 style={{
@@ -2322,15 +2321,14 @@ export const CharterEditor: React.FC<CharterEditorProps> = ({
                       <label className="block text-xs font-semibold mb-2 uppercase tracking-wide text-[#6B7280]">
                         Start Date
                       </label>
-                      <input
-                        type="date"
+                      <MaskedDateInput
                         value={formData.timeline.startDate}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setFormData((prev) => ({
                             ...prev,
                             timeline: {
                               ...prev.timeline,
-                              startDate: e.target.value,
+                              startDate: val,
                             },
                           }))
                         }
@@ -2345,15 +2343,14 @@ export const CharterEditor: React.FC<CharterEditorProps> = ({
                       <label className="block text-xs font-semibold mb-2 uppercase tracking-wide text-[#6B7280]">
                         End Date
                       </label>
-                      <input
-                        type="date"
+                      <MaskedDateInput
                         value={formData.timeline.endDate}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setFormData((prev) => ({
                             ...prev,
                             timeline: {
                               ...prev.timeline,
-                              endDate: e.target.value,
+                              endDate: val,
                             },
                           }))
                         }

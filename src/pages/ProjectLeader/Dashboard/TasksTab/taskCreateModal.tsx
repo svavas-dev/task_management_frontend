@@ -6,27 +6,23 @@ import Select from "react-select";
 import makeAnimated from "react-select/animated";
 import { TaskModalData, CSF, ProjectMember, LoadingState, ErrorState } from "@/pages/ProjectLeader/Dashboard/TasksTab/types";
 import "@/index.css";
+import { MaskedDateInput } from "@/components/MaskedDateInput";
 
 const animatedComponents = makeAnimated();
 
 interface TaskCreateModalProps {
   projectId: string;
-  newTask: TaskModalData;
-  setNewTask: (task: TaskModalData) => void;
-  duration: number;
   projectMembers: ProjectMember[];
   csfs: CSF[];
   loading: LoadingState;
   errors: ErrorState;
   setShowTaskModal: (show: boolean) => void;
-  handleCreateTask: () => Promise<void>;
+  handleCreateTask: (taskData: TaskModalData, taskDuration: number) => Promise<void>;
   colors?: any;
 }
 
 const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
-  newTask,
-  setNewTask,
-  duration,
+  projectId,
   projectMembers,
   csfs,
   loading,
@@ -57,6 +53,39 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
 }) => {
   const [newOutcome, setNewOutcome] = useState("");
   const [selectMenuIsOpen, setSelectMenuIsOpen] = useState(false);
+
+  const [newTask, setNewTask] = useState<TaskModalData>({
+    title: "",
+    description: "",
+    expectedOutcome: [],
+    priority: "medium",
+    assigneeIds: [],
+    startDate: "",
+    deadline: "",
+    csfId: "",
+    projectId: projectId || "",
+  });
+
+  const [duration, setDuration] = useState<number>(0);
+
+  useEffect(() => {
+    if (newTask.startDate && newTask.deadline) {
+      const start = new Date(newTask.startDate);
+      const end = new Date(newTask.deadline);
+      const diffTime = Math.abs(end.getTime() - start.getTime());
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      setDuration(diffDays);
+    } else {
+      setDuration(0);
+    }
+  }, [newTask.startDate, newTask.deadline]);
+
+  const handleSubmit = () => {
+    if (!isCreateDisabled()) {
+      handleCreateTask(newTask, duration);
+    }
+  };
+
   
   // Ref for modal content to prevent closing when clicking inside
   const modalContentRef = useRef<HTMLDivElement>(null);
@@ -155,22 +184,6 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
     if (newTask.startDate && date && new Date(newTask.startDate) > new Date(date)) {
       setNewTask({ ...newTask, startDate: "", deadline: date });
     }
-  };
-
-  // Get min date for start date (can't be after end date)
-  const getStartDateMax = (): string => {
-    if (newTask.deadline) {
-      return newTask.deadline;
-    }
-    return "";
-  };
-
-  // Get min date for end date (can't be before start date)
-  const getEndDateMin = (): string => {
-    if (newTask.startDate) {
-      return newTask.startDate;
-    }
-    return "";
   };
 
   // Check if dates are valid
@@ -683,11 +696,9 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
                       className="absolute left-3 top-1/2 transform -translate-y-1/2" 
                       style={{ color: colors.textTertiary }}
                     />
-                    <input
-                      type="date"
+                    <MaskedDateInput
                       value={newTask.startDate}
-                      onChange={(e) => handleStartDateChange(e.target.value)}
-                      max={getStartDateMax() || undefined}
+                      onChange={(val) => handleStartDateChange(val)}
                       className="w-full pl-10 pr-3.5 py-2.5 rounded-lg text-sm transition-all duration-200 focus:outline-none focus:ring-2"
                       style={{ 
                         backgroundColor: colors.cardBg,
@@ -715,11 +726,9 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
                       className="absolute left-3 top-1/2 transform -translate-y-1/2" 
                       style={{ color: colors.textTertiary }}
                     />
-                    <input
-                      type="date"
+                    <MaskedDateInput
                       value={newTask.deadline}
-                      onChange={(e) => handleEndDateChange(e.target.value)}
-                      min={getEndDateMin() || undefined}
+                      onChange={(val) => handleEndDateChange(val)}
                       className="w-full pl-10 pr-3.5 py-2.5 rounded-lg text-sm transition-all duration-200 focus:outline-none focus:ring-2"
                       style={{ 
                         backgroundColor: colors.cardBg,
@@ -781,7 +790,7 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
               <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                onClick={handleCreateTask}
+                onClick={handleSubmit}
                 disabled={isCreateDisabled()}
                 className="flex-1 px-4 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 flex items-center justify-center gap-2"
                 style={{ 

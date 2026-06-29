@@ -1021,19 +1021,8 @@ const Sidebar: React.FC<SidebarProps> = ({ variant = "desktop", onCloseDrawer })
             }}
           />
 
-          {/* Logo - Sit at the top-left intersection corner (h-16) */}
-          <div className="flex items-center justify-center h-16 flex-shrink-0">
-            <div className="relative">
-              <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center shadow-lg"
-                style={{
-                  background: "linear-gradient(135deg, rgb(153, 51, 0), rgb(204, 68, 0))",
-                }}
-              >
-                <FolderOpen className="w-5 h-5 text-amber-50" />
-              </div>
-            </div>
-          </div>
+          {/* Top-left spacer (h-16) to align with Header height */}
+          <div className="h-16 flex-shrink-0" />
 
           {/* Main Navigation - Without dot indicators */}
           <nav className="flex-1 px-2 py-6 space-y-1 overflow-x-hidden">
@@ -1052,17 +1041,18 @@ const Sidebar: React.FC<SidebarProps> = ({ variant = "desktop", onCloseDrawer })
                   >
                     <button
                       onClick={handleProjectsButtonClick}
-                      className="flex items-center justify-center w-full px-3 py-3 text-sm font-medium rounded-xl transition-all duration-200 group"
+                      className="flex items-center justify-center w-full px-3 py-3 text-sm font-extrabold rounded-xl transition-all duration-200 group"
                       style={{
                         color: colors.textPrimary,
                         backgroundColor:
                           showProjectsDropdown || isActive
-                            ? "rgba(153, 51, 0, 0.08)"
+                            ? "rgba(153, 51, 0, 0.16)"
                             : "transparent",
                       }}
                     >
                       <Icon
                         className="w-5 h-5"
+                        strokeWidth={isActive ? 3 : 2.4}
                         style={{
                           color: isActive ? "rgb(153, 51, 0)" : colors.primary,
                         }}
@@ -1096,20 +1086,28 @@ const Sidebar: React.FC<SidebarProps> = ({ variant = "desktop", onCloseDrawer })
                     className={({ isActive: linkActive }) => {
                       const active = linkActive || isActive;
                       return `flex items-center justify-center px-3 py-3 rounded-xl transition-all duration-200 ${
-                        active ? "font-medium" : ""
+                        active ? "font-black" : ""
                       }`;
                     }}
                     style={({ isActive: linkActive }) => {
                       const active = linkActive || isActive;
                       return {
                         backgroundColor: active
-                          ? "rgba(153, 51, 0, 0.08)"
+                          ? "rgba(153, 51, 0, 0.16)"
                           : "transparent",
                         color: active ? "rgb(153, 51, 0)" : colors.textPrimary,
                       };
                     }}
                   >
-                    <Icon className="w-5 h-5" />
+                    {({ isActive: linkActive }) => {
+                      const active = linkActive || isActive;
+                      return (
+                        <Icon 
+                          className="w-5 h-5" 
+                          strokeWidth={active ? 3 : 2.4}
+                        />
+                      );
+                    }}
                   </NavLink>
 
                   <div

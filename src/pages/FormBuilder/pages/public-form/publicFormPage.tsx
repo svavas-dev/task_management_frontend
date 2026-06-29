@@ -163,7 +163,7 @@ export default function PublicFormPage() {
 
   if (loading)
     return (
-      <div className="min-h-screen bg-gradient-to-br from-primary-50 via-white to-primary-50 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-br from-[#F5F0E9] via-white to-[#E9C46A]/20 flex items-center justify-center">
         <LoadingSpinner />
       </div>
     );
@@ -185,7 +185,7 @@ export default function PublicFormPage() {
 
   if (submitted)
     return (
-      <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-primary-50 flex items-center justify-center px-4 py-12">
+      <div className="min-h-screen bg-gradient-to-br from-[#2A9D8F]/15 via-white to-[#E9C46A]/10 flex items-center justify-center px-4 py-12">
         <div className="text-center animate-slide-up max-w-2xl w-full">
           <div className="bg-white rounded-3xl border border-surface-200 shadow-glass-xl p-10">
             <div className="w-20 h-20 rounded-full bg-emerald-100 flex items-center justify-center mx-auto mb-6">
@@ -238,7 +238,7 @@ export default function PublicFormPage() {
                       href={link.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-2 px-8 py-3 bg-primary-600 text-white rounded-2xl font-semibold hover:bg-primary-700 transition-all shadow-lg hover:shadow-primary-500/25 active:scale-95"
+                      className="inline-flex items-center gap-2 px-8 py-3 bg-[#993300] text-white rounded-2xl font-semibold hover:bg-[#993300]/90 transition-all shadow-lg hover:shadow-[#993300]/25 active:scale-95"
                     >
                       {link.text}
                       <ExternalLink className="w-4 h-4" />
@@ -252,17 +252,17 @@ export default function PublicFormPage() {
     );
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary-50/50 via-white to-primary-50/30">
+    <div className="min-h-screen bg-gradient-to-br from-[#F5F0E9] via-white to-[#E9C46A]/20">
       <div className="max-w-2xl mx-auto px-4 py-10">
         {/* Form Header */}
         <div className="bg-white rounded-2xl border border-surface-200 shadow-glass overflow-hidden mb-6 animate-slide-up">
-          <div className="h-2 bg-gradient-to-r from-primary-500 to-primary-600" />
+          <div className="h-2 bg-gradient-to-r from-[#FF8C42] to-[#E76F51]" />
           <div className="p-8">
             <div className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#993300] to-[#264653] flex items-center justify-center">
                 <Layers className="w-4 h-4 text-white" />
               </div>
-              <span className="text-xs font-semibold text-primary-600 uppercase tracking-wider">
+              <span className="text-xs font-semibold text-[#993300] uppercase tracking-wider">
                 FormCraft
               </span>
             </div>
@@ -328,8 +328,8 @@ export default function PublicFormPage() {
               <button
                 type="button"
                 onClick={handleNext}
-                className="px-8 py-2.5 bg-gradient-to-r from-primary-500 to-primary-600 text-white rounded-xl text-sm font-semibold
-                           hover:from-primary-600 hover:to-primary-700 transition-all shadow-md active:scale-[0.98]"
+                className="px-8 py-2.5 bg-gradient-to-r from-[#FF8C42] to-[#E76F51] text-white rounded-xl text-sm font-semibold
+                           hover:from-[#E76F51] hover:to-[#993300] transition-all shadow-md active:scale-[0.98]"
               >
                 Next
               </button>
@@ -337,8 +337,8 @@ export default function PublicFormPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-8 py-3 bg-gradient-to-r from-primary-500 to-primary-600 text-white rounded-xl text-sm font-semibold
-                           hover:from-primary-600 hover:to-primary-700 transition-all shadow-lg hover:shadow-xl hover:shadow-primary-500/25
+                className="px-8 py-3 bg-gradient-to-r from-[#FF8C42] to-[#E76F51] text-white rounded-xl text-sm font-semibold
+                           hover:from-[#E76F51] hover:to-[#993300] transition-all shadow-lg hover:shadow-xl hover:shadow-[#993300]/25
                            active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {submitting ? "Submitting..." : "Submit"}

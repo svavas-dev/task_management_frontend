@@ -15,7 +15,6 @@ import {
   Handshake,
   Play,
   Eye,
-  Ban,
   FileText,
   ListTodo,
   ArrowUpCircle,
@@ -52,7 +51,6 @@ const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
   onOpenBlockNegotiateModal,
   onOpenBlockModal,
   onMarkTaskAsDone,
-  onCancelNegotiation,
   onOpenSubtaskSubmissionModal,
   isTaskBlocked,
   getBlockReason,
@@ -205,27 +203,6 @@ const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
           style={{ backgroundColor: colors.danger, color: "white" }}
         >
           <Shield size={16} /> Raise Blocker
-        </button>
-      );
-    }
-
-    if (task.status === "NEGOTIATION") {
-      buttons.push(
-        <button
-          key="update"
-          onClick={() => onOpenBlockNegotiateModal(task, "NEGOTIATE")}
-          className="flex-1 px-4 py-2.5 rounded-lg font-medium transition-all hover:shadow-md flex items-center justify-center gap-2"
-          style={{ backgroundColor: colors.warning, color: "white" }}
-        >
-          <Handshake size={16} /> Update Negotiation
-        </button>,
-        <button
-          key="cancel"
-          onClick={() => onCancelNegotiation(task.id)}
-          className="flex-1 px-4 py-2.5 rounded-lg font-medium transition-all hover:shadow-md flex items-center justify-center gap-2"
-          style={{ backgroundColor: colors.danger, color: "white" }}
-        >
-          <Ban size={16} /> Cancel Negotiation
         </button>
       );
     }
