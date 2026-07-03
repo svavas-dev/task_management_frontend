@@ -29,31 +29,31 @@ import { CreateProjectModalProps } from "@/pages/User/Dashboard/types";
 import SuccessNotification from "@/pages/User/Dashboard/successNotification";
 import { toast } from "react-hot-toast";
 
-// Enhanced color theme
+// Enhanced color theme — aligned with charter brown/green
 const colors = {
   primary: {
-    DEFAULT: "#993300",
-    light: "#CC4400",
-    dark: "#662200",
-    soft: "rgba(153, 51, 0, 0.08)",
-    medium: "rgba(153, 51, 0, 0.15)",
-    strong: "rgba(153, 51, 0, 0.25)",
+    DEFAULT: "#2D6A4F",
+    light: "#3D8B63",
+    dark: "#1B4332",
+    soft: "rgba(45, 106, 79, 0.08)",
+    medium: "rgba(45, 106, 79, 0.15)",
+    strong: "rgba(45, 106, 79, 0.25)",
   },
   secondary: {
-    warm: "#B45309",
+    warm: "#8B7E74",
     cool: "#6B7280",
-    accent: "#F59E0B",
+    accent: "#BFB09C",
   },
   surface: {
     light: "#FFFFFF",
-    DEFAULT: "#F9FAFB",
-    dark: "#F3F4F6",
+    DEFAULT: "#FAF9F6",
+    dark: "#F3F0EB",
   },
   text: {
-    primary: "#111827",
-    secondary: "#6B7280",
-    tertiary: "#9CA3AF",
-    light: "#D1D5DB",
+    primary: "#1E2922",
+    secondary: "#4A5D53",
+    tertiary: "#8C8375",
+    light: "#C4BEB3",
   },
   status: {
     success: "#10B981",
@@ -62,14 +62,14 @@ const colors = {
     info: "#6B7280",
   },
   gradients: {
-    primary: "linear-gradient(135deg, #993300 0%, #CC4400 100%)",
-    secondary: "linear-gradient(135deg, #CC4400 0%, #993300 100%)",
+    primary: "linear-gradient(135deg, #1B4332 0%, #2D6A4F 100%)",
+    secondary: "linear-gradient(135deg, #2D6A4F 0%, #3D8B63 100%)",
     success: "linear-gradient(135deg, #10B981 0%, #059669 100%)",
-    warm: "linear-gradient(135deg, #F59E0B 0%, #D97706 100%)",
+    warm: "linear-gradient(135deg, #BFB09C 0%, #A89888 100%)",
     cool: "linear-gradient(135deg, #6B7280 0%, #4B5563 100%)",
     glass: "linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05))",
   },
-  border: "rgba(153, 51, 0, 0.15)",
+  border: "rgba(45, 106, 79, 0.15)",
   shadow: "rgba(0, 0, 0, 0.05)",
 };
 

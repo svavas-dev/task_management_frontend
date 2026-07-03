@@ -51,6 +51,188 @@ interface KanbanViewProps {
   };
 }
 
+const TaskCard: React.FC<{
+  task: Task;
+  colors: any;
+  statusConfig: any;
+  getPriorityConfig: any;
+  isOverdue: any;
+  handleTaskClick: any;
+}> = ({ task, colors, statusConfig, getPriorityConfig, isOverdue, handleTaskClick }) => {
+  const config = statusConfig[task.status as keyof typeof statusConfig];
+  const priorityConfig = getPriorityConfig(task.priority);
+  const overdue = isOverdue(task);
+  const cardColor = config.color;
+  const cardBgColor = config.bgColor;
+  const cardHoverBgColor = config.hoverBg;
+
+  const textColor = config.textColor;
+  const subtextColor = config.subtextColor;
+  const dividerColor = "rgba(255, 255, 255, 0.35)";
+  const badgeBg = "rgba(255, 255, 255, 0.65)";
+  const badgeText = "#2C1810";
+
+  const finalPriorityStyle = {
+    bg: priorityConfig.bgColor,
+    text: priorityConfig.textColor,
+    border: `${priorityConfig.borderColor}30`
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      whileHover={{
+        y: -2,
+        boxShadow: `0 8px 20px ${colors.shadowStrong || 'rgba(0, 0, 0, 0.12)'}`,
+        borderColor: `${cardColor}E0`,
+        backgroundColor: cardHoverBgColor,
+      }}
+      onClick={() => handleTaskClick(task.id)}
+      className="rounded-lg cursor-pointer transition-all duration-200 group flex-shrink-0"
+      style={{
+        backgroundColor: cardBgColor,
+        border: `1px solid ${cardColor}30`,
+        borderLeft: `4px solid ${cardColor}`,
+        boxShadow: `0 2px 6px ${colors.shadow || 'rgba(0, 0, 0, 0.04)'}`,
+        height: '110px',
+        overflow: 'hidden',
+      }}
+    >
+      <div className="p-3 flex flex-col h-full">
+        {/* Row 1: Priority + Overdue */}
+        <div className="flex items-center gap-1.5 mb-2">
+          <div
+            className="flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold"
+            style={{
+              backgroundColor: finalPriorityStyle.bg,
+              color: finalPriorityStyle.text,
+              border: `1px solid ${finalPriorityStyle.border}`
+            }}
+          >
+            {priorityConfig.icon}
+            <span className="uppercase">{task.priority}</span>
+          </div>
+
+          {overdue && (
+            <motion.div
+              animate={{ scale: [1, 1.03, 1] }}
+              transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
+              className="flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider shadow-sm"
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.92)',
+                color: colors.danger || '#EF4444',
+                border: `1px solid ${colors.danger || '#EF4444'}40`
+              }}
+            >
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-red-600"></span>
+              </span>
+              <AlertCircle size={10} className="text-red-500" />
+              <span>Overdue</span>
+            </motion.div>
+          )}
+        </div>
+
+        {/* Row 2: Title */}
+        <h3
+          className="font-semibold text-sm line-clamp-1 leading-tight"
+          style={{ color: textColor }}
+        >
+          {task.title}
+        </h3>
+
+        {/* Row 3: Assignee + Deadline */}
+        <div className="flex items-center justify-between mt-auto pt-2" style={{ borderTop: `1px solid ${dividerColor}` }}>
+          <div className="flex items-center gap-1.5">
+            <div
+              className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0"
+              style={{
+                backgroundColor: badgeBg,
+                color: badgeText,
+                fontSize: '9px'
+              }}
+            >
+              {task.assignee ? (
+                <span className="font-semibold">
+                  {task.assignee.split(" ").map((n: string) => n[0]).join("")}
+                </span>
+              ) : (
+                <User size={9} style={{ color: badgeText }} />
+              )}
+            </div>
+            <span
+              className="text-xs truncate max-w-[80px] font-medium"
+              style={{ color: textColor }}
+            >
+              {task.assignee?.split(" ")[0] || "Unassigned"}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <Clock size={10} style={{ color: subtextColor }} />
+            <span
+              className="text-xs font-medium whitespace-nowrap"
+              style={{
+                color: overdue ? (colors.danger || '#C88278') : subtextColor
+              }}
+            >
+              {task.deadline
+                ? new Date(task.deadline).toLocaleDateString("en-US", {
+                  month: "short",
+                  day: "numeric",
+                })
+                : "-"}
+            </span>
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  );
+};
+
+const EmptyColumn: React.FC<{
+  status: string;
+  statusConfig: any;
+  colors: any;
+}> = ({ status, statusConfig, colors }) => {
+  const config = statusConfig[status as keyof typeof statusConfig];
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      className="h-32 rounded-lg flex flex-col items-center justify-center p-4 flex-shrink-0"
+      style={{
+        backgroundColor: `${colors.surface}CC`,
+        backdropFilter: 'blur(4px)',
+        border: `1.5px dashed ${config?.color || colors.border}`,
+        boxShadow: `0 2px 6px ${colors.shadow || 'rgba(0, 0, 0, 0.04)'}`,
+      }}
+    >
+      <div
+        className="mb-1.5 opacity-40"
+        style={{ color: config?.color || colors.textTertiary }}
+      >
+        {config?.icon}
+      </div>
+      <p
+        className="text-xs font-medium text-center"
+        style={{ color: colors.textSecondary }}
+      >
+        No tasks
+      </p>
+      <p
+        className="text-[10px] text-center mt-0.5"
+        style={{ color: colors.textTertiary }}
+      >
+        {config?.subtitle}
+      </p>
+    </motion.div>
+  );
+};
+
 const KanbanView: React.FC<KanbanViewProps> = ({
   tasks = [],
   handleTaskClick,
@@ -216,177 +398,7 @@ const KanbanView: React.FC<KanbanViewProps> = ({
     ["assigned", "accepted", "in-progress", "under-review", "negotiation"].includes(task.status)
   );
 
-  const TaskCard = ({ task }: { task: Task }) => {
-    const config = statusConfig[task.status as keyof typeof statusConfig];
-    const priorityConfig = getPriorityConfig(task.priority);
-    const overdue = isOverdue(task);
-    const cardColor = config.color;
-    const cardBgColor = config.bgColor;
-    const cardHoverBgColor = config.hoverBg;
 
-    const textColor = config.textColor;
-    const subtextColor = config.subtextColor;
-    const dividerColor = "rgba(255, 255, 255, 0.35)";
-    const badgeBg = "rgba(255, 255, 255, 0.65)";
-    const badgeText = "#2C1810";
-
-    // Adaptive priority badge config for high contrast on dark backgrounds
-    const finalPriorityStyle = {
-      bg: priorityConfig.bgColor,
-      text: priorityConfig.textColor,
-      border: `${priorityConfig.borderColor}30`
-    };
-
-    return (
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        whileHover={{
-          y: -2,
-          boxShadow: `0 8px 20px ${colors.shadowStrong || 'rgba(0, 0, 0, 0.12)'}`,
-          borderColor: `${cardColor}E0`,
-          backgroundColor: cardHoverBgColor,
-        }}
-        onClick={() => handleTaskClick(task.id)}
-        className="rounded-lg cursor-pointer transition-all duration-200 group flex-shrink-0"
-        style={{
-          backgroundColor: cardBgColor,
-          border: `1px solid ${cardColor}30`,
-          borderLeft: `4px solid ${cardColor}`,
-          boxShadow: `0 2px 6px ${colors.shadow || 'rgba(0, 0, 0, 0.04)'}`,
-          height: '110px',
-          overflow: 'hidden',
-        }}
-      >
-        <div className="p-3 flex flex-col h-full">
-          {/* Row 1: Priority + Overdue */}
-          <div className="flex items-center gap-1.5 mb-2">
-            <div
-              className="flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold"
-              style={{
-                backgroundColor: finalPriorityStyle.bg,
-                color: finalPriorityStyle.text,
-                border: `1px solid ${finalPriorityStyle.border}`
-              }}
-            >
-              {priorityConfig.icon}
-              <span className="uppercase">{task.priority}</span>
-            </div>
-
-            {overdue && (
-              <motion.div
-                animate={{ scale: [1, 1.03, 1] }}
-                transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
-                className="flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider shadow-sm"
-                style={{
-                  backgroundColor: 'rgba(255, 255, 255, 0.92)',
-                  color: colors.danger || '#EF4444',
-                  border: `1px solid ${colors.danger || '#EF4444'}40`
-                }}
-              >
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-red-600"></span>
-                </span>
-                <AlertCircle size={10} className="text-red-500" />
-                <span>Overdue</span>
-              </motion.div>
-            )}
-          </div>
-
-          {/* Row 2: Title */}
-          <h3
-            className="font-semibold text-sm line-clamp-1 leading-tight"
-            style={{ color: textColor }}
-          >
-            {task.title}
-          </h3>
-
-          {/* Row 3: Assignee + Deadline */}
-          <div className="flex items-center justify-between mt-auto pt-2" style={{ borderTop: `1px solid ${dividerColor}` }}>
-            <div className="flex items-center gap-1.5">
-              <div
-                className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0"
-                style={{
-                  backgroundColor: badgeBg,
-                  color: badgeText,
-                  fontSize: '9px'
-                }}
-              >
-                {task.assignee ? (
-                  <span className="font-semibold">
-                    {task.assignee.split(" ").map((n: string) => n[0]).join("")}
-                  </span>
-                ) : (
-                  <User size={9} style={{ color: badgeText }} />
-                )}
-              </div>
-              <span
-                className="text-xs truncate max-w-[80px] font-medium"
-                style={{ color: textColor }}
-              >
-                {task.assignee?.split(" ")[0] || "Unassigned"}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1">
-              <Clock size={10} style={{ color: subtextColor }} />
-              <span
-                className="text-xs font-medium whitespace-nowrap"
-                style={{
-                  color: overdue ? (colors.danger || '#C88278') : subtextColor
-                }}
-              >
-                {task.deadline
-                  ? new Date(task.deadline).toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                  })
-                  : "-"}
-              </span>
-            </div>
-          </div>
-        </div>
-      </motion.div>
-    );
-  };
-
-  const EmptyColumn = ({ status }: { status: string }) => {
-    const config = statusConfig[status as keyof typeof statusConfig];
-
-    return (
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        className="h-32 rounded-lg flex flex-col items-center justify-center p-4 flex-shrink-0"
-        style={{
-          backgroundColor: `${colors.surface}CC`,
-          backdropFilter: 'blur(4px)',
-          border: `1.5px dashed ${config?.color || colors.border}`,
-          boxShadow: `0 2px 6px ${colors.shadow || 'rgba(0, 0, 0, 0.04)'}`,
-        }}
-      >
-        <div
-          className="mb-1.5 opacity-40"
-          style={{ color: config?.color || colors.textTertiary }}
-        >
-          {config?.icon}
-        </div>
-        <p
-          className="text-xs font-medium text-center"
-          style={{ color: colors.textSecondary }}
-        >
-          No tasks
-        </p>
-        <p
-          className="text-[10px] text-center mt-0.5"
-          style={{ color: colors.textTertiary }}
-        >
-          {config?.subtitle}
-        </p>
-      </motion.div>
-    );
-  };
 
   const KanbanColumn = ({ status }: { status: string }) => {
     const config = statusConfig[status as keyof typeof statusConfig];
@@ -482,10 +494,22 @@ const KanbanView: React.FC<KanbanViewProps> = ({
               >
                 {columnTasks.length > 0 ? (
                   columnTasks.map((task) => (
-                    <TaskCard key={task.id} task={task} />
+                    <TaskCard
+                      key={task.id}
+                      task={task}
+                      colors={colors}
+                      statusConfig={statusConfig}
+                      getPriorityConfig={getPriorityConfig}
+                      isOverdue={isOverdue}
+                      handleTaskClick={handleTaskClick}
+                    />
                   ))
                 ) : (
-                  <EmptyColumn status={status} />
+                  <EmptyColumn
+                    status={status}
+                    statusConfig={statusConfig}
+                    colors={colors}
+                  />
                 )}
               </div>
 

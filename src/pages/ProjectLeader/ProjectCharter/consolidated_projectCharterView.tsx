@@ -1442,7 +1442,10 @@ const CSFTable: React.FC<{
     const updated = [...csfs];
     const newKRA: KRA = {
       id: `kra-${Date.now()}-${Math.random()}`,
+      title: "",
       description: "",
+      weight: 0,
+      subKras: [],
     };
     updated[csfIndex].kras.push(newKRA);
     setCsfs(updated);

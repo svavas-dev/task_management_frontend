@@ -34,7 +34,11 @@ export interface RoleResponsibility {
 // KRA (Key Result Area)
 export interface KRA {
   id: string;
+  title: string;
   description: string;
+  weight: number;
+  displayOrder?: number;
+  subKras?: KRA[];
 }
 
 // CSF with all backend fields - Frontend representation
@@ -46,6 +50,7 @@ export interface CriticalSuccessFactor {
   startDate: string;
   deadline: string;
   budget: number;
+  trl?: number;
 }
 
 // Backend format

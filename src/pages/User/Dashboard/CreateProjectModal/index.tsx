@@ -15,47 +15,47 @@ import SuccessNotification from "@/pages/User/Dashboard/successNotification";
 import { PhaseCard } from "@/pages/User/Dashboard/CreateProjectModal/projectPhaseCard";
 import { IndustrySelector } from "@/pages/User/Dashboard/CreateProjectModal/industrySelector";
 
-// Enhanced color theme
+// Enhanced color theme — aligned with charter brown/green
 const colors = {
   primary: {
-    DEFAULT: "rgb(139, 105, 73)",
-    light: "rgb(168, 135, 105)",
-    dark: "rgb(109, 84, 60)",
-    soft: "rgba(139, 105, 73, 0.1)",
-    medium: "rgba(139, 105, 73, 0.2)",
-    strong: "rgba(139, 105, 73, 0.3)",
+    DEFAULT: "#2D6A4F",
+    light: "#3D8B63",
+    dark: "#1B4332",
+    soft: "rgba(45, 106, 79, 0.08)",
+    medium: "rgba(45, 106, 79, 0.15)",
+    strong: "rgba(45, 106, 79, 0.25)",
   },
   secondary: {
-    warm: "rgb(206, 158, 106)",
-    cool: "rgb(156, 141, 124)",
-    accent: "rgb(204, 160, 85)",
+    warm: "#8B7E74",
+    cool: "#6B7280",
+    accent: "#BFB09C",
   },
   surface: {
-    light: "rgb(255, 253, 250)",
-    DEFAULT: "rgb(251, 247, 242)",
-    dark: "rgb(245, 240, 233)",
+    light: "#FFFFFF",
+    DEFAULT: "#FAF9F6",
+    dark: "#F3F0EB",
   },
   text: {
-    primary: "rgb(79, 60, 42)",
-    secondary: "rgb(124, 94, 66)",
-    tertiary: "rgb(156, 133, 109)",
-    light: "rgb(198, 175, 154)",
+    primary: "#1E2922",
+    secondary: "#4A5D53",
+    tertiary: "#8C8375",
+    light: "#C4BEB3",
   },
   status: {
-    success: "rgb(135, 157, 115)",
-    warning: "rgb(204, 160, 85)",
-    danger: "rgb(200, 130, 120)",
-    info: "rgb(156, 141, 124)",
+    success: "#10B981",
+    warning: "#F59E0B",
+    danger: "#EF4444",
+    info: "#6B7280",
   },
   gradients: {
-    primary: "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
-    secondary: "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
-    success: "linear-gradient(135deg, rgb(135, 157, 115), rgb(156, 141, 124))",
-    warm: "linear-gradient(135deg, rgb(206, 158, 106), rgb(204, 160, 85))",
-    cool: "linear-gradient(135deg, rgb(156, 141, 124), rgb(135, 157, 115))",
+    primary: "linear-gradient(135deg, #1B4332 0%, #2D6A4F 100%)",
+    secondary: "linear-gradient(135deg, #2D6A4F 0%, #3D8B63 100%)",
+    success: "linear-gradient(135deg, #10B981 0%, #059669 100%)",
+    warm: "linear-gradient(135deg, #BFB09C 0%, #A89888 100%)",
+    cool: "linear-gradient(135deg, #6B7280 0%, #4B5563 100%)",
     glass: "linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05))",
   },
-  border: "rgba(139, 105, 73, 0.15)",
+  border: "rgba(45, 106, 79, 0.15)",
   shadow: "rgba(0, 0, 0, 0.05)",
 };
 

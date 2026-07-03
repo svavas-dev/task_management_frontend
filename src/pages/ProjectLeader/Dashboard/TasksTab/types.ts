@@ -31,6 +31,11 @@ export interface Task {
   proposedDeadline?: string;
   negotiationReason?: string;
   negotiationDetails?: string;
+  kraId?: string;
+  subKraId?: string;
+  targetId?: string;
+  targetType?: string;
+  target?: any;
 }
 
 export interface CSF {
@@ -56,8 +61,10 @@ export interface TaskModalData {
   assigneeIds: string[];
   startDate: string;
   deadline: string;
-  csfId: string;
+  csfId?: string;
   projectId: string;
+  targetId: string;
+  targetType: string;
 }
 
 export interface Attachment {
@@ -223,6 +230,11 @@ export interface ApiTask {
   dueDate?: string;
   duration?: number;
   csfId?: string;
+  kraId?: string;
+  subKraId?: string;
+  targetId?: string;
+  targetType?: string;
+  target?: any;
   csf?: {
     id: string;
     name: string;

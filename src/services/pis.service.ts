@@ -239,12 +239,23 @@ export const updatecharterVersion = (versionId: string, payload: any) => {
   return pisClient.put(`/charter/version/${versionId}`, payload);
 };
 
-export const getProjectCSFs = async (projectId: string) => {
+export const getProjectTaskTargets = async (
+  projectId: string
+) => {
   try {
-    const res = await pisClient.get(`/charter/project/${projectId}/csfs`);
+    const res = await pisClient.get(
+      `/charter/project/${projectId}/task-targets`
+    );
+
     return res.data.data || [];
+
   } catch (error) {
-    console.error("Failed to fetch CSFs:", error);
+
+    console.error(
+      "Failed to fetch task targets:",
+      error
+    );
+
     return [];
   }
 };

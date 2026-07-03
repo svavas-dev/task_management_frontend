@@ -6,7 +6,6 @@ import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Target,
-  Shield,
   CheckCircle,
   XCircle,
   Send,
@@ -15,12 +14,16 @@ import {
   Trash2,
   Plus,
   AlertTriangle,
+  ArrowLeft,
+  History,
+  X,
 } from "lucide-react";
 import {
   CharterVersion,
   ProjectCharterState,
   UserRole,
   ProjectMentor,
+  KRA,
 } from "@/pages/ProjectLeader/ProjectCharter/types";
 import { VersionHistory } from "@/pages/ProjectLeader/ProjectCharter/versionHistory";
 
@@ -112,6 +115,64 @@ const FeedbackModal: React.FC<{
   );
 };
 
+const KRAViewerNode: React.FC<{ kra: KRA; level: number }> = ({ kra, level }) => {
+  // If the item is completely blank, do not render it
+  if (!kra.title?.trim() && !kra.description?.trim()) return null;
+
+  const indentationStyle = {
+    marginLeft: level > 0 ? "14px" : "0px",
+    borderLeft: level > 0 ? "1.5px solid rgba(45, 106, 79, 0.12)" : "none",
+    paddingLeft: level > 0 ? "10px" : "0px",
+  };
+
+  return (
+    <div style={indentationStyle} className="mt-1.5 space-y-1 relative">
+      {/* Small connector line for child elements */}
+      {level > 0 && (
+        <div 
+          className="absolute left-0 top-[9px] w-2 h-[1.5px] bg-[#2D6A4F]/15" 
+          style={{ transform: "translateY(-50%)" }}
+        />
+      )}
+
+      <div className="flex items-start gap-2 group">
+        {/* Customized subtle bullet dot based on level */}
+        <div 
+          className="w-1.5 h-1.5 rounded-full flex-shrink-0 mt-1.5"
+          style={{
+            backgroundColor: level === 0 ? "#2D6A4F" : level === 1 ? "#52B788" : "#95D5B2",
+            opacity: level === 0 ? 0.85 : level === 1 ? 0.7 : 0.5,
+          }}
+        />
+
+        <div className="flex-1 min-w-0">
+          <div className="text-[11px] leading-relaxed">
+            {kra.title?.trim() && (
+              <span className="font-bold text-gray-800 uppercase tracking-wide text-[10px]">
+                {kra.title}:{" "}
+              </span>
+            )}
+            <span className="text-gray-600 font-medium">{kra.description}</span>
+            {kra.weight > 0 && (
+              <span className="ml-1.5 inline-flex items-center px-1 py-0.5 rounded text-[9px] font-black bg-[#E2ECE9] text-[#2D6A4F] border border-[#2D6A4F]/10">
+                {kra.weight}%
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {kra.subKras && kra.subKras.length > 0 && (
+        <div className="space-y-0.5">
+          {kra.subKras.map((subKra, idx) => (
+            <KRAViewerNode key={subKra.id || idx} kra={subKra} level={level + 1} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
 /* ═══════════════════════════════════════
    Card wrapper — consistent with platform
    ═══════════════════════════════════════ */
@@ -146,10 +207,12 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
   onAcceptVersion,
   onMakeActive,
   onDeleteVersion,
+  onGoToDashboard,
   projectMentors = [],
   onSendToReview,
   onReviewDecision,
 }) => {
+  const [showVersionDrawer, setShowVersionDrawer] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
 
   /* ── Computed ── */
@@ -241,6 +304,18 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
 
         {/* Action buttons */}
         <div className="flex items-center gap-2 flex-wrap">
+          <button onClick={onGoToDashboard}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-gray-700 bg-white border border-[#B8A790]/35 hover:bg-gray-50 transition-all shadow-sm"
+          >
+            <ArrowLeft size={13} /> Dashboard
+          </button>
+          
+          <button onClick={() => setShowVersionDrawer(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#2D6A4F] bg-white border border-[#2D6A4F]/20 hover:bg-gray-50 transition-all shadow-sm"
+          >
+            <History size={13} /> Version Log ({state.versions.length})
+          </button>
+
           {canEdit && (
             <button onClick={onEdit}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#2D6A4F] bg-white border border-[#2D6A4F]/20 hover:bg-gray-50 transition-all shadow-sm"
@@ -472,11 +547,9 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
                         </span>
                       </div>
                       {csf.kras?.length > 0 && (
-                        <div className="pl-3 border-l-2 border-gray-300 space-y-1 mt-1">
+                        <div className="pl-1 space-y-2 mt-2">
                           {csf.kras.map((k, ki) => (
-                            <p key={k.id || ki} className="text-[11px] font-semibold text-gray-600 leading-relaxed">
-                              • {k.description || String(k)}
-                            </p>
+                            <KRAViewerNode key={k.id || ki} kra={k} level={0} />
                           ))}
                         </div>
                       )}
@@ -521,54 +594,67 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
           </div>
         </div>
 
-        {/* ── Version History & Guidelines Full-Width Section ── */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-          {/* Guidelines Card */}
-          <div className="bg-[#EAE3DB] rounded-2xl p-6 border border-[#BFB09C] space-y-4 shadow-sm">
-            <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center text-[#2D6A4F] shadow-sm border border-[#BFB09C]/30 flex-shrink-0">
-                <Shield size={16} />
-              </div>
-              <div>
-                <h3 className="text-xs font-black uppercase tracking-wider text-[#1B4332] mb-2">Charter Guidelines</h3>
-                <ul className="space-y-1.5 text-xs text-gray-600 font-semibold">
-                  <li>• Only ACCEPTED versions can be set active</li>
-                  <li>• CSF weights must total exactly 100%</li>
-                  <li>• DRAFT versions can be edited or deleted</li>
-                  <li>• Create new versions from ACCEPTED ones</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-
-          {/* Version History Log Card */}
-          <div className="bg-white rounded-2xl p-6 border border-[#B8A790]/35 shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-black uppercase tracking-wider text-[#1B4332]">Version History Log</h3>
-              <span className="text-[10px] font-black text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">
-                {state.versions.length} versions
-              </span>
-            </div>
-            <div className="max-h-[220px] overflow-y-auto">
-              <VersionHistory
-                versions={state.versions}
-                activeVersionId={state.activeVersionId}
-                userRole={userRole}
-                onViewVersion={onViewVersion}
-                onEditVersion={onEditVersion}
-                onAcceptVersion={onAcceptVersion}
-                onMakeActive={onMakeActive}
-                onDeleteVersion={onDeleteVersion}
-              />
-            </div>
-          </div>
-        </div>
+        {/* Bottom grid removed and moved to top bar version drawer */}
       </div>
 
       {/* Feedback Modal */}
       <AnimatePresence>
         {showFeedbackModal && (
           <FeedbackModal onSubmit={handleFeedbackSubmit} onClose={() => setShowFeedbackModal(false)} />
+        )}
+      </AnimatePresence>
+
+      {/* Slide-over Version Drawer */}
+      <AnimatePresence>
+        {showVersionDrawer && (
+          <div className="fixed inset-0 z-50 flex justify-end">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowVersionDrawer(false)}
+              className="absolute inset-0 bg-black/35 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ type: "spring", damping: 28, stiffness: 220 }}
+              className="relative w-full max-w-md h-full bg-[#F5F0E9] border-l border-[#B8A790] shadow-2xl p-6 flex flex-col z-10"
+            >
+              <div className="flex items-center justify-between border-b border-[#B8A790]/35 pb-4 mb-4">
+                <div className="flex items-center gap-2">
+                  <History className="text-[#2D6A4F]" size={20} />
+                  <h3 className="text-base font-black text-[#1B4332]">Version History Log</h3>
+                </div>
+                <button
+                  onClick={() => setShowVersionDrawer(false)}
+                  className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-150 transition-colors"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto pr-1">
+                <VersionHistory
+                  versions={state.versions}
+                  activeVersionId={state.activeVersionId}
+                  userRole={userRole}
+                  onViewVersion={(id) => {
+                    onViewVersion(id);
+                    setShowVersionDrawer(false);
+                  }}
+                  onEditVersion={(id) => {
+                    onEditVersion(id);
+                    setShowVersionDrawer(false);
+                  }}
+                  onAcceptVersion={onAcceptVersion}
+                  onMakeActive={onMakeActive}
+                  onDeleteVersion={onDeleteVersion}
+                />
+              </div>
+            </motion.div>
+          </div>
         )}
       </AnimatePresence>
     </div>

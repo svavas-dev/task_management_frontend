@@ -45,7 +45,8 @@ import {
   getProjectHealth,
   getProjectRisk,
 } from "@/services/tms.service";
-import { getProjectCSFs } from "@/services/pis.service";
+import { getProjectTaskTargets } from "@/services/pis.service";
+
 
 // ============================================
 // TYPES
@@ -928,7 +929,7 @@ const AnalyticsTab: React.FC = () => {
         getLastMinuteSubmissions(projectId),
         getProjectHealth(projectId),
         getProjectRisk(projectId),
-        getProjectCSFs(projectId),
+        getProjectTaskTargets(projectId),
       ]);
 
       const [
@@ -954,7 +955,7 @@ const AnalyticsTab: React.FC = () => {
         lastMinute,
         healthRes,
         riskRes,
-        csfsRes,
+        targetsRes,
       ] = results.map((result) =>
         result.status === "fulfilled" ? safeExtract(result.value, {}) : {},
       );
@@ -986,7 +987,22 @@ const AnalyticsTab: React.FC = () => {
 
       setProjectHealth(healthRes);
       setProjectRisk(riskRes);
-      setCsfs(Array.isArray(csfsRes) ? csfsRes : []);
+      
+      const targetsArray = safeExtract(targetsRes, []);
+      const formattedCSFs = Array.from(
+        new Map(
+          targetsArray
+            .filter((t: any) => t.csfId)
+            .map((t: any) => [t.csfId, { id: t.csfId, name: t.csfObjective || "Unnamed CSF" }])
+        ).values()
+      ).map((item: any) => ({
+        id: item.id,
+        objective: item.name,
+        name: item.name,
+        description: "",
+        category: "Project CSF"
+      }));
+      setCsfs(formattedCSFs);
     } catch (error) {
       console.error("Failed to fetch analytics:", error);
       setError("Failed to load analytics data. Please refresh the page.");

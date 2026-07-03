@@ -15,7 +15,7 @@ import {
 import { toast } from "react-hot-toast";
 
 // API service imports
-import { getProjectCSFs, getallprojectmembers } from "@/services/pis.service";
+import { getProjectTaskTargets, getallprojectmembers, getActiveProjectCharter } from "@/services/pis.service";
 import {
   createTask,
   getAllProjectTasks,
@@ -40,7 +40,6 @@ import {
   TaskModalData,
   GanttTask,
   ApiTask,
-  ApiCSF,
   ApiResponse,
   TaskDetails,
   SubtaskApiResponse,
@@ -112,7 +111,9 @@ const TasksTab: React.FC<TasksTabProps> = ({
   const today = new Date().toISOString().split("T")[0];
   const [projectMembers, setProjectMembers] = useState<ProjectMember[]>([]);
   const [csfs, setCsfs] = useState<CSF[]>([]);
-  const [activeView] = useState<"kanban">("kanban");
+  const [taskTargets, setTaskTargets] = useState<any[]>([]);
+  const [activeView, setActiveView] = useState<"kanban" | "gantt">("kanban");
+  const [activeCharter, setActiveCharter] = useState<any>(null);
   const [internalShowTaskModal, setInternalShowTaskModal] = useState<boolean>(false);
   const [showTaskDetailsModal, setShowTaskDetailsModal] = useState<boolean>(false);
   const [selectedTaskDetails, setSelectedTaskDetails] = useState<TaskDetails | null>(null);
@@ -333,6 +334,21 @@ const TasksTab: React.FC<TasksTabProps> = ({
           }
         }
 
+        const target = (task as any).target;
+        let csfId = "";
+        let kraId = "";
+        let subKraId = "";
+
+        if (target) {
+          csfId = target.csfId || "";
+          if (target.type === "SUB_KRA") {
+            subKraId = target.id;
+            kraId = target.parentId || "";
+          } else if (target.type === "KRA") {
+            kraId = target.id;
+          }
+        }
+
         return {
           id: taskId,
           title: taskTitle,
@@ -349,7 +365,12 @@ const TasksTab: React.FC<TasksTabProps> = ({
           startDate: startDate || today,
           deadline: deadline || today,
           duration: diffDays,
-          csfId: task.csfId || "",
+          csfId: csfId,
+          csfName: target?.csfObjective || "",
+          kraId: kraId,
+          subKraId: subKraId,
+          targetId: task.targetId || target?.id || "",
+          targetType: task.targetType || target?.type || "",
           createdAt: task.createdAt || today,
           tags: [],
         };
@@ -402,20 +423,28 @@ const TasksTab: React.FC<TasksTabProps> = ({
     setErrors((prev) => ({ ...prev, csfs: "" }));
 
     try {
-      const csfArray = await getProjectCSFs(projectId);
+      const targetsArray = await getProjectTaskTargets(projectId);
+      setTaskTargets(targetsArray || []);
 
-      const formattedCSFs: CSF[] = csfArray.map((csf: ApiCSF) => ({
-        id: csf.id || "",
-        name: csf.objective || csf.name || "Unnamed CSF",
-        description: csf.description || "",
-        category: csf.category || "Project CSF",
+      const formattedCSFs = Array.from(
+        new Map(
+          targetsArray
+            .filter((t: any) => t.csfId)
+            .map((t: any) => [t.csfId, { id: t.csfId, name: t.csfObjective || "Unnamed CSF" }])
+        ).values()
+      ).map((item: any) => ({
+        id: item.id,
+        name: item.name,
+        description: "",
+        category: "Project CSF"
       }));
 
       setCsfs(formattedCSFs);
     } catch (error: unknown) {
       const errorMessage =
-        error instanceof Error ? error.message : "Failed to fetch CSFs";
+        error instanceof Error ? error.message : "Failed to fetch task targets";
       setErrors((prev) => ({ ...prev, csfs: errorMessage }));
+      setTaskTargets([]);
       setCsfs([]);
     } finally {
       setLoading((prev) => ({ ...prev, csfs: false }));
@@ -474,13 +503,26 @@ const TasksTab: React.FC<TasksTabProps> = ({
     }
   }, [projectId]);
 
+  const fetchActiveCharter = useCallback(async () => {
+    if (!projectId) return;
+    try {
+      const res = await getActiveProjectCharter(projectId);
+      if (res.data?.charter) {
+        setActiveCharter(res.data.charter);
+      }
+    } catch (error) {
+      console.error("Failed to fetch active charter in tasks:", error);
+    }
+  }, [projectId]);
+
   const fetchAllData = useCallback(async () => {
     await fetchProjectMembers();
     await Promise.all([
       fetchTasks(),
       fetchCSFs(),
+      fetchActiveCharter(),
     ]);
-  }, [projectId, fetchTasks, fetchCSFs, fetchProjectMembers]);
+  }, [projectId, fetchTasks, fetchCSFs, fetchActiveCharter, fetchProjectMembers]);
 
   useEffect(() => {
     if (projectId) {
@@ -529,6 +571,14 @@ const TasksTab: React.FC<TasksTabProps> = ({
         ? taskData.expectedOutcome
         : [taskData.expectedOutcome];
 
+      let resolvedCsfId = "";
+      if (taskData.targetId && taskTargets.length) {
+        const target = taskTargets.find(t => t.id === taskData.targetId && t.type === taskData.targetType);
+        if (target) {
+          resolvedCsfId = target.csfId || "";
+        }
+      }
+
       const payload = {
         title: taskData.title,
         description: taskData.description,
@@ -537,7 +587,9 @@ const TasksTab: React.FC<TasksTabProps> = ({
         assigneeIds: taskData.assigneeIds,
         startDate: taskData.startDate,
         deadline: taskData.deadline,
-        csfId: taskData.csfId,
+        targetId: taskData.targetId,
+        targetType: taskData.targetType,
+        csfId: resolvedCsfId,
         projectId: projectId,
         status: "ASSIGNED",
         duration: taskDuration,
@@ -559,8 +611,26 @@ const TasksTab: React.FC<TasksTabProps> = ({
           return [];
         })();
 
+        const taskId = createdTask.id as string;
+        
+        const selectedTarget = taskTargets.find(
+          (t) => t.id === taskData.targetId && t.type === taskData.targetType
+        );
+        let csfId = "";
+        let kraId = "";
+        let subKraId = "";
+        if (selectedTarget) {
+          csfId = selectedTarget.csfId || "";
+          if (selectedTarget.type === "SUB_KRA") {
+            subKraId = selectedTarget.id;
+            kraId = selectedTarget.parentId || "";
+          } else if (selectedTarget.type === "KRA") {
+            kraId = selectedTarget.id;
+          }
+        }
+
         const newTaskItem: Task = {
-          id: createdTask.id as string,
+          id: taskId,
           title: createdTask.title as string,
           description: (createdTask.description ||
             taskData.description) as string,
@@ -572,7 +642,12 @@ const TasksTab: React.FC<TasksTabProps> = ({
           startDate: taskData.startDate,
           deadline: taskData.deadline,
           duration: taskDuration,
-          csfId: taskData.csfId,
+          csfId: csfId,
+          csfName: selectedTarget?.csfObjective || "",
+          kraId: kraId,
+          subKraId: subKraId,
+          targetId: taskData.targetId,
+          targetType: taskData.targetType,
           createdAt: new Date().toISOString().split("T")[0],
           tags: [],
         };
@@ -1275,6 +1350,48 @@ const TasksTab: React.FC<TasksTabProps> = ({
         </div>
       )}
 
+      {/* View Switcher Header */}
+      {!loading.tasks && !errors.tasks && (
+        <div className="flex justify-between items-center bg-white/80 backdrop-blur-sm rounded-2xl shadow-sm border border-[#B8A790]/25 p-4 flex-wrap gap-4 mb-2">
+          <div>
+            <h2 className="text-base font-bold text-[#1B4332]">Task Workspace</h2>
+            <p className="text-[11px] text-gray-500">Track and coordinate sprint execution tasks.</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="bg-gray-100 p-1 rounded-xl flex gap-1 border border-gray-200">
+              <button
+                onClick={() => setActiveView("kanban")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  activeView === "kanban"
+                    ? "bg-white text-[#2D6A4F] shadow-sm border border-gray-250/20"
+                    : "text-gray-500 hover:text-gray-755"
+                }`}
+              >
+                Kanban Board
+              </button>
+              <button
+                onClick={() => setActiveView("gantt")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  activeView === "gantt"
+                    ? "bg-white text-[#2D6A4F] shadow-sm border border-gray-250/20"
+                    : "text-gray-500 hover:text-gray-755"
+                }`}
+              >
+                Hierarchical Gantt
+              </button>
+            </div>
+            <button
+              onClick={fetchAllData}
+              disabled={loading.tasks}
+              className="p-2 bg-white hover:bg-gray-50 border border-gray-250/40 rounded-xl text-gray-600 transition-all flex items-center gap-1.5 disabled:opacity-50 shadow-sm"
+            >
+              <RefreshCw size={12} className={loading.tasks ? "animate-spin" : ""} />
+              <span className="text-xs font-bold hidden sm:inline">Refresh</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Main Content */}
       {!loading.tasks && !errors.tasks && (
         <AnimatePresence mode="wait">
@@ -1284,6 +1401,7 @@ const TasksTab: React.FC<TasksTabProps> = ({
             projectId={projectId}
             projectMembers={projectMembers}
             csfs={csfs}
+            taskTargets={taskTargets}
             handleTaskClick={handleTaskClick}
             getPriorityColor={getPriorityColor}
             getStatusColor={getStatusColor}
@@ -1293,6 +1411,7 @@ const TasksTab: React.FC<TasksTabProps> = ({
             errors={errors}
             fetchTasks={fetchTasks}
             colors={colors}
+            activeCharter={activeCharter}
           />
         </AnimatePresence>
       )}
@@ -1341,6 +1460,8 @@ const TasksTab: React.FC<TasksTabProps> = ({
             projectId={projectId}
             projectMembers={projectMembers}
             csfs={csfs}
+            taskTargets={taskTargets}
+            activeCharter={activeCharter}
             loading={loading}
             errors={errors}
             setShowTaskModal={onCloseCreateModal || setInternalShowTaskModal}
@@ -1395,6 +1516,7 @@ const TasksTab: React.FC<TasksTabProps> = ({
             task={editingTask}
             projectMembers={projectMembers}
             csfs={csfs}
+            taskTargets={taskTargets}
             onClose={() => {
               setShowEditModal(false);
               setEditingTask(null);

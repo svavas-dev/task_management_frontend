@@ -108,6 +108,7 @@ interface StatusTabViewsProps {
   projectId: string;
   projectMembers: ProjectMember[];
   csfs: CSF[];
+  taskTargets?: any[];
   colors?: Colors;
   onRefreshTasks?: () => Promise<void>;
 }
@@ -121,6 +122,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
   projectId,
   projectMembers = [],
   csfs = [],
+  taskTargets = [],
   onRefreshTasks,
 }) => {
   // ========== UI State ==========
@@ -1061,6 +1063,7 @@ const StatusTabViews: React.FC<StatusTabViewsProps> = ({
           task={selectedTask}
           projectMembers={projectMembers}
           csfs={csfs}
+          taskTargets={taskTargets}
           onClose={() => { setShowEditModal(false); setSelectedTask(null); }}
           onUpdate={handleUpdateTask}
           isUpdating={isUpdating}

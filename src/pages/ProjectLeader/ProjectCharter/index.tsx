@@ -34,6 +34,19 @@ import {
   submitCharterReviewDecision,
 } from "@/services/pis.service";
 
+const mapKRADbToFrontend = (kra: any): KRA => {
+  return {
+    id: kra.id || `kra-${Date.now()}-${Math.random()}`,
+    title: kra.title || "",
+    description: kra.description || "",
+    weight: Number(kra.weight) || 0,
+    displayOrder: kra.displayOrder || 1,
+    subKras: Array.isArray(kra.subKras)
+      ? kra.subKras.map((sub: any) => mapKRADbToFrontend(sub))
+      : [],
+  };
+};
+
 // Helper to normalize CSFs
 const convertToNewCSFFormat = (
   legacyCSFs: any[],
@@ -50,8 +63,13 @@ const convertToNewCSFFormat = (
         .filter((item: string) => item.length > 0)
         .map((item: string, idx: number) => ({
           id: `kra-reconstructed-${idx}-${Date.now()}-${Math.random()}`,
+          title: `KRA ${idx + 1}`,
           description: item,
+          weight: 0,
+          subKras: [],
         }));
+    } else {
+      mappedKras = mappedKras.map((kra: any) => mapKRADbToFrontend(kra));
     }
 
     return {

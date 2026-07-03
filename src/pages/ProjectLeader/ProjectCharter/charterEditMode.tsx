@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { toast } from "react-hot-toast";
 import {
-  X,
   Plus,
   Trash2,
   Save,
@@ -21,12 +20,165 @@ import {
   UserRole,
   ProjectType,
   CriticalSuccessFactor,
-  CSF,
+  KRA,
 } from "@/pages/ProjectLeader/ProjectCharter/types";
 import { getProjectmeta } from "@/services/pis.service";
 import {
   MaskedDateInput,
 } from "@/components/MaskedDateInput";
+
+const createEmptyKRA = (): KRA => ({
+  id: `kra-${Date.now()}-${Math.random()}`,
+  title: "",
+  description: "",
+  weight: 0,
+  subKras: [],
+});
+
+const sanitizeKRA = (kra: any): KRA => {
+  return {
+    id: kra.id || `kra-${Date.now()}-${Math.random()}`,
+    title: kra.title || "",
+    description: kra.description || "",
+    weight: Number(kra.weight) || 0,
+    displayOrder: kra.displayOrder || 1,
+    subKras: Array.isArray(kra.subKras)
+      ? kra.subKras.map((sub: any) => sanitizeKRA(sub))
+      : [],
+  };
+};
+
+/* ─────────────────────────────────────────────
+   Recursive KRA Editor Component
+   ───────────────────────────────────────────── */
+
+const KRAEditorNode: React.FC<{
+  kra: KRA;
+  level: number;
+  readOnly: boolean;
+  onUpdate: (updatedKra: KRA) => void;
+  onDelete: () => void;
+}> = ({ kra, level, readOnly, onUpdate, onDelete }) => {
+  const handleFieldChange = (field: keyof KRA, value: any) => {
+    onUpdate({ ...kra, [field]: value });
+  };
+
+  const handleSubKRAUpdate = (subIdx: number, updatedSub: KRA) => {
+    const updatedSubKras = [...(kra.subKras || [])];
+    updatedSubKras[subIdx] = updatedSub;
+    handleFieldChange("subKras", updatedSubKras);
+  };
+
+  const handleAddSubKRA = () => {
+    const newSub = createEmptyKRA();
+    handleFieldChange("subKras", [...(kra.subKras || []), newSub]);
+  };
+
+  const handleRemoveSubKRA = (subIdx: number) => {
+    const updatedSubKras = (kra.subKras || []).filter((_, idx) => idx !== subIdx);
+    handleFieldChange("subKras", updatedSubKras);
+  };
+
+  const indentationStyle = {
+    marginLeft: level > 0 ? `${Math.min(level * 16, 48)}px` : "0px",
+    borderLeft: level > 0 ? "2px dashed #B8A790" : "none",
+    paddingLeft: level > 0 ? "12px" : "0px",
+  };
+
+  return (
+    <div style={indentationStyle} className="space-y-2 mt-2">
+      <div className="flex flex-col sm:flex-row gap-2.5 p-3 rounded-lg border border-gray-200 bg-gray-50/50 shadow-sm relative group">
+        
+        {/* Level Indicator */}
+        <div className="flex items-center gap-1.5 flex-shrink-0">
+          <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-md bg-gray-200 text-gray-600">
+            {level === 0 ? "KRA" : level === 1 ? "Sub-KRA" : `Sub-Sub-KRA (${level})`}
+          </span>
+        </div>
+
+        {/* Title Input */}
+        <div className="flex-1 min-w-[120px]">
+          <label className="block text-[8px] font-bold uppercase tracking-wider text-gray-400 mb-0.5">Title</label>
+          <input
+            type="text"
+            value={kra.title || ""}
+            onChange={(e) => handleFieldChange("title", e.target.value)}
+            disabled={readOnly}
+            className="w-full text-xs p-1.5 rounded-md border border-[#B8A790] focus:ring-1 focus:ring-[#2D6A4F]/30 bg-white"
+            placeholder="KRA Title..."
+          />
+        </div>
+
+        {/* Description Input */}
+        <div className="flex-[2] min-w-[160px]">
+          <label className="block text-[8px] font-bold uppercase tracking-wider text-gray-400 mb-0.5">Description</label>
+          <input
+            type="text"
+            value={kra.description || ""}
+            onChange={(e) => handleFieldChange("description", e.target.value)}
+            disabled={readOnly}
+            className="w-full text-xs p-1.5 rounded-md border border-[#B8A790] focus:ring-1 focus:ring-[#2D6A4F]/30 bg-white"
+            placeholder="Description..."
+          />
+        </div>
+
+        {/* Weight Input */}
+        <div className="w-20">
+          <label className="block text-[8px] font-bold uppercase tracking-wider text-gray-400 mb-0.5">Weight (%)</label>
+          <input
+            type="text"
+            value={kra.weight || ""}
+            onChange={(e) => {
+              const val = e.target.value.replace(/\D/g, "");
+              handleFieldChange("weight", parseInt(val) || 0);
+            }}
+            disabled={readOnly}
+            className="w-full text-xs p-1.5 rounded-md border border-[#B8A790] focus:ring-1 focus:ring-[#2D6A4F]/30 bg-white"
+            placeholder="0"
+          />
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex items-end gap-1 pb-0.5">
+          {!readOnly && (
+            <button
+              onClick={handleAddSubKRA}
+              title="Add nested Sub-KRA"
+              className="p-1 rounded-md text-[#2D6A4F] hover:bg-emerald-50 transition-colors"
+            >
+              <Plus size={14} />
+            </button>
+          )}
+          {!readOnly && (
+            <button
+              onClick={onDelete}
+              title="Remove this KRA"
+              className="p-1 rounded-md text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
+            >
+              <Trash2 size={14} />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Render children recursively */}
+      {kra.subKras && kra.subKras.length > 0 && (
+        <div className="space-y-1">
+          {kra.subKras.map((subKra, idx) => (
+            <KRAEditorNode
+              key={subKra.id || idx}
+              kra={subKra}
+              level={level + 1}
+              readOnly={readOnly}
+              onUpdate={(updatedSub) => handleSubKRAUpdate(idx, updatedSub)}
+              onDelete={() => handleRemoveSubKRA(idx)}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
 
 /* ─────────────────────────────────────────────
    CSF Table Component (Internal)
@@ -46,8 +198,8 @@ const CSFTable: React.FC<{
     if (csfs.length === 0 && successFactors.length > 0) {
       const sanitized = successFactors.map(s => {
         const kras = s.kras && s.kras.length > 0
-          ? s.kras
-          : [{ id: `kra-${Date.now()}-${Math.random()}`, description: "" }];
+          ? s.kras.map(k => sanitizeKRA(k))
+          : [createEmptyKRA()];
 
         return {
           ...s,
@@ -91,7 +243,7 @@ const CSFTable: React.FC<{
       {
         id: `csf-${Date.now()}-${Math.random()}`,
         csf: "",
-        kras: [{ id: `kra-${Date.now()}-${Math.random()}`, description: "" }],
+        kras: [createEmptyKRA()],
         weight: 0,
         startDate: "",
         deadline: "",
@@ -128,18 +280,15 @@ const CSFTable: React.FC<{
     setCsfs(updated);
   };
 
-  const addKRA = (csfIndex: number) => {
+  const handleKRAUpdate = (csfIndex: number, kraIndex: number, updatedKra: KRA) => {
     const updated = [...csfs];
-    updated[csfIndex].kras.push({
-      id: `kra-${Date.now()}-${Math.random()}`,
-      description: "",
-    });
+    updated[csfIndex].kras[kraIndex] = updatedKra;
     setCsfs(updated);
   };
 
-  const updateKRA = (csfIndex: number, kraIndex: number, value: string) => {
+  const addKRA = (csfIndex: number) => {
     const updated = [...csfs];
-    updated[csfIndex].kras[kraIndex].description = value;
+    updated[csfIndex].kras.push(createEmptyKRA());
     setCsfs(updated);
   };
 
@@ -315,43 +464,16 @@ const CSFTable: React.FC<{
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
                   Key Result Areas (KRAs)
                 </label>
-                <div className="space-y-2">
+                <div className="space-y-3">
                   {csf.kras.map((kra, kidx) => (
-                    <div
-                      key={kra.id}
-                      className="flex items-center gap-2"
-                    >
-                      <div className="w-1.5 h-1.5 rounded-full bg-[#2D6A4F] flex-shrink-0" />
-                      <input
-                        type="text"
-                        value={kra.description}
-                        onChange={(e) =>
-                          updateKRA(
-                            idx,
-                            kidx,
-                            e.target.value,
-                          )
-                        }
-                        disabled={readOnly}
-                        className="flex-1 text-sm p-2.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/30 transition-shadow bg-white text-gray-800"
-                        style={{
-                          border: "1px solid #B8A790",
-                          backgroundColor: readOnly ? "#F9FAFB" : "#FFFFFF",
-                          color: "#111827",
-                        }}
-                        placeholder={`KRA ${kidx + 1}`}
-                      />
-                      {!readOnly && csf.kras.length > 1 && (
-                        <button
-                          onClick={() =>
-                            removeKRA(idx, kidx)
-                          }
-                          className="p-1.5 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors"
-                        >
-                          <X size={14} />
-                        </button>
-                      )}
-                    </div>
+                    <KRAEditorNode
+                      key={kra.id || kidx}
+                      kra={kra}
+                      level={0}
+                      readOnly={readOnly}
+                      onUpdate={(updatedKra) => handleKRAUpdate(idx, kidx, updatedKra)}
+                      onDelete={() => removeKRA(idx, kidx)}
+                    />
                   ))}
                   {!readOnly && (
                     <button
@@ -713,18 +835,31 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
 
 
 
+  const transformKRAFrontendToDb = (kra: KRA, order = 1): any => {
+    return {
+      title: kra.title || "",
+      description: kra.description || "",
+      weight: Number(kra.weight) || 0,
+      displayOrder: kra.displayOrder || order,
+      subKras: Array.isArray(kra.subKras)
+        ? kra.subKras.map((sub, idx) => transformKRAFrontendToDb(sub, idx + 1))
+        : [],
+    };
+  };
+
   const transformSuccessFactorsToCSFs = (
     successFactors: CriticalSuccessFactor[],
-  ): CSF[] => {
+  ): any[] => {
     return successFactors.map((csf) => ({
       id: csf.id,
       objective: csf.csf,
-      targetOutcome: csf.kras.map((kra) => kra.description).join(", "),
+      targetOutcome: csf.kras.map((kra) => kra.description || kra.title || "").filter(Boolean).join(", "),
       weight: csf.weight,
-      projectedTRL: 1,
+      trl: csf.trl || 1,
       startDate: csf.startDate || null,
       endDate: csf.deadline || null,
-      projectedBudget: csf.budget,
+      budget: csf.budget,
+      kras: csf.kras.map((kra, idx) => transformKRAFrontendToDb(kra, idx + 1)),
     }));
   };
 

@@ -34,30 +34,30 @@ import {
   handleApiError,
 } from "@/pages/ProjectLeader/Dashboard/TeamTab/tsFiles/utils";
 
-// #993300 based color theme
+// Charter-aligned forest green / warm brown color theme
 const modalColors = {
-  primary: "#993300",
-  primaryLight: "#CC4400",
-  primaryDark: "#662200",
-  primaryBg: "rgba(153, 51, 0, 0.1)",
-  secondary: "#6366F1",
+  primary: "#2D6A4F",
+  primaryLight: "#3D8B63",
+  primaryDark: "#1B4332",
+  primaryBg: "rgba(45, 106, 79, 0.1)",
+  secondary: "#8B7E74",
   success: "#10B981",
   warning: "#F59E0B",
   danger: "#EF4444",
   info: "#3B82F6",
 
-  textPrimary: "#111827",
-  textSecondary: "#4B5563",
-  textTertiary: "#6B7280",
+  textPrimary: "#1E2922",
+  textSecondary: "#4A5D53",
+  textTertiary: "#8C8375",
 
-  background: "#F9FAFB",
+  background: "#FAF9F6",
   surface: "#FFFFFF",
-  border: "#E5E7EB",
-  divider: "#F3F4F6",
-  highlight: "rgba(243, 244, 246, 0.8)",
+  border: "#B8A790",
+  divider: "#EAE3D8",
+  highlight: "rgba(45, 106, 79, 0.06)",
 
-  gradientPrimary: "linear-gradient(135deg, #993300, #CC4400)",
-  gradientSecondary: "linear-gradient(135deg, #CC4400, #E55A1A)",
+  gradientPrimary: "linear-gradient(135deg, #1B4332, #2D6A4F)",
+  gradientSecondary: "linear-gradient(135deg, #2D6A4F, #3D8B63)",
 };
 
 interface InviteModalProps {
@@ -716,7 +716,7 @@ export const InviteModal: React.FC<InviteModalProps> = ({
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
                           placeholder="Search by username..."
-                          className={`w-full pl-10 pr-4 py-3 rounded-xl text-sm outline-none transition-all duration-200 focus:ring-2 focus:ring-[#993300] ${userError ? "border-red-500" : ""}`}
+                          className={`w-full pl-10 pr-4 py-3 rounded-xl text-sm outline-none transition-all duration-200 focus:ring-2 focus:ring-[#2D6A4F] ${userError ? "border-red-500" : ""}`}
                           style={{
                             backgroundColor: modalColors.background,
                             color: modalColors.textPrimary,
@@ -889,7 +889,7 @@ export const InviteModal: React.FC<InviteModalProps> = ({
                         setEmailError(null);
                       }}
                       placeholder="colleague@company.com"
-                      className={`w-full px-4 py-3 rounded-xl text-sm outline-none transition-all duration-200 focus:ring-2 focus:ring-[#993300] ${emailError ? "border-red-500" : ""}`}
+                      className={`w-full px-4 py-3 rounded-xl text-sm outline-none transition-all duration-200 focus:ring-2 focus:ring-[#2D6A4F] ${emailError ? "border-red-500" : ""}`}
                       style={{
                         backgroundColor: modalColors.background,
                         color: modalColors.textPrimary,
@@ -922,7 +922,7 @@ export const InviteModal: React.FC<InviteModalProps> = ({
                     onChange={(e) => setInviteMessage(e.target.value)}
                     placeholder="Add a warm welcome message..."
                     rows={4}
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all duration-200 focus:ring-2 focus:ring-[#993300] resize-none"
+                    className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all duration-200 focus:ring-2 focus:ring-[#2D6A4F] resize-none"
                     style={{
                       backgroundColor: modalColors.background,
                       color: modalColors.textPrimary,

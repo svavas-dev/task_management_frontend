@@ -1,4 +1,4 @@
-import React, { JSX, useState } from "react";
+import React, { JSX, useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import ReactDOM from "react-dom";
 import {
@@ -40,6 +40,8 @@ const FIELD_RULES = {
   startDate: ["ASSIGNED", "NEGOTIATION", "REJECTED"],
   assigneeIds: ["ASSIGNED", "ACCEPTED", "REJECTED"],
   csfId: ["ASSIGNED", "ACCEPTED"],
+  targetId: ["ASSIGNED", "ACCEPTED"],
+  priority: ["ASSIGNED", "ACCEPTED", "IN_PROGRESS", "NEGOTIATION"],
   expectedOutcome: ["ASSIGNED", "ACCEPTED", "IN_PROGRESS", "NEGOTIATION"],
 };
 
@@ -85,6 +87,8 @@ interface TaskEditModalProps {
   task: Task;
   projectMembers?: ProjectMember[];
   csfs?: CSF[];
+  taskTargets?: any[];
+  activeCharter?: any;
   onClose: () => void;
   onUpdate: (task: Task) => Promise<void>;
   isUpdating: boolean;
@@ -113,14 +117,46 @@ interface TaskEditModalProps {
 }
 
 const TaskEditModal: React.FC<TaskEditModalProps> = ({
+  projectId: _projectId,
   task,
   projectMembers: initialProjectMembers = [],
-  csfs: initialCsfs = [],
+  csfs: _initialCsfs = [],
+  taskTargets = [],
+  activeCharter: _activeCharter,
   onClose,
   onUpdate,
   isUpdating,
-  colors,
+  colors: passedColors,
 }) => {
+  const themeColors = {
+    primary: "#2D6A4F",      // Forest Green
+    primaryLight: "#3D8B63",
+    primaryDark: "#1B4332",  // Deep Forest Green
+    secondary: "#8B7E74",    // Signature Brown
+    tertiary: "#B8A790",     // Signature Beige/Sand Border
+    background: "#FAF9F6",   // Sand/Cream
+    surface: "#FFFFFF",      // White
+    cardBg: "#FAF9F6",       // Soft Warm Off-White
+    textPrimary: "#1E2922",  // Dark Charcoal-Green
+    textSecondary: "#4A5D53",// Medium Charcoal-Green
+    textTertiary: "#8C8375", // Sand/Muted Grey
+    textLight: "#C4BEB3",
+    border: "#B8A790",       // Signature Beige Border
+    divider: "#EAE3D8",      // Sand Divider
+    shadow: "rgba(139, 126, 116, 0.05)",
+    shadowStrong: "rgba(139, 126, 116, 0.12)",
+    highlight: "#EAF2EE",    // Mint Green Tint
+    success: "#10B981",
+    warning: "#F59E0B",
+    danger: "#EF4444",
+    info: "#3B82F6",
+    accepted: "#FA9D5A",
+    gradientPrimary: "linear-gradient(135deg, #1B4332, #2D6A4F)",
+    gradientSecondary: "linear-gradient(135deg, #2D6A4F, #3D8B63)",
+    warmBrown: "#8B7E74",
+    deepGreen: "#2D6A4F",
+  };
+  const colors = { ...passedColors, ...themeColors };
   const [editedTask, setEditedTask] = useState<Task>(() => {
     let outcomeArray: string[] = [];
     if (task) {
@@ -150,14 +186,103 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
     }
     return {
       ...task,
-      expectedOutcome: outcomeArray
+      expectedOutcome: outcomeArray,
+      targetId: task.targetId || task.target?.id || "",
+      targetType: task.targetType || task.target?.type || "",
     };
   });
   const [newOutcome, setNewOutcome] = useState("");
   const [updateSuccess, setUpdateSuccess] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [, setFieldErrors] = useState<Record<string, string>>({});
+  const selectStyles = {
+    control: (provided: any, state: any) => ({
+      ...provided,
+      backgroundColor: colors.surface,
+      borderColor: state.isFocused ? colors.primary : colors.border,
+      borderRadius: '12px',
+      fontSize: '13.5px',
+      minHeight: '40px',
+      boxShadow: state.isFocused ? `0 0 0 2px ${colors.primary}25` : 'none',
+      '&:hover': {
+        borderColor: colors.primary,
+      },
+    }),
+    menu: (provided: any) => ({
+      ...provided,
+      borderRadius: '12px',
+      boxShadow: `0 12px 28px -4px ${colors.shadowStrong}`,
+      border: `1px solid ${colors.border}`,
+      backgroundColor: colors.surface,
+      zIndex: 99,
+    }),
+    option: (provided: any, state: any) => ({
+      ...provided,
+      backgroundColor: state.isSelected 
+        ? colors.primary 
+        : state.isFocused 
+          ? colors.highlight 
+          : 'transparent',
+      color: state.isSelected 
+        ? colors.surface 
+        : colors.textPrimary,
+      cursor: 'pointer',
+      fontSize: '13.5px',
+      padding: '8px 12px',
+      '&:active': {
+        backgroundColor: colors.primary,
+      },
+    }),
+    singleValue: (provided: any) => ({
+      ...provided,
+      color: colors.textPrimary,
+    }),
+    placeholder: (provided: any) => ({
+      ...provided,
+      color: colors.textTertiary,
+    }),
+    multiValue: (provided: any) => ({
+      ...provided,
+      backgroundColor: colors.highlight,
+      borderRadius: '6px',
+      border: `1px solid ${colors.border}50`,
+    }),
+    multiValueLabel: (provided: any) => ({
+      ...provided,
+      color: colors.primary,
+      fontSize: '12px',
+      fontWeight: 500,
+    }),
+    multiValueRemove: (provided: any) => ({
+      ...provided,
+      color: colors.primary,
+      '&:hover': {
+        backgroundColor: colors.primary,
+        color: colors.surface,
+        borderRadius: '0 6px 6px 0',
+      },
+    }),
+  };
   const [selectMenuIsOpen, setSelectMenuIsOpen] = useState(false);
+  const [selectedCsfId, setSelectedCsfId] = useState("");
+  const [selectedKraId, setSelectedKraId] = useState("");
+  const [selectedSubKraId, setSelectedSubKraId] = useState("");
+
+  // Synchronize target selections to states when targetId changes
+  useEffect(() => {
+    if (!editedTask.targetId || !taskTargets.length) return;
+    const target = taskTargets.find(t => t.id === editedTask.targetId && t.type === editedTask.targetType);
+    if (target) {
+      setSelectedCsfId(target.csfId || "");
+      if (target.type === "SUB_KRA") {
+        setSelectedKraId(target.parentId || "");
+        setSelectedSubKraId(target.id);
+      } else if (target.type === "KRA") {
+        setSelectedKraId(target.id);
+        setSelectedSubKraId("");
+      }
+    }
+  }, [editedTask.targetId, editedTask.targetType, taskTargets]);
 
   // State for fetched data - Filter out mentors and advisors from assignable team members
   const projectMembers = (initialProjectMembers || []).filter((member) => {
@@ -169,7 +294,6 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
       role.includes("advisor")
     );
   });
-  const csfs = initialCsfs;
 
   // Get backend-compatible status
   const backendStatus = mapStatusToBackend(task.status || "");
@@ -323,13 +447,29 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
         updates.deadline = editedTask.deadline;
       }
 
+      if (editedTask.targetId !== (task.targetId || task.target?.id)) {
+        updates.targetId = editedTask.targetId;
+        updates.targetType = editedTask.targetType;
+        
+        let resolvedCsfId = "";
+        if (editedTask.targetId && taskTargets.length) {
+          const target = taskTargets.find(t => t.id === editedTask.targetId && t.type === editedTask.targetType);
+          if (target) {
+            resolvedCsfId = target.csfId || "";
+          }
+        }
+        updates.csfId = resolvedCsfId;
+      }
+
       if (Object.keys(updates).length === 0) {
         setUpdateError("No valid changes detected");
         return;
       }
 
       // Call the editTask API
-      await editTask(task.id, updates);
+      if (Object.keys(updates).length > 0) {
+        await editTask(task.id, updates);
+      }
 
       // Show success message
       setUpdateSuccess(true);
@@ -440,6 +580,8 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
     assigneeIds: isFieldEditable("assigneeIds"),
     expectedOutcome: isFieldEditable("expectedOutcome"),
     csfId: isFieldEditable("csfId"),
+    targetId: isFieldEditable("targetId"),
+    priority: isFieldEditable("priority"),
     startDate: isFieldEditable("startDate"),
     deadline: isFieldEditable("deadline"),
   };
@@ -496,7 +638,7 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
         style={{ zIndex: 9999 }}
       >
         <div
-          className="rounded-xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col"
+          className="rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col pointer-events-auto"
           style={{
             backgroundColor: colors.surface,
             border: `1px solid ${colors.border}`,
@@ -574,12 +716,6 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                         Edit Task
                       </h3>
                       <div className="flex items-center gap-2 mt-0.5">
-                        <p
-                          className="text-xs"
-                          style={{ color: colors.textTertiary }}
-                        >
-                          Update task details
-                        </p>
                         <span
                           className="text-xs px-2 py-0.5 rounded-full"
                           style={{
@@ -664,550 +800,620 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({
                   </div>
                 )}
 
-                <div className="space-y-5">
-                  {/* Task Title */}
-                  <div>
-                    <label
-                      className="block text-xs font-semibold uppercase tracking-wider mb-2"
-                      style={{ color: colors.textSecondary }}
-                    >
-                      Task Title *
-                      {!editableFields.title && (
-                        <Lock
-                          size={12}
-                          className="inline ml-2"
-                          style={{ color: colors.warning }}
-                        />
-                      )}
-                    </label>
-                    <input
-                      type="text"
-                      value={editedTask.title}
-                      onChange={(e) =>
-                        setEditedTask({ ...editedTask, title: e.target.value })
-                      }
-                      placeholder="What needs to be done?"
-                      className="w-full px-3.5 py-3 rounded-lg text-sm transition-all duration-200 focus:outline-none focus:ring-2"
-                      style={{
-                        backgroundColor: colors.cardBg,
-                        border: `1px solid ${colors.border}`,
-                        color: colors.textPrimary,
-                        opacity: editableFields.title ? 1 : 0.7,
-                      }}
-                      disabled={
-                        !editableFields.title || isUpdating || updateSuccess
-                      }
-                    />
-                    {!editableFields.title && (
-                      <p
-                        className="text-xs mt-1"
-                        style={{ color: colors.warning }}
-                      >
-                        Title cannot be edited in {task.status} state
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Assign To */}
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
+                <div className="flex flex-col md:flex-row gap-6 items-start">
+                  {/* Left Column - Scope Details */}
+                  <div className="flex-1 w-full space-y-4">
+                    {/* Task Title */}
+                    <div>
                       <label
-                        className="block text-xs font-semibold uppercase tracking-wider"
+                        className="block text-[10px] font-bold uppercase tracking-wider mb-1.5"
                         style={{ color: colors.textSecondary }}
                       >
-                        Assign To *
-                        {!editableFields.assigneeIds && (
+                        Task Title *
+                        {!editableFields.title && (
                           <Lock
-                            size={12}
-                            className="inline ml-2"
+                            size={10}
+                            className="inline ml-1.5"
                             style={{ color: colors.warning }}
                           />
                         )}
                       </label>
-                      <span
-                        className="text-xs"
-                        style={{ color: colors.textTertiary }}
-                      >
-                        {selectedMembers.length} selected
-                      </span>
+                      <input
+                        type="text"
+                        value={editedTask.title}
+                        onChange={(e) =>
+                          setEditedTask({ ...editedTask, title: e.target.value })
+                        }
+                        placeholder="What needs to be done?"
+                        className="w-full px-3.5 py-2.5 rounded-xl text-xs transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F]"
+                        style={{
+                          backgroundColor: colors.surface,
+                          border: `1px solid ${colors.border}`,
+                          color: colors.textPrimary,
+                          opacity: editableFields.title ? 1 : 0.7,
+                        }}
+                        disabled={
+                          !editableFields.title || isUpdating || updateSuccess
+                        }
+                      />
+                      {!editableFields.title && (
+                        <p
+                          className="text-[10px] mt-1"
+                          style={{ color: colors.warning }}
+                        >
+                          Title cannot be edited in {task.status} state
+                        </p>
+                      )}
                     </div>
 
-                    <Select<OptionType, true>
-                      isMulti
-                      menuIsOpen={selectMenuIsOpen}
-                      onMenuOpen={() => setSelectMenuIsOpen(true)}
-                      onMenuClose={() => setSelectMenuIsOpen(false)}
-                      components={{
-                        ...animatedComponents,
-                        MultiValueContainer,
-                        DropdownIndicator: () => (
-                          <UserPlus
-                            size={16}
-                            style={{ color: colors.textTertiary }}
+                    {/* Description */}
+                    <div>
+                      <label
+                        className="block text-[10px] font-bold uppercase tracking-wider mb-1.5"
+                        style={{ color: colors.textSecondary }}
+                      >
+                        Description
+                        {!editableFields.description && (
+                          <Lock
+                            size={10}
+                            className="inline ml-1.5"
+                            style={{ color: colors.warning }}
                           />
-                        ),
-                        ClearIndicator: () => (
-                          <UserMinus
-                            size={16}
-                            style={{ color: colors.textTertiary }}
-                          />
-                        ),
-                      }}
-                      options={memberOptions}
-                      value={memberOptions.filter((option) =>
-                        editedTask.assigneeIds?.includes(option.value)
+                        )}
+                      </label>
+                      <textarea
+                        value={editedTask.description || ""}
+                        onChange={(e) =>
+                          setEditedTask({
+                            ...editedTask,
+                            description: e.target.value,
+                          })
+                        }
+                        placeholder="Describe the task in detail..."
+                        rows={3}
+                        className="w-full px-3.5 py-2.5 rounded-xl text-xs resize-none transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F] min-h-[90px]"
+                        style={{
+                          backgroundColor: colors.surface,
+                          border: `1px solid ${colors.border}`,
+                          color: colors.textPrimary,
+                          opacity: editableFields.description ? 1 : 0.7,
+                        }}
+                        disabled={
+                          !editableFields.description ||
+                          isUpdating ||
+                          updateSuccess
+                        }
+                      />
+                      {!editableFields.description && (
+                        <p
+                          className="text-[10px] mt-1"
+                          style={{ color: colors.warning }}
+                        >
+                          Description cannot be edited in {task.status} state
+                        </p>
                       )}
-                      onChange={handleMemberChange}
-                      formatOptionLabel={formatOptionLabel}
-                      placeholder="Select team members..."
-                      className="react-select-container"
-                      classNamePrefix="react-select"
-                      isDisabled={
-                        !editableFields.assigneeIds ||
-                        isUpdating ||
-                        updateSuccess ||
-                        projectMembers.length === 0
-                      }
-                      closeMenuOnSelect={true}
-                      hideSelectedOptions={false}
-                      noOptionsMessage={() =>
-                        projectMembers.length === 0
-                          ? "No team members available"
-                          : "No members match"
-                      }
-                    />
+                    </div>
 
-                    {(!editedTask.assigneeIds ||
-                      editedTask.assigneeIds.length === 0) &&
-                      editableFields.assigneeIds && (
-                        <div className="flex items-center gap-1.5 mt-2">
-                          <AlertCircle
-                            size={12}
+                    {/* Expected Outcomes */}
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label
+                          className="block text-[10px] font-bold uppercase tracking-wider"
+                          style={{ color: colors.textSecondary }}
+                        >
+                          Expected Outcomes *
+                          {!editableFields.expectedOutcome && (
+                            <Lock
+                              size={10}
+                              className="inline ml-1.5"
+                              style={{ color: colors.warning }}
+                            />
+                          )}
+                        </label>
+                        <span
+                          className="text-[10px] font-medium"
+                          style={{ color: colors.textTertiary }}
+                        >
+                          {editedTask.expectedOutcome?.length || 0} added
+                        </span>
+                      </div>
+
+                      {/* Add new outcome input */}
+                      {editableFields.expectedOutcome && (
+                        <div className="flex gap-2 mb-3">
+                          <input
+                            type="text"
+                            value={newOutcome}
+                            onChange={(e) => setNewOutcome(e.target.value)}
+                            placeholder="Enter an expected outcome"
+                            className="flex-1 px-3.5 py-2 text-xs rounded-xl transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F]"
+                            style={{
+                              backgroundColor: colors.surface,
+                              border: `1px solid ${colors.border}`,
+                              color: colors.textPrimary,
+                            }}
+                            disabled={isUpdating || updateSuccess}
+                            onKeyPress={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                handleAddOutcome();
+                              }
+                            }}
+                          />
+                          <button
+                            type="button"
+                            onClick={handleAddOutcome}
+                            disabled={!newOutcome.trim() || isUpdating || updateSuccess}
+                            className="px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200 flex items-center gap-1.5 disabled:opacity-50 border border-[#2D6A4F]"
+                            style={{
+                              backgroundColor: !newOutcome.trim()
+                                ? "transparent"
+                                : colors.primary,
+                              color: !newOutcome.trim()
+                                ? colors.primary
+                                : colors.surface,
+                            }}
+                          >
+                            <Plus size={14} />
+                            Add
+                          </button>
+                        </div>
+                      )}
+
+                      {/* List of added outcomes */}
+                      {editedTask.expectedOutcome &&
+                      editedTask.expectedOutcome.length > 0 ? (
+                        <div className="space-y-2">
+                          {editedTask.expectedOutcome.map((outcome, index) => (
+                            <div
+                              key={index}
+                              className="flex items-start gap-3 p-2.5 rounded-xl group transition-all duration-200"
+                              style={{
+                                backgroundColor: colors.cardBg,
+                                border: `1px solid ${colors.border}`,
+                              }}
+                            >
+                              <div
+                                className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold flex-shrink-0 mt-0.5"
+                                style={{
+                                  backgroundColor: `${colors.primary}15`,
+                                  color: colors.primary,
+                                }}
+                              >
+                                {index + 1}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <input
+                                  type="text"
+                                  value={outcome}
+                                  onChange={(e) => {
+                                    const updatedOutcomes = [
+                                      ...(editedTask.expectedOutcome || []),
+                                    ];
+                                    updatedOutcomes[index] = e.target.value;
+                                    setEditedTask({
+                                      ...editedTask,
+                                      expectedOutcome: updatedOutcomes,
+                                    });
+                                  }}
+                                  className="w-full bg-transparent border-none focus:outline-none text-xs"
+                                  style={{ color: colors.textPrimary }}
+                                  disabled={
+                                    !editableFields.expectedOutcome ||
+                                    isUpdating ||
+                                    updateSuccess
+                                  }
+                                />
+                              </div>
+                              {editableFields.expectedOutcome && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveOutcome(index)}
+                                  disabled={isUpdating || updateSuccess}
+                                  className="p-1 rounded opacity-0 group-hover:opacity-100 transition-all duration-200 hover:bg-opacity-30"
+                                  style={{
+                                    backgroundColor: `${colors.danger}10`,
+                                    color: colors.danger,
+                                  }}
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div
+                          className="text-center py-4 rounded-xl"
+                          style={{
+                            backgroundColor: colors.cardBg,
+                            border: `1px dashed ${colors.border}`,
+                          }}
+                        >
+                          <Target
+                            size={20}
+                            className="mx-auto mb-2 opacity-40"
+                            style={{ color: colors.textTertiary }}
+                          />
+                          <p
+                            className="text-xs"
+                            style={{ color: colors.textSecondary }}
+                          >
+                            No outcomes added yet
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right Column - Execution Settings Sidebar Card */}
+                  <div
+                    className="w-full md:w-[330px] p-5 rounded-xl border flex flex-col gap-4 shadow-sm"
+                    style={{
+                      backgroundColor: colors.background,
+                      borderColor: colors.border,
+                    }}
+                  >
+                    {/* Strategic Target */}
+                    {/* Strategic Target - CSF Selection */}
+                    <div>
+                      <label
+                        className="block text-[10px] font-bold uppercase tracking-wider mb-1.5"
+                        style={{ color: colors.textSecondary }}
+                      >
+                        Critical Success Factor *
+                        {!editableFields.targetId && (
+                          <Lock
+                            size={10}
+                            className="inline ml-1.5"
                             style={{ color: colors.warning }}
                           />
-                          <span
-                            className="text-xs"
-                            style={{ color: colors.warning }}
-                          >
+                        )}
+                      </label>
+                      <Select
+                        styles={selectStyles}
+                        options={(() => {
+                          const csfsMap = new Map();
+                          taskTargets.forEach((t) => {
+                            if (t.csfId && !csfsMap.has(t.csfId)) {
+                              csfsMap.set(t.csfId, { value: t.csfId, label: t.csfObjective || "Unnamed CSF" });
+                            }
+                          });
+                          return Array.from(csfsMap.values());
+                        })()}
+                        value={(() => {
+                          const csfsMap = new Map();
+                          taskTargets.forEach((t) => {
+                            if (t.csfId && !csfsMap.has(t.csfId)) {
+                              csfsMap.set(t.csfId, { value: t.csfId, label: t.csfObjective || "Unnamed CSF" });
+                            }
+                          });
+                          const options = Array.from(csfsMap.values());
+                          return options.find(o => o.value === selectedCsfId) || null;
+                        })()}
+                        onChange={(option: any) => {
+                          const csfId = option ? option.value : "";
+                          setSelectedCsfId(csfId);
+                          setSelectedKraId("");
+                          setSelectedSubKraId("");
+                          setEditedTask(prev => ({ ...prev, targetId: "", targetType: "" }));
+                        }}
+                        placeholder="Select Critical Success Factor..."
+                        className="react-select-container"
+                        classNamePrefix="react-select"
+                        isDisabled={!editableFields.targetId || isUpdating || updateSuccess}
+                      />
+                    </div>
+
+                    {/* Strategic Target - KRA Selection */}
+                    {selectedCsfId && (
+                      <div>
+                        <label
+                          className="block text-[10px] font-bold uppercase tracking-wider mb-1.5"
+                          style={{ color: colors.textSecondary }}
+                        >
+                          Key Result Area *
+                          {!editableFields.targetId && (
+                            <Lock
+                              size={10}
+                              className="inline ml-1.5"
+                              style={{ color: colors.warning }}
+                            />
+                          )}
+                        </label>
+                        <Select
+                          styles={selectStyles}
+                          options={taskTargets
+                            .filter((t) => t.csfId === selectedCsfId && t.type === "KRA")
+                            .map((t) => ({ value: t.id, label: t.title }))}
+                          value={taskTargets
+                            .filter((t) => t.csfId === selectedCsfId && t.type === "KRA")
+                            .map((t) => ({ value: t.id, label: t.title }))
+                            .find(o => o.value === selectedKraId) || null}
+                          onChange={(option: any) => {
+                            const kraId = option ? option.value : "";
+                            setSelectedKraId(kraId);
+                            setSelectedSubKraId("");
+                            
+                            const hasChildren = taskTargets.some(t => t.parentId === kraId && t.type === "SUB_KRA");
+                            if (hasChildren) {
+                              setEditedTask(prev => ({ ...prev, targetId: "", targetType: "" }));
+                            } else {
+                              setEditedTask(prev => ({ ...prev, targetId: kraId, targetType: "KRA" }));
+                            }
+                          }}
+                          placeholder="Select Key Result Area..."
+                          className="react-select-container"
+                          classNamePrefix="react-select"
+                          isDisabled={!editableFields.targetId || isUpdating || updateSuccess}
+                        />
+                      </div>
+                    )}
+
+                    {/* Strategic Target - Sub-KRA Selection */}
+                    {selectedKraId && taskTargets.some(t => t.parentId === selectedKraId && t.type === "SUB_KRA") && (
+                      <div>
+                        <label
+                          className="block text-[10px] font-bold uppercase tracking-wider mb-1.5"
+                          style={{ color: colors.textSecondary }}
+                        >
+                          Sub-KRA *
+                          {!editableFields.targetId && (
+                            <Lock
+                              size={10}
+                              className="inline ml-1.5"
+                              style={{ color: colors.warning }}
+                            />
+                          )}
+                        </label>
+                        <Select
+                          styles={selectStyles}
+                          options={taskTargets
+                            .filter((t) => t.parentId === selectedKraId && t.type === "SUB_KRA")
+                            .map((t) => ({ value: t.id, label: t.title }))}
+                          value={taskTargets
+                            .filter((t) => t.parentId === selectedKraId && t.type === "SUB_KRA")
+                            .map((t) => ({ value: t.id, label: t.title }))
+                            .find(o => o.value === selectedSubKraId) || null}
+                          onChange={(option: any) => {
+                            const subKraId = option ? option.value : "";
+                            setSelectedSubKraId(subKraId);
+                            setEditedTask(prev => ({ ...prev, targetId: subKraId, targetType: "SUB_KRA" }));
+                          }}
+                          placeholder="Select Sub-KRA..."
+                          className="react-select-container"
+                          classNamePrefix="react-select"
+                          isDisabled={!editableFields.targetId || isUpdating || updateSuccess}
+                        />
+                      </div>
+                    )}
+
+                    {/* Assign To */}
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label
+                          className="block text-[10px] font-bold uppercase tracking-wider"
+                          style={{ color: colors.textSecondary }}
+                        >
+                          Assign To *
+                          {!editableFields.assigneeIds && (
+                            <Lock
+                              size={10}
+                              className="inline ml-1.5"
+                              style={{ color: colors.warning }}
+                            />
+                          )}
+                        </label>
+                        <span
+                          className="text-[10px] font-medium"
+                          style={{ color: colors.textTertiary }}
+                        >
+                          {selectedMembers.length} selected
+                        </span>
+                      </div>
+
+                      <Select<OptionType, true>
+                        isMulti
+                        menuIsOpen={selectMenuIsOpen}
+                        onMenuOpen={() => setSelectMenuIsOpen(true)}
+                        onMenuClose={() => setSelectMenuIsOpen(false)}
+                        components={{
+                          ...animatedComponents,
+                          MultiValueContainer,
+                          DropdownIndicator: () => (
+                            <UserPlus
+                              size={14}
+                              style={{ color: colors.textTertiary }}
+                            />
+                          ),
+                          ClearIndicator: () => (
+                            <UserMinus
+                              size={14}
+                              style={{ color: colors.textTertiary }}
+                            />
+                          ),
+                        }}
+                        options={memberOptions}
+                        value={memberOptions.filter((option) =>
+                          editedTask.assigneeIds.includes(option.value)
+                        )}
+                        onChange={handleMemberChange}
+                        formatOptionLabel={formatOptionLabel}
+                        placeholder="Select team members..."
+                        className="react-select-container"
+                        classNamePrefix="react-select"
+                        isDisabled={
+                          !editableFields.assigneeIds ||
+                          isUpdating ||
+                          updateSuccess
+                        }
+                        closeMenuOnSelect={true}
+                        hideSelectedOptions={false}
+                      />
+
+                      {/* Validation message */}
+                      {(!editedTask.assigneeIds ||
+                        editedTask.assigneeIds.length === 0) && (
+                        <div className="flex items-center gap-1.5 mt-2">
+                          <AlertCircle size={12} style={{ color: colors.warning }} />
+                          <span className="text-xs" style={{ color: colors.warning }}>
                             Please select at least one team member
                           </span>
                         </div>
                       )}
-                    {!editableFields.assigneeIds && (
-                      <p
-                        className="text-xs mt-1"
-                        style={{ color: colors.warning }}
-                      >
-                        Assignees cannot be edited in {task.status} state
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Description */}
-                  <div>
-                    <label
-                      className="block text-xs font-semibold uppercase tracking-wider mb-2"
-                      style={{ color: colors.textSecondary }}
-                    >
-                      Description
-                      {!editableFields.description && (
-                        <Lock
-                          size={12}
-                          className="inline ml-2"
-                          style={{ color: colors.warning }}
-                        />
-                      )}
-                    </label>
-                    <textarea
-                      value={editedTask.description || ""}
-                      onChange={(e) =>
-                        setEditedTask({
-                          ...editedTask,
-                          description: e.target.value,
-                        })
-                      }
-                      placeholder="Describe the task in detail..."
-                      rows={3}
-                      className="w-full px-3.5 py-3 rounded-lg text-sm resize-none transition-all duration-200 focus:outline-none focus:ring-2"
-                      style={{
-                        backgroundColor: colors.cardBg,
-                        border: `1px solid ${colors.border}`,
-                        color: colors.textPrimary,
-                        opacity: editableFields.description ? 1 : 0.7,
-                      }}
-                      disabled={
-                        !editableFields.description || isUpdating || updateSuccess
-                      }
-                    />
-                    {!editableFields.description && (
-                      <p
-                        className="text-xs mt-1"
-                        style={{ color: colors.warning }}
-                      >
-                        Description cannot be edited in {task.status} state
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Expected Outcomes */}
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <label
-                        className="block text-xs font-semibold uppercase tracking-wider"
-                        style={{ color: colors.textSecondary }}
-                      >
-                        Expected Outcomes *
-                        {!editableFields.expectedOutcome && (
-                          <Lock
-                            size={12}
-                            className="inline ml-2"
-                            style={{ color: colors.warning }}
-                          />
-                        )}
-                      </label>
-                      <span
-                        className="text-xs"
-                        style={{ color: colors.textTertiary }}
-                      >
-                        {editedTask.expectedOutcome?.length || 0} added
-                      </span>
                     </div>
 
-                    {/* Add new outcome input */}
-                    {editableFields.expectedOutcome && (
-                      <div className="flex gap-2 mb-3">
-                        <input
-                          type="text"
-                          value={newOutcome}
-                          onChange={(e) => setNewOutcome(e.target.value)}
-                          placeholder="Enter an expected outcome"
-                          className="flex-1 px-3.5 py-2 text-sm rounded-lg transition-all duration-200 focus:outline-none focus:ring-2"
-                          style={{
-                            backgroundColor: colors.cardBg,
-                            border: `1px solid ${colors.border}`,
-                            color: colors.textPrimary,
-                          }}
-                          disabled={isUpdating || updateSuccess}
-                          onKeyPress={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              handleAddOutcome();
-                            }
-                          }}
-                        />
-                        <button
-                          type="button"
-                          onClick={handleAddOutcome}
-                          disabled={
-                            !newOutcome.trim() || isUpdating || updateSuccess
-                          }
-                          className="px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 flex items-center gap-1.5 disabled:opacity-50"
-                          style={{
-                            backgroundColor: !newOutcome.trim()
-                              ? `${colors.primary}20`
-                              : colors.primary,
-                            color: !newOutcome.trim()
-                              ? colors.textTertiary
-                              : colors.surface,
-                          }}
-                        >
-                          <Plus size={14} />
-                          Add
-                        </button>
-                      </div>
-                    )}
-
-                    {/* List of added outcomes */}
-                    {Array.isArray(editedTask.expectedOutcome) &&
-                    editedTask.expectedOutcome.length > 0 ? (
-                      <div className="space-y-2">
-                        {editedTask.expectedOutcome.map((outcome, index) => (
-                          <div
-                            key={index}
-                            className="flex items-start gap-3 p-3 rounded-lg group transition-all duration-200"
-                            style={{
-                              backgroundColor: colors.cardBg,
-                              border: `1px solid ${colors.border}`,
-                              opacity: editableFields.expectedOutcome ? 1 : 0.7,
-                            }}
-                          >
-                            <div
-                              className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-medium flex-shrink-0 mt-0.5"
-                              style={{
-                                backgroundColor: `${colors.primary}15`,
-                                color: colors.primary,
-                              }}
-                            >
-                              {index + 1}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <input
-                                type="text"
-                                value={outcome}
-                                onChange={(e) => {
-                                  const updatedOutcomes = [
-                                    ...(editedTask.expectedOutcome || []),
-                                  ];
-                                  updatedOutcomes[index] = e.target.value;
-                                  setEditedTask({
-                                    ...editedTask,
-                                    expectedOutcome: updatedOutcomes,
-                                  });
-                                }}
-                                className="w-full bg-transparent border-none focus:outline-none text-sm"
-                                style={{ color: colors.textPrimary }}
-                                disabled={
-                                  !editableFields.expectedOutcome ||
-                                  isUpdating ||
-                                  updateSuccess
-                                }
-                              />
-                            </div>
-                            {editableFields.expectedOutcome && (
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveOutcome(index)}
-                                disabled={isUpdating || updateSuccess}
-                                className="p-1 rounded opacity-0 group-hover:opacity-100 transition-all duration-200"
-                                style={{
-                                  backgroundColor: `${colors.danger}10`,
-                                  color: colors.danger,
-                                }}
-                              >
-                                <Trash2 size={14} />
-                              </button>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div
-                        className="text-center py-4 rounded-lg"
-                        style={{
-                          backgroundColor: colors.cardBg,
-                          border: `1px dashed ${colors.border}`,
-                        }}
-                      >
-                        <Target
-                          size={20}
-                          className="mx-auto mb-2 opacity-40"
-                          style={{ color: colors.textTertiary }}
-                        />
-                        <p
-                          className="text-sm"
-                          style={{ color: colors.textSecondary }}
-                        >
-                          No outcomes added yet
-                        </p>
-                        <p
-                          className="text-xs mt-1"
-                          style={{ color: colors.textTertiary }}
-                        >
-                          What should be achieved by completing this task?
-                        </p>
-                      </div>
-                    )}
-
-                    {!editableFields.expectedOutcome && (
-                      <p
-                        className="text-xs mt-1"
-                        style={{ color: colors.warning }}
-                      >
-                        Expected outcomes cannot be edited in {task.status}{" "}
-                        state
-                      </p>
-                    )}
-                  </div>
-
-                  {/* CSF, Dates in Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {/* CSF */}
+                    {/* Priority */}
                     <div>
                       <label
-                        className="block text-xs font-semibold uppercase tracking-wider mb-2"
+                        className="block text-[10px] font-bold uppercase tracking-wider mb-1.5"
                         style={{ color: colors.textSecondary }}
                       >
-                        Critical Success Factor
-                        {!editableFields.csfId && (
+                        Priority
+                        {!editableFields.priority && (
                           <Lock
-                            size={12}
-                            className="inline ml-2"
+                            size={10}
+                            className="inline ml-1.5"
                             style={{ color: colors.warning }}
                           />
                         )}
                       </label>
                       <select
-                        value={editedTask.csfId || ""}
+                        value={editedTask.priority || 'medium'}
                         onChange={(e) =>
-                          setEditedTask({ ...editedTask, csfId: e.target.value })
+                          setEditedTask({
+                            ...editedTask,
+                            priority: e.target.value as "low" | "medium" | "high",
+                          })
                         }
-                        className="w-full px-3.5 py-2.5 rounded-lg text-sm transition-all duration-200 focus:outline-none focus:ring-2"
+                        className="w-full px-3 py-2 rounded-xl text-xs transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F] bg-white border"
                         style={{
-                          backgroundColor: colors.cardBg,
-                          border: `1px solid ${colors.border}`,
+                          borderColor: colors.border,
                           color: colors.textPrimary,
-                          opacity: editableFields.csfId ? 1 : 0.7,
+                          opacity: editableFields.priority ? 1 : 0.7,
                         }}
                         disabled={
-                          !editableFields.csfId || isUpdating || updateSuccess
+                          !editableFields.priority || isUpdating || updateSuccess
                         }
                       >
-                        <option value="">Select CSF (Optional)</option>
-                        {csfs.length === 0 ? (
-                          <option value="" disabled>
-                            No CSFs available
-                          </option>
-                        ) : (
-                          csfs.map((csf) => (
-                            <option key={csf.id} value={csf.id}>
-                              {csf.name}
-                            </option>
-                          ))
-                        )}
+                        <option value="low">Low Priority</option>
+                        <option value="medium">Medium Priority</option>
+                        <option value="high">High Priority</option>
                       </select>
-                      {!editableFields.csfId && (
-                        <p
-                          className="text-xs mt-1"
-                          style={{ color: colors.warning }}
-                        >
-                          CSF cannot be edited in {task.status} state
-                        </p>
-                      )}
                     </div>
 
-                    {/* Start Date */}
-                    <div>
-                      <label
-                        className="block text-xs font-semibold uppercase tracking-wider mb-2"
-                        style={{ color: colors.textSecondary }}
-                      >
-                        Start Date *
-                        {!editableFields.startDate && (
-                          <Lock
-                            size={12}
-                            className="inline ml-2"
-                            style={{ color: colors.warning }}
+                    {/* Start Date & End Date side-by-side */}
+                    <div className="grid grid-cols-2 gap-3">
+                      {/* Start Date */}
+                      <div>
+                        <label
+                          className="block text-[10px] font-bold uppercase tracking-wider mb-1.5"
+                          style={{ color: colors.textSecondary }}
+                        >
+                          Start Date *
+                          {!editableFields.startDate && (
+                            <Lock
+                              size={10}
+                              className="inline ml-1.5"
+                              style={{ color: colors.warning }}
+                            />
+                          )}
+                        </label>
+                        <div className="relative">
+                          <Calendar
+                            size={14}
+                            className="absolute left-3 top-1/2 transform -translate-y-1/2"
+                            style={{ color: colors.textSecondary }}
                           />
-                        )}
-                      </label>
-                      <div className="relative">
-                        <Calendar
-                          size={16}
-                          className="absolute left-3 top-1/2 transform -translate-y-1/2"
-                          style={{ color: colors.textTertiary }}
-                        />
-                        <MaskedDateInput
-                          value={editedTask.startDate || ""}
-                          onChange={(val) =>
-                            setEditedTask({
-                              ...editedTask,
-                              startDate: val,
-                            })
-                          }
-                          className="w-full pl-10 pr-3.5 py-2.5 rounded-lg text-sm transition-all duration-200 focus:outline-none focus:ring-2"
-                          style={{
-                            backgroundColor: colors.cardBg,
-                            border: `1px solid ${colors.border}`,
-                            color: colors.textPrimary,
-                            opacity: editableFields.startDate ? 1 : 0.7,
-                          }}
-                          disabled={
-                            !editableFields.startDate || isUpdating || updateSuccess
-                          }
-                        />
-                      </div>
-                      {!editableFields.startDate && (
-                        <p
-                          className="text-xs mt-1"
-                          style={{ color: colors.warning }}
-                        >
-                          Start date cannot be edited in {task.status} state
-                        </p>
-                      )}
-                    </div>
-
-                    {/* End Date */}
-                    <div>
-                      <label
-                        className="block text-xs font-semibold uppercase tracking-wider mb-2"
-                        style={{ color: colors.textSecondary }}
-                      >
-                        End Date *
-                        {!editableFields.deadline && (
-                          <Lock
-                            size={12}
-                            className="inline ml-2"
-                            style={{ color: colors.warning }}
+                          <MaskedDateInput
+                            value={editedTask.startDate || ""}
+                            onChange={(val) =>
+                              setEditedTask({ ...editedTask, startDate: val })
+                            }
+                            className="w-full pl-9 pr-3 py-2 rounded-xl text-xs transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F] bg-white border"
+                            style={{
+                              borderColor: colors.border,
+                              color: colors.textPrimary,
+                              opacity: editableFields.startDate ? 1 : 0.7,
+                            }}
+                            disabled={
+                              !editableFields.startDate ||
+                              isUpdating ||
+                              updateSuccess
+                            }
                           />
-                        )}
-                      </label>
-                      <div className="relative">
-                        <Calendar
-                          size={16}
-                          className="absolute left-3 top-1/2 transform -translate-y-1/2"
-                          style={{ color: colors.textTertiary }}
-                        />
-                        <MaskedDateInput
-                          value={editedTask.deadline || ""}
-                          onChange={(val) =>
-                            setEditedTask({
-                              ...editedTask,
-                              deadline: val,
-                            })
-                          }
-                          className="w-full pl-10 pr-3.5 py-2.5 rounded-lg text-sm transition-all duration-200 focus:outline-none focus:ring-2"
-                          style={{
-                            backgroundColor: colors.cardBg,
-                            border: `1px solid ${colors.border}`,
-                            color: colors.textPrimary,
-                            opacity: editableFields.deadline ? 1 : 0.7,
-                          }}
-                          disabled={
-                            !editableFields.deadline || isUpdating || updateSuccess
-                          }
-                        />
+                        </div>
                       </div>
-                      {!editableFields.deadline && (
-                        <p
-                          className="text-xs mt-1"
-                          style={{ color: colors.warning }}
-                        >
-                          End date cannot be edited in {task.status} state
-                        </p>
-                      )}
-                    </div>
-                  </div>
 
-                  {/* Duration Display */}
-                  <div
-                    className="flex items-center justify-between px-3.5 py-2.5 rounded-lg"
-                    style={{
-                      backgroundColor: colors.cardBg,
-                      border: `1px solid ${colors.border}`,
-                    }}
-                  >
-                    <div className="flex items-center gap-2">
-                      <Clock
-                        size={14}
-                        style={{ color: colors.textSecondary }}
-                      />
+                      {/* End Date */}
+                      <div>
+                        <label
+                          className="block text-[10px] font-bold uppercase tracking-wider mb-1.5"
+                          style={{ color: colors.textSecondary }}
+                        >
+                          End Date *
+                          {!editableFields.deadline && (
+                            <Lock
+                              size={10}
+                              className="inline ml-1.5"
+                              style={{ color: colors.warning }}
+                            />
+                          )}
+                        </label>
+                        <div className="relative">
+                          <Calendar
+                            size={14}
+                            className="absolute left-3 top-1/2 transform -translate-y-1/2"
+                            style={{ color: colors.textSecondary }}
+                          />
+                          <MaskedDateInput
+                            value={editedTask.deadline || ""}
+                            onChange={(val) =>
+                              setEditedTask({ ...editedTask, deadline: val })
+                            }
+                            className="w-full pl-9 pr-3 py-2 rounded-xl text-xs transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F] bg-white border"
+                            style={{
+                              borderColor: colors.border,
+                              color: colors.textPrimary,
+                              opacity: editableFields.deadline ? 1 : 0.7,
+                            }}
+                            disabled={
+                              !editableFields.deadline ||
+                              isUpdating ||
+                              updateSuccess
+                            }
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Duration Display */}
+                    <div
+                      className="flex items-center justify-between px-3 py-2 rounded-xl border bg-white"
+                      style={{
+                        borderColor: colors.border,
+                      }}
+                    >
+                      <div className="flex items-center gap-2">
+                        <Clock size={12} style={{ color: colors.textSecondary }} />
+                        <span
+                          className="text-[10px] font-bold uppercase tracking-wider"
+                          style={{ color: colors.textSecondary }}
+                        >
+                          Duration
+                        </span>
+                      </div>
                       <span
-                        className="text-sm"
-                        style={{ color: colors.textSecondary }}
+                        className="text-xs font-semibold"
+                        style={{ color: colors.primary }}
                       >
-                        Estimated Duration:
+                        {getDuration() > 0
+                          ? `${getDuration()} day${
+                              getDuration() !== 1 ? "s" : ""
+                            }`
+                          : "Select dates"}
                       </span>
                     </div>
-                    <span
-                      className="text-sm font-medium"
-                      style={{ color: colors.primary }}
-                    >
-                      {getDuration() > 0
-                        ? `${getDuration()} day${
-                            getDuration() !== 1 ? "s" : ""
-                          }`
-                        : "Select dates"}
-                    </span>
                   </div>
                 </div>
               </div>

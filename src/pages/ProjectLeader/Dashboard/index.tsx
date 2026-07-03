@@ -208,7 +208,14 @@ const DashboardIndex: React.FC = () => {
   const getActiveComponent = () => {
     switch (activeTab) {
       case "overview":
-        return <OverviewTab projectName="" onReviewTask={handleReviewTask} />;
+        return (
+          <OverviewTab
+            projectName=""
+            onReviewTask={handleReviewTask}
+            onNavigateToTab={setActiveTab}
+            onOpenCreateTask={handleNewTaskClick}
+          />
+        );
       case "tasks":
         return (
           <TasksTab
@@ -233,7 +240,13 @@ const DashboardIndex: React.FC = () => {
       case "analytics":
         return <AnalyticsTab />;
       default:
-        return <OverviewTab projectName="" />;
+        return (
+          <OverviewTab
+            projectName=""
+            onNavigateToTab={setActiveTab}
+            onOpenCreateTask={handleNewTaskClick}
+          />
+        );
     }
   };
 

@@ -11,11 +11,12 @@ import {
 } from "lucide-react";
 import KanbanView from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskViews/kanbanView";
 import StatusTabViews from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskViews/statusTabViews";
+import GanttView from "./ganttView";
 import { Task, ProjectMember, CSF } from "@/pages/ProjectLeader/Dashboard/TasksTab/types";
 import { TasksPageSkeleton } from "@/components/skeleton";
 
 interface TaskViewsProps {
-  activeView: "kanban";
+  activeView: "kanban" | "gantt";
   tasks: Task[];
   handleTaskClick: (taskId: string) => Promise<void>;
   getPriorityColor: (priority: Task["priority"]) => string;
@@ -31,6 +32,8 @@ interface TaskViewsProps {
   projectId: string;
   projectMembers: ProjectMember[];
   csfs: CSF[];
+  activeCharter?: any;
+  taskTargets?: any[];
   onEditTask?: (task: Task) => Promise<void>;
   onRestartTask?: (taskId: string) => Promise<void>;
 }
@@ -113,7 +116,7 @@ const TaskListView: React.FC<{
   };
 
   const filteredTasks = tasks.filter(task => {
-    return task.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    return (task.title || "").toLowerCase().includes(searchQuery.toLowerCase()) || 
       (task.description || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
       (task.assignee || "").toLowerCase().includes(searchQuery.toLowerCase());
   });
@@ -295,6 +298,8 @@ const TaskViews: React.FC<TaskViewsProps> = React.memo(({
   projectId,
   projectMembers,
   csfs,
+  activeCharter,
+  taskTargets = [],
   onEditTask, 
   onRestartTask, 
 }) => {
@@ -316,6 +321,18 @@ const TaskViews: React.FC<TaskViewsProps> = React.memo(({
             Retry Loading Tasks
           </button>
         </div>
+      );
+    }
+
+    if (activeView === "gantt") {
+      return (
+        <GanttView
+          tasks={tasks}
+          csfs={csfs}
+          activeCharter={activeCharter}
+          colors={colors}
+          handleTaskClick={handleTaskClick}
+        />
       );
     }
 
@@ -341,6 +358,7 @@ const TaskViews: React.FC<TaskViewsProps> = React.memo(({
               projectId={projectId}
               projectMembers={projectMembers}
               csfs={csfs}
+              taskTargets={taskTargets}
               onRefreshTasks={fetchTasks}
             />
           </motion.div>

@@ -25,45 +25,45 @@ import {
 } from "@/services/pis.service";
 import { JoinProjectModalProps, SearchResult, ProjectDetails } from "./types";
 
-// Your elegant cream/beige color palette (updated to match createProjectModal)
+// Charter-aligned forest green / warm brown color palette
 const colors = {
-  primary: "#993300",
-  primaryLight: "#CC4400",
-  primaryDark: "#662200",
-  secondary: "#B45309",
-  tertiary: "#D97706",
-  background: "#F9FAFB",
+  primary: "#2D6A4F",
+  primaryLight: "#3D8B63",
+  primaryDark: "#1B4332",
+  secondary: "#8B7E74",
+  tertiary: "#BFB09C",
+  background: "#FAF9F6",
   surface: "#FFFFFF",
   cardBg: "#FFFFFF",
-  textPrimary: "#111827",
-  textSecondary: "#6B7280",
-  textTertiary: "#9CA3AF",
-  textLight: "#D1D5DB",
-  accentWarm: "#F59E0B",
+  textPrimary: "#1E2922",
+  textSecondary: "#4A5D53",
+  textTertiary: "#8C8375",
+  textLight: "#C4BEB3",
+  accentWarm: "#BFB09C",
   accentCool: "#6B7280",
   success: "#10B981",
   successLight: "#34D399",
   successDark: "#059669",
   warning: "#F59E0B",
   danger: "#EF4444",
-  border: "rgba(153, 51, 0, 0.15)",
-  divider: "rgba(153, 51, 0, 0.08)",
+  border: "rgba(45, 106, 79, 0.15)",
+  divider: "rgba(45, 106, 79, 0.08)",
   shadow: "rgba(0, 0, 0, 0.03)",
   shadowStrong: "rgba(0, 0, 0, 0.08)",
-  highlight: "rgba(153, 51, 0, 0.04)",
-  activeHighlight: "rgba(153, 51, 0, 0.15)",
+  highlight: "rgba(45, 106, 79, 0.04)",
+  activeHighlight: "rgba(45, 106, 79, 0.15)",
   gradientPrimary:
-    "linear-gradient(135deg, #993300 0%, #CC4400 100%)",
+    "linear-gradient(135deg, #1B4332 0%, #2D6A4F 100%)",
   gradientSecondary:
-    "linear-gradient(135deg, #CC4400 0%, #993300 100%)",
+    "linear-gradient(135deg, #2D6A4F 0%, #3D8B63 100%)",
   gradientLight:
-    "linear-gradient(to right, rgba(153, 51, 0, 0.03), rgba(204, 68, 0, 0.03))",
+    "linear-gradient(to right, rgba(45, 106, 79, 0.03), rgba(61, 139, 99, 0.03))",
   gradientSuccess:
     "linear-gradient(135deg, #10B981 0%, #059669 100%)",
   gradientWarning:
     "linear-gradient(135deg, #F59E0B 0%, #D97706 100%)",
   gradientDanger:
-    "linear-gradient(135deg, #EF4444 0%, #CC4400 100%)",
+    "linear-gradient(135deg, #EF4444 0%, #DC2626 100%)",
 };
 
 const formatProjectPhase = (phase?: string) => {

@@ -1,5 +1,3 @@
-// @/pages/ProjectLeader/Dashboard/overviewTab.tsx
-
 import React from "react";
 import { motion } from "framer-motion";
 import {
@@ -14,10 +12,13 @@ import {
   CheckCircle2,
   IndianRupee,
   FileCheck,
+  Folder,
+  Plus,
+  ArrowUpRight,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getUpcomingMilestones } from "@/services/tms.service";
-import { getProjectInfoCard, getallprojectmembers, getProjectTeamMembers } from "@/services/pis.service";
+import { getProjectInfoCard, getallprojectmembers, getProjectTeamMembers, getProjectTaskTargets } from "@/services/pis.service";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   getProjectActivity,
@@ -29,6 +30,8 @@ import { DashboardSkeleton } from "@/components/skeleton";
 interface OverviewTabProps {
   projectName: string;
   onReviewTask?: (taskId: string) => void;
+  onNavigateToTab?: (tab: string) => void;
+  onOpenCreateTask?: () => void;
 }
 
 // Format currency to INR
@@ -198,7 +201,7 @@ const getProjectMonths = (start: Date, end: Date) => {
   }
 };
 
-const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
+const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask, onNavigateToTab, onOpenCreateTask }) => {
   const { projectId } = useParams();
   const navigate = useNavigate();
   const [upcomingMilestones, setUpcomingMilestones] = useState<any[]>([]);
@@ -289,26 +292,125 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
 
 
 
-  // Fetch project progress
+  // Fetch project progress and targets
   useEffect(() => {
-    const fetchProjectProgress = async () => {
+    const fetchProjectProgressAndTargets = async () => {
       if (!projectId) return;
 
       try {
         setLoadingProgress(true);
-        const response = await getProjectProgress(projectId);
-
-        if (response?.data) {
-          setProjectProgress(response.data);
+        
+        // 1. Fetch targets array from targets API
+        const targetsArray = await getProjectTaskTargets(projectId);
+        
+        // 2. Fetch tasks
+        const tasksResponse = await getAllProjectTasks(projectId);
+        let apiTasks: any[] = [];
+        if (tasksResponse?.data && typeof tasksResponse.data === "object") {
+          const responseData = tasksResponse.data as Record<string, unknown>;
+          if (Array.isArray(responseData.data)) {
+            apiTasks = responseData.data;
+          } else if (Array.isArray(responseData.tasks)) {
+            apiTasks = responseData.tasks;
+          } else if (Array.isArray(responseData.items)) {
+            apiTasks = responseData.items;
+          } else if (Array.isArray(tasksResponse.data)) {
+            apiTasks = tasksResponse.data;
+          }
         }
+
+        // 3. Extract unique CSFs from targets array
+        const csfMap = new Map();
+        targetsArray.forEach((t: any) => {
+          if (t.csfId && !csfMap.has(t.csfId)) {
+            csfMap.set(t.csfId, {
+              csfId: t.csfId,
+              name: t.csfObjective || "Unnamed CSF",
+              weight: t.csfWeight || 1,
+              tasksCount: 0,
+              completedCount: 0,
+            });
+          }
+        });
+
+        // 4. Map tasks to their CSFs and calculate completed counts
+        apiTasks.forEach((task: any) => {
+          // Resolve which CSF this task belongs to
+          let taskCsfId = task.csfId || "";
+          
+          if (!taskCsfId && task.targetId) {
+            // Find target in targetsArray
+            const matchingTarget = targetsArray.find((t: any) => t.id === task.targetId);
+            if (matchingTarget) {
+              taskCsfId = matchingTarget.csfId || "";
+            }
+          }
+          
+          if (taskCsfId && csfMap.has(taskCsfId)) {
+            const csfData = csfMap.get(taskCsfId);
+            csfData.tasksCount += 1;
+            const taskStatus = (task.status || "").toLowerCase();
+            if (taskStatus === "completed" || taskStatus === "done") {
+              csfData.completedCount += 1;
+            }
+          }
+        });
+
+        // 5. Build csfBreakdown array
+        const csfBreakdown = Array.from(csfMap.values()).map((csf: any) => {
+          const progress = csf.tasksCount > 0 ? Math.round((csf.completedCount / csf.tasksCount) * 100) : 0;
+          return {
+            csfId: csf.csfId,
+            name: csf.name,
+            weight: csf.weight,
+            progress: progress,
+          };
+        });
+
+        // 6. Calculate overall progress weighted by CSF weights
+        let totalWeight = 0;
+        let weightedProgressSum = 0;
+        csfBreakdown.forEach((csf: any) => {
+          totalWeight += csf.weight;
+          weightedProgressSum += csf.progress * csf.weight;
+        });
+
+        let overallProgress = 0;
+        if (totalWeight > 0) {
+          overallProgress = Math.round(weightedProgressSum / totalWeight);
+        } else {
+          // Fallback to simple average of all tasks completion if no CSFs are defined
+          const completedTasksCount = apiTasks.filter((t: any) => {
+            const status = (t.status || "").toLowerCase();
+            return status === "completed" || status === "done";
+          }).length;
+          overallProgress = apiTasks.length > 0 ? Math.round((completedTasksCount / apiTasks.length) * 100) : 0;
+        }
+
+        // Set the aggregated project progress state
+        setProjectProgress({
+          overallProgress,
+          csfBreakdown,
+        });
+
       } catch (err) {
-        console.error("Failed to fetch project progress:", err);
+        console.error("Failed to fetch project progress/targets:", err);
+        
+        // Try fallback to backend progress API directly if targets API fails
+        try {
+          const response = await getProjectProgress(projectId);
+          if (response?.data) {
+            setProjectProgress(response.data);
+          }
+        } catch (fallbackErr) {
+          console.error("Progress fallback also failed:", fallbackErr);
+        }
       } finally {
         setLoadingProgress(false);
       }
     };
 
-    fetchProjectProgress();
+    fetchProjectProgressAndTargets();
   }, [projectId]);
 
   // Fetch project info
@@ -694,96 +796,230 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Top Row: Unified Glassmorphic Stats Deck */}
+    <div className="space-y-6 p-1 min-h-screen bg-[#FAF7F2]">
+      {/* 1. Folder Header Hero Banner */}
       <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full rounded-2xl p-2 backdrop-blur-md bg-white border border-gray-200/80 shadow-sm"
+        className="w-full rounded-2xl p-6 bg-white border border-[#B8A790] shadow-sm flex flex-col md:flex-row justify-between gap-6"
       >
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-7 gap-2">
-          {getStatItems().map((stat, index) => {
-            const IconComponent = stat.icon;
-            return (
-              <motion.div
-                key={index}
-                whileHover={{ scale: 1.02, backgroundColor: "rgba(45, 106, 79, 0.02)" }}
-                className="relative rounded-xl p-3 flex flex-col justify-between transition-all duration-200 h-32 md:h-28 xl:h-24"
-              >
-                {/* Accent line on left */}
-                <div
-                  className="absolute left-1.5 top-3 bottom-3 w-[3px] rounded-full"
-                  style={{ backgroundColor: stat.color }}
-                />
-                
-                <div className="pl-3 flex items-center justify-between">
-                  <span
-                    className="text-[10px] font-semibold tracking-wider uppercase leading-none"
-                    style={{ color: colors.text.tertiary }}
-                  >
-                    {stat.label}
-                  </span>
-                  <div
-                    className="p-1 rounded-lg flex-shrink-0"
-                    style={{ backgroundColor: `${stat.color}08` }}
-                  >
-                    <IconComponent
-                      size={14}
-                      style={{ color: stat.color }}
-                    />
-                  </div>
-                </div>
- 
-                <div className="pl-3 mt-1 flex-grow flex items-end">
-                  <h4
-                    className="text-sm sm:text-base font-bold text-gray-900 leading-tight break-words"
-                    title={stat.value}
-                  >
-                    {stat.value}
-                  </h4>
-                </div>
-              </motion.div>
-            );
-          })}
+        <div className="flex items-start gap-4 flex-1">
+          <div className="w-12 h-12 rounded-2xl bg-[#EAF2EE] border border-[#2D6A4F]/20 flex items-center justify-center text-[#2D6A4F] shrink-0">
+            <Folder size={24} />
+          </div>
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <h2 className="text-xl font-bold text-gray-900 leading-tight">
+                {projectInfo?.name || "inno-project"}
+              </h2>
+              <span className="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-[#EAF2EE] text-[#2D6A4F] border border-[#2D6A4F]/20">
+                Active
+              </span>
+              <span className="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-[#FAF7F2] text-[#8B7E74] border border-[#B8A790]">
+                Accepted
+              </span>
+            </div>
+            <p className="text-xs text-gray-500 max-w-xl">
+              {projectInfo?.description || "No project description defined."}
+            </p>
+          </div>
+        </div>
+
+        {/* Circular Overall Progress */}
+        <div className="flex items-center gap-4 border-l border-[#B8A790]/30 pl-0 md:pl-6">
+          <div className="relative w-16 h-16 flex items-center justify-center shrink-0">
+            <svg className="w-full h-full transform -rotate-90">
+              <circle
+                cx="32"
+                cy="32"
+                r="28"
+                stroke="#BFB09C"
+                strokeWidth="6"
+                fill="transparent"
+              />
+              <circle
+                cx="32"
+                cy="32"
+                r="28"
+                stroke="#2D6A4F"
+                strokeWidth="6"
+                fill="transparent"
+                strokeDasharray={2 * Math.PI * 28}
+                strokeDashoffset={2 * Math.PI * 28 * (1 - (projectProgress?.overallProgress || 0) / 100)}
+              />
+            </svg>
+            <span className="absolute text-xs font-black text-gray-900">
+              {projectProgress?.overallProgress || 0}%
+            </span>
+          </div>
+          <div>
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-[#8C7B70]">
+              Overall Progress
+            </span>
+            <span className="text-xs text-gray-500">
+              Weighted by CSFs
+            </span>
+          </div>
         </div>
       </motion.div>
 
-      {/* Main Layout Grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        {/* Left Side: Timeline & Performance Stats */}
-        <div className="xl:col-span-2 space-y-6">
+      {/* 2. Three-Column Central Project Directory */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        {/* LEFT COLUMN: Project Charter & Scope (span 3) */}
+        <div className="lg:col-span-3 space-y-6">
+          <motion.div
+            initial={{ opacity: 0, x: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="rounded-2xl p-5 bg-[#BFB09C]/20 border border-[#BFB09C] shadow-sm space-y-5"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-[#B8A790]/35">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#8C7B70]">
+                Project Scope Folder
+              </span>
+              <Folder size={14} className="text-[#8B7E74]" />
+            </div>
+
+            {/* Project Aim */}
+            <div className="space-y-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#8C7B70]">
+                Project Aim
+              </span>
+              <div className="p-3.5 rounded-xl bg-white border border-[#B8A790]/40 text-xs italic text-gray-700 relative">
+                <span className="absolute left-2.5 top-2 text-2xl text-[#2D6A4F]/20 font-serif leading-none">“</span>
+                <p className="pl-4 pr-1 leading-relaxed">
+                  {projectInfo?.aim || projectInfo?.description || "No project aim defined."}
+                </p>
+              </div>
+            </div>
+
+            {/* Project Lifeline Stats */}
+            <div className="space-y-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#8C7B70]">
+                Lifeline Info
+              </span>
+              <div className="rounded-xl bg-white border border-[#B8A790]/40 divide-y divide-gray-150 overflow-hidden text-xs">
+                {getStatItems().slice(0, 4).map((item, index) => {
+                  const Icon = item.icon;
+                  return (
+                    <div key={index} className="flex justify-between items-center p-3">
+                      <div className="flex items-center gap-2 text-gray-500">
+                        <Icon size={12} style={{ color: item.color }} />
+                        <span>{item.label}</span>
+                      </div>
+                      <span className="font-bold text-gray-800">{item.value}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Success drivers flat preview list */}
+            {projectProgress?.csfBreakdown?.length > 0 && (
+              <div className="space-y-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#8C7B70]">
+                  Success Drivers
+                </span>
+                <div className="rounded-xl bg-white border border-[#B8A790]/40 p-3 space-y-2 text-xs">
+                  {projectProgress.csfBreakdown.slice(0, 3).map((csf: any, i: number) => (
+                    <div key={i} className="flex items-center justify-between gap-2">
+                      <span className="truncate text-gray-700 flex-1">{csf.name}</span>
+                      <span className="font-semibold text-gray-955 shrink-0">{csf.progress}%</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Go to charter quick button */}
+            <button
+              onClick={() => navigate(`/projects/${projectId}/charter`)}
+              className="w-full py-2.5 px-4 rounded-xl border border-[#BFB09C] bg-[#BFB09C]/30 text-xs font-bold text-[#1B4332] hover:bg-[#BFB09C]/50 transition-all flex items-center justify-center gap-2 shadow-sm"
+            >
+              <span>Explore Project Charter</span>
+              <ArrowUpRight size={14} />
+            </button>
+          </motion.div>
+        </div>
+
+        {/* MIDDLE COLUMN: Central Workspace, Timelines & Quick Actions (span 6) */}
+        <div className="lg:col-span-6 space-y-6">
           
-          {/* Timeline & CSF Gantt Chart */}
+          {/* Quick Actions Panel */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="rounded-2xl p-5 bg-white border border-[#B8A790] shadow-sm"
+          >
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-[#8C7B70] mb-3">
+              Quick Actions Desk
+            </span>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <button
+                onClick={() => onOpenCreateTask && onOpenCreateTask()}
+                className="flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-[#D97706]/50 bg-[#FDE68A]/60 hover:border-[#D97706] hover:bg-[#FDE68A]/80 transition-all text-center gap-2 group cursor-pointer shadow-sm"
+              >
+                <div className="w-8 h-8 rounded-full bg-[#FEF3C7] text-[#B45309] flex items-center justify-center transition-all group-hover:scale-110 border border-[#F59E0B]/30">
+                  <Plus size={16} />
+                </div>
+                <span className="text-xs font-bold text-[#78350F]">Create Task</span>
+                <span className="text-[9px] text-[#B45309]/80 font-medium">Add to board</span>
+              </button>
+
+              <button
+                onClick={() => onNavigateToTab && onNavigateToTab("team")}
+                className="flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-[#EA580C]/50 bg-[#FED7AA]/60 hover:border-[#EA580C] hover:bg-[#FED7AA]/80 transition-all text-center gap-2 group cursor-pointer shadow-sm"
+              >
+                <div className="w-8 h-8 rounded-full bg-[#FFEDD5] text-[#C2410C] flex items-center justify-center transition-all group-hover:scale-110 border border-[#F97316]/30">
+                  <Users size={16} />
+                </div>
+                <span className="text-xs font-bold text-[#7C2D12]">Manage Team</span>
+                <span className="text-[9px] text-[#C2410C]/80 font-medium">View roster</span>
+              </button>
+
+              <button
+                onClick={() => onNavigateToTab && onNavigateToTab("resources")}
+                className="flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-[#0284C7]/50 bg-[#BAE6FD]/60 hover:border-[#0284C7] hover:bg-[#BAE6FD]/80 transition-all text-center gap-2 group cursor-pointer shadow-sm"
+              >
+                <div className="w-8 h-8 rounded-full bg-[#E0F2FE] text-[#0369A1] flex items-center justify-center transition-all group-hover:scale-110 border border-[#0EA5E9]/30">
+                  <Folder size={16} />
+                </div>
+                <span className="text-xs font-bold text-[#0C4A6E]">Resources</span>
+                <span className="text-[9px] text-[#0369A1]/80 font-medium">Upload files</span>
+              </button>
+
+              <button
+                onClick={() => onNavigateToTab && onNavigateToTab("analytics")}
+                className="flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-[#059669]/50 bg-[#A7F3D0]/60 hover:border-[#059669] hover:bg-[#A7F3D0]/80 transition-all text-center gap-2 group cursor-pointer shadow-sm"
+              >
+                <div className="w-8 h-8 rounded-full bg-[#D1FAE5] text-[#047857] flex items-center justify-center transition-all group-hover:scale-110 border border-[#10B981]/30">
+                  <BarChart3 size={16} />
+                </div>
+                <span className="text-xs font-bold text-[#064E3B]">Analytics</span>
+                <span className="text-[9px] text-[#047857]/80 font-medium">View charts</span>
+              </button>
+            </div>
+          </motion.div>
+
+          {/* Timeline & Gantt Chart */}
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden flex flex-col"
+            className="rounded-2xl bg-white border border-[#B8A790] shadow-sm overflow-hidden flex flex-col"
           >
-            {/* Gradient border top */}
-            <div className="h-1 bg-gradient-to-r from-[#2D6A4F] via-[#52B788] to-[#BFB09C]" />
-            
+            <div className="h-1 bg-[#2D6A4F]" />
             <div className="p-5 border-b border-gray-100 flex items-center justify-between flex-wrap gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#E2ECE9] flex items-center justify-center text-[#2D6A4F]">
-                  <BarChart3 size={20} />
+                <div className="w-8 h-8 rounded-lg bg-[#EAF2EE] flex items-center justify-center text-[#2D6A4F]">
+                  <BarChart3 size={16} />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-gray-900">
+                  <h3 className="text-sm font-bold text-gray-900 leading-tight">
                     Project Timeline & Progress
                   </h3>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-[10px] text-gray-500">
                     Gantt chart of Critical Success Factors (CSFs) and Milestones
                   </p>
-                </div>
-              </div>
-
-              <div className="px-4 py-2 bg-[#E2ECE9]/50 rounded-xl border border-[#B8A790]/30 text-right">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                  Overall Completion
-                </span>
-                <div className="text-2xl font-black text-[#1B4332] leading-none mt-0.5">
-                  {loadingProgress ? "..." : projectProgress?.overallProgress || 0}%
                 </div>
               </div>
             </div>
@@ -795,14 +1031,14 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
                   <span>Cumulative Project Progress</span>
                   <span>{projectProgress?.overallProgress || 0}% Complete</span>
                 </div>
-                <div className="relative h-3 rounded-full bg-gray-200 overflow-hidden">
+                <div className="relative h-2.5 rounded-full bg-gray-200 overflow-hidden">
                   <motion.div
                     initial={{ width: 0 }}
                     animate={{
                       width: `${loadingProgress ? 0 : projectProgress?.overallProgress || 0}%`,
                     }}
                     transition={{ duration: 0.8, ease: "easeOut" }}
-                    className="absolute h-full rounded-full bg-gradient-to-r from-[#2D6A4F] to-[#52B788]"
+                    className="absolute h-full rounded-full bg-[#2D6A4F]"
                   />
                 </div>
               </div>
@@ -811,10 +1047,6 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
               <div>
                 {loadingProgress ? (
                   <div className="space-y-3 py-6 animate-pulse w-full">
-                    <div className="flex gap-2">
-                      <div className="h-6 bg-gray-200 rounded w-16 shrink-0" />
-                      <div className="h-6 bg-gray-200 rounded w-full" />
-                    </div>
                     {[1, 2, 3].map((i) => (
                       <div key={i} className="flex gap-2 items-center">
                         <div className="h-4 bg-gray-200 rounded w-12 shrink-0" />
@@ -847,12 +1079,12 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
 
                     return (
                       <div className="w-full overflow-x-auto pb-2 scrollbar-thin">
-                        <div className="min-w-[700px] relative">
+                        <div className="min-w-[550px] relative">
                           
                           {/* Timeline Header Row */}
                           <div className="flex border-b border-gray-200 pb-3 mb-3">
-                            <div className="w-48 flex-shrink-0 font-extrabold text-[10px] text-gray-400 uppercase tracking-widest">
-                              Critical Success Factor
+                            <div className="w-40 flex-shrink-0 font-extrabold text-[9px] text-[#8C7B70] uppercase tracking-wider">
+                              Success Factor
                             </div>
                             <div
                               className="flex-1 grid gap-0 relative"
@@ -863,10 +1095,10 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
                               {timelineList.map((m, i) => (
                                 <div
                                   key={i}
-                                  className="text-center font-bold text-[10px] text-gray-400 border-l border-gray-100 first:border-l-0"
+                                  className="text-center font-bold text-[9px] text-[#8C7B70] border-l border-gray-100 first:border-l-0"
                                 >
                                   {timelineData.type === "weeks"
-                                    ? `Wk ${i + 1} (${m.toLocaleDateString("en-US", { month: "short", day: "numeric" })})`
+                                    ? `Wk ${i + 1}`
                                     : m.toLocaleDateString("en-US", { month: "short", year: "2-digit" })}
                                 </div>
                               ))}
@@ -877,7 +1109,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
                           <div className="space-y-4 py-2 relative">
                             {/* Grid Lines in background */}
                             <div className="absolute inset-0 flex" style={{ pointerEvents: "none" }}>
-                              <div className="w-48 flex-shrink-0" />
+                              <div className="w-40 flex-shrink-0" />
                               <div
                                 className="flex-1 grid h-full"
                                 style={{
@@ -887,7 +1119,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
                                 {timelineList.map((_, i) => (
                                   <div
                                     key={i}
-                                    className="border-l border-gray-100/80 h-full first:border-l-0"
+                                    className="border-l border-gray-100 h-full first:border-l-0"
                                   />
                                 ))}
                               </div>
@@ -923,21 +1155,18 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
 
                               return (
                                 <div key={csf.csfId || idx} className="flex items-center relative z-10">
-                                  {/* CSF Label */}
-                                  <div className="w-48 flex-shrink-0 pr-4">
+                                  <div className="w-40 flex-shrink-0 pr-4">
                                     <p className="text-xs font-bold text-gray-800 truncate" title={csf.name}>
                                       {csf.name}
                                     </p>
-                                    <p className="text-[9px] text-gray-400 font-semibold uppercase mt-0.5">
+                                    <p className="text-[8px] text-gray-400 font-semibold uppercase mt-0.5">
                                       {dateRangeStr}
                                     </p>
                                   </div>
 
-                                  {/* Gantt Track */}
-                                  <div className="flex-1 relative h-9 bg-gray-50 rounded-lg flex items-center border border-gray-100">
-                                    {/* Gantt progress pill */}
+                                  <div className="flex-1 relative h-8 bg-gray-50 rounded-lg flex items-center border border-gray-100">
                                     <div
-                                      className="absolute h-6 rounded-full overflow-hidden flex shadow-sm border"
+                                      className="absolute h-5 rounded-full overflow-hidden flex shadow-sm border"
                                       style={{
                                         left: `${startPercent}%`,
                                         width: `${barWidth}%`,
@@ -954,9 +1183,8 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
                                       />
                                     </div>
 
-                                    {/* Progress Tag Badge */}
                                     <div
-                                      className="absolute text-[8px] font-extrabold px-2 py-0.5 rounded-full shadow-sm flex items-center gap-1 bg-white border border-gray-150"
+                                      className="absolute text-[8px] font-extrabold px-1.5 py-0.5 rounded-full shadow-sm flex items-center gap-1 bg-white border border-gray-150"
                                       style={{
                                         left: `${startPercent + barWidth / 2}%`,
                                         transform: "translateX(-50%)",
@@ -975,7 +1203,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
                             {/* Timeline Milestone Markers */}
                             <div
                               className="absolute inset-0 pointer-events-none"
-                              style={{ left: "12rem" }}
+                              style={{ left: "10rem" }}
                             >
                               {milestonesWithPosition.map((milestone, i) => (
                                 <div
@@ -984,26 +1212,14 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
                                   style={{ left: `${milestone.positionPercent}%` }}
                                 >
                                   <div
-                                    className="absolute top-[-5px] -translate-x-1/2 w-2.5 h-2.5 rounded-full shadow-sm flex items-center justify-center cursor-help bg-[#F59E0B]"
+                                    className="absolute top-[-5px] -translate-x-1/2 w-2 h-2 rounded-full shadow-sm flex items-center justify-center cursor-help bg-[#F59E0B]"
                                   >
                                     <div className="w-1 h-1 rounded-full bg-white" />
                                   </div>
                                   
-                                  {/* Hover overlay tooltip */}
                                   <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block bg-white p-2.5 rounded-xl shadow-lg border border-gray-150 text-[10px] w-36 z-30 pointer-events-none">
                                     <p className="font-bold text-gray-955 truncate">{milestone.title}</p>
                                     <p className="text-gray-400 font-medium mt-0.5">Due: {milestone.dateStr}</p>
-                                    <span
-                                      className="capitalize font-bold text-[8px] px-1.5 py-0.5 rounded bg-amber-50 mt-1 inline-block"
-                                      style={{
-                                        color:
-                                          milestone.status === "on_track"
-                                            ? colors.success.main
-                                            : colors.warning.main,
-                                      }}
-                                    >
-                                      {milestone.status?.replace(/_/g, " ").replace(/\b\w/g, (l: string) => l.toUpperCase())}
-                                    </span>
                                   </div>
                                 </div>
                               ))}
@@ -1031,17 +1247,16 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
             
             {/* Upcoming Milestones */}
             <motion.div
-              initial={{ opacity: 0, x: -15 }}
+              initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.2 }}
-              className="rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[350px]"
+              className="rounded-2xl bg-white border border-[#B8A790] shadow-sm overflow-hidden flex flex-col h-[320px]"
             >
               <div className="p-4 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-[#E2ECE9] flex items-center justify-center text-[#2D6A4F]">
-                    <Calendar size={16} />
+                  <div className="w-7 h-7 rounded-lg bg-[#EAF2EE] flex items-center justify-center text-[#2D6A4F]">
+                    <Calendar size={14} />
                   </div>
-                  <h3 className="text-sm font-bold text-gray-900">
+                  <h3 className="text-xs font-bold text-gray-900 leading-tight">
                     Upcoming Milestones
                   </h3>
                 </div>
@@ -1050,24 +1265,18 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
               <div className="p-4 flex-1 overflow-y-auto scrollbar-thin">
                 {loadingMilestones ? (
                   <div className="space-y-4 py-2 animate-pulse w-full">
-                    {[1, 2, 3].map((i) => (
-                      <div key={i} className="flex gap-3 items-center">
-                        <div className="w-2.5 h-2.5 rounded-full bg-gray-200 shrink-0" />
-                        <div className="flex-1 p-2.5 bg-gray-50/50 rounded-xl space-y-2 border border-gray-100">
-                          <div className="h-3 bg-gray-200 rounded w-1/2" />
-                          <div className="h-2 bg-gray-200 rounded w-1/3" />
-                        </div>
-                      </div>
+                    {[1, 2].map((i) => (
+                      <div key={i} className="h-10 bg-gray-100 rounded-xl" />
                     ))}
                   </div>
                 ) : upcomingMilestones.length === 0 ? (
                   <div className="flex flex-col items-center justify-center h-full">
-                    <Calendar size={32} className="text-gray-300 mb-2" />
-                    <p className="text-xs text-gray-400 font-medium">No upcoming milestones</p>
+                    <Calendar size={28} className="text-gray-300 mb-2" />
+                    <p className="text-[11px] text-gray-400 font-medium">No upcoming milestones</p>
                   </div>
                 ) : (
                   <div className="relative border-l border-gray-150 pl-4 ml-2 space-y-4 py-1">
-                    {upcomingMilestones.slice(0, 4).map((milestone, index) => {
+                    {upcomingMilestones.slice(0, 3).map((milestone, index) => {
                       const isOnTrack = milestone.status === "on_track";
                       const dueDate = new Date(milestone.dueDate);
                       const isOverdue = dueDate < new Date() && !isOnTrack;
@@ -1075,12 +1284,10 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
 
                       return (
                         <div key={index} className="relative group">
-                          {/* Circle dot on vertical track */}
                           <div
-                            className="absolute -left-[21px] top-1.5 w-2.5 h-2.5 rounded-full border bg-white flex items-center justify-center transition-all group-hover:scale-125"
+                            className="absolute -left-[21px] top-1.5 w-2 h-2 rounded-full border bg-white flex items-center justify-center"
                             style={{
                               borderColor: isOnTrack ? colors.success.main : isOverdue ? colors.danger.main : colors.warning.main,
-                              boxShadow: `0 0 6px ${isOnTrack ? colors.success.main : isOverdue ? colors.danger.main : colors.warning.main}30`
                             }}
                           >
                             <div
@@ -1100,8 +1307,8 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
                                 {isOnTrack ? "On Track" : isOverdue ? "Overdue" : "At Risk"}
                               </span>
                             </div>
-                            <p className="text-[10px] text-gray-400 font-medium mt-1">
-                              Due: {dueDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                            <p className="text-[9px] text-gray-400 font-medium mt-1">
+                              Due: {dueDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
                             </p>
                           </div>
                         </div>
@@ -1114,18 +1321,17 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
 
             {/* Budget Utilization */}
             <motion.div
-              initial={{ opacity: 0, x: 15 }}
+              initial={{ opacity: 0, x: 10 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.2 }}
-              className="rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[350px]"
+              className="rounded-2xl bg-white border border-[#B8A790] shadow-sm overflow-hidden flex flex-col h-[320px]"
             >
               <div className="p-4 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-[#E2ECE9] flex items-center justify-center text-[#2D6A4F]">
-                    <IndianRupee size={16} />
+                  <div className="w-7 h-7 rounded-lg bg-[#EAF2EE] flex items-center justify-center text-[#2D6A4F]">
+                    <IndianRupee size={14} />
                   </div>
-                  <h3 className="text-sm font-bold text-gray-900">
-                    Budget Allocation & Burn
+                  <h3 className="text-xs font-bold text-gray-900 leading-tight">
+                    Budget & Expenses
                   </h3>
                 </div>
               </div>
@@ -1133,94 +1339,65 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
               <div className="p-4 flex-1 flex flex-col justify-between">
                 {loadingBudget ? (
                   <div className="space-y-4 py-4 animate-pulse w-full">
-                    <div className="grid grid-cols-3 gap-2">
-                      {[1, 2, 3].map((i) => (
-                        <div key={i} className="bg-gray-100 p-2 rounded-xl h-10" />
-                      ))}
-                    </div>
-                    <div className="h-6 bg-gray-200 rounded w-full" />
-                    <div className="h-4 bg-gray-200 rounded w-2/3" />
+                    <div className="h-8 bg-gray-100 rounded-xl" />
                   </div>
                 ) : budgetUtilization.totalBudget === 0 ? (
                   <div className="flex flex-col items-center justify-center h-full">
-                    <Wallet size={32} className="text-gray-300 mb-2" />
-                    <p className="text-xs text-gray-400 font-medium">No budget information registered</p>
+                    <Wallet size={28} className="text-gray-300 mb-2" />
+                    <p className="text-[11px] text-gray-400 font-medium">No budget info registered</p>
                   </div>
                 ) : (
-                  <div className="space-y-4 flex-1 flex flex-col justify-between">
-                    
-                    {/* Budget Cards Deck */}
-                    <div className="grid grid-cols-3 gap-2">
-                      <div className="bg-gray-50 p-2 rounded-xl border border-gray-100 text-center">
-                        <span className="text-[9px] font-bold text-gray-400 uppercase">Allocated</span>
-                        <p className="text-xs font-black text-gray-800 mt-0.5 truncate">
+                  <div className="space-y-3 flex-1 flex flex-col justify-between">
+                    <div className="grid grid-cols-3 gap-1">
+                      <div className="bg-[#FAF7F2] p-1.5 rounded-lg border border-[#B8A790]/30 text-center">
+                        <span className="text-[8px] font-bold text-[#8C7B70] uppercase">Budget</span>
+                        <p className="text-[10px] font-bold text-gray-800 mt-0.5 truncate">
                           {formatINR(budgetUtilization.totalBudget)}
                         </p>
                       </div>
-                      <div className="bg-red-50/30 p-2 rounded-xl border border-red-100/50 text-center">
-                        <span className="text-[9px] font-bold text-red-650/80 uppercase">Burned</span>
-                        <p className="text-xs font-black text-red-700 mt-0.5 truncate">
+                      <div className="bg-red-50/20 p-1.5 rounded-lg border border-red-100 text-center">
+                        <span className="text-[8px] font-bold text-red-650/85 uppercase">Spent</span>
+                        <p className="text-[10px] font-bold text-red-750 mt-0.5 truncate">
                           {formatINR(budgetUtilization.spent)}
                         </p>
                       </div>
-                      <div className="bg-emerald-50/30 p-2 rounded-xl border border-emerald-100/50 text-center">
-                        <span className="text-[9px] font-bold text-emerald-600/80 uppercase">Available</span>
-                        <p className="text-xs font-black text-emerald-700 mt-0.5 truncate">
+                      <div className="bg-[#EAF2EE] p-1.5 rounded-lg border border-[#2D6A4F]/25 text-center">
+                        <span className="text-[8px] font-bold text-[#2D6A4F] uppercase">Left</span>
+                        <p className="text-[10px] font-bold text-[#2D6A4F] mt-0.5 truncate">
                           {formatINR(budgetUtilization.remaining)}
                         </p>
                       </div>
                     </div>
 
-                    {/* Visual Meter */}
-                    <div className="bg-gray-50/50 p-3 rounded-xl border border-gray-100">
-                      <div className="flex items-center justify-between text-xs font-bold text-gray-600 mb-1.5">
-                        <span>Utilization Burn Rate</span>
+                    <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
+                      <div className="flex items-center justify-between text-[11px] font-bold text-gray-600 mb-1.5">
+                        <span>Burn Rate</span>
                         <span className="text-[#2D6A4F]">{Math.round(budgetUtilization.percentageSpent)}%</span>
                       </div>
                       <div className="h-2 rounded-full bg-gray-200 overflow-hidden relative">
                         <motion.div
                           initial={{ width: 0 }}
                           animate={{ width: `${Math.min(budgetUtilization.percentageSpent, 100)}%` }}
-                          transition={{ duration: 0.8, ease: "easeOut" }}
-                          className="absolute h-full rounded-full bg-gradient-to-r from-[#2D6A4F] to-[#52B788]"
+                          transition={{ duration: 0.8 }}
+                          className="absolute h-full bg-[#2D6A4F] rounded-full"
                         />
                       </div>
                     </div>
 
-                    {/* Status Alert recommendation */}
                     <div
-                      className="p-3 rounded-xl border flex items-center justify-center gap-2 text-center"
+                      className="p-2.5 rounded-lg border text-center text-[10px] font-bold"
                       style={{
-                        backgroundColor:
-                          budgetUtilization.percentageSpent > 90
-                            ? "rgba(239, 68, 68, 0.05)"
-                            : budgetUtilization.percentageSpent > 75
-                              ? "rgba(245, 158, 11, 0.05)"
-                              : "rgba(16, 185, 129, 0.05)",
-                        borderColor:
-                          budgetUtilization.percentageSpent > 90
-                            ? "rgba(239, 68, 68, 0.2)"
-                            : budgetUtilization.percentageSpent > 75
-                              ? "rgba(245, 158, 11, 0.2)"
-                              : "rgba(16, 185, 129, 0.2)",
+                        backgroundColor: budgetUtilization.percentageSpent > 75 ? "rgba(245, 158, 11, 0.05)" : "rgba(16, 185, 129, 0.05)",
+                        borderColor: budgetUtilization.percentageSpent > 75 ? "rgba(245, 158, 11, 0.2)" : "rgba(16, 185, 129, 0.2)",
+                        color: budgetUtilization.percentageSpent > 75 ? colors.warning.main : colors.success.main,
                       }}
                     >
-                      <span className="text-xs font-bold" style={{
-                        color:
-                          budgetUtilization.percentageSpent > 90
-                            ? colors.danger.main
-                            : budgetUtilization.percentageSpent > 75
-                              ? colors.warning.main
-                              : colors.success.main,
-                      }}>
-                        {budgetUtilization.percentageSpent > 90
-                          ? "⚠️ Budget critical! Review allocations."
-                          : budgetUtilization.percentageSpent > 75
-                            ? "📊 High burn rate! Keep monitoring."
-                            : "✅ Burn rate is perfectly healthy."}
-                      </span>
+                      {budgetUtilization.percentageSpent > 90
+                        ? "⚠️ Budget critical! Review allocations."
+                        : budgetUtilization.percentageSpent > 75
+                          ? "📊 High burn rate! Keep monitoring."
+                          : "✅ Burn rate is perfectly healthy."}
                     </div>
-
                   </div>
                 )}
               </div>
@@ -1229,57 +1406,42 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
           </div>
         </div>
 
-        {/* Right Side: Action Deck (Pending Approvals & Activity Feed) */}
-        <div className="space-y-6">
+        {/* RIGHT COLUMN: Activities & Inbox (span 3) */}
+        <div className="lg:col-span-3 space-y-6">
           
           {/* Pending Approvals */}
           <motion.div
-            initial={{ opacity: 0, x: 20 }}
+            initial={{ opacity: 0, x: 10 }}
             animate={{ opacity: 1, x: 0 }}
-            className="rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[350px]"
+            className="rounded-2xl bg-white border border-[#B8A790] shadow-sm overflow-hidden flex flex-col h-[320px]"
           >
             <div className="p-4 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-[#E2ECE9] flex items-center justify-center text-[#2D6A4F]">
-                  <FileCheck size={16} />
+                <div className="w-7 h-7 rounded-lg bg-[#EAF2EE] flex items-center justify-center text-[#2D6A4F]">
+                  <FileCheck size={14} />
                 </div>
-                <h3 className="text-sm font-bold text-gray-900">
-                  Pending Approvals
+                <h3 className="text-xs font-bold text-gray-900 leading-tight">
+                  Inbox Approvals
                 </h3>
               </div>
-              <button
-                onClick={() => onReviewTask && onReviewTask("")}
-                className="text-xs font-bold text-[#2D6A4F] hover:text-[#52B788] transition-colors"
-              >
-                View All
-              </button>
             </div>
 
             <div className="p-4 flex-1 overflow-y-auto scrollbar-thin">
               {loadingApprovals ? (
                 <div className="space-y-3 py-2 animate-pulse w-full">
                   {[1, 2].map((i) => (
-                    <div key={i} className="p-3 bg-gray-50/50 rounded-xl space-y-2 border border-gray-100">
-                      <div className="flex gap-2">
-                        <div className="h-3 bg-gray-200 rounded w-1/4" />
-                        <div className="h-3 bg-gray-200 rounded w-1/4" />
-                      </div>
-                      <div className="h-4 bg-gray-200 rounded w-3/4" />
-                      <div className="h-5 bg-gray-200 rounded w-1/3 mt-2" />
-                    </div>
+                    <div key={i} className="h-14 bg-gray-100 rounded-xl" />
                   ))}
                 </div>
               ) : pendingApprovals.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full">
-                  <CheckCircle2 size={32} className="text-emerald-500 mb-2" />
-                  <p className="text-xs text-gray-400 font-bold">All tasks reviewed</p>
-                  <p className="text-[10px] text-gray-300 mt-0.5">Nothing pending approval</p>
+                  <CheckCircle2 size={28} className="text-[#2D6A4F] mb-2" />
+                  <p className="text-xs text-gray-400 font-bold">All reviews completed</p>
                 </div>
               ) : (
                 <div className="space-y-3">
                   {pendingApprovals.map((approval) => {
                     const statusColor = approval.status === "under-review" ? colors.info.main : colors.warning.main;
-                    const statusLabel = approval.status === "under-review" ? "Under Review" : "Submitted";
                     const priorityColor = approval.priority === "high" ? colors.danger.main : approval.priority === "low" ? colors.success.main : colors.warning.main;
 
                     return (
@@ -1288,33 +1450,18 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
                         onClick={() => onReviewTask && onReviewTask(approval.id)}
                         className="relative p-3 rounded-xl border border-gray-150 bg-gray-50/50 hover:bg-gray-50 transition-all cursor-pointer group flex flex-col justify-between"
                       >
-                        {/* Priority indicator line on left */}
                         <div
                           className="absolute left-0 top-3 bottom-3 w-[3px] rounded-full"
                           style={{ backgroundColor: priorityColor }}
                         />
 
-                        <div className="pl-2.5">
+                        <div className="pl-2">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span
-                              className="text-[8px] font-extrabold px-1.5 py-0.5 rounded-full border"
-                              style={{
-                                backgroundColor: `${statusColor}08`,
-                                color: statusColor,
-                                borderColor: `${statusColor}20`,
-                              }}
+                            <span 
+                              className="text-[8px] font-extrabold px-1.5 py-0.5 rounded-full border bg-white"
+                              style={{ color: statusColor, borderColor: `${statusColor}40` }}
                             >
-                              {statusLabel}
-                            </span>
-                            <span
-                              className="text-[8px] font-extrabold px-1.5 py-0.5 rounded-full border capitalize"
-                              style={{
-                                backgroundColor: `${priorityColor}08`,
-                                color: priorityColor,
-                                borderColor: `${priorityColor}20`,
-                              }}
-                            >
-                              {approval.priority}
+                              {approval.status === "under-review" ? "Review" : "Submitted"}
                             </span>
                             <span className="text-[9px] text-gray-400 font-semibold ml-auto">
                               {formatDate(approval.submittedDate)}
@@ -1326,28 +1473,20 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
                           </h4>
 
                           <div className="flex items-center justify-between mt-3">
-                            <div className="flex items-center gap-1.5">
-                              {/* Small styled avatar circle */}
-                              <div className="w-5 h-5 rounded-full bg-[#E2ECE9] flex items-center justify-center text-[9px] font-black text-[#2D6A4F] border border-[#B8A790]/30">
-                                {approval.submittedBy?.slice(0, 2).toUpperCase() || "TM"}
-                              </div>
-                              <span className="text-[10px] text-gray-500 font-semibold truncate max-w-[100px]">
-                                {approval.submittedBy}
-                              </span>
-                            </div>
-
+                            <span className="text-[9px] text-gray-500 font-semibold truncate max-w-[90px]">
+                              {approval.submittedBy}
+                            </span>
                             <button
                               onClick={(e) => {
                                   e.stopPropagation();
                                   onReviewTask && onReviewTask(approval.id);
                               }}
-                              className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-[#2D6A4F] text-white hover:bg-[#1B4332] transition-all shadow-sm"
+                              className="px-2 py-0.5 text-[9px] font-bold rounded-lg bg-[#2D6A4F] text-white hover:bg-[#1B4332] transition-all shadow-sm"
                             >
                               Review
                             </button>
                           </div>
                         </div>
-
                       </div>
                     );
                   })}
@@ -1356,61 +1495,46 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
             </div>
           </motion.div>
 
-          {/* Recent Activity */}
+          {/* Recent Activity Log */}
           <motion.div
-            initial={{ opacity: 0, x: 20 }}
+            initial={{ opacity: 0, x: 10 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.1 }}
-            className="rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[350px]"
+            className="rounded-2xl bg-white border border-[#B8A790] shadow-sm overflow-hidden flex flex-col h-[350px]"
           >
             <div className="p-4 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-[#E2ECE9] flex items-center justify-center text-[#2D6A4F]">
-                  <Activity size={16} />
+                <div className="w-7 h-7 rounded-lg bg-[#EAF2EE] flex items-center justify-center text-[#2D6A4F]">
+                  <Activity size={14} />
                 </div>
-                <h3 className="text-sm font-bold text-gray-900">
-                  Recent Activities
+                <h3 className="text-xs font-bold text-gray-900 leading-tight">
+                  Activity Feed
                 </h3>
               </div>
-              <button
-                onClick={() => navigate(`/projects/${projectId}/logs`)}
-                className="text-xs font-bold text-[#2D6A4F] hover:text-[#52B788] transition-colors"
-              >
-                View All
-              </button>
             </div>
 
             <div className="p-4 flex-1 overflow-y-auto scrollbar-thin">
               {loadingActivity ? (
                 <div className="space-y-4 py-2 animate-pulse w-full">
-                  {[1, 2, 3].map((i) => (
-                    <div key={i} className="flex gap-3 items-center">
-                      <div className="w-2.5 h-2.5 rounded-full bg-gray-200 shrink-0" />
-                      <div className="flex-1 space-y-2">
-                        <div className="h-3 bg-gray-200 rounded w-3/4" />
-                        <div className="h-2 bg-gray-200 rounded w-1/4" />
-                      </div>
-                    </div>
+                  {[1, 2].map((i) => (
+                    <div key={i} className="h-10 bg-gray-100 rounded-xl" />
                   ))}
                 </div>
               ) : recentActivities.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full">
-                  <Activity size={32} className="text-gray-300 mb-2" />
-                  <p className="text-xs text-gray-400 font-medium">No recent logs recorded</p>
+                  <Activity size={28} className="text-gray-300 mb-2" />
+                  <p className="text-[11px] text-gray-400 font-medium">No logs recorded</p>
                 </div>
               ) : (
                 <div className="relative border-l border-gray-150 pl-4 ml-2 space-y-4 py-1">
-                  {recentActivities.slice(0, 5).map((activity, index) => {
+                  {recentActivities.slice(0, 4).map((activity, index) => {
                     const dotColor = actionColors[activity.actionType] || colors.primary.main;
                     
                     return (
                       <div key={index} className="relative group">
-                        {/* Bullet circle point */}
                         <div
-                          className="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full border bg-white flex items-center justify-center transition-all group-hover:scale-125"
+                          className="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full border bg-white flex items-center justify-center"
                           style={{
                             borderColor: dotColor,
-                            boxShadow: `0 0 6px ${dotColor}30`
                           }}
                         >
                           <div
@@ -1421,14 +1545,14 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ onReviewTask }) => {
 
                         <div>
                           <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-gray-800">
+                            <span className="text-[10px] font-bold text-gray-800">
                               {resolveMemberName(activity.performedBy)}
                             </span>
-                            <span className="text-[10px] text-gray-400 font-semibold">
+                            <span className="text-[8px] text-gray-400 font-semibold">
                               {activity.timeAgo}
                             </span>
                           </div>
-                          <p className="text-xs text-gray-600 mt-1 leading-relaxed bg-gray-50/50 p-2.5 rounded-lg border border-gray-100">
+                          <p className="text-[10px] text-gray-600 mt-1 leading-snug bg-gray-50/50 p-2 rounded border border-gray-100">
                             {activity.message}
                           </p>
                         </div>
