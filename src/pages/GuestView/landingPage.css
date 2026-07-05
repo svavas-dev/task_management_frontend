@@ -1,0 +1,243 @@
+/* src/pages/GuestView/landingPage.css */
+
+/* ═══════════════════════════════════════════
+   Sthitih Landing Page — Custom Animations
+   ═══════════════════════════════════════════ */
+
+/* Smooth scroll for the whole page */
+html {
+  scroll-behavior: smooth;
+}
+
+.landing-page-root,
+.landing-page-root * {
+  font-family: Arial, Helvetica, sans-serif !important;
+}
+
+/* ── Floating Orb Animation ── */
+@keyframes orbFloat1 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  25% { transform: translate(30px, -50px) scale(1.05); }
+  50% { transform: translate(-20px, -80px) scale(0.95); }
+  75% { transform: translate(40px, -30px) scale(1.02); }
+}
+
+@keyframes orbFloat2 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  25% { transform: translate(-40px, 30px) scale(1.08); }
+  50% { transform: translate(50px, -20px) scale(0.92); }
+  75% { transform: translate(-30px, -60px) scale(1.04); }
+}
+
+@keyframes orbFloat3 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(60px, -40px) scale(1.1); }
+  66% { transform: translate(-50px, 50px) scale(0.9); }
+}
+
+.landing-orb-1 { animation: orbFloat1 12s ease-in-out infinite; }
+.landing-orb-2 { animation: orbFloat2 15s ease-in-out infinite; }
+.landing-orb-3 { animation: orbFloat3 18s ease-in-out infinite; }
+
+/* ── Gradient Background Shift ── */
+@keyframes gradientShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.landing-gradient-bg {
+  background-size: 400% 400%;
+  animation: gradientShift 20s ease infinite;
+}
+
+/* ── Text Reveal / Typewriter ── */
+@keyframes textReveal {
+  0% { clip-path: inset(0 100% 0 0); }
+  100% { clip-path: inset(0 0 0 0); }
+}
+
+.landing-text-reveal {
+  animation: textReveal 1s ease-out forwards;
+}
+
+/* ── Scroll Bounce Indicator ── */
+@keyframes scrollBounce {
+  0%, 100% { transform: translateY(0); opacity: 1; }
+  50% { transform: translateY(12px); opacity: 0.5; }
+}
+
+.landing-scroll-indicator {
+  animation: scrollBounce 2s ease-in-out infinite;
+}
+
+/* ── Particle Drift ── */
+@keyframes particleDrift {
+  0% { transform: translateY(0) translateX(0) rotate(0deg); opacity: 0; }
+  10% { opacity: 0.6; }
+  90% { opacity: 0.6; }
+  100% { transform: translateY(-100vh) translateX(50px) rotate(360deg); opacity: 0; }
+}
+
+.landing-particle {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  animation: particleDrift linear infinite;
+  pointer-events: none;
+}
+
+/* ── Glow Pulse for CTA ── */
+@keyframes glowPulse {
+  0%, 100% { box-shadow: 0 0 20px rgba(255, 140, 66, 0.3), 0 0 40px rgba(255, 140, 66, 0.1); }
+  50% { box-shadow: 0 0 30px rgba(255, 140, 66, 0.5), 0 0 60px rgba(255, 140, 66, 0.2); }
+}
+
+.landing-glow-pulse {
+  animation: glowPulse 3s ease-in-out infinite;
+}
+
+/* ── Counter Number Animation ── */
+@keyframes countFadeIn {
+  from { opacity: 0; transform: translateY(20px) scale(0.8); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.landing-count-animate {
+  animation: countFadeIn 0.8s ease-out forwards;
+}
+
+/* ── SVG Path Draw ── */
+@keyframes drawPath {
+  from { stroke-dashoffset: 1000; }
+  to { stroke-dashoffset: 0; }
+}
+
+.landing-draw-path {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: drawPath 2s ease-in-out forwards;
+}
+
+/* ── Navbar glass transition ── */
+.landing-navbar-glass {
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ── Section Divider Wave ── */
+@keyframes waveMove {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.landing-wave {
+  animation: waveMove 8s linear infinite;
+}
+
+/* ── Card Shine Effect on Hover ── */
+@keyframes cardShine {
+  0% { left: -100%; }
+  100% { left: 200%; }
+}
+
+.landing-card-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.landing-card-shine::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.15),
+    transparent
+  );
+  transition: none;
+  pointer-events: none;
+}
+
+.landing-card-shine:hover::after {
+  animation: cardShine 0.8s ease-in-out;
+}
+
+/* ── Testimonial Carousel ── */
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateX(40px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes fadeSlideOut {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(-40px); }
+}
+
+/* ── Responsive adjustments ── */
+@media (max-width: 768px) {
+  .landing-hero-title {
+    font-size: 2.5rem !important;
+    line-height: 1.15 !important;
+  }
+  
+  .landing-hero-subtitle {
+    font-size: 1rem !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .landing-hero-title {
+    font-size: 2rem !important;
+    line-height: 1.2 !important;
+  }
+}
+
+/* ── Step connector line ── */
+.landing-step-connector {
+  position: relative;
+}
+
+.landing-step-connector::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -32px;
+  width: 32px;
+  height: 2px;
+  background: linear-gradient(90deg, #2A9D8F, #FF8C42);
+  transform: translateY(-50%);
+}
+
+@media (max-width: 768px) {
+  .landing-step-connector::after {
+    top: auto;
+    bottom: -24px;
+    right: 50%;
+    width: 2px;
+    height: 24px;
+    background: linear-gradient(180deg, #2A9D8F, #FF8C42);
+    transform: translateX(50%);
+  }
+}
+
+/* ── Prevent layout shift on scroll ── */
+.landing-page-root {
+  overflow-x: hidden;
+  width: 100%;
+}
+
+/* ── Feature icon container hover ── */
+.landing-feature-icon {
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.landing-feature-icon:hover {
+  transform: rotateY(180deg);
+}

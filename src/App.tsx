@@ -78,6 +78,9 @@ const PublicFormPage = lazy(() => import("@/pages/FormBuilder/pages/public-form/
 const FormsTab = lazy(() => import("@/pages/ProjectLeader/Dashboard/ResourcesTab/FormsTab/formsTab"));
 const MemberPerformanceDashboard = lazy(() => import("@/pages/ProjectLeader/Dashboard/TeamTab/memberPerformanceDashboard"));
 
+// Landing Page
+const LandingPage = lazy(() => import("@/pages/GuestView/LandingPage"));
+
 // Chatroom Pages
 const MessagesPage = lazy(() => import("@/pages/Chatroom/MessagesPage"));
 const ChatHomeView = lazy(() => import("@/pages/Chatroom/home/homeView"));
@@ -730,23 +733,15 @@ function App() {
                 }
               />
 
-              {/* Default redirects */}
+              {/* Landing Page - Public entry point */}
               <Route
-                path="/"
-                element={
-                  <ProtectedRoute>
-                    <Navigate to={routes.dashboard} replace />
-                  </ProtectedRoute>
-                }
+                path={routes.landing}
+                element={<LandingPage />}
               />
 
               <Route
                 path="/home"
-                element={
-                  <ProtectedRoute>
-                    <Navigate to={routes.dashboard} replace />
-                  </ProtectedRoute>
-                }
+                element={<Navigate to={routes.landing} replace />}
               />
 
               {/* 404 - Public route */}

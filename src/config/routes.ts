@@ -6,6 +6,9 @@
  * ────────────────────────────────────────────── */
 
 export const routes = {
+  // --- Landing Page ---
+  landing: "/",
+
   // --- Auth Pages ---
   login: "/login",
   register: "/register",
