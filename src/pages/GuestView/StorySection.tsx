@@ -26,7 +26,7 @@ export const StorySection: React.FC = () => {
     >
       {/* Subtle decorative background pattern */}
       <div className="absolute inset-0 bg-grid-pattern opacity-5 pointer-events-none" />
-      <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-[450px] h-[450px] rounded-full bg-gradient-to-br from-[#993300]/5 via-transparent to-transparent blur-3xl -z-10 pointer-events-none" />
+      <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-[450px] h-[100px] rounded-full bg-gradient-to-br from-[#993300]/5 via-transparent to-transparent blur-3xl -z-10 pointer-events-none" />
 
       <div className="max-w-[1550px] mx-auto px-6 sm:px-10 lg:px-16 relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
