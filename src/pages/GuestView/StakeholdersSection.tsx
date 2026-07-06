@@ -1,7 +1,7 @@
 // src/pages/GuestView/StakeholdersSection.tsx
 
 import React, { useState, useEffect, useRef } from "react";
-import { Check, Landmark, Users, GraduationCap, ClipboardList, Star } from "lucide-react";
+import { Check, Landmark, Users, GraduationCap, ClipboardList } from "lucide-react";
 
 export const StakeholdersSection: React.FC = () => {
   const [isInView, setIsInView] = useState(false);
