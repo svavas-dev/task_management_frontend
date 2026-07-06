@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Calendar, Menu, Shield } from "lucide-react";
-import logoImg from "@/assets/Sthitih_Logo.jpeg";
+import logoImg from "@/assets/Sthitih_Logo.png";
 import { useAuth } from "@/hooks/useAuth";
 
 // Import components

@@ -34,30 +34,30 @@ import {
   handleApiError,
 } from "@/pages/ProjectLeader/Dashboard/TeamTab/tsFiles/utils";
 
-// Charter-aligned forest green / warm brown color theme
+// Charter-aligned warm brown / beige / green theme colors
 const modalColors = {
-  primary: "#2D6A4F",
-  primaryLight: "#3D8B63",
-  primaryDark: "#1B4332",
-  primaryBg: "rgba(45, 106, 79, 0.1)",
-  secondary: "#8B7E74",
-  success: "#10B981",
+  primary: "#8B7E74",           // Signature Brown
+  primaryLight: "#B8A790",
+  primaryDark: "#6E6259",
+  primaryBg: "rgba(139, 126, 116, 0.08)",
+  secondary: "#BFB09C",         // Sand Beige
+  success: "#2D6A4F",           // Soft green for success indicators
   warning: "#F59E0B",
   danger: "#EF4444",
-  info: "#3B82F6",
+  info: "#6B7280",
 
-  textPrimary: "#1E2922",
-  textSecondary: "#4A5D53",
-  textTertiary: "#8C8375",
+  textPrimary: "#3D342E",       // Muted Dark Brown/Charcoal
+  textSecondary: "#6E6259",     // Medium Brown
+  textTertiary: "#8C8375",      // Sand Grey
 
-  background: "#FAF9F6",
+  background: "#FAF9F6",        // Warm Cream
   surface: "#FFFFFF",
   border: "#B8A790",
   divider: "#EAE3D8",
-  highlight: "rgba(45, 106, 79, 0.06)",
+  highlight: "rgba(139, 126, 116, 0.06)",
 
-  gradientPrimary: "linear-gradient(135deg, #1B4332, #2D6A4F)",
-  gradientSecondary: "linear-gradient(135deg, #2D6A4F, #3D8B63)",
+  gradientPrimary: "linear-gradient(135deg, #6E6259, #8B7E74)",
+  gradientSecondary: "linear-gradient(135deg, #8B7E74, #B8A790)",
 };
 
 interface InviteModalProps {
@@ -359,7 +359,7 @@ export const InviteModal: React.FC<InviteModalProps> = ({
         exit={{ opacity: 0 }}
         className="fixed inset-0 z-[9998]"
         style={{
-          backgroundColor: "rgba(0, 0, 0, 0.6)",
+          backgroundColor: "rgba(0, 0, 0, 0.5)",
           backdropFilter: "blur(4px)",
         }}
       />
@@ -376,601 +376,347 @@ export const InviteModal: React.FC<InviteModalProps> = ({
           className="rounded-2xl w-full max-w-5xl max-h-[90vh] flex flex-col pointer-events-auto shadow-2xl overflow-hidden"
           style={{ background: modalColors.surface }}
         >
-          {/* Header with gradient */}
-          <div
-            className="relative px-8 py-6"
-            style={{ background: modalColors.gradientPrimary }}
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center backdrop-blur-sm">
-                  <UserPlus size={24} className="text-white" />
-                </div>
-                <div>
-                  <h3 className="text-2xl font-bold text-white">
-                    Invite Team Member
-                  </h3>
-                  <p className="text-white/80 text-sm mt-1">
-                    Add new members to collaborate on your project
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={onClose}
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 transition-all duration-200"
-              >
-                <X size={20} className="text-white" />
-              </button>
+          {/* Header */}
+          <div className="flex items-center justify-between px-8 py-5 border-b shrink-0 bg-white" style={{ borderColor: modalColors.border }}>
+            <div>
+              <h3 className="text-xl font-bold flex items-center gap-2" style={{ color: modalColors.textPrimary }}>
+                <UserPlus className="w-5 h-5 text-[#8B7E74]" />
+                Invite Team Member
+              </h3>
+              <p className="text-xs mt-0.5" style={{ color: modalColors.textTertiary }}>
+                Add new members and mentors to collaborate on your project
+              </p>
             </div>
+            <button
+              onClick={handleClose}
+              className="p-2 rounded-lg transition-colors hover:bg-gray-100"
+              style={{ color: modalColors.textSecondary }}
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
 
           {/* Two-column layout */}
-          <div className="flex-1 overflow-y-auto">
-            <div
-              className="grid grid-cols-2 divide-x"
-              style={{ borderColor: modalColors.divider }}
-            >
-              {/* Left Column - Selection */}
-              <div className="p-6 space-y-6">
-                {/* Member Type Selection - Card based */}
-                <div>
-                  <label
-                    className="block text-xs font-semibold uppercase tracking-wider mb-3"
-                    style={{ color: modalColors.textTertiary }}
+          <div className="flex-1 flex overflow-hidden min-h-0 bg-[#FAF9F6]">
+            {/* Left Column - Selection */}
+            <div className="flex-1 overflow-y-auto p-8 space-y-6 scrollbar-thin">
+              {/* Member Type Selection */}
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider mb-2" style={{ color: modalColors.textSecondary }}>
+                  Member Type
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    onClick={() => {
+                      setRoleType("TEAM");
+                      setSelectedRole("");
+                      setRoleError(null);
+                    }}
+                    className="p-4 rounded-xl text-left transition-all duration-200 cursor-pointer flex flex-col gap-1 border-2"
+                    style={{
+                      background: roleType === "TEAM" ? "#FFFFFF" : "rgba(255, 255, 255, 0.4)",
+                      borderColor: roleType === "TEAM" ? modalColors.primary : "transparent",
+                      borderLeftWidth: roleType === "TEAM" ? "4px" : "2px",
+                      borderLeftColor: roleType === "TEAM" ? modalColors.primary : "transparent",
+                      boxShadow: roleType === "TEAM" ? "0 4px 6px -1px rgba(0, 0, 0, 0.05)" : "none",
+                    }}
                   >
-                    Member Type
-                  </label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      onClick={() => {
-                        setRoleType("TEAM");
-                        setSelectedRole("");
-                        setRoleError(null);
-                      }}
-                      className={`p-4 rounded-xl text-left transition-all duration-200 ${roleType === "TEAM" ? "ring-2" : "hover:shadow-md"}`}
-                      style={{
-                        background:
-                          roleType === "TEAM"
-                            ? modalColors.primaryBg
-                            : modalColors.background,
-                        border: `2px solid ${roleType === "TEAM" ? modalColors.primary : modalColors.border}`,
-                      }}
-                    >
-                      <Users
-                        size={20}
-                        style={{
-                          color:
-                            roleType === "TEAM"
-                              ? modalColors.primary
-                              : modalColors.textTertiary,
-                        }}
-                      />
-                      <p
-                        className="font-semibold mt-2"
-                        style={{
-                          color:
-                            roleType === "TEAM"
-                              ? modalColors.primary
-                              : modalColors.textPrimary,
-                        }}
-                      >
-                        Core Team
-                      </p>
-                      <p
-                        className="text-xs mt-1"
-                        style={{ color: modalColors.textTertiary }}
-                      >
-                        Project team member
-                      </p>
-                    </button>
-                    <button
-                      onClick={() => {
-                        setRoleType("MENTOR");
-                        setSelectedRole("");
-                        setRoleError(null);
-                      }}
-                      className={`p-4 rounded-xl text-left transition-all duration-200 ${roleType === "MENTOR" ? "ring-2" : "hover:shadow-md"}`}
-                      style={{
-                        background:
-                          roleType === "MENTOR"
-                            ? modalColors.primaryBg
-                            : modalColors.background,
-                        border: `2px solid ${roleType === "MENTOR" ? modalColors.primary : modalColors.border}`,
-                      }}
-                    >
-                      <GraduationCap
-                        size={20}
-                        style={{
-                          color:
-                            roleType === "MENTOR"
-                              ? modalColors.primary
-                              : modalColors.textTertiary,
-                        }}
-                      />
-                      <p
-                        className="font-semibold mt-2"
-                        style={{
-                          color:
-                            roleType === "MENTOR"
-                              ? modalColors.primary
-                              : modalColors.textPrimary,
-                        }}
-                      >
-                        Mentor
-                      </p>
-                      <p
-                        className="text-xs mt-1"
-                        style={{ color: modalColors.textTertiary }}
-                      >
-                        Industry expert guidance
-                      </p>
-                    </button>
-                  </div>
-                </div>
+                    <Users size={18} style={{ color: roleType === "TEAM" ? modalColors.primary : modalColors.textTertiary }} />
+                    <p className="font-bold text-sm mt-1" style={{ color: roleType === "TEAM" ? modalColors.primary : modalColors.textPrimary }}>
+                      Core Team
+                    </p>
+                    <p className="text-xs" style={{ color: modalColors.textTertiary }}>
+                      Project team member
+                    </p>
+                  </button>
 
-                {/* Role Selection - Professional Cards */}
-                <div>
-                  <label
-                    className="block text-xs font-semibold uppercase tracking-wider mb-3"
-                    style={{ color: modalColors.textTertiary }}
+                  <button
+                    onClick={() => {
+                      setRoleType("MENTOR");
+                      setSelectedRole("");
+                      setRoleError(null);
+                    }}
+                    className="p-4 rounded-xl text-left transition-all duration-200 cursor-pointer flex flex-col gap-1 border-2"
+                    style={{
+                      background: roleType === "MENTOR" ? "#FFFFFF" : "rgba(255, 255, 255, 0.4)",
+                      borderColor: roleType === "MENTOR" ? modalColors.primary : "transparent",
+                      borderLeftWidth: roleType === "MENTOR" ? "4px" : "2px",
+                      borderLeftColor: roleType === "MENTOR" ? modalColors.primary : "transparent",
+                      boxShadow: roleType === "MENTOR" ? "0 4px 6px -1px rgba(0, 0, 0, 0.05)" : "none",
+                    }}
                   >
-                    {roleType === "TEAM"
-                      ? "Select Role from Charter"
-                      : "Select Mentor Type"}
-                  </label>
-
-                  {roleType === "TEAM" && isLoadingRoles ? (
-                    <div className="space-y-2">
-                      {[1, 2].map((i) => (
-                        <div
-                          key={i}
-                          className="w-full p-4 rounded-xl flex flex-col gap-2 animate-pulse"
-                          style={{
-                            backgroundColor: modalColors.background,
-                            border: `1px solid ${modalColors.border}`,
-                          }}
-                        >
-                          <div className="h-4 bg-gray-200 rounded w-1/3" />
-                          <div className="h-3 bg-gray-200 rounded w-2/3" />
-                        </div>
-                      ))}
-                    </div>
-                  ) : roleType === "TEAM" && rolesError ? (
-                    <div
-                      className="p-4 rounded-xl text-center"
-                      style={{
-                        backgroundColor: `${modalColors.danger}10`,
-                        border: `1px solid ${modalColors.danger}30`,
-                      }}
-                    >
-                      <p
-                        className="text-sm"
-                        style={{ color: modalColors.danger }}
-                      >
-                        {rolesError}
-                      </p>
-                      <p
-                        className="text-xs mt-2"
-                        style={{ color: modalColors.textTertiary }}
-                      >
-                        Please define roles in the project charter first.
-                      </p>
-                    </div>
-                  ) : currentRoles.length === 0 ? (
-                    <div
-                      className="p-4 rounded-xl text-center"
-                      style={{
-                        backgroundColor: `${modalColors.warning}10`,
-                        border: `1px solid ${modalColors.warning}30`,
-                      }}
-                    >
-                      <p
-                        className="text-sm"
-                        style={{ color: modalColors.warning }}
-                      >
-                        {roleType === "TEAM"
-                          ? "No roles defined in project charter"
-                          : "No mentor roles available"}
-                      </p>
-                      <p
-                        className="text-xs mt-2"
-                        style={{ color: modalColors.textTertiary }}
-                      >
-                        {roleType === "TEAM"
-                          ? "Please define roles in the charter before inviting members."
-                          : "Please select a mentor role to continue."}
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-                      {currentRoles.map((role, idx) => (
-                        <button
-                          key={(role as any).id || `${role.value}-${idx}`}
-                          onClick={() => {
-                            setSelectedRole(role.value);
-                            setRoleError(null);
-                          }}
-                          className="w-full p-3 rounded-xl text-left transition-all duration-200 flex items-center justify-between group"
-                          style={{
-                            background:
-                              selectedRole === role.value
-                                ? modalColors.primaryBg
-                                : modalColors.background,
-                            border: `1px solid ${selectedRole === role.value ? modalColors.primary : modalColors.border}`,
-                          }}
-                        >
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2">
-                              {roleType === "MENTOR" && (role as any).icon}
-                              <p
-                                className="font-semibold text-sm"
-                                style={{
-                                  color:
-                                    selectedRole === role.value
-                                      ? modalColors.primary
-                                      : modalColors.textPrimary,
-                                }}
-                              >
-                                {role.label}
-                              </p>
-                            </div>
-                            {role.description && (
-                              <p
-                                className="text-xs mt-1"
-                                style={{ color: modalColors.textTertiary }}
-                              >
-                                {role.description}
-                              </p>
-                            )}
-                          </div>
-                          {selectedRole === role.value && (
-                            <Check
-                              size={18}
-                              style={{ color: modalColors.primary }}
-                            />
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {roleError && (
-                    <p className="text-xs text-red-500 mt-2 font-medium">{roleError}</p>
-                  )}
+                    <GraduationCap size={18} style={{ color: roleType === "MENTOR" ? modalColors.primary : modalColors.textTertiary }} />
+                    <p className="font-bold text-sm mt-1" style={{ color: roleType === "MENTOR" ? modalColors.primary : modalColors.textPrimary }}>
+                      Mentor
+                    </p>
+                    <p className="text-xs" style={{ color: modalColors.textTertiary }}>
+                      Industry expert guidance
+                    </p>
+                  </button>
                 </div>
               </div>
 
-              {/* Right Column - Invite Details */}
-              <div className="p-6 space-y-6">
-                {/* Invite Method - Compact toggle */}
-                <div>
-                  <label
-                    className="block text-xs font-semibold uppercase tracking-wider mb-3"
-                    style={{ color: modalColors.textTertiary }}
-                  >
-                    Invite Method
-                  </label>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => {
-                        setInviteType("username");
-                        setSelectedUser(null);
-                        setSearchQuery("");
-                        setSearchResults([]);
-                        setUserError(null);
-                        setEmailError(null);
-                      }}
-                      className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 ${inviteType === "username" ? "shadow-md" : ""}`}
-                      style={{
-                        background:
-                          inviteType === "username"
-                            ? modalColors.gradientPrimary
-                            : modalColors.background,
-                        color:
-                          inviteType === "username"
-                            ? "white"
-                            : modalColors.textSecondary,
-                        border: `1px solid ${inviteType === "username" ? "transparent" : modalColors.border}`,
-                      }}
-                    >
-                      <User size={14} /> By Username
-                    </button>
-                    <button
-                      onClick={() => {
-                        setInviteType("email");
-                        setSelectedUser(null);
-                        setSearchQuery("");
-                        setSearchResults([]);
-                        setUserError(null);
-                        setEmailError(null);
-                      }}
-                      className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 ${inviteType === "email" ? "shadow-md" : ""}`}
-                      style={{
-                        background:
-                          inviteType === "email"
-                            ? modalColors.gradientPrimary
-                            : modalColors.background,
-                        color:
-                          inviteType === "email"
-                            ? "white"
-                            : modalColors.textSecondary,
-                        border: `1px solid ${inviteType === "email" ? "transparent" : modalColors.border}`,
-                      }}
-                    >
-                      <Mail size={14} /> By Email
-                    </button>
-                  </div>
-                </div>
+              {/* Role Selection */}
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider mb-3" style={{ color: modalColors.textSecondary }}>
+                  {roleType === "TEAM" ? "Select Role from Charter" : "Select Mentor Type"}
+                </label>
 
-                {/* User/Email Input */}
-                {inviteType === "username" ? (
-                  !selectedUser ? (
-                    <div className="space-y-3">
-                      <div className="relative">
-                        <Search
-                          size={18}
-                          className="absolute left-3 top-1/2 -translate-y-1/2"
-                          style={{ color: modalColors.textTertiary }}
-                        />
-                        <input
-                          type="text"
-                          value={searchQuery}
-                          onChange={(e) => setSearchQuery(e.target.value)}
-                          placeholder="Search by username..."
-                          className={`w-full pl-10 pr-4 py-3 rounded-xl text-sm outline-none transition-all duration-200 focus:ring-2 focus:ring-[#2D6A4F] ${userError ? "border-red-500" : ""}`}
-                          style={{
-                            backgroundColor: modalColors.background,
-                            color: modalColors.textPrimary,
-                            border: `1px solid ${userError ? modalColors.danger : modalColors.border}`,
-                          }}
-                          autoFocus
-                        />
-                      </div>
-                      {userError && (
-                        <p className="text-xs text-red-500 font-medium">{userError}</p>
-                      )}
-                      {isSearching && (
-                        <div className="space-y-2">
-                          {[1, 2].map((i) => (
-                            <div
-                              key={i}
-                              className="w-full p-3 rounded-xl flex items-center gap-3 animate-pulse"
-                              style={{
-                                backgroundColor: modalColors.background,
-                                border: `1px solid ${modalColors.border}`,
-                              }}
-                            >
-                              <div className="w-10 h-10 rounded-xl bg-gray-200 shrink-0" />
-                              <div className="flex-grow space-y-2">
-                                <div className="h-3 bg-gray-200 rounded w-1/3" />
-                                <div className="h-2 bg-gray-200 rounded w-1/4" />
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                      {searchError && !isSearching && (
-                        <motion.div
-                          initial={{ opacity: 0, y: -10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          className="text-center py-6"
-                        >
-                          <p
-                            className="text-sm"
-                            style={{ color: modalColors.danger }}
-                          >
-                            {searchError}
-                          </p>
-                        </motion.div>
-                      )}
-                      {!isSearching && searchResults.length > 0 && (
-                        <div className="space-y-2 max-h-48 overflow-y-auto">
-                          <p
-                            className="text-xs font-semibold px-1"
-                            style={{ color: modalColors.textTertiary }}
-                          >
-                            {searchResults.length} user
-                            {searchResults.length !== 1 ? "s" : ""} found
-                          </p>
-                          {searchResults.map((user) => (
-                            <motion.button
-                              key={user.id}
-                              initial={{ opacity: 0, x: -20 }}
-                              animate={{ opacity: 1, x: 0 }}
-                              onClick={() => handleSelectUser(user)}
-                              className="w-full p-3 rounded-xl text-left transition-all hover:shadow-md flex items-center gap-3"
-                              style={{
-                                backgroundColor: modalColors.background,
-                                border: `1px solid ${modalColors.border}`,
-                              }}
-                            >
-                              <div
-                                className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-medium"
-                                style={{
-                                  backgroundColor: generateAvatarColor(
-                                    user.fullName || user.username,
-                                  ),
-                                }}
-                              >
-                                {getInitials(user.fullName || user.username)}
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <p
-                                  className="text-sm font-semibold truncate"
-                                  style={{ color: modalColors.textPrimary }}
-                                >
-                                  {user.fullName || user.username}
-                                </p>
-                                <p
-                                  className="text-xs truncate"
-                                  style={{ color: modalColors.textTertiary }}
-                                >
-                                  @{user.username}
-                                </p>
-                                {user.email && (
-                                  <p
-                                    className="text-xs truncate mt-0.5"
-                                    style={{ color: modalColors.textTertiary }}
-                                  >
-                                    {user.email}
-                                  </p>
-                                )}
-                              </div>
-                              <ArrowRight
-                                size={16}
-                                style={{ color: modalColors.primary }}
-                              />
-                            </motion.button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      className="p-4 rounded-xl"
-                      style={{
-                        background: modalColors.primaryBg,
-                        border: `1px solid ${modalColors.border}`,
-                      }}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className="w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold text-lg"
-                          style={{
-                            backgroundColor: generateAvatarColor(
-                              selectedUser.fullName || selectedUser.username,
-                            ),
-                          }}
-                        >
-                          {getInitials(
-                            selectedUser.fullName || selectedUser.username,
-                          )}
-                        </div>
-                        <div className="flex-1">
-                          <p
-                            className="font-semibold text-base"
-                            style={{ color: modalColors.textPrimary }}
-                          >
-                            {selectedUser.fullName || selectedUser.username}
-                          </p>
-                          <p
-                            className="text-xs"
-                            style={{ color: modalColors.textTertiary }}
-                          >
-                            @{selectedUser.username}
-                          </p>
-                          {selectedUser.email && (
-                            <p
-                              className="text-xs mt-1"
-                              style={{ color: modalColors.textSecondary }}
-                            >
-                              {selectedUser.email}
-                            </p>
-                          )}
-                        </div>
-                        <button
-                          onClick={() => setSelectedUser(null)}
-                          className="p-2 rounded-lg"
-                          style={{ backgroundColor: `${modalColors.danger}20` }}
-                        >
-                          <X size={14} style={{ color: modalColors.danger }} />
-                        </button>
-                      </div>
-                    </motion.div>
-                  )
-                ) : (
+                {roleType === "TEAM" && isLoadingRoles ? (
                   <div className="space-y-2">
-                    <input
-                      type="email"
-                      value={emailInput}
-                      onChange={(e) => {
-                        setEmailInput(e.target.value);
-                        setEmailError(null);
-                      }}
-                      placeholder="colleague@company.com"
-                      className={`w-full px-4 py-3 rounded-xl text-sm outline-none transition-all duration-200 focus:ring-2 focus:ring-[#2D6A4F] ${emailError ? "border-red-500" : ""}`}
-                      style={{
-                        backgroundColor: modalColors.background,
-                        color: modalColors.textPrimary,
-                        border: `1px solid ${emailError ? modalColors.danger : modalColors.border}`,
-                      }}
-                    />
-                    {emailError && (
-                      <motion.p
-                        initial={{ opacity: 0, y: -5 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="text-xs"
-                        style={{ color: modalColors.danger }}
+                    {[1, 2].map((i) => (
+                      <div
+                        key={i}
+                        className="w-full p-4 rounded-xl flex flex-col gap-2 animate-pulse bg-white/50 border"
+                        style={{ borderColor: modalColors.border }}
+                      />
+                    ))}
+                  </div>
+                ) : roleType === "TEAM" && rolesError ? (
+                  <div className="p-4 rounded-xl text-center border" style={{ backgroundColor: "rgba(239, 68, 68, 0.05)", borderColor: "rgba(239, 68, 68, 0.2)" }}>
+                    <p className="text-sm font-semibold text-red-600">{rolesError}</p>
+                    <p className="text-xs mt-1 text-gray-500">Please define roles in the project charter first.</p>
+                  </div>
+                ) : currentRoles.length === 0 ? (
+                  <div className="p-4 rounded-xl text-center border" style={{ backgroundColor: "rgba(245, 158, 11, 0.05)", borderColor: "rgba(245, 158, 11, 0.2)" }}>
+                    <p className="text-sm font-semibold text-amber-600">
+                      {roleType === "TEAM" ? "No roles defined in project charter" : "No mentor roles available"}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-64 overflow-y-auto pr-1 scrollbar-thin">
+                    {currentRoles.map((role, idx) => (
+                      <button
+                        key={(role as any).id || `${role.value}-${idx}`}
+                        onClick={() => {
+                          setSelectedRole(role.value);
+                          setRoleError(null);
+                        }}
+                        className="w-full p-3 rounded-xl text-left transition-all duration-200 flex items-center justify-between cursor-pointer border"
+                        style={{
+                          background: selectedRole === role.value ? "#FFFFFF" : "rgba(255, 255, 255, 0.4)",
+                          borderColor: selectedRole === role.value ? modalColors.primary : modalColors.border,
+                          boxShadow: selectedRole === role.value ? "0 4px 6px -1px rgba(0, 0, 0, 0.05)" : "none",
+                        }}
                       >
-                        {emailError}
-                      </motion.p>
-                    )}
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            {roleType === "MENTOR" && (role as any).icon}
+                            <p className="font-bold text-sm" style={{ color: selectedRole === role.value ? modalColors.primary : modalColors.textPrimary }}>
+                              {role.label}
+                            </p>
+                          </div>
+                          {role.description && (
+                            <p className="text-xs mt-0.5 text-gray-500">{role.description}</p>
+                          )}
+                        </div>
+                        {selectedRole === role.value && (
+                          <Check size={16} style={{ color: modalColors.primary }} />
+                        )}
+                      </button>
+                    ))}
                   </div>
                 )}
+                {roleError && (
+                  <p className="text-xs text-red-500 mt-2 font-medium">{roleError}</p>
+                )}
+              </div>
+            </div>
 
-                {/* Personal Message */}
-                <div>
-                  <label
-                    className="block text-xs font-semibold uppercase tracking-wider mb-2"
-                    style={{ color: modalColors.textTertiary }}
-                  >
-                    Personal Message (Optional)
-                  </label>
-                  <textarea
-                    value={inviteMessage}
-                    onChange={(e) => setInviteMessage(e.target.value)}
-                    placeholder="Add a warm welcome message..."
-                    rows={4}
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all duration-200 focus:ring-2 focus:ring-[#2D6A4F] resize-none"
-                    style={{
-                      backgroundColor: modalColors.background,
-                      color: modalColors.textPrimary,
-                      border: `1px solid ${modalColors.border}`,
+            {/* Right Column - Invite Details */}
+            <div className="w-[42%] border-l overflow-y-auto p-8 space-y-6 shrink-0 bg-[#BFB09C]" style={{ borderColor: modalColors.border }}>
+              <div>
+                <span className="text-[9px] font-extrabold uppercase tracking-widest text-[#1B4332] bg-white/40 px-2 py-1 rounded">
+                  Invitation Details
+                </span>
+                <h4 className="text-lg font-extrabold mt-2 text-[#1B4332]">
+                  Send Invitation
+                </h4>
+                <p className="text-xs text-[#3D342E] mt-1 font-semibold opacity-90">
+                  Search user or use email address to extend a formal invitation to join this project.
+                </p>
+              </div>
+
+              {/* Invite Method */}
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-[#1B4332]">
+                  Invite Method
+                </label>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => {
+                      setInviteType("username");
+                      setSelectedUser(null);
+                      setSearchQuery("");
+                      setSearchResults([]);
+                      setUserError(null);
+                      setEmailError(null);
                     }}
-                    disabled={inviteSending}
-                  />
-                  <p
-                    className="text-xs mt-1"
-                    style={{ color: modalColors.textTertiary }}
+                    className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200 border cursor-pointer"
+                    style={{
+                      background: inviteType === "username" ? "#2D6A4F" : "rgba(255,255,255,0.4)",
+                      color: inviteType === "username" ? "white" : "#1B4332",
+                      borderColor: inviteType === "username" ? "transparent" : "rgba(45, 106, 79, 0.3)",
+                    }}
                   >
-                    This message will be included in the invitation email
-                  </p>
+                    <User size={13} /> By Username
+                  </button>
+                  <button
+                    onClick={() => {
+                      setInviteType("email");
+                      setSelectedUser(null);
+                      setSearchQuery("");
+                      setSearchResults([]);
+                      setUserError(null);
+                      setEmailError(null);
+                    }}
+                    className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200 border cursor-pointer"
+                    style={{
+                      background: inviteType === "email" ? "#2D6A4F" : "rgba(255,255,255,0.4)",
+                      color: inviteType === "email" ? "white" : "#1B4332",
+                      borderColor: inviteType === "email" ? "transparent" : "rgba(45, 106, 79, 0.3)",
+                    }}
+                  >
+                    <Mail size={13} /> By Email
+                  </button>
                 </div>
+              </div>
+
+              {/* User/Email Input */}
+              {inviteType === "username" ? (
+                !selectedUser ? (
+                  <div className="space-y-3">
+                    <div className="relative">
+                      <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search by username..."
+                        className="w-full pl-10 pr-4 py-2.5 text-xs rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F] bg-white border border-[#B8A790]"
+                        autoFocus
+                      />
+                    </div>
+                    {userError && (
+                      <p className="text-xs text-red-600 font-semibold">{userError}</p>
+                    )}
+                    {searchError && (
+                      <p className="text-xs text-red-600 font-semibold">{searchError}</p>
+                    )}
+                    {isSearching && (
+                      <div className="space-y-2">
+                        {[1, 2].map((i) => (
+                          <div key={i} className="w-full h-10 rounded-xl animate-pulse bg-white/50 border" />
+                        ))}
+                      </div>
+                    )}
+                    {!isSearching && searchResults.length > 0 && (
+                      <div className="space-y-2 max-h-48 overflow-y-auto pr-1 scrollbar-thin">
+                        {searchResults.map((user) => (
+                          <button
+                            key={user.id}
+                            onClick={() => handleSelectUser(user)}
+                            className="w-full p-2.5 rounded-xl text-left bg-white border hover:border-[#2D6A4F] transition-all flex items-center gap-3 cursor-pointer shadow-sm"
+                          >
+                            <div
+                              className="w-8 h-8 rounded-lg flex items-center justify-center text-white font-bold text-xs shrink-0"
+                              style={{ backgroundColor: generateAvatarColor(user.fullName || user.username) }}
+                            >
+                              {getInitials(user.fullName || user.username)}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-bold text-gray-800 truncate">{user.fullName || user.username}</p>
+                              <p className="text-[10px] text-gray-500 truncate">@{user.username}</p>
+                            </div>
+                            <ArrowRight size={14} className="text-[#2D6A4F]" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="p-3.5 rounded-xl bg-white border border-[#2D6A4F]/30 shadow-sm flex items-center gap-3">
+                    <div
+                      className="w-10 h-10 rounded-lg flex items-center justify-center text-white font-black text-sm shrink-0"
+                      style={{ backgroundColor: generateAvatarColor(selectedUser.fullName || selectedUser.username) }}
+                    >
+                      {getInitials(selectedUser.fullName || selectedUser.username)}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-bold text-gray-800 truncate">{selectedUser.fullName || selectedUser.username}</p>
+                      <p className="text-[10px] text-gray-500 truncate">@{selectedUser.username}</p>
+                    </div>
+                    <button
+                      onClick={() => setSelectedUser(null)}
+                      className="p-1.5 rounded-lg bg-red-50 text-red-500 hover:bg-red-100 transition-colors cursor-pointer"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                )
+              ) : (
+                <div className="space-y-2">
+                  <input
+                    type="email"
+                    value={emailInput}
+                    onChange={(e) => {
+                      setEmailInput(e.target.value);
+                      setEmailError(null);
+                    }}
+                    placeholder="colleague@company.com"
+                    className="w-full px-4 py-2.5 text-xs rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F] bg-white border border-[#B8A790]"
+                  />
+                  {emailError && (
+                    <p className="text-xs text-red-600 font-semibold">{emailError}</p>
+                  )}
+                </div>
+              )}
+
+              {/* Personal Message */}
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-[#1B4332]">
+                  Personal Message
+                </label>
+                <textarea
+                  value={inviteMessage}
+                  onChange={(e) => setInviteMessage(e.target.value)}
+                  placeholder="Add a warm welcome message..."
+                  rows={4}
+                  className="w-full px-4 py-2.5 text-xs rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F] bg-white border border-[#B8A790] resize-none"
+                  disabled={inviteSending}
+                />
               </div>
             </div>
           </div>
 
-          {/* Footer - Single action bar */}
-          <div
-            className="px-8 py-5 border-t flex justify-end gap-3"
-            style={{
-              borderColor: modalColors.divider,
-              backgroundColor: modalColors.background,
-            }}
-          >
+          {/* Footer */}
+          <div className="px-8 py-5 border-t flex gap-3 shrink-0 bg-white" style={{ borderColor: modalColors.border }}>
             <button
               onClick={handleClose}
               disabled={inviteSending}
-              className="px-6 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 hover:bg-gray-100"
-              style={{ color: modalColors.textSecondary }}
+              className="flex-1 px-4 py-3 text-xs font-bold rounded-xl transition-all border cursor-pointer hover:bg-gray-50 text-center"
+              style={{
+                backgroundColor: 'transparent',
+                color: modalColors.textSecondary,
+                borderColor: modalColors.border
+              }}
             >
               Cancel
             </button>
             <button
               onClick={handleSendInvite}
               disabled={inviteSending}
-              className="px-6 py-2.5 rounded-xl text-sm font-semibold text-white transition-all duration-200 flex items-center gap-2 shadow-lg hover:shadow-xl disabled:opacity-50"
-              style={{ background: modalColors.gradientPrimary }}
+              className="flex-1 px-4 py-3 text-xs font-bold rounded-xl transition-all text-white shadow-md hover:shadow-lg disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+              style={{ background: "linear-gradient(135deg, #2D6A4F 0%, #1B4332 100%)" }}
             >
               {inviteSending ? (
                 <>
-                  <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />{" "}
+                  <div className="animate-spin rounded-full h-3 w-3 border-2 border-white border-t-transparent" />
                   Sending...
                 </>
               ) : (
                 <>
-                  <Send size={16} /> Send Invitation
+                  <Send size={13} /> Send Invitation
                 </>
               )}
             </button>

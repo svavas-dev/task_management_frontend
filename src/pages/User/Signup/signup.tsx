@@ -1,7 +1,7 @@
 // src/pages/User/Register/register.tsx
 import React, { useState, useEffect } from "react";
 import { useNavigate, Link, useLocation } from "react-router-dom";
-import logoImg from "@/assets/Sthitih_Logo.jpeg";
+import logoImg from "@/assets/Sthitih_Logo.png";
 import { motion } from "framer-motion";
 import {
   Mail,

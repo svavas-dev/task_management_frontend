@@ -102,7 +102,7 @@ export const JoinRequestsSection: React.FC<JoinRequestsSectionProps> = ({
           <button
             onClick={handleRefresh}
             className="mt-2 text-xs underline"
-            style={{ color: "#993300" }}
+            style={{ color: "#2D6A4F" }}
           >
             Try again
           </button>
@@ -115,9 +115,9 @@ export const JoinRequestsSection: React.FC<JoinRequestsSectionProps> = ({
         <div className="text-center py-8">
           <div
             className="inline-flex items-center justify-center w-12 h-12 rounded-full mb-3"
-            style={{ backgroundColor: "rgba(153, 51, 0, 0.1)" }}
+            style={{ backgroundColor: "rgba(45, 106, 79, 0.08)" }}
           >
-            <UserPlus size={20} style={{ color: "#993300" }} />
+            <UserPlus size={20} style={{ color: "#2D6A4F" }} />
           </div>
           <p
             className="text-sm font-medium"
@@ -148,7 +148,7 @@ export const JoinRequestsSection: React.FC<JoinRequestsSectionProps> = ({
             <div className="flex items-start gap-2">
               <div
                 className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-medium shrink-0"
-                style={{ backgroundColor: request.avatarColor || "#993300" }}
+                style={{ backgroundColor: request.avatarColor || "#8B7E74" }}
               >
                 {getInitials(request.name)}
               </div>
@@ -186,8 +186,8 @@ export const JoinRequestsSection: React.FC<JoinRequestsSectionProps> = ({
         ))}
         {joinRequests.length > 3 && (
           <button
-            className="w-full text-xs py-2 text-center rounded"
-            style={{ color: "#993300", backgroundColor: colors.highlight }}
+            className="w-full text-xs py-2 text-center rounded animate-pulse"
+            style={{ color: "#2D6A4F", backgroundColor: "rgba(45, 106, 79, 0.08)" }}
           >
             View all {joinRequests.length} requests
           </button>
@@ -202,9 +202,9 @@ export const JoinRequestsSection: React.FC<JoinRequestsSectionProps> = ({
         <div className="text-center py-8">
           <div
             className="inline-flex items-center justify-center w-12 h-12 rounded-full mb-3"
-            style={{ backgroundColor: "rgba(153, 51, 0, 0.1)" }}
+            style={{ backgroundColor: "rgba(45, 106, 79, 0.08)" }}
           >
-            <Send size={20} style={{ color: "#993300" }} />
+            <Send size={20} style={{ color: "#2D6A4F" }} />
           </div>
           <p
             className="text-sm font-medium"
@@ -220,8 +220,8 @@ export const JoinRequestsSection: React.FC<JoinRequestsSectionProps> = ({
           </p>
           <button
             onClick={() => setShowInviteModal(true)}
-            className="px-3 py-1.5 rounded-lg text-xs font-medium transition-all hover:opacity-90"
-            style={{ background: "linear-gradient(135deg, #993300, #CC4400)", color: "white" }}
+            className="px-3 py-1.5 rounded-lg text-xs font-medium transition-all hover:opacity-90 shadow-sm"
+            style={{ background: "linear-gradient(135deg, #2D6A4F 0%, #1B4332 100%)", color: "white" }}
           >
             Send Invitation
           </button>
@@ -243,7 +243,7 @@ export const JoinRequestsSection: React.FC<JoinRequestsSectionProps> = ({
             <div className="flex items-start gap-2">
               <div
                 className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-medium shrink-0"
-                style={{ backgroundColor: invitation.avatarColor || "#993300" }}
+                style={{ backgroundColor: invitation.avatarColor || "#8B7E74" }}
               >
                 {getInitials(invitation.name)}
               </div>
@@ -302,8 +302,8 @@ export const JoinRequestsSection: React.FC<JoinRequestsSectionProps> = ({
           {/* Invite Button with #993300 theme */}
           <button
             onClick={() => setShowInviteModal(true)}
-            className="px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all hover:opacity-90"
-            style={{ background: "linear-gradient(135deg, #993300, #CC4400)", color: "white" }}
+            className="px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all hover:opacity-90 shadow-sm"
+            style={{ background: "linear-gradient(135deg, #2D6A4F 0%, #1B4332 100%)", color: "white" }}
           >
             <UserPlus size={12} />
             <span>Invite</span>
@@ -333,7 +333,7 @@ export const JoinRequestsSection: React.FC<JoinRequestsSectionProps> = ({
                 activeRequestTab === tab ? colors.surface : "transparent",
               color:
                 activeRequestTab === tab
-                  ? "#993300"
+                  ? "#2D6A4F"
                   : colors.textSecondary,
             }}
           >
@@ -341,7 +341,7 @@ export const JoinRequestsSection: React.FC<JoinRequestsSectionProps> = ({
             {tab === "requests" && joinRequests.length > 0 && (
               <span
                 className="ml-1 px-1 rounded-full text-[10px]"
-                style={{ backgroundColor: "#993300", color: "white" }}
+                style={{ backgroundColor: "#2D6A4F", color: "white" }}
               >
                 {joinRequests.length}
               </span>

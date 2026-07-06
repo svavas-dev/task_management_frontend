@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import { getMemberPerformanceUrl } from "@/config/routes";
@@ -10,7 +10,6 @@ import {
   getProjectTeamMembers,
 } from "@/services/pis.service";
 import { getAllProjectTasks, getMemberPerformance } from "@/services/tms.service";
-import { Briefcase, CheckCircle2, Calendar } from "lucide-react";
 import { colors } from "@/pages/ProjectLeader/Dashboard/TeamTab/tsFiles/constants";
 import {
   TeamMember,
@@ -559,24 +558,6 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
       return `${day}-${month}-${year}`;
     };
 
-    const getVibrantAvatarStyle = (name: string) => {
-      const palettes = [
-        { bg: '#00CC99', text: '#FFFFFF' }, // Neon Mint Green
-        { bg: '#9933FF', text: '#FFFFFF' }, // Bright Orchid Purple
-        { bg: '#2ECC71', text: '#FFFFFF' }, // Vibrant Emerald Green
-        { bg: '#8E44AD', text: '#FFFFFF' }, // Plum/Royal Purple
-        { bg: '#10B981', text: '#FFFFFF' }, // Jade/Mint Green
-        { bg: '#A78BFA', text: '#FFFFFF' }, // Soft Lavender/Orchid
-        { bg: '#059669', text: '#FFFFFF' }, // Matte Forest Green
-        { bg: '#7C3AED', text: '#FFFFFF' }, // Matte Royal Violet
-      ];
-      let hash = 0;
-      for (let i = 0; i < name.length; i++) {
-        hash = name.charCodeAt(i) + ((hash << 5) - hash);
-      }
-      return palettes[Math.abs(hash) % palettes.length];
-    };
-
     const isMentor = (member: TeamMember) => {
       const role = (member.role || "").toLowerCase();
       const category = (member.category || "").toUpperCase();
@@ -587,259 +568,256 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
       );
     };
 
-    const coreMembers = teamMembers.filter(m => !isMentor(m));
-    const mentorMembers = teamMembers.filter(m => isMentor(m));
 
-    const renderMemberCard = (member: TeamMember) => {
+    // Dynamic 4-color theme matching Quick Actions Desk cards — muted pastel tones
+    const cardThemes = [
+      {
+        bg: '#FFFDF0',          // Soft vanilla cream yellow
+        border: '#FBBF24',      // Amber Border
+        badgeBg: '#FEF9C3',
+        text: '#713F12',
+        accent: '#CA8A04',
+        secondaryText: '#854D0E',
+        glow: 'rgba(234, 179, 8, 0.06)',
+        badgeText: '#A16207',
+        timelineNode: '#EAB308',
+      },
+      {
+        bg: '#FFF8F0',          // Soft peach cream orange
+        border: '#FB923C',      // Orange Border
+        badgeBg: '#FFEDD5',
+        text: '#7C2D12',
+        accent: '#EA580C',
+        secondaryText: '#9A3412',
+        glow: 'rgba(234, 88, 12, 0.06)',
+        badgeText: '#C2410C',
+        timelineNode: '#F97316',
+      },
+      {
+        bg: '#F4FAFF',          // Soft sky tint blue
+        border: '#38BDF8',      // Sky Blue Border
+        badgeBg: '#E0F2FE',
+        text: '#0C4A6E',
+        accent: '#0284C7',
+        secondaryText: '#075985',
+        glow: 'rgba(14, 165, 233, 0.06)',
+        badgeText: '#0369A1',
+        timelineNode: '#38BDF8',
+      },
+      {
+        bg: '#F0FDF4',          // Soft mint green
+        border: '#34D399',      // Mint Green Border
+        badgeBg: '#D1FAE5',
+        text: '#064E3B',
+        accent: '#059669',
+        secondaryText: '#065F46',
+        glow: 'rgba(16, 185, 129, 0.06)',
+        badgeText: '#047857',
+        timelineNode: '#10B981',
+      }
+    ];
+
+    const renderMemberCard = (member: TeamMember, overallIdx: number) => {
       const department = departments.find(d => d.members.some(m => m.id === member.id));
       const isMentorMember = isMentor(member);
       
-      // Use polished, high-contrast dynamic workload colors using ONLY green and purple tones
-      let workloadColor = "#2ECC71"; // Default emerald green
-      let animClass = "border-pulse-emerald";
-      let themeColor = "green"; // To toggle badge/skill card themes
-
-      if (member.workload.status === "available") {
-        workloadColor = "#00CC99"; // Neon Mint green
-        animClass = "border-pulse-mint";
-        themeColor = "green";
-      } else if (member.workload.status === "manageable") {
-        workloadColor = "#2ECC71"; // Emerald green
-        animClass = "border-pulse-emerald";
-        themeColor = "green";
-      } else if (member.workload.status === "at-limit" || member.workload.status === "near-limit") {
-        workloadColor = "#A78BFA"; // Orchid/Lavender purple
-        animClass = "border-pulse-lavender";
-        themeColor = "purple";
-      } else if (member.workload.status === "overloaded") {
-        workloadColor = "#9933FF"; // Vibrant purple
-        animClass = "border-pulse-purple";
-        themeColor = "purple";
-      }
-
-      if (isMentorMember) {
-        workloadColor = colors.secondary; // Warm neutral taupe
-        animClass = ""; // No pulse animation for advisors
-        themeColor = "purple"; // Use violet theme
-      }
-
-      const avatarStyle = getVibrantAvatarStyle(member.name);
-
-      const isGreenTheme = themeColor === "green";
-      const badgeBg = isGreenTheme ? "rgba(16, 185, 129, 0.08)" : "rgba(139, 92, 246, 0.08)";
-      const badgeText = isGreenTheme ? "#059669" : "#7c3aed";
-      const badgeBorder = isGreenTheme ? "1px solid rgba(16, 185, 129, 0.15)" : "1px solid rgba(139, 92, 246, 0.15)";
-
-      const skillBg = isGreenTheme ? "rgba(16, 185, 129, 0.04)" : "rgba(139, 92, 246, 0.04)";
-      const skillText = isGreenTheme ? "#065f46" : "#5b21b6";
-      const skillBorder = isGreenTheme ? "rgba(16, 185, 129, 0.08)" : "rgba(139, 92, 246, 0.08)";
-
-      const dividerColor = isGreenTheme ? "rgba(16, 185, 129, 0.08)" : "rgba(139, 92, 246, 0.08)";
-      const hoverBorderColor = isGreenTheme ? "rgba(16, 185, 129, 0.25)" : "rgba(139, 92, 246, 0.25)";
+      const theme = cardThemes[overallIdx % cardThemes.length];
 
       return (
-        <motion.div
-          key={member.id}
-          onClick={() => handleOpenPerformanceDashboard(member, department || departments[0])}
-          className={`rounded-xl overflow-hidden cursor-pointer border ${animClass}`}
-          whileHover={{ 
-            y: -2, 
-            boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04)",
-            borderColor: hoverBorderColor
-          }}
-          transition={{ duration: 0.2 }}
-          style={{
-            backgroundColor: colors.surface,
-            borderLeftWidth: "4px",
-            borderLeftColor: workloadColor,
-          }}
-        >
-          {/* Card Header - Avatar and Basic Info */}
-          <div className="p-4">
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-3">
-                {/* Avatar with glass effect */}
-                <div
-                  className="relative w-12 h-12 rounded-full flex-shrink-0 overflow-hidden shadow-sm flex items-center justify-center"
-                  style={{ backgroundColor: avatarStyle.bg }}
-                >
-                  {/* Glossy reflection overlay */}
-                  <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-white/20 pointer-events-none" />
-                  <div className="absolute inset-[1px] rounded-full border border-white/25 backdrop-blur-[1px] bg-white/10" />
-                  <span className="relative z-10 text-white font-bold text-lg drop-shadow-[0_1px_2px_rgba(0,0,0,0.15)]">
-                    {member.name.charAt(0).toUpperCase()}
-                  </span>
-                </div>
+        <div key={member.id} className="flip-card w-full">
+          <div className="flip-card-inner">
+            {/* FRONT OF THE CARD */}
+            <div 
+              className="flip-card-front shadow-sm cursor-pointer flex flex-col items-center justify-between p-5 text-center h-full"
+              style={{
+                backgroundColor: theme.bg,
+                borderColor: theme.border,
+                borderWidth: '1px',
+              }}
+            >
+              {/* Avatar centered */}
+              <div
+                className="relative w-16 h-16 rounded-full flex-shrink-0 overflow-hidden shadow-md flex items-center justify-center border-2 mb-2"
+                style={{ backgroundColor: theme.accent, borderColor: '#FFFFFF' }}
+              >
+                <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-white/20 pointer-events-none" />
+                <span className="relative z-10 text-white font-black text-xl drop-shadow-[0_1px_2px_rgba(0,0,0,0.15)]">
+                  {member.name.charAt(0).toUpperCase()}
+                </span>
+              </div>
 
-                {/* Member Info */}
-                <div>
-                  <h3 className="font-semibold text-base" style={{ color: colors.textPrimary }}>
-                    {member.name}
-                  </h3>
-                  <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                    <span
-                      className="px-2.5 py-0.5 rounded-full text-xs font-semibold"
+              {/* Name and Email */}
+              <div className="w-full flex-1 flex flex-col items-center justify-center">
+                <h4 className="font-extrabold text-base line-clamp-1 w-full" style={{ color: theme.text }}>
+                  {member.name}
+                </h4>
+                <p className="text-xs font-semibold truncate opacity-85 mt-0.5 mb-3 w-full" style={{ color: theme.secondaryText }}>
+                  {member.email}
+                </p>
+
+                {/* Role Badge */}
+                <span
+                  className="px-3 py-1 rounded-full text-xs font-bold border inline-block"
+                  style={{
+                    backgroundColor: theme.badgeBg,
+                    color: theme.badgeText,
+                    borderColor: theme.border,
+                  }}
+                >
+                  {member.roleDisplay}
+                </span>
+              </div>
+
+              {/* Bottom: Department & Stats */}
+              <div 
+                className="w-full pt-3 mt-auto border-t flex justify-between items-center text-xs font-semibold"
+                style={{ borderColor: `${theme.border}40` }}
+              >
+                <span style={{ color: theme.secondaryText }} className="truncate max-w-[60%]">
+                  {member.department || "General"}
+                </span>
+                <span className="flex items-center gap-0.5 opacity-70 animate-pulse text-[11px]" style={{ color: theme.accent }}>
+                  Stats ➜
+                </span>
+              </div>
+            </div>
+
+            {/* BACK OF THE CARD */}
+            <div 
+              className="flip-card-back shadow-sm cursor-pointer flex flex-col justify-between p-5 text-left h-full"
+              style={{
+                backgroundColor: theme.bg,
+                borderColor: theme.border,
+                borderWidth: '1px',
+              }}
+              onClick={() => handleOpenPerformanceDashboard(member, department || departments[0])}
+            >
+              {/* Back Header */}
+              <div className="flex items-center justify-between border-b pb-2 mb-3" style={{ borderColor: `${theme.border}50` }}>
+                <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: theme.secondaryText }}>
+                  Performance Stats
+                </span>
+                <span className="text-[10px] font-mono opacity-85" style={{ color: theme.secondaryText }}>
+                  Joined: {member.joinDate ? displayDate(member.joinDate) : 'N/A'}
+                </span>
+              </div>
+
+              {/* Efficiency Level */}
+              {!isMentorMember && (
+                <div className="space-y-1.5 mb-3">
+                  <div className="flex justify-between text-xs font-bold" style={{ color: theme.text }}>
+                    <span>Efficiency Index</span>
+                    <span>{member.workload.percentage}%</span>
+                  </div>
+                  <div className="w-full h-2 rounded-full overflow-hidden bg-white/60 border border-white/20">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
                       style={{
-                        backgroundColor: badgeBg,
-                        color: badgeText,
-                        border: badgeBorder,
+                        width: `${Math.min(member.workload.percentage, 100)}%`,
+                        backgroundColor: theme.accent,
                       }}
-                    >
-                      {member.roleDisplay}
-                    </span>
-                    <span className="text-xs font-medium text-stone-500 font-mono">
-                      {member.email}
-                    </span>
+                    />
                   </div>
                 </div>
-              </div>
+              )}
 
-              {/* Efficiency Percentage */}
+              {/* Task Counters */}
               {!isMentorMember && (
-                <div className="text-right">
-                  <p className="text-xs font-semibold text-stone-400 uppercase tracking-wider">Efficiency</p>
-                  <p className="text-lg font-bold" style={{ color: workloadColor }}>
-                    {member.workload.percentage}%
-                  </p>
+                <div className="grid grid-cols-2 gap-2 mb-3">
+                  <div className="bg-white/50 p-2 rounded-lg text-center border border-white/20">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-stone-500">Active</p>
+                    <p className="text-sm font-black mt-0.5" style={{ color: theme.text }}>{member.currentTasks}</p>
+                  </div>
+                  <div className="bg-white/50 p-2 rounded-lg text-center border border-white/20">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-stone-500">Completed</p>
+                    <p className="text-sm font-black mt-0.5" style={{ color: theme.text }}>{member.completedTasks}</p>
+                  </div>
                 </div>
               )}
-            </div>
 
-            {/* Efficiency Bar */}
-            {!isMentorMember && (
-              <div className="mt-3">
-                <div className="flex justify-between text-xs mb-1" style={{ color: colors.textSecondary }}>
-                  <span>Efficiency Index</span>
-                  <span>Target: 85%</span>
+              {/* Skills Area */}
+              {member.skills && member.skills.length > 0 && (
+                <div className="space-y-1 mb-2">
+                  <p className="text-[9px] font-bold uppercase tracking-wider opacity-75" style={{ color: theme.secondaryText }}>Skills</p>
+                  <div className="flex flex-wrap gap-1 max-h-[46px] overflow-hidden">
+                    {member.skills.slice(0, 3).map((skill, idx) => (
+                      <span
+                        key={idx}
+                        className="px-2 py-0.5 rounded text-[10px] font-bold border bg-white/60"
+                        style={{
+                          color: theme.badgeText,
+                          borderColor: theme.border,
+                        }}
+                      >
+                        {skill}
+                      </span>
+                    ))}
+                    {member.skills.length > 3 && (
+                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white/40 text-stone-500">
+                        +{member.skills.length - 3}
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <div className="w-full h-2 rounded-full overflow-hidden bg-stone-100/80">
-                  <div
-                    className="h-full rounded-full transition-all duration-300"
-                    style={{
-                      width: `${Math.min(member.workload.percentage, 100)}%`,
-                      backgroundColor: workloadColor,
-                    }}
-                  />
-                </div>
-              </div>
-            )}
+              )}
 
-            {/* Skills Tags */}
-            {member.skills && member.skills.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 mt-3">
-                {member.skills.slice(0, 4).map((skill, idx) => (
-                  <span
-                    key={idx}
-                    className="px-2.5 py-0.5 rounded-lg text-xs font-medium border"
-                    style={{
-                      backgroundColor: skillBg,
-                      color: skillText,
-                      borderColor: skillBorder,
-                    }}
-                  >
-                    {skill}
-                  </span>
-                ))}
-                {member.skills.length > 4 && (
-                  <span className="px-2 py-0.5 rounded text-xs font-bold text-stone-400">
-                    +{member.skills.length - 4}
-                  </span>
-                )}
+              {/* Action Link */}
+              <div 
+                className="mt-auto pt-2 border-t flex items-center justify-center font-bold text-xs hover:underline text-center w-full"
+                style={{ borderColor: `${theme.border}50`, color: theme.accent }}
+              >
+                Go to Dashboard ➜
               </div>
-            )}
-
-            {/* Department and Stats */}
-            <div className="mt-3 pt-3 flex items-center justify-between text-xs border-t" style={{ borderColor: dividerColor }}>
-              <div className="flex items-center gap-4">
-                {member.department && (
-                  <span className="flex items-center gap-1 text-stone-500 font-medium">
-                    <Briefcase size={12} className="text-stone-400" />
-                    {member.department}
-                  </span>
-                )}
-                {!isMentorMember && (
-                  <span className="flex items-center gap-1 text-stone-500 font-medium">
-                    <CheckCircle2 size={12} className={isGreenTheme ? "text-emerald-500" : "text-purple-500"} />
-                    {member.completedTasks} completed
-                  </span>
-                )}
-              </div>
-              <span className="flex items-center gap-1 text-stone-400 font-medium">
-                <Calendar size={12} />
-                Joined: {member.joinDate ? displayDate(member.joinDate) : 'N/A'}
-              </span>
             </div>
           </div>
-        </motion.div>
+        </div>
       );
     };
 
     return (
-      <div className="space-y-8">
+      <div className="space-y-6">
         <style>{`
-          @keyframes border-pulse-mint {
-            0% { border-left-color: #00CC99; }
-            50% { border-left-color: #E8F8F5; }
-            100% { border-left-color: #00CC99; }
+          .flip-card {
+            background-color: transparent;
+            perspective: 1000px;
+            height: 250px;
           }
-          @keyframes border-pulse-emerald {
-            0% { border-left-color: #2ECC71; }
-            50% { border-left-color: #E8F8F5; }
-            100% { border-left-color: #2ECC71; }
+          .flip-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-style: preserve-3d;
           }
-          @keyframes border-pulse-lavender {
-            0% { border-left-color: #A78BFA; }
-            50% { border-left-color: #F3E8FF; }
-            100% { border-left-color: #A78BFA; }
+          .flip-card:hover .flip-card-inner {
+            transform: rotateY(180deg);
           }
-          @keyframes border-pulse-purple {
-            0% { border-left-color: #9933FF; }
-            50% { border-left-color: #F3E8FF; }
-            100% { border-left-color: #9933FF; }
+          .flip-card-front, .flip-card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 1rem;
+            display: flex;
+            flex-direction: column;
+            padding: 1.25rem;
           }
-          .border-pulse-mint {
-            animation: border-pulse-mint 4s infinite ease-in-out;
-          }
-          .border-pulse-emerald {
-            animation: border-pulse-emerald 4s infinite ease-in-out;
-          }
-          .border-pulse-lavender {
-            animation: border-pulse-lavender 4s infinite ease-in-out;
-          }
-          .border-pulse-purple {
-            animation: border-pulse-purple 4s infinite ease-in-out;
+          .flip-card-back {
+            transform: rotateY(180deg);
           }
         `}</style>
 
-        {/* Core Team Section */}
-        <div className="space-y-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-stone-400 flex items-center gap-2 pb-2 border-b" style={{ borderColor: colors.divider }}>
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            Core Team ({coreMembers.length})
-          </h3>
-          {coreMembers.length > 0 ? (
-            <div className="space-y-4">
-              {coreMembers.map((member) => renderMemberCard(member))}
-            </div>
-          ) : (
-            <p className="text-xs text-stone-400 italic py-2">No core team members assigned yet.</p>
-          )}
-        </div>
-
-        {/* Mentors & Advisors Section */}
-        <div className="space-y-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-stone-400 flex items-center gap-2 pb-2 border-b" style={{ borderColor: colors.divider }}>
-            <span className="w-2 h-2 rounded-full bg-purple-500" />
-            Mentors & Advisors ({mentorMembers.length})
-          </h3>
-          {mentorMembers.length > 0 ? (
-            <div className="space-y-4">
-              {mentorMembers.map((member) => renderMemberCard(member))}
-            </div>
-          ) : (
-            <p className="text-xs text-stone-400 italic py-2">No mentors or advisors assigned yet.</p>
-          )}
-        </div>
+        {teamMembers.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+            {teamMembers.map((member, idx) => renderMemberCard(member, idx))}
+          </div>
+        ) : (
+          <div className="text-center py-12">
+            <p className="text-xs text-stone-400 italic">No team members or mentors assigned yet.</p>
+          </div>
+        )}
       </div>
     );
   };

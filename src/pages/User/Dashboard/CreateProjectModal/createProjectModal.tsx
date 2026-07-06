@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   X, Loader2, ChevronDown, Search, 
-  Target, Rocket, Compass, Map, 
+  Target, Rocket, Map, 
   BarChart, Zap, Briefcase,
   Users, CheckCircle2,
   ArrowRight, Building2, Globe2,
@@ -20,7 +20,7 @@ import {
   GraduationCap, Stethoscope,
   Theater, Trophy,
   Laptop as LaptopIcon, Globe2 as Globe2Icon,
-  Lightbulb
+  Lightbulb, HelpCircle, Check
 } from "lucide-react";
 import ReactDOM from "react-dom";
 import { registerProject, getNicCodes } from "@/services/pis.service";
@@ -29,48 +29,48 @@ import { CreateProjectModalProps } from "@/pages/User/Dashboard/types";
 import SuccessNotification from "@/pages/User/Dashboard/successNotification";
 import { toast } from "react-hot-toast";
 
-// Enhanced color theme — aligned with charter brown/green
+// Enhanced color theme — aligned with charter brown/beige
 const colors = {
   primary: {
-    DEFAULT: "#2D6A4F",
-    light: "#3D8B63",
-    dark: "#1B4332",
-    soft: "rgba(45, 106, 79, 0.08)",
-    medium: "rgba(45, 106, 79, 0.15)",
-    strong: "rgba(45, 106, 79, 0.25)",
+    DEFAULT: "#8B7E74",      // Signature Brown
+    light: "#B8A790",        // Light Sand/Beige
+    dark: "#6E6259",         // Dark Brown
+    soft: "rgba(139, 126, 116, 0.08)",
+    medium: "rgba(139, 126, 116, 0.15)",
+    strong: "rgba(139, 126, 116, 0.25)",
   },
   secondary: {
-    warm: "#8B7E74",
+    warm: "#BFB09C",         // Sand-beige
     cool: "#6B7280",
     accent: "#BFB09C",
   },
   surface: {
     light: "#FFFFFF",
     DEFAULT: "#FAF9F6",
-    dark: "#F3F0EB",
+    dark: "#F5F2EC",         // Soft Sand/Cream
   },
   text: {
-    primary: "#1E2922",
-    secondary: "#4A5D53",
-    tertiary: "#8C8375",
+    primary: "#3D342E",      // Muted Dark Brown/Charcoal
+    secondary: "#6E6259",    // Medium Brown
+    tertiary: "#8C8375",     // Sand Grey
     light: "#C4BEB3",
   },
   status: {
-    success: "#10B981",
+    success: "#2D6A4F",      // Soft Green for success indicators
     warning: "#F59E0B",
     danger: "#EF4444",
     info: "#6B7280",
   },
   gradients: {
-    primary: "linear-gradient(135deg, #1B4332 0%, #2D6A4F 100%)",
-    secondary: "linear-gradient(135deg, #2D6A4F 0%, #3D8B63 100%)",
-    success: "linear-gradient(135deg, #10B981 0%, #059669 100%)",
+    primary: "linear-gradient(135deg, #6E6259 0%, #8B7E74 100%)",
+    secondary: "linear-gradient(135deg, #8B7E74 0%, #B8A790 100%)",
+    success: "linear-gradient(135deg, #2D6A4F 0%, #3D8B63 100%)",
     warm: "linear-gradient(135deg, #BFB09C 0%, #A89888 100%)",
     cool: "linear-gradient(135deg, #6B7280 0%, #4B5563 100%)",
     glass: "linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05))",
   },
-  border: "rgba(45, 106, 79, 0.15)",
-  shadow: "rgba(0, 0, 0, 0.05)",
+  border: "#B8A790",         // Signature Beige Border
+  shadow: "rgba(139, 126, 116, 0.08)",
 };
 
 // Define types for NIC structure based on backend response
@@ -169,7 +169,7 @@ const sectionIcons: Record<string, React.ElementType> = {
 // Default icon for divisions without specific mapping
 const DefaultIcon = Briefcase;
 
-// Project Phases with descriptions
+// Project Phases with descriptions - updated to Innovation Phases
 interface ProjectPhase {
   id: string;
   name: string;
@@ -178,63 +178,70 @@ interface ProjectPhase {
   color: string;
   details: string;
   gradient: string;
+  outcome: string;
 }
 
 const projectPhases: ProjectPhase[] = [
   {
     id: "ideation",
-    name: "Concept creation",
-    icon: Lightbulb,
-    description: "Brainstorming and creating initial project concepts",
-    color: colors.primary.DEFAULT,
-    details: "Exploring new concepts, brainstorming project features, and defining the initial vision of the project.",
-    gradient: "linear-gradient(135deg, rgb(220, 180, 120), rgb(206, 158, 106))",
+    name: "Problem Identification & Validation",
+    icon: Search,
+    description: "Ensure the project addresses a real, meaningful problem.",
+    color: "#8B7E74", // Signature Brown
+    details: "Focus on understanding stakeholder needs, validating the problem through research and evidence, and defining a clear problem statement before solution development.",
+    gradient: "linear-gradient(135deg, #6E6259, #8B7E74)",
+    outcome: "A validated problem with a compelling justification for proceeding."
   },
   {
     id: "initiation",
-    name: "Initiation",
-    icon: Target,
-    description: "Ideation, feasibility, and project charter",
-    color: colors.secondary.warm,
-    details: "You're exploring ideas, assessing feasibility, and defining what success looks like. This is where great projects begin.",
-    gradient: "linear-gradient(135deg, rgb(206, 158, 106), rgb(204, 160, 85))",
+    name: "Ideation & Concept Validation",
+    icon: Lightbulb,
+    description: "Explore, evaluate, and validate potential solution concepts.",
+    color: "#A89888", // Soft Warm Brown
+    details: "Generate multiple ideas, assess feasibility and value, and validate the most promising concept with users through early experiments and feedback.",
+    gradient: "linear-gradient(135deg, #8B7E74, #A89888)",
+    outcome: "A validated solution concept with demonstrated potential."
   },
   {
     id: "planning",
-    name: "Planning",
-    icon: Compass,
-    description: "Scope definition, scheduling, and resource planning",
-    color: colors.status.info,
-    details: "Creating your roadmap - defining scope, timelines, budgets, and assembling your team. Everything's ready to go.",
-    gradient: "linear-gradient(135deg, rgb(156, 141, 124), rgb(135, 157, 115))",
+    name: "Proof of Concept (PoC)",
+    icon: Cpu,
+    description: "Demonstrate that the proposed solution is technically feasible.",
+    color: "#BFB09C", // Signature Beige
+    details: "Develop a limited implementation that verifies the core technology, methodology, or scientific principles without focusing on production quality.",
+    gradient: "linear-gradient(135deg, #BFB09C, #B8A790)",
+    outcome: "Evidence that the solution can work as intended."
   },
   {
     id: "execution_phase1",
-    name: "Early Execution",
-    icon: Rocket,
-    description: "MVP development and core features",
-    color: colors.status.success,
-    details: "Building the foundation, implementing core functionality, and delivering your first version.",
-    gradient: "linear-gradient(135deg, rgb(135, 157, 115), rgb(156, 141, 124))",
+    name: "Prototype",
+    icon: Layers,
+    description: "Build a functional representation of the solution.",
+    color: "#8B7E74", // Signature Brown
+    details: "Develop an interactive or working prototype that enables usability testing, functional validation, and iterative refinement based on stakeholder feedback.",
+    gradient: "linear-gradient(135deg, #8B7E74, #BFB09C)",
+    outcome: "A functional prototype that effectively demonstrates the proposed solution."
   },
   {
     id: "execution_phase2",
-    name: "Active Development",
-    icon: Layers,
-    description: "Advanced features and optimization",
-    color: colors.status.success,
-    details: "Enhancing functionality, scaling infrastructure, and optimizing performance based on initial feedback.",
-    gradient: "linear-gradient(135deg, rgb(115, 137, 95), rgb(135, 157, 115))",
+    name: "Pilot",
+    icon: Rocket,
+    description: "Validate the solution in a real operational environment.",
+    color: "#6E6259", // Dark Brown
+    details: "Deploy the solution to a limited audience or controlled setting to evaluate performance, reliability, user adoption, and operational readiness before full scale.",
+    gradient: "linear-gradient(135deg, #6E6259, #8B7E74)",
+    outcome: "A validated solution with real-world performance insights and recommendations."
   },
   {
     id: "control_monitoring",
-    name: "Monitoring & Control",
+    name: "Deployment",
     icon: BarChart,
-    description: "Performance tracking and quality control",
-    color: colors.secondary.cool,
-    details: "Tracking progress, managing changes, and ensuring quality standards are met throughout the project.",
-    gradient: "linear-gradient(135deg, rgb(156, 141, 124), rgb(124, 94, 66))",
-  },
+    description: "Deliver the solution for full-scale adoption.",
+    color: "#524A45", // Deepest Warm Grey/Brown
+    details: "Transition the validated solution into production or operational use, supported by deployment planning, user enablement, monitoring, and continuous improvement.",
+    gradient: "linear-gradient(135deg, #524A45, #6E6259)",
+    outcome: "A fully deployed solution delivering measurable value to its intended users."
+  }
 ];
 
 // Phase Card Component
@@ -458,7 +465,7 @@ useEffect(() => {
         for (const group of division.groups) {
           const subclass = group.subclasses?.find(s => s.code === value);
           if (subclass) {
-            return `${section.name} → ${division.name} → ${group.name} → ${subclass.name}`;
+            return `[NIC ${subclass.code}] ${subclass.name} (${division.name})`;
           }
         }
       }
@@ -573,7 +580,7 @@ useEffect(() => {
             style={{
               backgroundColor: colors.surface.light,
               border: `1px solid ${colors.border}`,
-              maxHeight: '600px',
+              maxHeight: '300px',
               display: 'flex',
               flexDirection: 'column',
             }}
@@ -732,29 +739,30 @@ useEffect(() => {
                                               </span>
                                             </div>
                                             {group.subclasses?.map((subclass, subIndex) => (
-                                              <button
-                                                key={subIndex}
-                                                onClick={() => handleSelectSubclass(subclass)}
-                                                className="w-full text-left px-6 py-2 rounded-lg text-sm transition-all hover:scale-[1.02] group"
-                                                style={{
-                                                  backgroundColor: value === subclass.code ? colors.primary.soft : 'transparent',
-                                                  color: colors.text.primary,
-                                                  border: value === subclass.code ? `1px solid ${colors.primary.light}` : '1px solid transparent',
-                                                }}
-                                              >
-                                                <span className="block text-xs" style={{ color: colors.text.secondary }}>
-                                                  {subclass.name}
-                                                </span>
-                                                <span className="text-[10px] opacity-0 group-hover:opacity-100 transition-opacity" style={{ color: colors.text.tertiary }}>
-                                                  Code: {subclass.code}
-                                                </span>
-                                                {subclass.description && (
-                                                  <p className="text-[10px] mt-1 opacity-0 group-hover:opacity-100 transition-opacity" style={{ color: colors.text.tertiary }}>
-                                                    {subclass.description}
-                                                  </p>
-                                                )}
-                                              </button>
-                                            ))}
+                                               <button
+                                                 key={subIndex}
+                                                 onClick={() => handleSelectSubclass(subclass)}
+                                                 className="w-full text-left px-5 py-2.5 rounded-lg transition-all hover:translate-x-1 group flex items-start gap-2.5"
+                                                 style={{
+                                                   backgroundColor: value === subclass.code ? colors.primary.soft : 'transparent',
+                                                   borderLeft: `2.5px solid ${value === subclass.code ? colors.primary.DEFAULT : 'transparent'}`,
+                                                 }}
+                                               >
+                                                 <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded shrink-0 mt-0.5 bg-[#FAF9F6] text-[#6E6259] border" style={{ borderColor: colors.border }}>
+                                                   {subclass.code}
+                                                 </span>
+                                                 <div className="flex-1 min-w-0">
+                                                   <span className="block text-xs font-semibold text-gray-700">
+                                                     {subclass.name}
+                                                   </span>
+                                                   {subclass.description && (
+                                                     <p className="text-[10px] mt-0.5 leading-relaxed text-gray-400 group-hover:text-gray-500 transition-colors">
+                                                       {subclass.description}
+                                                     </p>
+                                                   )}
+                                                 </div>
+                                               </button>
+                                             ))}
                                           </div>
                                         ))}
                                       </motion.div>
@@ -805,12 +813,26 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
   const [successMessage, setSuccessMessage] = useState("");
   const [showModal, setShowModal] = useState(isOpen);
   
+  const [showRoadmapGuide, setShowRoadmapGuide] = useState(false);
+  const roadmapRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const modalContentRef = useRef<HTMLDivElement>(null);
 
 
   useEffect(() => {
     setShowModal(isOpen);
   }, [isOpen]);
+
+  const handleSelectPhase = (phaseId: string) => {
+    setProjectPhase(phaseId);
+    setTimeout(() => {
+      if (roadmapRefs.current[phaseId]) {
+        roadmapRefs.current[phaseId]?.scrollIntoView({
+          behavior: "smooth",
+          block: "nearest"
+        });
+      }
+    }, 100);
+  };
 
   const mapPhaseToBackend = (phase: string): string => {
     switch (phase.toLowerCase()) {
@@ -883,6 +905,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
     setIndustryCode("");
     setProjectPhase("ideation");
     setShowSuccess(false);
+    setShowRoadmapGuide(false);
     onClose();
   };
 
@@ -927,175 +950,309 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
           >
             <motion.div
               ref={modalContentRef}
+              layout
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
+              transition={{ type: "spring", damping: 26, stiffness: 220 }}
               style={{
                 backgroundColor: colors.surface.light,
                 backgroundImage: `linear-gradient(to bottom right, ${colors.surface.light}, ${colors.surface.DEFAULT})`,
                 borderRadius: '1.5rem',
-                padding: '2rem',
                 width: '100%',
-                maxWidth: '48rem',
+                maxWidth: showRoadmapGuide ? '75rem' : '45rem',
                 maxHeight: '90vh',
-                overflowY: 'auto',
                 border: `1px solid ${colors.border}`,
                 boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
                 position: 'relative',
-                zIndex: 10000
+                zIndex: 10000,
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden'
               }}
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}
-              <div className="flex items-center justify-between mb-6 border-b pb-4" style={{ borderColor: colors.border }}>
+              <div className="flex items-center justify-between px-8 py-5 border-b shrink-0 bg-white" style={{ borderColor: colors.border }}>
                 <div>
-                  <h3 className="text-2xl font-bold" style={{ color: colors.text.primary }}>
+                  <h3 className="text-xl font-bold flex items-center gap-2" style={{ color: colors.text.primary }}>
+                    <Target className="w-5 h-5 text-[#8B7E74]" />
                     Launch a New Project
                   </h3>
-                  <p className="text-sm mt-1" style={{ color: colors.text.tertiary }}>
-                    Configure and launch your project with a premium roadmap tracker
+                  <p className="text-xs mt-0.5" style={{ color: colors.text.tertiary }}>
+                    Establish your project structure and map its strategic innovation journey
                   </p>
                 </div>
-                <button
-                  onClick={handleClose}
-                  className="p-2 rounded-lg transition-colors"
-                  style={{ color: colors.text.secondary }}
-                  disabled={isCreating}
-                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.primary.soft}
-                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* Form Layout */}
-              <div className="space-y-6">
-                {/* Team & Project Names */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium mb-2" style={{ color: colors.text.secondary }}>
-                      <Users className="w-4 h-4 inline mr-2" />
-                      Team Name
-                    </label>
-                    <input
-                      type="text"
-                      value={teamName}
-                      onChange={(e) => setTeamName(e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl transition-all"
-                      style={{
-                        backgroundColor: colors.surface.dark,
-                        border: `1px solid ${colors.border}`,
-                        color: colors.text.primary,
-                      }}
-                      placeholder="e.g., Innovation Labs"
-                      disabled={isCreating}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium mb-2" style={{ color: colors.text.secondary }}>
-                      <Target className="w-4 h-4 inline mr-2" />
-                      Project Title
-                    </label>
-                    <input
-                      type="text"
-                      value={projectTitle}
-                      onChange={(e) => setProjectTitle(e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl transition-all"
-                      style={{
-                        backgroundColor: colors.surface.dark,
-                        border: `1px solid ${colors.border}`,
-                        color: colors.text.primary,
-                      }}
-                      placeholder="What are you building?"
-                      disabled={isCreating}
-                    />
-                  </div>
-                </div>
-
-                {/* Industry Category */}
-                <div>
-                  <label className="block text-sm font-medium mb-2" style={{ color: colors.text.secondary }}>
-                    <Briefcase className="w-4 h-4 inline mr-2" />
-                    Industry Category
-                  </label>
-                  <IndustrySelector value={industryCode} onChange={setIndustryCode} />
-                  <p className="text-xs mt-2" style={{ color: colors.text.tertiary }}>
-                    Help us understand your project's focus area
-                  </p>
-                </div>
-
-                {/* Project Phase */}
-                <div>
-                  <label className="block text-sm font-medium mb-3" style={{ color: colors.text.secondary }}>
-                    <Map className="w-4 h-4 inline mr-2" />
-                    Current Project Phase
-                  </label>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {projectPhases.map((phase) => (
-                      <PhaseCard
-                        key={phase.id}
-                        phase={phase}
-                        isSelected={projectPhase === phase.id}
-                        onClick={() => setProjectPhase(phase.id)}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                {/* Action Buttons */}
-                <div className="flex gap-3 pt-4">
+                <div className="flex items-center gap-3">
                   <button
-                    onClick={handleClose}
-                    disabled={isCreating}
-                    className="flex-1 px-4 py-3 font-medium rounded-xl transition-all disabled:opacity-50"
-                    style={{
-                      backgroundColor: colors.primary.soft,
-                      color: colors.text.primary,
-                      border: `1px solid ${colors.border}`,
-                    }}
-                    onMouseEnter={(e) => !isCreating && (e.currentTarget.style.backgroundColor = colors.primary.medium)}
-                    onMouseLeave={(e) => !isCreating && (e.currentTarget.style.backgroundColor = colors.primary.soft)}
-                  >
-                    Cancel
-                  </button>
-                  <motion.button
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                    onClick={handleCreateProjectSubmit}
-                    disabled={
-                      !teamName.trim() ||
-                      !projectTitle.trim() ||
-                      !industryCode ||
-                      !projectPhase ||
-                      isCreating
-                    }
-                    className="flex-1 px-4 py-3 text-white font-medium rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
-                    style={{
-                      backgroundColor: colors.primary.DEFAULT,
-                    }}
-                    onMouseEnter={(e) => {
-                      if (!isCreating && teamName.trim() && projectTitle.trim() && industryCode && projectPhase) {
-                        e.currentTarget.style.backgroundColor = colors.primary.dark;
+                    type="button"
+                    onClick={() => {
+                      const targetState = !showRoadmapGuide;
+                      setShowRoadmapGuide(targetState);
+                      if (targetState) {
+                        setTimeout(() => {
+                          roadmapRefs.current[projectPhase]?.scrollIntoView({
+                            behavior: "smooth",
+                            block: "nearest"
+                          });
+                        }, 250);
                       }
                     }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = colors.primary.DEFAULT;
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer"
+                    style={{
+                      borderColor: showRoadmapGuide ? colors.primary.DEFAULT : colors.border,
+                      backgroundColor: showRoadmapGuide ? colors.primary.soft : 'transparent',
+                      color: showRoadmapGuide ? colors.primary.DEFAULT : colors.text.secondary
                     }}
                   >
-                    {isCreating ? (
-                      <>
-                        <Loader2 className="w-5 h-5 animate-spin" />
-                        Creating...
-                      </>
-                    ) : (
-                      <>
-                        Launch Project
-                        <ArrowRight className="w-4 h-4" />
-                      </>
-                    )}
-                  </motion.button>
+                    <HelpCircle className="w-3.5 h-3.5" />
+                    {showRoadmapGuide ? "Hide Roadmap" : "Roadmap Guide"}
+                  </button>
+                  <button
+                    onClick={handleClose}
+                    className="p-2 rounded-lg transition-colors hover:bg-gray-100"
+                    style={{ color: colors.text.secondary }}
+                    disabled={isCreating}
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
                 </div>
+              </div>
+
+              {/* Body Content with Split Panel */}
+              <div className="flex-1 flex overflow-hidden min-h-0 bg-[#FAF9F6]">
+                {/* Left Side: Form */}
+                <div className="flex-1 overflow-y-auto p-8 space-y-6 scrollbar-thin">
+                  {/* Team & Project Names */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider mb-2" style={{ color: colors.text.secondary }}>
+                        <Users className="w-3.5 h-3.5 inline mr-1.5" />
+                        Team Name
+                      </label>
+                      <input
+                        type="text"
+                        value={teamName}
+                        onChange={(e) => setTeamName(e.target.value)}
+                        className="w-full px-4 py-3 text-xs rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#8B7E74]/25 focus:border-[#8B7E74]"
+                        style={{
+                          backgroundColor: colors.surface.light,
+                          border: `1px solid ${colors.border}`,
+                          color: colors.text.primary,
+                        }}
+                        placeholder="e.g., Innovation Labs"
+                        disabled={isCreating}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider mb-2" style={{ color: colors.text.secondary }}>
+                        <Target className="w-3.5 h-3.5 inline mr-1.5" />
+                        Project Title
+                      </label>
+                      <input
+                        type="text"
+                        value={projectTitle}
+                        onChange={(e) => setProjectTitle(e.target.value)}
+                        className="w-full px-4 py-3 text-xs rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#8B7E74]/25 focus:border-[#8B7E74]"
+                        style={{
+                          backgroundColor: colors.surface.light,
+                          border: `1px solid ${colors.border}`,
+                          color: colors.text.primary,
+                        }}
+                        placeholder="What are you building?"
+                        disabled={isCreating}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Industry Category */}
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider mb-2" style={{ color: colors.text.secondary }}>
+                      <Briefcase className="w-3.5 h-3.5 inline mr-1.5" />
+                      Industry Category
+                    </label>
+                    <IndustrySelector value={industryCode} onChange={setIndustryCode} />
+                    <p className="text-[10px] mt-1.5" style={{ color: colors.text.tertiary }}>
+                      Help us map your project to the correct NIC segment
+                    </p>
+                  </div>
+
+                  {/* Project Phase */}
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <label className="block text-xs font-bold uppercase tracking-wider" style={{ color: colors.text.secondary }}>
+                        <Map className="w-3.5 h-3.5 inline mr-1.5" />
+                        Current Innovation Phase
+                      </label>
+                      {!showRoadmapGuide && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowRoadmapGuide(true);
+                            setTimeout(() => {
+                              roadmapRefs.current[projectPhase]?.scrollIntoView({
+                                behavior: "smooth",
+                                block: "nearest"
+                              });
+                            }, 250);
+                          }}
+                          className="text-[10px] font-bold text-[#8B7E74] hover:underline flex items-center gap-1"
+                        >
+                          <HelpCircle className="w-3 h-3" /> Need help understanding phases?
+                        </button>
+                      )}
+                    </div>
+                    
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {projectPhases.map((phase) => (
+                        <PhaseCard
+                          key={phase.id}
+                          phase={phase}
+                          isSelected={projectPhase === phase.id}
+                          onClick={() => handleSelectPhase(phase.id)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right Side: Innovation Roadmap Guide */}
+                <AnimatePresence>
+                  {showRoadmapGuide && (
+                    <motion.div
+                      initial={{ opacity: 0, width: 0 }}
+                      animate={{ opacity: 1, width: '42%' }}
+                      exit={{ opacity: 0, width: 0 }}
+                      transition={{ type: "spring", damping: 28, stiffness: 260 }}
+                      className="border-l overflow-y-auto p-6 scrollbar-thin flex flex-col flex-1 shrink-0 bg-[#BFB09C]"
+                      style={{ borderColor: colors.border }}
+                    >
+                      <div className="mb-6">
+                        <span className="text-[9px] font-extrabold uppercase tracking-widest text-[#1B4332] bg-white/40 px-2 py-1 rounded">
+                          Guidebook
+                        </span>
+                        <h4 className="text-lg font-extrabold mt-2 text-[#1B4332]">
+                          Innovation Roadmap
+                        </h4>
+                        <p className="text-xs text-[#3D342E] mt-1 font-semibold opacity-90">
+                          A sequential path showing how innovation projects validate, test, and scale their solutions.
+                        </p>
+                      </div>
+
+                      <div className="relative border-l border-dashed border-[#8B7E74]/40 pl-4 ml-2 space-y-6">
+                        {projectPhases.map((phase, idx) => {
+                          const PhaseIcon = phase.icon;
+                          const isCurrent = projectPhase === phase.id;
+
+                          return (
+                            <div
+                              key={phase.id}
+                              ref={(el) => { roadmapRefs.current[phase.id] = el; }}
+                              className={`relative p-4 rounded-xl transition-all duration-300 ${
+                                isCurrent
+                                  ? "bg-white ring-2 ring-[#2D6A4F]/30 shadow-md translate-x-1"
+                                  : "bg-white/50 opacity-70 hover:opacity-100"
+                              }`}
+                            >
+                              {/* Timeline indicator node */}
+                              <div
+                                className={`absolute -left-[25px] top-5 w-4 h-4 rounded-full border-2 flex items-center justify-center transition-all ${
+                                  isCurrent
+                                    ? "bg-[#2D6A4F] border-white scale-110 shadow-sm"
+                                    : "bg-[#BFB09C] border-white/50"
+                                }`}
+                              >
+                                {isCurrent && <Check className="w-2 h-2 text-white" />}
+                              </div>
+
+                              <div className="flex items-center gap-2 mb-2">
+                                <div
+                                  className="p-1.5 rounded-lg"
+                                  style={{
+                                    backgroundColor: isCurrent ? 'rgba(45, 106, 79, 0.12)' : "#EAE3D8",
+                                    color: isCurrent ? '#2D6A4F' : '#6E6259'
+                                  }}
+                                >
+                                  <PhaseIcon className="w-4 h-4" />
+                                </div>
+                                <h5 className="font-bold text-xs" style={{ color: isCurrent ? '#1B4332' : colors.text.primary }}>
+                                  {idx + 1}. {phase.name}
+                                </h5>
+                                {isCurrent && (
+                                  <span className="text-[8px] font-extrabold text-[#2D6A4F] bg-[#2D6A4F]/10 px-1.5 py-0.5 rounded-full ml-auto">
+                                    Selected
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="space-y-2">
+                                <div>
+                                  <span className="text-[9px] font-bold uppercase text-[#6E6259] tracking-wider">Objective</span>
+                                  <p className="text-[11px] font-medium leading-relaxed mt-0.5" style={{ color: colors.text.secondary }}>
+                                    {phase.details}
+                                  </p>
+                                </div>
+                                <div className="pt-2 border-t border-[#EAE3D8]">
+                                  <span className="text-[9px] font-bold uppercase text-[#6E6259] tracking-wider">Key Outcome</span>
+                                  <p className="text-[11px] font-semibold mt-0.5 flex items-start gap-1 text-[#2D6A4F]">
+                                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                                    {phase.outcome}
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* Action Buttons Footer */}
+              <div className="px-8 py-5 border-t flex gap-3 shrink-0 bg-white" style={{ borderColor: colors.border }}>
+                <button
+                  onClick={handleClose}
+                  disabled={isCreating}
+                  className="flex-1 px-4 py-3 text-xs font-bold rounded-xl transition-all disabled:opacity-50 border"
+                  style={{
+                    backgroundColor: 'transparent',
+                    color: colors.text.secondary,
+                    borderColor: colors.border
+                  }}
+                >
+                  Cancel
+                </button>
+                <motion.button
+                  whileHover={{ scale: 1.01 }}
+                  whileTap={{ scale: 0.99 }}
+                  onClick={handleCreateProjectSubmit}
+                  disabled={
+                    !teamName.trim() ||
+                    !projectTitle.trim() ||
+                    !industryCode ||
+                    !projectPhase ||
+                    isCreating
+                  }
+                  className="flex-1 px-4 py-3 text-xs text-white font-bold rounded-xl disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-1.5"
+                  style={{
+                    backgroundColor: colors.primary.DEFAULT,
+                    boxShadow: `0 4px 12px ${colors.primary.DEFAULT}20`
+                  }}
+                >
+                  {isCreating ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Creating...
+                    </>
+                  ) : (
+                    <>
+                      Launch Project
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </motion.button>
               </div>
             </motion.div>
           </motion.div>

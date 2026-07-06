@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { Menu, X } from "lucide-react";
-import logoImg from "@/assets/Sthitih_Logo.jpeg";
+import logoImg from "@/assets/Sthitih_Logo.png";
 
 const navLinks = [
   { label: "Features", href: "#features" },
@@ -40,7 +40,7 @@ const Navbar: React.FC = () => {
       }`}
       style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="max-w-[1550px] mx-auto px-6 sm:px-10 lg:px-16">
         <div className="flex items-center justify-between h-16 sm:h-20">
           {/* Logo on top-left with background blend */}
           <motion.div

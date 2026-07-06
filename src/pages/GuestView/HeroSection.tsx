@@ -151,14 +151,14 @@ const SavannaValuesInfographic: React.FC = () => {
 const HeroSection: React.FC = () => {
   return (
     <section 
-      className="relative min-h-screen flex items-center justify-center overflow-hidden bg-[#FAF9F6] pt-24 sm:pt-28 pb-16"
+      className="relative overflow-hidden bg-[#FAF9F6] pt-20 sm:pt-24 pb-0"
       style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
     >
       {/* Subtle grid background representing the institutional structure */}
       <div className="absolute inset-0 bg-grid-pattern opacity-5 pointer-events-none" />
       <div className="absolute inset-0 bg-gradient-to-br from-[#FAF9F6] via-[#BFB09C]/10 to-[#FAF9F6]" />
 
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+      <div className="relative z-10 max-w-[1550px] mx-auto px-6 sm:px-10 lg:px-16 w-full">
         <div className="flex flex-col lg:flex-row items-center justify-between gap-12 lg:gap-16">
           
           {/* Left Column: Business Vision & Sthitih Modules */}
@@ -182,20 +182,20 @@ const HeroSection: React.FC = () => {
             </p>
 
             {/* The 3 Sthitih Modules: High-contrast distinct top-border cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 pt-2">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-4">
               {modulesData.map((mod, idx) => (
                 <div 
                   key={idx} 
-                  className="rounded-2xl bg-white border border-[#2D6A4F]/15 shadow-md flex flex-col justify-between hover:shadow-lg transition-all duration-300 overflow-hidden border-t-4"
+                  className="rounded-2xl bg-white border border-[#2D6A4F]/15 shadow-md flex flex-col justify-between hover:shadow-lg transition-all duration-300 overflow-hidden border-t-[5px]"
                   style={{ borderTopColor: mod.color }}
                 >
-                  <div className="p-4 space-y-2">
-                    <h3 className="text-[10px] font-black text-[#1B4332] uppercase tracking-wider min-h-[30px] flex items-center">{mod.title}</h3>
+                  <div className="p-5 space-y-3.5 flex flex-col justify-between h-full">
+                    <h3 className="text-xs sm:text-sm font-black text-[#1B4332] uppercase tracking-wider min-h-[36px] flex items-center">{mod.title}</h3>
                     
-                    <div className="space-y-1.5 pt-2 border-t border-[#2D6A4F]/5">
+                    <div className="space-y-2 pt-3 border-t border-[#2D6A4F]/5">
                       {mod.features.map((feat, fIdx) => (
-                        <div key={fIdx} className="flex items-start gap-1 text-[9px] font-bold text-[#2C1810] leading-tight">
-                          <Check size={9} className="mt-0.5 flex-shrink-0" style={{ color: mod.color }} />
+                        <div key={fIdx} className="flex items-start gap-2 text-[11px] sm:text-xs font-semibold text-[#2C1810]/80 leading-relaxed">
+                          <Check size={12} className="mt-0.5 flex-shrink-0" style={{ color: mod.color }} />
                           <span>{feat}</span>
                         </div>
                       ))}
