@@ -81,11 +81,11 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     return <LoadingSpinner />;
   }
 
-  // If not authenticated, redirect to login with return URL
+  // If not authenticated, redirect to landing with return URL
   if (!auth.isAuthenticated) {
     return (
       <Navigate
-        to={routes.login}
+        to={routes.landing}
         replace
         state={{
           from: location.pathname,

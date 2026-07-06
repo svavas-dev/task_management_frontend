@@ -5,6 +5,8 @@ import * as api from '@/services/chat.service';
 import GroupList from '@/pages/Chatroom/group/groupList';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Settings, Plus, LogOut, Search, MessageSquare, ChevronUp, ArrowLeft } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
+import { routes } from '@/config/routes';
 import toast from 'react-hot-toast';
 import { socketService } from '@/utils/chatSocket';
 
@@ -21,6 +23,7 @@ export default function Sidebar() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
+  const { logout: mainLogout } = useAuth();
   const menuRef = useRef<HTMLDivElement>(null);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [friendsSearch, setFriendsSearch] = useState('');
@@ -182,7 +185,12 @@ export default function Sidebar() {
                 <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 -translate-x-2 group-hover:translate-x-0 transition-all" />
               </Link>
               <button 
-                onClick={() => logout()}
+                onClick={async () => {
+                  setShowUserMenu(false);
+                  await logout();
+                  mainLogout();
+                  navigate(routes.landing);
+                }}
                 className="flex items-center justify-between w-full p-2.5 rounded-lg hover:bg-red-500 text-red-400 hover:text-white transition-all group mt-0.5"
               >
                 <div className="flex items-center gap-2.5">

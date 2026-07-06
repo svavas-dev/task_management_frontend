@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
+import { routes } from "@/config/routes";
 import CreateProjectModal from "@/pages/User/Dashboard/CreateProjectModal/createProjectModal";
 import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/joinProjectModal";
 import { registerProject } from "@/services/pis.service";
@@ -131,7 +132,7 @@ const MentorAdvisorSidebar: React.FC = () => {
     { name: "My Profile", icon: UserCircle, href: `${baseDashboard}/profile` },
     { name: "Settings", icon: Settings, href: "/mentor-dashboard/settings" },
     { name: "Support Hub", icon: HelpCircle, href: "#" },
-    { name: "Logout", icon: LogOut, action: () => logout(), isSignOut: true },
+    { name: "Logout", icon: LogOut, action: () => { logout(); navigate(routes.landing); }, isSignOut: true },
   ];
 
   const handleCreateProjectSubmit = async () => {

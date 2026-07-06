@@ -486,7 +486,7 @@ const Sidebar: React.FC<SidebarProps> = ({ variant = "desktop", onCloseDrawer })
 
   const handleSignOut = () => {
     logout();
-    navigate(routes.login);
+    navigate(routes.landing);
   };
 
   const handleProjectClick = (projectId: string) => {
