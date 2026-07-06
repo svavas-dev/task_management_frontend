@@ -19,21 +19,20 @@ export const StorySection: React.FC = () => {
   }, [isModalOpen]);
 
   return (
-    <section 
-      id="story" 
+    <section
+      id="story"
       className="relative pt-0 pb-16 sm:pb-24 bg-[#FAF7F5] overflow-hidden border-b border-[#EEDDCC]/40"
       style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
     >
       {/* Subtle decorative background pattern */}
-      <div className="absolute inset-0 bg-grid-pattern opacity-5 pointer-events-none" />
-      <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-[450px] h-[100px] rounded-full bg-gradient-to-br from-[#993300]/5 via-transparent to-transparent blur-3xl -z-10 pointer-events-none" />
+      <div className="absolute inset-0 bg-grid-pattern opacity-5 pointer-events-none" />  <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-[450px] h-[100px] rounded-full bg-gradient-to-br from-[#993300]/5 via-transparent to-transparent blur-3xl -z-10 pointer-events-none" />
 
       <div className="max-w-[1550px] mx-auto px-6 sm:px-10 lg:px-16 relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-          
+
           {/* Left Column: Vision & Emotional Copy (5/12 width) */}
           <div className="lg:col-span-5 space-y-6 text-left flex flex-col justify-center">
-            
+
             {/* Tagline Badge */}
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#993300]/10 border border-[#993300]/20 text-[#993300] text-xs font-black uppercase tracking-wider w-fit">
               <Zap size={11} className="animate-pulse" />
@@ -58,7 +57,7 @@ export const StorySection: React.FC = () => {
 
             {/* Supporting Points List with full subtext detail */}
             <div className="space-y-4 pt-5 border-t border-[#EEDDCC]/50">
-              
+
               {/* Point 1 */}
               <div className="flex items-start gap-3">
                 <div className="flex-shrink-0 w-5.5 h-5.5 rounded-full bg-[#2D6A4F]/15 flex items-center justify-center text-[#2D6A4F] mt-0.5 shadow-sm">
@@ -109,14 +108,14 @@ export const StorySection: React.FC = () => {
 
           {/* Right Column: Large Infographic Card (7/12 width) */}
           <div className="lg:col-span-7 w-full flex items-center justify-center">
-            <div 
+            <div
               className="bg-white border border-[#EEDDCC] rounded-3xl p-1.5 sm:p-2 shadow-xl shadow-[#993300]/5 overflow-hidden w-full flex items-center justify-center cursor-zoom-in hover:shadow-2xl hover:shadow-[#993300]/10 transition-all duration-300"
               onClick={() => setIsModalOpen(true)}
             >
-              <img 
-                src={valleyOfDeathImg} 
-                alt="Sthitih Project Continuity Journey" 
-                className="w-full h-auto object-contain rounded-[22px] hover:scale-[1.005] transition-transform duration-300" 
+              <img
+                src={valleyOfDeathImg}
+                alt="Sthitih Project Continuity Journey"
+                className="w-full h-auto object-contain rounded-[22px] hover:scale-[1.005] transition-transform duration-300"
               />
             </div>
           </div>
@@ -126,17 +125,17 @@ export const StorySection: React.FC = () => {
 
       {/* Fullscreen Blur Lightbox Modal */}
       {isModalOpen && (
-        <div 
+        <div
           className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/70 backdrop-blur-md cursor-zoom-out"
           onClick={() => setIsModalOpen(false)}
         >
           <div className="relative max-w-[95vw] max-h-[95vh] flex items-center justify-center p-4">
-            <img 
-              src={valleyOfDeathImg} 
-              alt="Sthitih Project Continuity Journey Fullscreen" 
+            <img
+              src={valleyOfDeathImg}
+              alt="Sthitih Project Continuity Journey Fullscreen"
               className="max-w-full max-h-[90vh] object-contain rounded-2xl shadow-2xl border border-white/10"
             />
-            <button 
+            <button
               className="absolute top-4 right-4 bg-white/10 hover:bg-white/20 border border-white/20 text-white rounded-full p-2.5 transition-all focus:outline-none"
               onClick={(e) => {
                 e.stopPropagation();

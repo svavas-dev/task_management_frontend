@@ -2,102 +2,63 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-const CTASection: React.FC = () => {
+export const CTASection: React.FC = () => {
   const navigate = useNavigate();
 
   return (
-    <section className="relative py-24 sm:py-32 overflow-hidden">
-      {/* Gradient Background */}
-      <div className="absolute inset-0 bg-gradient-to-br from-[#264653] via-[#2A9D8F] to-[#264653] landing-gradient-bg" />
+    <section 
+      className="relative py-16 sm:py-20 bg-[#FAF7F5] overflow-hidden border-b border-[#EEDDCC]/40 text-center"
+      style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
+    >
+      {/* Background accents: Warm clay and gold glowing orbs */}
+      <div className="absolute inset-0 bg-grid-pattern opacity-5 pointer-events-none" />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[300px] rounded-full bg-gradient-to-tr from-[#993300]/5 to-transparent blur-3xl -z-10 pointer-events-none" />
 
-      {/* Decorative Elements */}
-      <div
-        className="landing-orb-1 absolute top-[20%] left-[5%] w-64 h-64 rounded-full opacity-10 blur-3xl pointer-events-none"
-        style={{ background: "radial-gradient(circle, #E9C46A, transparent 70%)" }}
-      />
-      <div
-        className="landing-orb-2 absolute bottom-[10%] right-[10%] w-80 h-80 rounded-full opacity-10 blur-3xl pointer-events-none"
-        style={{ background: "radial-gradient(circle, #FF8C42, transparent 70%)" }}
-      />
-
-      {/* Pattern overlay */}
-      <div className="absolute inset-0 opacity-5">
-        <div
-          className="w-full h-full"
-          style={{
-            backgroundImage: `radial-gradient(circle at 2px 2px, rgba(255,255,255,0.3) 1px, transparent 0)`,
-            backgroundSize: "48px 48px",
-          }}
-        />
-      </div>
-
-      <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+      <div className="relative z-10 max-w-4xl mx-auto px-6 sm:px-10 lg:px-16">
         <motion.div
-          initial={{ opacity: 0, y: 30 }}
+          initial={{ opacity: 0, y: 25 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-100px" }}
-          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+          className="space-y-8"
         >
-          {/* Badge */}
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 backdrop-blur-sm
-                          text-[#E9C46A] text-xs font-bold uppercase tracking-widest mb-8">
-            <Sparkles size={14} />
-            Start Today
-          </div>
-
-          {/* Headline */}
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl xl:text-6xl font-black text-white tracking-tight mb-6 leading-tight">
-            Ready to Build Your
-            <br />
-            <span className="bg-gradient-to-r from-[#E9C46A] to-[#FF8C42] bg-clip-text text-transparent">
-              Project Empire?
-            </span>
+          {/* Main Headline with multi-brand gradient */}
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-[#993300] via-[#5E4B42] to-[#1B4332] tracking-tight leading-tight">
+            Let's Build Your Projects Emphatically.
           </h2>
 
-          {/* Subtitle */}
-          <p className="text-lg sm:text-xl text-white/60 max-w-2xl mx-auto mb-10 font-medium leading-relaxed">
-            Join Sthitih and experience project management the way it should be — clear, collaborative, and empowering.
-          </p>
+
 
           {/* CTA Buttons */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <motion.button
-              whileHover={{ scale: 1.05, y: -2 }}
-              whileTap={{ scale: 0.97 }}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
+            <button
               onClick={() => navigate("/register")}
-              className="group px-10 py-4 rounded-2xl text-[#264653] font-bold text-lg cursor-pointer
-                         bg-gradient-to-r from-[#E9C46A] to-[#FF8C42]
-                         hover:shadow-2xl hover:shadow-[#FF8C42]/30
-                         transition-all duration-300
-                         flex items-center gap-3"
+              className="group px-8 py-3.5 rounded-2xl text-white font-black text-xs uppercase tracking-wider cursor-pointer
+                         bg-gradient-to-r from-[#2D6A4F] to-[#1B4332]
+                         hover:shadow-lg transition-all duration-300
+                         flex items-center gap-2"
             >
-              Start Your Project Journey
+              Get Started Now
               <ArrowRight
-                size={20}
-                className="group-hover:translate-x-1 transition-transform duration-300"
+                size={14}
+                className="group-hover:translate-x-0.5 transition-transform duration-300"
               />
-            </motion.button>
+            </button>
 
-            <motion.button
-              whileHover={{ scale: 1.05, y: -2 }}
-              whileTap={{ scale: 0.97 }}
+            <button
               onClick={() => navigate("/login")}
-              className="px-10 py-4 rounded-2xl text-white font-semibold text-lg cursor-pointer
-                         border-2 border-white/20 hover:border-white/40
-                         hover:bg-white/10
+              className="px-8 py-3.5 rounded-2xl text-[#1B4332] font-black text-xs uppercase tracking-wider cursor-pointer
+                         border-2 border-[#1B4332]/25 hover:border-[#1B4332]/50
+                         hover:bg-[#1B4332]/5
                          transition-all duration-300"
             >
               Sign In
-            </motion.button>
+            </button>
           </div>
 
-          {/* Trust note */}
-          <p className="mt-8 text-sm text-white/30 font-medium">
-            Free to get started • No credit card required
-          </p>
         </motion.div>
       </div>
     </section>

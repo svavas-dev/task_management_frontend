@@ -3,10 +3,10 @@
 import React, { useEffect } from "react";
 import Navbar from "@/pages/GuestView/Navbar";
 import HeroSection from "@/pages/GuestView/HeroSection";
-import ShowcaseSection from "@/pages/GuestView/ShowcaseSection";
-import FeaturesSection from "@/pages/GuestView/FeaturesSection";
 import PricingSection from "@/pages/GuestView/PricingSection";
 import StorySection from "@/pages/GuestView/StorySection";
+import StakeholdersSection from "@/pages/GuestView/StakeholdersSection";
+import CTASection from "@/pages/GuestView/CTASection";
 import FooterSection from "@/pages/GuestView/FooterSection";
 import "@/pages/GuestView/landingPage.css";
 import { useAuth } from "@/hooks/useAuth";
@@ -92,15 +92,15 @@ const LandingPage: React.FC = () => {
         </FadeInSection>
         
         <FadeInSection>
-          <ShowcaseSection />
-        </FadeInSection>
-        
-        <FadeInSection>
-          <FeaturesSection />
+          <StakeholdersSection />
         </FadeInSection>
         
         <FadeInSection>
           <PricingSection />
+        </FadeInSection>
+
+        <FadeInSection>
+          <CTASection />
         </FadeInSection>
       </main>
 

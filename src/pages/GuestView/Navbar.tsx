@@ -42,16 +42,16 @@ const Navbar: React.FC = () => {
     >
       <div className="max-w-[1550px] mx-auto px-6 sm:px-10 lg:px-16">
         <div className="flex items-center justify-between h-16 sm:h-20">
-          {/* Logo on top-left with background blend */}
+          {/* Logo on top-left */}
           <motion.div
-            className="flex items-center gap-3 cursor-pointer p-1 bg-[#BFB09C]/20 rounded-xl border border-[#2D6A4F]/5 backdrop-blur-sm"
+            className="flex items-center gap-3 cursor-pointer"
             whileHover={{ scale: 1.02 }}
             onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           >
             <img
               src={logoImg}
               alt="Sthitih Logo"
-              className="h-10 sm:h-12 w-auto object-contain mix-blend-multiply"
+              className="h-10 sm:h-12 w-auto object-contain"
             />
           </motion.div>
 

@@ -1,4 +1,6 @@
-import React from "react";
+// src/pages/GuestView/HeroSection.tsx
+
+import React, { useState, useEffect } from "react";
 import { 
   Eye, 
   MessageSquare, 
@@ -149,8 +151,31 @@ const SavannaValuesInfographic: React.FC = () => {
 };
 
 const HeroSection: React.FC = () => {
+  const [isInView, setIsInView] = useState(false);
+  const containerRef = React.useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setIsInView(true);
+        }
+      },
+      { threshold: 0.05 }
+    );
+    if (containerRef.current) {
+      observer.observe(containerRef.current);
+    }
+    return () => {
+      if (containerRef.current) {
+        observer.unobserve(containerRef.current);
+      }
+    };
+  }, []);
+
   return (
     <section 
+      ref={containerRef}
       className="relative overflow-hidden bg-[#FAF9F6] pt-20 sm:pt-24 pb-0"
       style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
     >
@@ -162,7 +187,7 @@ const HeroSection: React.FC = () => {
         <div className="flex flex-col lg:flex-row items-center justify-between gap-12 lg:gap-16">
           
           {/* Left Column: Business Vision & Sthitih Modules */}
-          <div className="flex-1 space-y-6 text-left">
+          <div className={`flex-1 space-y-6 text-left transition-all duration-1000 transform ${isInView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}>
             {/* Tagline */}
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#2D6A4F]/10 border border-[#2D6A4F]/20 text-[#1B4332] text-xs font-black uppercase tracking-wider">
               <span>SVAVAS Technologies Product</span>
@@ -183,31 +208,38 @@ const HeroSection: React.FC = () => {
 
             {/* The 3 Sthitih Modules: High-contrast distinct top-border cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-4">
-              {modulesData.map((mod, idx) => (
-                <div 
-                  key={idx} 
-                  className="rounded-2xl bg-white border border-[#2D6A4F]/15 shadow-md flex flex-col justify-between hover:shadow-lg transition-all duration-300 overflow-hidden border-t-[5px]"
-                  style={{ borderTopColor: mod.color }}
-                >
-                  <div className="p-5 space-y-3.5 flex flex-col justify-between h-full">
-                    <h3 className="text-xs sm:text-sm font-black text-[#1B4332] uppercase tracking-wider min-h-[36px] flex items-center">{mod.title}</h3>
-                    
-                    <div className="space-y-2 pt-3 border-t border-[#2D6A4F]/5">
-                      {mod.features.map((feat, fIdx) => (
-                        <div key={fIdx} className="flex items-start gap-2 text-[11px] sm:text-xs font-semibold text-[#2C1810]/80 leading-relaxed">
-                          <Check size={12} className="mt-0.5 flex-shrink-0" style={{ color: mod.color }} />
-                          <span>{feat}</span>
-                        </div>
-                      ))}
+              {modulesData.map((mod, idx) => {
+                const delayStyles = [
+                  "delay-[300ms]",
+                  "delay-[450ms]",
+                  "delay-[600ms]"
+                ];
+                return (
+                  <div 
+                    key={idx} 
+                    className={`rounded-2xl bg-white border border-[#2D6A4F]/15 shadow-md flex flex-col justify-between hover:shadow-lg transition-all duration-700 transform ${delayStyles[idx]} ${isInView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"} overflow-hidden border-t-[5px]`}
+                    style={{ borderTopColor: mod.color }}
+                  >
+                    <div className="p-5 space-y-3.5 flex flex-col justify-between h-full">
+                      <h3 className="text-xs sm:text-sm font-black text-[#1B4332] uppercase tracking-wider min-h-[36px] flex items-center">{mod.title}</h3>
+                      
+                      <div className="space-y-2 pt-3 border-t border-[#2D6A4F]/5">
+                        {mod.features.map((feat, fIdx) => (
+                          <div key={fIdx} className="flex items-start gap-2 text-[11px] sm:text-xs font-semibold text-[#2C1810]/80 leading-relaxed">
+                            <Check size={12} className="mt-0.5 flex-shrink-0" style={{ color: mod.color }} />
+                            <span>{feat}</span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
           {/* Right Column: Clean Blueprint Savanna Core Values Infographic */}
-          <div className="flex-1 w-full max-w-md lg:max-w-none text-left">
+          <div className={`flex-1 w-full max-w-md lg:max-w-none text-left transition-all duration-1000 delay-[200ms] transform ${isInView ? "opacity-100 translate-x-0" : "opacity-0 translate-x-8"}`}>
             <SavannaValuesInfographic />
           </div>
 
