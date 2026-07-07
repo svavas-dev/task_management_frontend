@@ -3,7 +3,7 @@
 import React, { useEffect } from "react";
 import Navbar from "@/pages/GuestView/Navbar";
 import HeroSection from "@/pages/GuestView/HeroSection";
-import PricingSection from "@/pages/GuestView/PricingSection";
+// import PricingSection from "@/pages/GuestView/PricingSection";
 import StorySection from "@/pages/GuestView/StorySection";
 import StakeholdersSection from "@/pages/GuestView/StakeholdersSection";
 import CTASection from "@/pages/GuestView/CTASection";
@@ -61,6 +61,38 @@ const LandingPage: React.FC = () => {
     window.scrollTo(0, 0);
   }, []);
 
+  // Prevent printing and downloading (Right-click, Keyboard shortcuts, Dragging)
+  useEffect(() => {
+    const handleContextMenu = (e: MouseEvent) => {
+      e.preventDefault();
+    };
+
+    const handleDragStart = (e: DragEvent) => {
+      e.preventDefault();
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Prevent Print (Ctrl + P) and Save (Ctrl + S)
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P' || e.key === 's' || e.key === 'S')) {
+        e.preventDefault();
+      }
+      // Prevent F12 and Ctrl + Shift + I (Inspect tools)
+      if (e.key === 'F12' || ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'i' || e.key === 'I'))) {
+        e.preventDefault();
+      }
+    };
+
+    document.addEventListener("contextmenu", handleContextMenu);
+    document.addEventListener("dragstart", handleDragStart);
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("contextmenu", handleContextMenu);
+      document.removeEventListener("dragstart", handleDragStart);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
   // Redirect if already logged in
   useEffect(() => {
     if (!auth.isLoading && auth.isAuthenticated) {
@@ -95,9 +127,9 @@ const LandingPage: React.FC = () => {
           <StakeholdersSection />
         </FadeInSection>
         
-        <FadeInSection>
+        {/* <FadeInSection>
           <PricingSection />
-        </FadeInSection>
+        </FadeInSection> */}
 
         <FadeInSection>
           <CTASection />

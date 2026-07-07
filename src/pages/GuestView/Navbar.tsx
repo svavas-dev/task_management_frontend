@@ -7,8 +7,9 @@ import { Menu, X } from "lucide-react";
 import logoImg from "@/assets/Sthitih_Logo.png";
 
 const navLinks = [
-  { label: "Features", href: "#features" },
-  { label: "Pricing", href: "#pricing" },
+  { label: "Story", href: "#story" },
+  { label: "Stakeholders", href: "#stakeholders" },
+  // { label: "Pricing", href: "#pricing" },
 ];
 
 const Navbar: React.FC = () => {
@@ -38,7 +39,6 @@ const Navbar: React.FC = () => {
           ? "bg-[#FAF9F6]/95 border-b border-[#2D6A4F]/10 shadow-lg shadow-[#1B4332]/5"
           : "bg-transparent"
       }`}
-      style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
     >
       <div className="max-w-[1550px] mx-auto px-6 sm:px-10 lg:px-16">
         <div className="flex items-center justify-between h-16 sm:h-20">
@@ -61,7 +61,7 @@ const Navbar: React.FC = () => {
               <button
                 key={link.label}
                 onClick={() => handleAnchorClick(link.href)}
-                className="px-4 py-2 rounded-lg text-sm font-black transition-all duration-300 cursor-pointer text-[#1B4332]/85 hover:text-[#1B4332] hover:bg-[#2D6A4F]/10"
+                className="px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-300 cursor-pointer text-[#1B4332]/85 hover:text-[#1B4332] hover:bg-[#2D6A4F]/10"
               >
                 {link.label}
               </button>
@@ -74,7 +74,7 @@ const Navbar: React.FC = () => {
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => navigate("/login")}
-              className="px-5 py-2.5 rounded-xl text-sm font-black transition-all duration-300 cursor-pointer text-[#1B4332] border border-[#1B4332]/25 hover:bg-[#1B4332]/10"
+              className="px-5 py-2.5 rounded-xl text-sm font-bold transition-all duration-300 cursor-pointer text-[#1B4332] border border-[#1B4332]/25 hover:bg-[#1B4332]/10"
             >
               Sign In
             </motion.button>
@@ -83,7 +83,7 @@ const Navbar: React.FC = () => {
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => navigate("/register")}
-              className="px-5 py-2.5 rounded-xl text-sm font-black text-white cursor-pointer bg-gradient-to-r from-[#2D6A4F] to-[#1B4332] hover:shadow-lg hover:shadow-[#2D6A4F]/20 transition-all duration-300"
+              className="px-5 py-2.5 rounded-xl text-sm font-bold text-white cursor-pointer bg-gradient-to-r from-[#2D6A4F] to-[#1B4332] hover:shadow-lg hover:shadow-[#2D6A4F]/20 transition-all duration-300"
             >
               Get Started
             </motion.button>
@@ -111,7 +111,7 @@ const Navbar: React.FC = () => {
             <button
               key={link.label}
               onClick={() => handleAnchorClick(link.href)}
-              className="block w-full text-left px-4 py-3 rounded-xl text-[#1B4332]/85 hover:text-[#1B4332] hover:bg-[#2D6A4F]/10 text-sm font-black transition-all cursor-pointer"
+              className="block w-full text-left px-4 py-3 rounded-xl text-[#1B4332]/85 hover:text-[#1B4332] hover:bg-[#2D6A4F]/10 text-sm font-semibold transition-all cursor-pointer"
             >
               {link.label}
             </button>
@@ -119,13 +119,13 @@ const Navbar: React.FC = () => {
           <div className="pt-3 border-t border-[#2D6A4F]/10 flex flex-col gap-2">
             <button
               onClick={() => { setMobileOpen(false); navigate("/login"); }}
-              className="px-4 py-3 rounded-xl text-[#1B4332] border border-[#1B4332]/25 text-sm font-black text-center hover:bg-[#1B4332]/10 transition-all cursor-pointer"
+              className="px-4 py-3 rounded-xl text-[#1B4332] border border-[#1B4332]/25 text-sm font-bold text-center hover:bg-[#1B4332]/10 transition-all cursor-pointer"
             >
               Sign In
             </button>
             <button
               onClick={() => { setMobileOpen(false); navigate("/register"); }}
-              className="px-4 py-3 rounded-xl text-white text-sm font-black text-center cursor-pointer bg-gradient-to-r from-[#2D6A4F] to-[#1B4332] transition-all"
+              className="px-4 py-3 rounded-xl text-white text-sm font-bold text-center cursor-pointer bg-gradient-to-r from-[#2D6A4F] to-[#1B4332] transition-all"
             >
               Get Started
             </button>

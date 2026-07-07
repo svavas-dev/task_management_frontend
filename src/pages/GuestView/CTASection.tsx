@@ -11,7 +11,6 @@ export const CTASection: React.FC = () => {
   return (
     <section 
       className="relative py-16 sm:py-20 bg-[#FAF7F5] overflow-hidden border-b border-[#EEDDCC]/40 text-center"
-      style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
     >
       {/* Background accents: Warm clay and gold glowing orbs */}
       <div className="absolute inset-0 bg-grid-pattern opacity-5 pointer-events-none" />
@@ -26,7 +25,7 @@ export const CTASection: React.FC = () => {
           className="space-y-8"
         >
           {/* Main Headline with multi-brand gradient */}
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-[#993300] via-[#5E4B42] to-[#1B4332] tracking-tight leading-tight">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-[#993300] via-[#5E4B42] to-[#1B4332] tracking-tight leading-tight">
             Let's Build Your Projects Emphatically.
           </h2>
 
@@ -36,7 +35,7 @@ export const CTASection: React.FC = () => {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
             <button
               onClick={() => navigate("/register")}
-              className="group px-8 py-3.5 rounded-2xl text-white font-black text-xs uppercase tracking-wider cursor-pointer
+              className="group px-8 py-3.5 rounded-2xl text-white font-bold text-sm uppercase tracking-wider cursor-pointer
                          bg-gradient-to-r from-[#2D6A4F] to-[#1B4332]
                          hover:shadow-lg transition-all duration-300
                          flex items-center gap-2"
@@ -50,7 +49,7 @@ export const CTASection: React.FC = () => {
 
             <button
               onClick={() => navigate("/login")}
-              className="px-8 py-3.5 rounded-2xl text-[#1B4332] font-black text-xs uppercase tracking-wider cursor-pointer
+              className="px-8 py-3.5 rounded-2xl text-[#1B4332] font-bold text-sm uppercase tracking-wider cursor-pointer
                          border-2 border-[#1B4332]/25 hover:border-[#1B4332]/50
                          hover:bg-[#1B4332]/5
                          transition-all duration-300"

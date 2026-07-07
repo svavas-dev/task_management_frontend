@@ -275,3 +275,24 @@ html {
   transform: translateY(0);
   visibility: visible;
 }
+
+/* ── Prevent Printing and Copying/Downloading Content ── */
+@media print {
+  body, html, .landing-page-root {
+    display: none !important;
+  }
+}
+
+.landing-page-root {
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+}
+
+/* Prevent image downloading and dragging */
+.landing-page-root img {
+  pointer-events: none !important;
+  -webkit-user-drag: none !important;
+  user-drag: none !important;
+}

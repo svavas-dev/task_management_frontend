@@ -31,7 +31,6 @@ export const StakeholdersSection: React.FC = () => {
       ref={sectionRef}
       id="stakeholders" 
       className="relative -mt-6 pt-0 pb-14 sm:pb-16 bg-[#FAF7F5] overflow-hidden border-b border-[#EEDDCC]/40 animate-fade-in"
-      style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
     >
       {/* Background accents: Warm clay and gold glowing orbs */}
       <div className="absolute inset-0 bg-grid-pattern opacity-5 pointer-events-none" />
@@ -43,10 +42,10 @@ export const StakeholdersSection: React.FC = () => {
         <div className={`text-center max-w-3xl mx-auto mb-10 transition-all duration-1000 transform ${isInView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}>
 
 
-          <h2 className="text-3xl sm:text-4xl lg:text-[40px] font-black text-transparent bg-clip-text bg-gradient-to-r from-[#993300] via-[#5E4B42] to-[#1B4332] leading-tight tracking-tight mb-3">
+          <h2 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-[#993300] via-[#5E4B42] to-[#1B4332] leading-tight tracking-tight mb-3">
             One Ecosystem. Every Stakeholder. Infinite Impact.
           </h2>
-          <p className="text-xs sm:text-sm text-[#5E4B42] font-semibold leading-relaxed">
+          <p className="text-base sm:text-lg text-[#5E4B42]/85 font-normal leading-relaxed">
             Sthitih unifies people, projects and processes to build a sustainable innovation culture across your entire institution.
           </p>
         </div>
@@ -63,7 +62,7 @@ export const StakeholdersSection: React.FC = () => {
                   <div className="w-8 h-8 rounded-xl bg-white/60 flex items-center justify-center text-[#993300] shadow-sm group-hover:rotate-[15deg] transition-transform duration-300">
                     <Landmark size={16} />
                   </div>
-                  <h3 className="text-xs sm:text-sm font-black text-[#993300] uppercase tracking-wide">University & HEI</h3>
+                  <h3 className="text-sm sm:text-base font-bold text-[#993300] uppercase tracking-wide">University & HEI</h3>
                 </div>
 
                 <ul className="space-y-2 text-left pt-2 border-t border-[#BFB09C]/35">
@@ -75,8 +74,8 @@ export const StakeholdersSection: React.FC = () => {
                     "Faculty & Student Development",
                     "Grant-Fund Deployment & Monitoring"
                   ].map((item, idx) => (
-                    <li key={idx} className="flex items-start gap-2 text-[11.5px] font-bold text-[#3E2C20]/95 leading-tight hover:translate-x-0.5 transition-transform duration-200">
-                      <Check size={11} className="mt-0.5 flex-shrink-0 text-[#993300] stroke-[3.5]" />
+                    <li key={idx} className="flex items-start gap-2 text-sm font-medium text-[#3E2C20]/80 leading-relaxed hover:translate-x-0.5 transition-transform duration-200">
+                      <Check size={11} className="mt-1 flex-shrink-0 text-[#993300] stroke-[3]" />
                       <span>{item}</span>
                     </li>
                   ))}
@@ -84,7 +83,7 @@ export const StakeholdersSection: React.FC = () => {
               </div>
               
               <div className="mt-4 pt-2.5 border-t border-[#BFB09C]/20">
-                <p className="text-[9.5px] font-black text-[#993300] bg-white/40 rounded-lg py-1 text-center uppercase tracking-wide">
+                <p className="text-xs font-bold text-[#993300] bg-white/50 rounded-lg py-1.5 text-center uppercase tracking-wider">
                   Real-time growth insights
                 </p>
               </div>
@@ -100,7 +99,7 @@ export const StakeholdersSection: React.FC = () => {
                   <div className="w-8 h-8 rounded-xl bg-white/60 flex items-center justify-center text-[#1B4332] shadow-sm group-hover:rotate-[15deg] transition-transform duration-300">
                     <Users size={16} />
                   </div>
-                  <h3 className="text-xs sm:text-sm font-black text-[#1B4332] uppercase tracking-wide">School / Department</h3>
+                  <h3 className="text-sm sm:text-base font-bold text-[#1B4332] uppercase tracking-wide">School / Department</h3>
                 </div>
 
                 <ul className="space-y-2 text-left pt-2 border-t border-[#BFB09C]/35">
@@ -111,8 +110,8 @@ export const StakeholdersSection: React.FC = () => {
                     "Budget & Resource Management",
                     "Industry Connect & Outreach"
                   ].map((item, idx) => (
-                    <li key={idx} className="flex items-start gap-2 text-[11.5px] font-bold text-[#3E2C20]/90 leading-tight hover:translate-x-0.5 transition-transform duration-200">
-                      <Check size={11} className="mt-0.5 flex-shrink-0 text-[#1B4332] stroke-[3.5]" />
+                    <li key={idx} className="flex items-start gap-2 text-sm font-medium text-[#3E2C20]/80 leading-relaxed hover:translate-x-0.5 transition-transform duration-200">
+                      <Check size={11} className="mt-1 flex-shrink-0 text-[#1B4332] stroke-[3]" />
                       <span>{item}</span>
                     </li>
                   ))}
@@ -120,7 +119,7 @@ export const StakeholdersSection: React.FC = () => {
               </div>
               
               <div className="mt-4 pt-2.5 border-t border-[#BFB09C]/20">
-                <p className="text-[9.5px] font-black text-[#1B4332] bg-white/40 rounded-lg py-1 text-center uppercase tracking-wide">
+                <p className="text-xs font-bold text-[#1B4332] bg-white/50 rounded-lg py-1.5 text-center uppercase tracking-wider">
                   Visibility & alignment
                 </p>
               </div>
@@ -136,7 +135,7 @@ export const StakeholdersSection: React.FC = () => {
                   <div className="w-8 h-8 rounded-xl bg-white/60 flex items-center justify-center text-[#A89888] shadow-sm group-hover:rotate-[15deg] transition-transform duration-300">
                     <ClipboardList size={16} />
                   </div>
-                  <h3 className="text-xs sm:text-sm font-black text-[#5E4B42] uppercase tracking-wide">Faculty / Staff</h3>
+                  <h3 className="text-sm sm:text-base font-bold text-[#5E4B42] uppercase tracking-wide">Faculty / Staff</h3>
                 </div>
 
                 <ul className="space-y-2 text-left pt-2 border-t border-[#BFB09C]/35">
@@ -147,8 +146,8 @@ export const StakeholdersSection: React.FC = () => {
                     "Professional Growth & Recognition",
                     "Collaboration & Knowledge Sharing"
                   ].map((item, idx) => (
-                    <li key={idx} className="flex items-start gap-2 text-[11.5px] font-bold text-[#3E2C20]/90 leading-tight hover:translate-x-0.5 transition-transform duration-200">
-                      <Check size={11} className="mt-0.5 flex-shrink-0 text-[#A89888] stroke-[3.5]" />
+                    <li key={idx} className="flex items-start gap-2 text-sm font-medium text-[#3E2C20]/80 leading-relaxed hover:translate-x-0.5 transition-transform duration-200">
+                      <Check size={11} className="mt-1 flex-shrink-0 text-[#A89888] stroke-[3]" />
                       <span>{item}</span>
                     </li>
                   ))}
@@ -156,7 +155,7 @@ export const StakeholdersSection: React.FC = () => {
               </div>
               
               <div className="mt-4 pt-2.5 border-t border-[#BFB09C]/20">
-                <p className="text-[9.5px] font-black text-[#5E4B42] bg-white/40 rounded-lg py-1 text-center uppercase tracking-wide">
+                <p className="text-xs font-bold text-[#5E4B42] bg-white/50 rounded-lg py-1.5 text-center uppercase tracking-wider">
                   Empowering educators
                 </p>
               </div>
@@ -172,7 +171,7 @@ export const StakeholdersSection: React.FC = () => {
                   <div className="w-8 h-8 rounded-xl bg-white/60 flex items-center justify-center text-[#993300] shadow-sm group-hover:rotate-[15deg] transition-transform duration-300">
                     <GraduationCap size={16} />
                   </div>
-                  <h3 className="text-xs sm:text-sm font-black text-[#993300] uppercase tracking-wide">Students</h3>
+                  <h3 className="text-sm sm:text-base font-bold text-[#993300] uppercase tracking-wide">Students</h3>
                 </div>
 
                 <ul className="space-y-2 text-left pt-2 border-t border-[#BFB09C]/35">
@@ -184,8 +183,8 @@ export const StakeholdersSection: React.FC = () => {
                     "Project & Opportunity Discovery",
                     "Startup & Career Pathways"
                   ].map((item, idx) => (
-                    <li key={idx} className="flex items-start gap-2 text-[11.5px] font-bold text-[#3E2C20]/95 leading-tight hover:translate-x-0.5 transition-transform duration-200">
-                      <Check size={11} className="mt-0.5 flex-shrink-0 text-[#993300] stroke-[3.5]" />
+                    <li key={idx} className="flex items-start gap-2 text-sm font-medium text-[#3E2C20]/85 leading-relaxed hover:translate-x-0.5 transition-transform duration-200">
+                      <Check size={11} className="mt-1 flex-shrink-0 text-[#993300] stroke-[3]" />
                       <span>{item}</span>
                     </li>
                   ))}
@@ -193,7 +192,7 @@ export const StakeholdersSection: React.FC = () => {
               </div>
               
               <div className="mt-4 pt-2.5 border-t border-[#BFB09C]/20">
-                <p className="text-[9.5px] font-black text-[#993300] bg-white/40 rounded-lg py-1 text-center uppercase tracking-wide">
+                <p className="text-xs font-bold text-[#993300] bg-white/50 rounded-lg py-1.5 text-center uppercase tracking-wider">
                   From idea to launch
                 </p>
               </div>

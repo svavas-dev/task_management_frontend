@@ -8,7 +8,6 @@ const PricingSection: React.FC = () => {
     <section 
       id="pricing" 
       className="relative py-16 sm:py-20 bg-[#FAF9F6] overflow-hidden border-b border-[#EEDDCC]/40" 
-      style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
     >
       <div className="absolute inset-0 bg-grid-pattern opacity-5 pointer-events-none" />
       
@@ -30,10 +29,10 @@ const PricingSection: React.FC = () => {
 
               
               <div className="flex flex-col items-center lg:items-start leading-none">
-                <span className="text-6xl sm:text-7xl lg:text-8xl font-black text-[#1B4332] tracking-tighter leading-none">
+                <span className="text-6xl sm:text-7xl lg:text-8xl font-extrabold text-[#1B4332] tracking-tighter leading-none">
                   ₹0.49
                 </span>
-                <span className="text-[10px] sm:text-xs font-black uppercase tracking-[0.25em] text-[#993300] mt-2 block">
+                <span className="text-xs sm:text-sm font-bold uppercase tracking-[0.2em] text-[#993300] mt-2 block">
                   per student / day
                 </span>
               </div>
@@ -41,16 +40,16 @@ const PricingSection: React.FC = () => {
 
             {/* Right Side: Copy & Call To Action (65% width) */}
             <div className="w-full lg:w-[65%] text-left space-y-4">
-              <h3 className="text-xl sm:text-2xl font-black text-[#3E2C20] leading-snug">
+              <h3 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-[#3E2C20] leading-snug">
                 That's all it takes to keep great innovations alive—long enough to change the world.
               </h3>
               
-              <p className="text-xs sm:text-sm text-[#5E4B42] font-semibold leading-relaxed text-justify">
+              <p className="text-base text-[#5E4B42]/90 font-normal leading-relaxed text-left">
                 Instead of spending lakhs funding projects that quietly disappear, invest less than ₹0.49/day to preserve every idea, every document, every experiment, and every lesson learned.
               </p>
 
               <div className="pt-2">
-                <button className="w-full sm:w-auto bg-[#1B4332] text-white px-8 py-3.5 rounded-2xl text-[10.5px] font-black uppercase tracking-wider hover:bg-[#2D6A4F] hover:shadow-lg transition-all duration-300">
+                <button className="w-full sm:w-auto bg-[#1B4332] text-white px-8 py-3.5 rounded-2xl text-xs sm:text-sm font-bold uppercase tracking-wider hover:bg-[#2D6A4F] hover:shadow-lg transition-all duration-300">
                   Activate Campus Continuity
                 </button>
               </div>

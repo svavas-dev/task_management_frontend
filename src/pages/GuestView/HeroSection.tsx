@@ -136,8 +136,8 @@ const SavannaValuesInfographic: React.FC = () => {
               
               {/* Value Text Info */}
               <div className="space-y-1">
-                <h4 className="text-xs font-black text-[#1B4332] uppercase tracking-wide leading-none">{val.title}</h4>
-                <p className="text-[10.5px] font-bold text-[#2C1810]/75 leading-relaxed">
+                <h4 className="text-sm font-bold text-[#1B4332] uppercase tracking-wide leading-none">{val.title}</h4>
+                <p className="text-xs sm:text-sm font-normal text-[#2C1810]/75 leading-relaxed">
                   {val.description}
                 </p>
               </div>
@@ -177,7 +177,6 @@ const HeroSection: React.FC = () => {
     <section 
       ref={containerRef}
       className="relative overflow-hidden bg-[#FAF9F6] pt-20 sm:pt-24 pb-0"
-      style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
     >
       {/* Subtle grid background representing the institutional structure */}
       <div className="absolute inset-0 bg-grid-pattern opacity-5 pointer-events-none" />
@@ -189,12 +188,12 @@ const HeroSection: React.FC = () => {
           {/* Left Column: Business Vision & Sthitih Modules */}
           <div className={`flex-1 space-y-6 text-left transition-all duration-1000 transform ${isInView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}>
             {/* Tagline */}
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#2D6A4F]/10 border border-[#2D6A4F]/20 text-[#1B4332] text-xs font-black uppercase tracking-wider">
-              <span>SVAVAS Technologies Product</span>
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#2D6A4F]/10 border border-[#2D6A4F]/20 text-[#1B4332] text-xs sm:text-sm font-semibold uppercase tracking-wider">
+              <span>A SVAVAS Product</span>
             </div>
 
             {/* Headline */}
-            <h1 className="text-4xl sm:text-5xl font-black text-[#1B4332] leading-[1.15] tracking-tight">
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-[#1B4332] leading-tight tracking-tight">
               Nurturing the State of{" "}
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#2D6A4F] to-[#A89888]">
                 Institutional Well-being.
@@ -202,8 +201,8 @@ const HeroSection: React.FC = () => {
             </h1>
 
             {/* Description */}
-            <p className="text-sm sm:text-base text-[#2C1810] font-bold leading-relaxed">
-              Sthitih helps Educational Institutes monitor the health of programs and projects, facilitating effective knowledge transfer to build a robust innovation-entrepreneurial ecosystem.
+            <p className="text-base sm:text-lg text-[#2C1810]/80 font-normal leading-relaxed">
+             Sthitih (enables) helps Educational Institutes monitor the health of programs, projects and learning outcomes. We facilitate effective knowledge transfer to build a robust innovation-entrepreneurial ecosystem.
             </p>
 
             {/* The 3 Sthitih Modules: High-contrast distinct top-border cards */}
@@ -217,15 +216,15 @@ const HeroSection: React.FC = () => {
                 return (
                   <div 
                     key={idx} 
-                    className={`rounded-2xl bg-white border border-[#2D6A4F]/15 shadow-md flex flex-col justify-between hover:shadow-lg transition-all duration-700 transform ${delayStyles[idx]} ${isInView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"} overflow-hidden border-t-[5px]`}
+                    className={`h-full rounded-2xl bg-white border border-[#2D6A4F]/15 shadow-md flex flex-col hover:shadow-lg transition-all duration-700 transform ${delayStyles[idx]} ${isInView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"} overflow-hidden border-t-[5px]`}
                     style={{ borderTopColor: mod.color }}
                   >
-                    <div className="p-5 space-y-3.5 flex flex-col justify-between h-full">
-                      <h3 className="text-xs sm:text-sm font-black text-[#1B4332] uppercase tracking-wider min-h-[36px] flex items-center">{mod.title}</h3>
+                    <div className="p-5 flex flex-col h-full">
+                      <h3 className="text-sm sm:text-base font-bold text-[#1B4332] uppercase tracking-wider min-h-[48px] flex items-center mb-3">{mod.title}</h3>
                       
-                      <div className="space-y-2 pt-3 border-t border-[#2D6A4F]/5">
+                      <div className="space-y-2 pt-3 border-t border-[#2D6A4F]/5 flex-grow">
                         {mod.features.map((feat, fIdx) => (
-                          <div key={fIdx} className="flex items-start gap-2 text-[11px] sm:text-xs font-semibold text-[#2C1810]/80 leading-relaxed">
+                          <div key={fIdx} className="flex items-start gap-2 text-sm font-medium text-[#2C1810]/80 leading-relaxed">
                             <Check size={12} className="mt-0.5 flex-shrink-0" style={{ color: mod.color }} />
                             <span>{feat}</span>
                           </div>

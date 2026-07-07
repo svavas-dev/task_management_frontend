@@ -1,6 +1,5 @@
-// src/pages/GuestView/StorySection.tsx
-
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Check, Zap } from "lucide-react";
 import valleyOfDeathImg from "@/assets/valley_of_death.png";
 
@@ -18,11 +17,23 @@ export const StorySection: React.FC = () => {
     };
   }, [isModalOpen]);
 
+  useEffect(() => {
+    if (!isModalOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsModalOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isModalOpen]);
+
   return (
     <section
       id="story"
       className="relative pt-0 pb-16 sm:pb-24 bg-[#FAF7F5] overflow-hidden border-b border-[#EEDDCC]/40"
-      style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
     >
       {/* Subtle decorative background pattern */}
       <div className="absolute inset-0 bg-grid-pattern opacity-5 pointer-events-none" />  <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-[450px] h-[100px] rounded-full bg-gradient-to-br from-[#993300]/5 via-transparent to-transparent blur-3xl -z-10 pointer-events-none" />
@@ -34,23 +45,23 @@ export const StorySection: React.FC = () => {
           <div className="lg:col-span-5 space-y-6 text-left flex flex-col justify-center">
 
             {/* Tagline Badge */}
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#993300]/10 border border-[#993300]/20 text-[#993300] text-xs font-black uppercase tracking-wider w-fit">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#993300]/10 border border-[#993300]/20 text-[#993300] text-xs sm:text-sm font-semibold uppercase tracking-wider w-fit">
               <Zap size={11} className="animate-pulse" />
               <span>Innovation Lifecycle & Continuity</span>
             </div>
 
             {/* Headline */}
-            <h2 className="text-2xl sm:text-3xl lg:text-[40px] font-black text-[#1B4332] leading-[1.1] tracking-tight">
+            <h2 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold text-[#1B4332] leading-tight tracking-tight">
               Every Abandoned Project is a Lost Opportunity. <br />
               <span className="text-[#993300]">We Make Sure It Isn't.</span>
             </h2>
 
             {/* Core Paragraphs */}
-            <div className="space-y-4 text-xs sm:text-sm text-[#3E2C20]/90 font-medium leading-relaxed">
+            <div className="space-y-4 text-base sm:text-lg text-[#3E2C20]/80 font-normal leading-relaxed">
               <p>
                 Every year, institutions invest significant effort into student and research projects, yet many promising innovations are abandoned before they reach real-world impact. Whether due to graduating teams, fragmented documentation, funding gaps, or the well-known Innovation Valley of Death (TRL 4–7), valuable ideas often disappear despite demonstrating strong technical and market potential.
               </p>
-              <p className="text-[#5E4B42]/90 text-xs font-normal leading-relaxed">
+              <p className="text-[#5E4B42]/80 text-sm sm:text-base font-normal leading-relaxed">
                 Sthitih transforms these abandoned innovations into institutional assets by evaluating their commercialization readiness, preserving project knowledge, recommending the right skills and resources at the right time, and enabling future teams to continue where others left off—ensuring innovation evolves instead of starting over.
               </p>
             </div>
@@ -63,11 +74,11 @@ export const StorySection: React.FC = () => {
                 <div className="flex-shrink-0 w-5.5 h-5.5 rounded-full bg-[#2D6A4F]/15 flex items-center justify-center text-[#2D6A4F] mt-0.5 shadow-sm">
                   <Check size={11} className="stroke-[3]" />
                 </div>
-                <div className="space-y-0.5">
-                  <h4 className="text-xs sm:text-sm font-black text-[#1B4332] leading-none">
+                <div className="space-y-1">
+                  <h4 className="text-sm sm:text-base font-bold text-[#1B4332] leading-snug">
                     Preserve institutional innovation beyond graduating teams
                   </h4>
-                  <p className="text-[11px] text-[#5E4B42]/85 font-semibold">
+                  <p className="text-xs sm:text-sm text-[#5E4B42]/75 font-normal">
                     Capture, document and retain valuable projects before they're lost.
                   </p>
                 </div>
@@ -78,11 +89,11 @@ export const StorySection: React.FC = () => {
                 <div className="flex-shrink-0 w-5.5 h-5.5 rounded-full bg-[#2D6A4F]/15 flex items-center justify-center text-[#2D6A4F] mt-0.5 shadow-sm">
                   <Check size={11} className="stroke-[3]" />
                 </div>
-                <div className="space-y-0.5">
-                  <h4 className="text-xs sm:text-sm font-black text-[#1B4332] leading-none">
+                <div className="space-y-1">
+                  <h4 className="text-sm sm:text-base font-bold text-[#1B4332] leading-snug">
                     Identify high-potential projects ready for revival
                   </h4>
-                  <p className="text-[11px] text-[#5E4B42]/85 font-semibold">
+                  <p className="text-xs sm:text-sm text-[#5E4B42]/75 font-normal">
                     Expert evaluation, market potential analysis and TRL assessment.
                   </p>
                 </div>
@@ -93,11 +104,11 @@ export const StorySection: React.FC = () => {
                 <div className="flex-shrink-0 w-5.5 h-5.5 rounded-full bg-[#2D6A4F]/15 flex items-center justify-center text-[#2D6A4F] mt-0.5 shadow-sm">
                   <Check size={11} className="stroke-[3]" />
                 </div>
-                <div className="space-y-0.5">
-                  <h4 className="text-xs sm:text-sm font-black text-[#1B4332] leading-none">
+                <div className="space-y-1">
+                  <h4 className="text-sm sm:text-base font-bold text-[#1B4332] leading-snug">
                     Bridge research to commercialization through intelligent mapping
                   </h4>
-                  <p className="text-[11px] text-[#5E4B42]/85 font-semibold">
+                  <p className="text-xs sm:text-sm text-[#5E4B42]/75 font-normal">
                     Right skills. Right time. Right resources. Right impact.
                   </p>
                 </div>
@@ -124,12 +135,15 @@ export const StorySection: React.FC = () => {
       </div>
 
       {/* Fullscreen Blur Lightbox Modal */}
-      {isModalOpen && (
+      {isModalOpen && createPortal(
         <div
-          className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/70 backdrop-blur-md cursor-zoom-out"
+          className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/20 backdrop-blur-md cursor-zoom-out"
           onClick={() => setIsModalOpen(false)}
         >
-          <div className="relative max-w-[95vw] max-h-[95vh] flex items-center justify-center p-4">
+          <div 
+            className="relative max-w-[95vw] max-h-[95vh] flex items-center justify-center p-4 cursor-default"
+            onClick={(e) => e.stopPropagation()}
+          >
             <img
               src={valleyOfDeathImg}
               alt="Sthitih Project Continuity Journey Fullscreen"
@@ -147,7 +161,8 @@ export const StorySection: React.FC = () => {
               </svg>
             </button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </section>
   );
