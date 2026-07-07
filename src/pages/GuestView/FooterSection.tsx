@@ -44,7 +44,7 @@ const FooterSection: React.FC = () => {
               {[
                 { label: "Story", href: "#story" },
                 { label: "Stakeholders", href: "#stakeholders" },
-                { label: "Pricing", href: "#pricing" },
+                // { label: "Pricing", href: "#pricing" },
               ].map((link, i) => (
                 <li key={i}>
                   <button
@@ -66,7 +66,7 @@ const FooterSection: React.FC = () => {
             <ul className="space-y-2 text-sm font-medium text-[#FAF9F6]/80">
               <li className="flex items-center gap-2">
                 <Mail size={12} className="text-[#BFB09C]" />
-                <span>support@sthitih.org</span>
+                <span>support@sthitih.com</span>
               </li>
               <li className="flex items-center gap-2">
                 <MapPin size={12} className="text-[#BFB09C]" />
