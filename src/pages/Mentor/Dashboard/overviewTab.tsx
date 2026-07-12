@@ -16,7 +16,7 @@ import {
 import { ProjectsPageSkeleton } from '@/components/skeleton';
 import { getReceivedProjectInvites, respondToProjectInvite } from '@/services/pis.service';
 import { toast } from 'react-hot-toast';
-import { ProjectHealth, AttentionItem } from '@/pages/FunctionalMentor/types';
+import { ProjectHealth, AttentionItem } from '@/pages/Mentor/types';
 
 interface OverviewTabProps {
   colors: any;

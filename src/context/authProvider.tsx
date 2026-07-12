@@ -32,6 +32,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const logout = useCallback(() => {
     localStorage.removeItem("accessToken");
     localStorage.removeItem("user");
+    localStorage.removeItem("activeView");
 
     setTokenState(null);
     setUserState(null);
@@ -69,13 +70,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   // 🔹 Function to fetch projects, roles and check states
-  const refreshRolesAndProjectsInternal = useCallback(async (authToken: string | null, authUser: User | null) => {
+  const refreshRolesAndProjectsInternal = useCallback(async (authToken: string | null, authUser: User | null): Promise<{ isMentorOrAdvisor: boolean; isNormalUser: boolean }> => {
     if (!authToken || !authUser) {
       setIsMentorOrAdvisor(null);
       setIsNormalUser(null);
       setMentorDashboardPath("/mentor-dashboard");
       setUserProjectsCount(null);
-      return;
+      return { isMentorOrAdvisor: false, isNormalUser: true };
     }
 
     try {
@@ -93,7 +94,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           setIsNormalUser(true);
           setMentorDashboardPath("/mentor-dashboard");
         }
-        return;
+        return { isMentorOrAdvisor: false, isNormalUser: true };
       }
 
       // Fetch role for each project in parallel
@@ -119,17 +120,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         const roleStr = p.userRole?.toLowerCase().trim() || "";
         if (roleStr.includes("mentor") || roleStr.includes("advisor")) {
           hasMentorOrAdvisor = true;
-          if (!detectedMentorPath) {
-            if (roleStr.includes("technical mentor")) {
-              detectedMentorPath = "/technical-mentor-dashboard";
-            } else if (roleStr.includes("industry mentor")) {
-              detectedMentorPath = "/industry-mentor-dashboard";
-            } else if (roleStr.includes("advisor")) {
-              detectedMentorPath = "/advisor-dashboard";
-            } else if (roleStr.includes("functional mentor") || roleStr.includes("mentor")) {
-              detectedMentorPath = "/mentor-dashboard";
-            }
-          }
+          detectedMentorPath = "/mentor-dashboard";
         } else {
           hasNormal = true;
         }
@@ -138,13 +129,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       // Fallback mentor path check based on global user role
       if (!detectedMentorPath && authUser.role) {
         const globalRole = authUser.role.toLowerCase().trim();
-        if (globalRole === "technical mentor") {
-          detectedMentorPath = "/technical-mentor-dashboard";
-        } else if (globalRole === "industry mentor") {
-          detectedMentorPath = "/industry-mentor-dashboard";
-        } else if (globalRole === "advisor") {
-          detectedMentorPath = "/advisor-dashboard";
-        } else {
+        if (globalRole.includes("mentor") || globalRole.includes("advisor")) {
           detectedMentorPath = "/mentor-dashboard";
         }
       }
@@ -155,12 +140,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setMentorDashboardPath(detectedMentorPath || "/mentor-dashboard");
       }
 
+      return { isMentorOrAdvisor: hasMentorOrAdvisor, isNormalUser: hasNormal };
+
     } catch (error: any) {
       console.error("Failed to fetch projects and roles:", error);
       
       if (error?.response?.status === 401) {
         logout();
-        return;
+        return { isMentorOrAdvisor: false, isNormalUser: true };
       }
 
       if (isMounted.current) {
@@ -169,6 +156,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setMentorDashboardPath("/mentor-dashboard");
         setUserProjectsCount(null);
       }
+
+      return { isMentorOrAdvisor: false, isNormalUser: true };
     }
   }, [logout]);
 
@@ -225,8 +214,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setUserState(user);
 
       // Fetch projects and roles immediately and wait
-      await refreshRolesAndProjectsInternal(newToken, user);
+      const roleFlags = await refreshRolesAndProjectsInternal(newToken, user);
       setIsLoading(false);
+      return roleFlags;
     },
     [refreshRolesAndProjectsInternal]
   );

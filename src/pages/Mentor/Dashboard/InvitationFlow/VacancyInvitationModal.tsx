@@ -10,7 +10,7 @@ import {
   ShieldCheck, 
   CheckCircle2
 } from 'lucide-react';
-import { RoleType } from '@/pages/FunctionalMentor/types';
+import { RoleType } from '@/pages/Mentor/types';
 
 interface VacancyInvitationModalProps {
   isOpen: boolean;

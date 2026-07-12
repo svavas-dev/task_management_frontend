@@ -104,7 +104,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
 
   // 1. Block access to mentor/advisor dashboard if user is not mentor or advisor in any projects
   if (isMentorPath && !auth.isMentorOrAdvisor) {
-    return <Navigate to={routes.dashboard} replace />;
+    return <Navigate to="/unauthorized" replace />;
   }
 
   // 2. Block access to normal dashboard if user is ONLY mentor or advisor (no normal leader/member projects)
@@ -114,7 +114,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     auth.userProjectsCount &&
     auth.userProjectsCount > 0
   ) {
-    return <Navigate to={auth.mentorDashboardPath} replace />;
+    return <Navigate to="/unauthorized" replace />;
   }
 
   // If we have a single project ID and we're on the dashboard, redirect to project dashboard

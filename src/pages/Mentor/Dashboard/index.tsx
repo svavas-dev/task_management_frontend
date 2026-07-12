@@ -26,16 +26,21 @@ import {
   Lightbulb,
   Coins,
   TrendingUp,
-  Wrench
+  Wrench,
+  Briefcase,
+  Clock,
+  CheckCircle,
+  Loader2
 } from 'lucide-react';
 import { routes } from '@/config/routes';
 import { useAuth } from '@/hooks/useAuth';
 import { useMentorProjects } from '@/hooks/useMentorProjects';
 import { toast } from 'react-hot-toast';
-import { TableSkeleton, TeamMemberSkeleton } from '@/components/skeleton';
+import { TableSkeleton, TeamMemberSkeleton, ProjectsPageSkeleton } from '@/components/skeleton';
+import ProjectCard from '@/pages/User/MyProjects/projectCard';
 
 // Components
-import OverviewTab from '@/pages/FunctionalMentor/Dashboard/overviewTab';
+import OverviewTab from '@/pages/Mentor/Dashboard/overviewTab';
 
 // Services
 import { 
@@ -592,6 +597,207 @@ const MentorCharterWorkspace: React.FC<MentorCharterWorkspaceProps> = ({
   );
 };
 
+const GeneralMentorDashboard: React.FC<{
+  projects: any[];
+  isLoading: boolean;
+}> = ({ projects, isLoading }) => {
+  const navigate = useNavigate();
+  const [pendingApprovals, setPendingApprovals] = React.useState<any[]>([]);
+  const [loadingApprovals, setLoadingApprovals] = React.useState<boolean>(false);
+
+  React.useEffect(() => {
+    localStorage.setItem("activeView", "mentor");
+  }, []);
+
+  React.useEffect(() => {
+    if (projects.length > 0) {
+      const fetchApprovals = async () => {
+        try {
+          setLoadingApprovals(true);
+          const approvals: any[] = [];
+          await Promise.all(
+            projects.map(async (project) => {
+              try {
+                const res = await getProjectCharterVersions(project.id);
+                const versions = res.data?.versions || [];
+                const pending = versions.filter((v: any) => v.validationStatus === "SUBMITTED");
+                pending.forEach((v: any) => {
+                  approvals.push({
+                    id: v.id,
+                    projectId: project.id,
+                    projectTitle: project.projectTitle,
+                    versionNumber: v.versionNumber,
+                    submittedAt: v.createdAt || new Date().toISOString(),
+                  });
+                });
+              } catch (e) {
+                console.error("Failed to fetch charter versions for project " + project.id, e);
+              }
+            })
+          );
+          setPendingApprovals(approvals);
+        } catch (err) {
+          console.error("Failed to fetch pending approvals:", err);
+        } finally {
+          setLoadingApprovals(false);
+        }
+      };
+
+      fetchApprovals();
+    }
+  }, [projects]);
+
+  if (isLoading) {
+    return <ProjectsPageSkeleton />;
+  }
+
+  const visibleProjects = projects.slice(0, 3);
+  const hasMoreProjects = projects.length > 3;
+
+  return (
+    <div className="w-full space-y-8">
+      {/* Projects Assigned Section */}
+      {projects.length === 0 ? (
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="text-center py-20 rounded-3xl"
+          style={{ backgroundColor: colors.cream, border: `1px solid ${colors.weatheredSaddle}20` }}
+        >
+          <div className="w-16 h-16 mx-auto mb-4 rounded-2xl flex items-center justify-center bg-white/60">
+            <Briefcase className="w-6 h-6" style={{ color: colors.weatheredSaddle }} />
+          </div>
+          <h3 className="text-lg font-bold mb-2" style={{ color: colors.espresso }}>No Assigned Projects</h3>
+          <p className="text-sm max-w-md mx-auto" style={{ color: colors.weatheredSaddle }}>
+            You currently have no projects assigned to you as a mentor or advisor.
+          </p>
+        </motion.div>
+      ) : (
+        <div>
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-xl font-bold flex items-center" style={{ color: colors.espresso }}>
+              Assigned Projects
+            </h2>
+            {hasMoreProjects && (
+              <button
+                onClick={() => navigate(routes.projects)}
+                className="text-xs font-bold transition-all hover:opacity-85"
+                style={{ color: colors.desertSaddle }}
+              >
+                View More
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {visibleProjects.map((project, index) => (
+              <ProjectCard
+                key={project.id}
+                project={project}
+                index={index}
+                progress={project.progress}
+                members={project.members}
+                role={project.userRole || "Mentor"}
+                onClick={() => navigate(`/projects/${project.id}`)}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Pending Approvals Section */}
+      {projects.length > 0 && (
+        <div className="rounded-[2rem] p-6 border flex flex-col bg-[#D8CBB5] shadow-sm min-h-[250px]" style={{ borderColor: "#B8A790" }}>
+          <div className="flex justify-between items-center mb-4">
+            <h4 className="text-sm font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: "#1B4332" }}>
+              <Clock className="w-4 h-4" style={{ color: "#2D6A4F" }} /> Pending Approvals
+            </h4>
+            <span className="text-xs font-bold" style={{ color: "#3B5B47" }}>
+              {pendingApprovals.length} validation{pendingApprovals.length !== 1 ? "s" : ""} pending
+            </span>
+          </div>
+
+          {loadingApprovals ? (
+            <div className="flex-grow flex items-center justify-center">
+              <Loader2 className="w-6 h-6 animate-spin text-[#2D6A4F]" />
+            </div>
+          ) : pendingApprovals.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 overflow-y-auto pr-1 flex-grow py-1">
+              {pendingApprovals.map((approval, i) => (
+                <motion.div
+                  key={approval.id || i}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.03 }}
+                  whileHover={{ y: -4, scale: 1.01, boxShadow: "0 12px 24px rgba(27,67,50,0.06)" }}
+                  onClick={() => {
+                    navigate(`/projects/${approval.projectId}/charter`);
+                  }}
+                  className="p-4 rounded-2xl border bg-white flex flex-col justify-between cursor-pointer transition-all h-[145px] text-left"
+                  style={{ 
+                    borderColor: "rgba(45, 106, 79, 0.15)",
+                    borderLeft: `5px solid ${colors.desertSaddle}`
+                  }}
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="font-extrabold text-sm text-[#1B4332] line-clamp-1 flex-1">
+                        {approval.projectTitle}
+                      </h3>
+                      <div className="flex items-center gap-1.5 flex-shrink-0">
+                        <span 
+                          className="text-[9px] px-1.5 py-0.5 rounded font-black uppercase tracking-wider border"
+                          style={{
+                            backgroundColor: `${colors.desertSaddle}20`,
+                            color: colors.desertSaddle,
+                            borderColor: `${colors.desertSaddle}40`
+                          }}
+                        >
+                          v{approval.versionNumber}
+                        </span>
+                        <span className="text-[9px] px-1.5 py-0.5 rounded font-black uppercase tracking-wider bg-orange-100 text-orange-850 border border-orange-200">
+                          SUBMITTED
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-gray-500 font-semibold line-clamp-2 mt-1.5 leading-relaxed">
+                      A new project charter version has been submitted for validation. Please review and validate.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2 border-t border-gray-100 mt-2">
+                    <div className="flex items-center gap-1 text-[10px] text-gray-400 font-bold">
+                      <Clock className="w-3.5 h-3.5 text-[#2D6A4F]" />
+                      <span>{new Date(approval.submittedAt).toLocaleDateString()}</span>
+                    </div>
+                    
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/projects/${approval.projectId}/charter`);
+                      }}
+                      className="px-3 py-1.5 rounded-lg text-[10px] font-extrabold text-white transition-all hover:scale-105 active:scale-95"
+                      style={{ background: "linear-gradient(135deg, #2D6A4F, #1B4332)" }}
+                    >
+                      Review
+                    </button>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          ) : (
+            <div className="py-8 text-center bg-white/70 border border-dashed rounded-2xl flex-grow flex flex-col justify-center" style={{ borderColor: "#B8A790" }}>
+              <CheckCircle className="w-10 h-10 mx-auto text-[#2D6A4F] mb-2" />
+              <p className="text-xs font-bold text-[#1B4332]">All approvals completed!</p>
+              <p className="text-[10px] mt-1 text-[#3B5B47]/80">You're fully up to date on today's validation goals.</p>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
 interface MentorDashboardContentProps {
   projectId?: string;
 }
@@ -648,6 +854,16 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
   const filteredProjects = projectId
     ? projects.filter((p) => p.id === projectId)
     : projects;
+
+  if (!projectId) {
+    return (
+      <div className="min-h-screen" style={{ backgroundColor: "#F9FAFB" }}>
+        <div className="w-full px-6 pt-6 pb-6">
+          <GeneralMentorDashboard projects={filteredProjects} isLoading={loading} />
+        </div>
+      </div>
+    );
+  }
 
   // Charter loaders
   const loadCharterData = async (shouldResetViewing = true) => {

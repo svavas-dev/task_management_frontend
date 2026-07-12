@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useMentorProjects } from "@/hooks/useMentorProjects";
-import OverviewTab from "@/pages/FunctionalMentor/Dashboard/overviewTab";
+import OverviewTab from "@/pages/Mentor/Dashboard/overviewTab";
 
 const colors = {
   espresso: "#2C1810",

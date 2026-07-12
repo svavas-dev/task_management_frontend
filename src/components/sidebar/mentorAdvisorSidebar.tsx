@@ -107,17 +107,14 @@ const MentorAdvisorSidebar: React.FC = () => {
 
   // Dynamic Base Dashboard Resolution
   const userRole = user?.role?.toLowerCase().trim() || "";
-  let baseDashboard = "/mentor-dashboard";
+  const baseDashboard = "/mentor-dashboard";
   let displayRoleLabel = "Functional Mentor";
 
   if (userRole === "industry mentor") {
-    baseDashboard = "/industry-mentor-dashboard";
     displayRoleLabel = "Industry Mentor";
   } else if (userRole === "technical mentor") {
-    baseDashboard = "/technical-mentor-dashboard";
     displayRoleLabel = "Technical Mentor";
   } else if (userRole === "advisor") {
-    baseDashboard = "/advisor-dashboard";
     displayRoleLabel = "Project Advisor";
   }
 

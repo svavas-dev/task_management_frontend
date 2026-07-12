@@ -8,7 +8,7 @@ import { DashboardSkeleton } from '@/components/skeleton';
 
 import ProjectLeaderDashboard from '@/pages/ProjectLeader/Dashboard/index';
 import ProjectMemberDashboard from '@/pages/ProjectMember/Dashboard/index';
-import ProjectMentorDashboard from '@/pages/FunctionalMentor/index';
+import ProjectMentorDashboard from '@/pages/Mentor/index';
 
 // Define props interfaces for each dashboard component
 interface ProjectLeaderDashboardProps {

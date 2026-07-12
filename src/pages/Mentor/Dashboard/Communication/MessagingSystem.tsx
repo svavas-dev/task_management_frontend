@@ -17,7 +17,7 @@ import {
   Paperclip,
   CheckCheck
 } from 'lucide-react';
-import { Message, ChatChannel } from '@/pages/FunctionalMentor/types';
+import { Message, ChatChannel } from '@/pages/Mentor/types';
 
 interface MessagingSystemProps {
   colors: any;

@@ -32,20 +32,17 @@ import {
 // Auth Pages
 const Login = lazy(() => import("@/pages/User/Login/login"));
 const Signup = lazy(() => import("@/pages/User/Signup/signup"));
-const MentorDashboardContent = lazy(() => import("@/pages/FunctionalMentor/Dashboard/index"));
-const IndustryMentorDashboard = lazy(() => import("@/pages/IndustryMentor/Dashboard/index"));
-const TechnicalMentorDashboard = lazy(() => import("@/pages/TechnicalMentor/Dashboard/index"));
-const MentorSettings = lazy(() => import("@/pages/FunctionalMentor/Dashboard/Settings/mentorSettings"));
-const MentorNotifications = lazy(() => import("@/pages/FunctionalMentor/Dashboard/Notifications/mentorNotifications"));
-const MentorAnalytics = lazy(() => import("@/pages/FunctionalMentor/Dashboard/Analytics/mentorAnalytics"));
-const MentorGovernance = lazy(() => import("@/pages/FunctionalMentor/Dashboard/Governance/mentorGovernance"));
-const MentorProfilePage = lazy(() => import("@/pages/FunctionalMentor/Profile/mentorProfilePage"));
+const MentorDashboardContent = lazy(() => import("@/pages/Mentor/Dashboard/index"));
+const MentorSettings = lazy(() => import("@/pages/Mentor/Dashboard/Settings/mentorSettings"));
+const MentorNotifications = lazy(() => import("@/pages/Mentor/Dashboard/Notifications/mentorNotifications"));
+const MentorAnalytics = lazy(() => import("@/pages/Mentor/Dashboard/Analytics/mentorAnalytics"));
+const MentorGovernance = lazy(() => import("@/pages/Mentor/Dashboard/Governance/mentorGovernance"));
+const MentorProfilePage = lazy(() => import("@/pages/Mentor/Profile/mentorProfilePage"));
 const MentorAdvisory = lazy(() => import("@/pages/Advisor/mentorAdvisory"));
 const DesignReview = lazy(() => import("@/pages/Advisor/designReview"));
 const MentorDirectives = lazy(() => import("@/pages/Advisor/directives"));
-const AdvisorDashboard = lazy(() => import("@/pages/Advisor/Dashboard/index"));
-const TechnicalMentorProfilePage = lazy(() => import("@/pages/TechnicalMentor/Profile/technicalMentorProfilePage"));
-const IndustryMentorProfilePage = lazy(() => import("@/pages/IndustryMentor/Profile/industryMentorProfilePage"));
+const TechnicalMentorProfilePage = lazy(() => import("@/pages/Mentor/TechnicalMentor/Profile/technicalMentorProfilePage"));
+const IndustryMentorProfilePage = lazy(() => import("@/pages/Mentor/IndustryMentor/Profile/industryMentorProfilePage"));
 const AdvisorProfilePage = lazy(() => import("@/pages/Advisor/Profile/advisorProfilePage"));
 
 // Invite Component
@@ -62,6 +59,7 @@ const Profile = lazy(() => import("@/pages/User/Profile/profile"));
 const Settings = lazy(() => import("@/pages/User/Settings/settings"));
 const Help = lazy(() => import("@/pages/User/Help/help"));
 const NotFound = lazy(() => import("@/pages/User/NotFound/notFound"));
+const Unauthorized = lazy(() => import("@/pages/User/Unauthorized/unauthorized"));
 const CalendarPage = lazy(() => import("@/components/Calendar/index"));
 const ProjectLogs = lazy(() => import("@/pages/Logs/projectLogs"));
 const SprintManager = lazy(() => import("@/pages/SprintManager/sprintManager"));
@@ -91,7 +89,18 @@ const ChatModeratorSettings = lazy(() => import("@/pages/Chatroom/channel/modera
 const ChatNotificationsPage = lazy(() => import("@/pages/Chatroom/notifications/notificationsPage"));
 const ChatPinnedMessagesPage = lazy(() => import("@/pages/Chatroom/messages/pinnedMessagesPage"));
 
-// Create a properly configured QueryClient to prevent auto-refreshes
+const ProjectsRouteWrapper: React.FC = () => {
+  const activeView = localStorage.getItem("activeView") || "student";
+  const ChosenLayout = activeView === "mentor" ? MentorAdvisorLayout : Layout;
+  return (
+    <ChosenLayout>
+      <Suspense fallback={<ProjectsPageSkeleton />}>
+        <Projects />
+      </Suspense>
+    </ChosenLayout>
+  );
+};
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -198,39 +207,15 @@ function App() {
               />
               <Route
                 path={routes.industryMentorDashboard}
-                element={
-                  <ProtectedRoute>
-                    <MentorAdvisorLayout>
-                      <Suspense fallback={<DashboardSkeleton />}>
-                        <IndustryMentorDashboard />
-                      </Suspense>
-                    </MentorAdvisorLayout>
-                  </ProtectedRoute>
-                }
+                element={<Navigate to={routes.mentorDashboard} replace />}
               />
               <Route
                 path={routes.technicalMentorDashboard}
-                element={
-                  <ProtectedRoute>
-                    <MentorAdvisorLayout>
-                      <Suspense fallback={<DashboardSkeleton />}>
-                        <TechnicalMentorDashboard />
-                      </Suspense>
-                    </MentorAdvisorLayout>
-                  </ProtectedRoute>
-                }
+                element={<Navigate to={routes.mentorDashboard} replace />}
               />
               <Route
                 path={routes.advisorDashboard}
-                element={
-                  <ProtectedRoute>
-                    <MentorAdvisorLayout>
-                      <Suspense fallback={<DashboardSkeleton />}>
-                        <AdvisorDashboard />
-                      </Suspense>
-                    </MentorAdvisorLayout>
-                  </ProtectedRoute>
-                }
+                element={<Navigate to={routes.mentorDashboard} replace />}
               />
               <Route
                 path={routes.mentorProfile}
@@ -526,11 +511,7 @@ function App() {
                 path={routes.projects}
                 element={
                   <ProtectedRoute>
-                    <Layout>
-                      <Suspense fallback={<ProjectsPageSkeleton />}>
-                        <Projects />
-                      </Suspense>
-                    </Layout>
+                    <ProjectsRouteWrapper />
                   </ProtectedRoute>
                 }
               />
@@ -744,6 +725,9 @@ function App() {
                 path="/home"
                 element={<Navigate to={routes.landing} replace />}
               />
+
+              {/* Unauthorized - Access Denied */}
+              <Route path="/unauthorized" element={<Unauthorized />} />
 
               {/* 404 - Public route */}
               <Route path="*" element={<NotFound />} />

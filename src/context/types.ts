@@ -30,7 +30,7 @@ export interface AuthContextType {
   mentorDashboardPath: string;
   setUser: (user: User | null) => void;
   setToken: (token: string | null) => void;
-  login: (token: string, userData: UserDataFromAPI) => Promise<void>;
+  login: (token: string, userData: UserDataFromAPI) => Promise<{ isMentorOrAdvisor: boolean; isNormalUser: boolean }>;
   logout: () => void;
   refreshUserProjectsCount: () => Promise<void>;
   refreshRolesAndProjects: () => Promise<void>;

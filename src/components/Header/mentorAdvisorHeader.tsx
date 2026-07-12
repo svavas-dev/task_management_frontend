@@ -213,7 +213,10 @@ const MentorAdvisorHeader: React.FC<MentorAdvisorHeaderProps> = ({ onToggleMobil
               <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                onClick={() => navigate("/user-dashboard")}
+                onClick={() => {
+                  localStorage.setItem("activeView", "student");
+                  navigate("/user-dashboard");
+                }}
                 className="flex items-center gap-2 px-3 py-1.5 mr-2 rounded-xl text-xs font-bold transition-all duration-200"
                 style={{
                   backgroundColor: "rgba(153, 51, 0, 0.08)",

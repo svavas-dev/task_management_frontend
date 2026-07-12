@@ -12,7 +12,7 @@ import {
   Globe,
   Zap,
 } from "lucide-react";
-import { getDashboardRouteByRole } from "@/config/routes";
+
 import {
   requestOTP,
   verifyOTP,
@@ -397,10 +397,10 @@ const Login: React.FC = () => {
 
         const result = await linkedinLogin(userData);
 
-        authContext.login(result.token, result.user);
+        const roleFlags = await authContext.login(result.token, result.user);
 
         // Check for pending invite after login
-        handlePostLoginRedirect(result.token, result.user);
+        handlePostLoginRedirect(result.token, result.user, roleFlags);
       } catch (error) {
         setLoginError("LinkedIn login failed. Please try again.");
       } finally {
@@ -413,7 +413,11 @@ const Login: React.FC = () => {
   });
 
   // Helper function to handle post-login redirect
-  const handlePostLoginRedirect = (_token: string, _user: any) => {
+  const handlePostLoginRedirect = (
+    _token: string,
+    _user: any,
+    roleFlags?: { isMentorOrAdvisor: boolean; isNormalUser: boolean }
+  ) => {
     const pendingInvite = sessionStorage.getItem("pendingInvite");
 
     if (pendingInvite) {
@@ -437,10 +441,16 @@ const Login: React.FC = () => {
       return;
     }
 
-    const dest = getDashboardRouteByRole(_user?.role || null, _user?.category || null);
-    navigate(dest, {
-      replace: true,
-    });
+    // Route based on computed role flags from login
+    if (roleFlags?.isMentorOrAdvisor && !roleFlags?.isNormalUser) {
+      // User is ONLY a mentor/advisor — go directly to mentor dashboard
+      localStorage.setItem("activeView", "mentor");
+      navigate("/mentor-dashboard", { replace: true });
+    } else {
+      // User is a student (or has both roles) — go to user dashboard
+      localStorage.setItem("activeView", "student");
+      navigate("/user-dashboard", { replace: true });
+    }
   };
 
   const validateLoginId = (id: string): boolean => {
@@ -499,14 +509,15 @@ const Login: React.FC = () => {
           throw new Error("Invalid response from server");
         }
 
-        authContext.login(response.token, response.user);
+        await authContext.login(response.token, response.user).then((roleFlags) => {
 
-        if (rememberMe) {
-          localStorage.setItem("rememberMe", "true");
-        }
+          if (rememberMe) {
+            localStorage.setItem("rememberMe", "true");
+          }
 
-        // Check for pending invite after login
-        handlePostLoginRedirect(response.token, response.user);
+          // Check for pending invite after login
+          handlePostLoginRedirect(response.token, response.user, roleFlags);
+        });
       }
     } catch (err) {
       let errorMessage = "Authentication failed. Please try again.";
@@ -588,10 +599,10 @@ const Login: React.FC = () => {
 
       const response = await googleLogin(googleUser);
 
-      authContext.login(response.token, response.user);
+      const roleFlags = await authContext.login(response.token, response.user);
 
       // Check for pending invite after login
-      handlePostLoginRedirect(response.token, response.user);
+      handlePostLoginRedirect(response.token, response.user, roleFlags);
     } catch (error) {
       setLoginError("Google login failed. Please try again.");
     } finally {

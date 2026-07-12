@@ -6,7 +6,7 @@ import {
   Video, 
   Calendar as CalendarIcon
 } from 'lucide-react';
-import MessagingSystem from '@/pages/FunctionalMentor/Dashboard/Communication/MessagingSystem';
+import MessagingSystem from '@/pages/Mentor/Dashboard/Communication/MessagingSystem';
 
 interface CommunicationTabProps {
   colors: any;

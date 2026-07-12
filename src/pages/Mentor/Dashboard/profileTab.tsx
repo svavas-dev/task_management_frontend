@@ -12,7 +12,7 @@ import {
   CheckCircle,
   ExternalLink
 } from 'lucide-react';
-import VacancyInvitationModal from '@/pages/FunctionalMentor/Dashboard/InvitationFlow/VacancyInvitationModal';
+import VacancyInvitationModal from '@/pages/Mentor/Dashboard/InvitationFlow/VacancyInvitationModal';
 
 interface ProfileTabProps {
   colors: any;

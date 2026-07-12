@@ -251,11 +251,14 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
 
           {/* Right section - Actions (Hidden below xl breakpoint) */}
           <div className="hidden xl:flex items-center space-x-2">
-            {auth.isMentorOrAdvisor && (
+            {auth.isMentorOrAdvisor && auth.isNormalUser && (
               <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                onClick={() => navigate(auth.mentorDashboardPath)}
+                onClick={() => {
+                  localStorage.setItem("activeView", "mentor");
+                  navigate(auth.mentorDashboardPath);
+                }}
                 className="flex items-center gap-2 px-3 py-1.5 mr-2 rounded-xl text-xs font-bold transition-all duration-200"
                 style={{
                   backgroundColor: "rgba(153, 51, 0, 0.08)",

@@ -1,12 +1,12 @@
-// src/pages/IndustryMentor/Dashboard/index.tsx
+// src/pages/TechnicalMentor/Dashboard/index.tsx
 import React from "react";
 import { motion } from "framer-motion";
 import {
-  Briefcase,
+  Terminal,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useMentorProjects } from "@/hooks/useMentorProjects";
-import OverviewTab from "@/pages/FunctionalMentor/Dashboard/overviewTab";
+import OverviewTab from "@/pages/Mentor/Dashboard/overviewTab";
 
 const colors = {
   espresso: "#2C1810",
@@ -17,16 +17,16 @@ const colors = {
   forest: "#3D4B3D",
 };
 
-const IndustryMentorDashboard: React.FC = () => {
+const TechnicalMentorDashboard: React.FC = () => {
   const auth = useAuth();
-  const { projects, loading, refresh } = useMentorProjects("Industry Mentor");
+  const { projects, loading, refresh } = useMentorProjects("Technical Mentor");
 
   const userName = auth.user?.name || "Mentor";
-  const userRole = auth.user?.role || "Industry Mentor";
+  const userRole = auth.user?.role || "Technical Mentor";
 
   return (
-    <div className="min-h-screen" style={{ backgroundColor: "#F9FAFB" }}>
-      <div className="w-full px-3 pt-3 pb-2">
+    <div className="min-h-screen">
+      <div className="max-w-[2000px] mx-auto px-3 pt-3 pb-4">
         {/* Welcome Header */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
@@ -39,14 +39,14 @@ const IndustryMentorDashboard: React.FC = () => {
               className="w-16 h-16 rounded-2xl flex items-center justify-center shadow-2xl"
               style={{ backgroundColor: colors.espresso }}
             >
-              <Briefcase className="w-8 h-8" style={{ color: colors.cream }} />
+              <Terminal className="w-8 h-8" style={{ color: colors.cream }} />
             </div>
             <div>
               <h1
                 className="text-3xl font-bold tracking-tight text-left"
                 style={{ color: colors.espresso }}
               >
-                Industry Mentor Control Center
+                Technical Mentor Control Center
               </h1>
               <div className="flex items-center gap-2 mt-1.5">
                 <p className="text-sm font-bold opacity-80" style={{ color: colors.weatheredSaddle }}>
@@ -79,4 +79,4 @@ const IndustryMentorDashboard: React.FC = () => {
   );
 };
 
-export default IndustryMentorDashboard;
+export default TechnicalMentorDashboard;

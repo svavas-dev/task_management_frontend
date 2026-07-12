@@ -17,6 +17,7 @@ import { ProjectsPageSkeleton } from "@/components/skeleton";
 
 const MyProjects: React.FC = () => {
   const navigate = useNavigate();
+  const activeView = localStorage.getItem("activeView") || "student";
 
   // State
   const [projects, setProjects] = useState<DashboardProject[]>([]);
@@ -58,13 +59,21 @@ const MyProjects: React.FC = () => {
         })
       );
 
-      // Filter out mentor/advisor projects
-      const normalProjects = projectsWithRoles.filter((p: any) => {
-        const roleStr = p.userRole?.toLowerCase() || "";
-        return !roleStr.includes("mentor") && !roleStr.includes("advisor");
-      });
+      // Filter projects based on activeView
+      let filteredProjects: any[];
+      if (activeView === "mentor") {
+        filteredProjects = projectsWithRoles.filter((p: any) => {
+          const roleStr = p.userRole?.toLowerCase() || "";
+          return roleStr.includes("mentor") || roleStr.includes("advisor");
+        });
+      } else {
+        filteredProjects = projectsWithRoles.filter((p: any) => {
+          const roleStr = p.userRole?.toLowerCase() || "";
+          return !roleStr.includes("mentor") && !roleStr.includes("advisor");
+        });
+      }
 
-      setProjects(normalProjects);
+      setProjects(filteredProjects);
     } catch (err) {
       console.error("Failed to fetch projects", err);
       setProjects([]);
@@ -152,6 +161,7 @@ const MyProjects: React.FC = () => {
             <EmptyState
               onCreateClick={() => setShowCreateModal(true)}
               onJoinClick={() => setShowJoinModal(true)}
+              hideActions={activeView === "mentor"}
             />
           ) : (
             <>
@@ -163,7 +173,7 @@ const MyProjects: React.FC = () => {
                       <span className="w-1.5 h-5 rounded-full" style={{ backgroundColor: colors.primary }} />
                       Ongoing Projects ({ongoingProjects.length})
                     </h2>
-                    {renderActionButtons()}
+                    {activeView !== "mentor" && renderActionButtons()}
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                     {ongoingProjects.map((project, index) => (
@@ -194,7 +204,7 @@ const MyProjects: React.FC = () => {
                       <span className="w-1.5 h-5 rounded-full" style={{ backgroundColor: colors.success }} />
                       Completed Projects ({completedProjects.length})
                     </h2>
-                    {ongoingProjects.length === 0 && renderActionButtons()}
+                    {ongoingProjects.length === 0 && activeView !== "mentor" && renderActionButtons()}
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                     {completedProjects.map((project, index) => (

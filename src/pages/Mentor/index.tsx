@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import ProfileCompletion from './Dashboard/OnboardingFlow/ProfileCompletion';
 import NICTagging from './Dashboard/OnboardingFlow/NICTagging';
 import MentorDashboardContent from './Dashboard/index';
-import { MentorProfile } from '@/pages/FunctionalMentor/types';
+import { MentorProfile } from '@/pages/Mentor/types';
 
 const colors = {
   espresso: '#2C1810',
@@ -36,13 +36,13 @@ const FunctionalMentorPage: React.FC<FunctionalMentorPageProps> = ({ projectId }
   }, [profileData.name]);
 
   const handleProfileComplete = (data: any) => {
-    setProfileData(prev => ({ ...prev, ...data }));
+    setProfileData((prev: any) => ({ ...prev, ...data }));
     setViewState('tagging');
     console.log("Profile core details captured:", data);
   };
 
   const handleTaggingComplete = (tags: string[]) => {
-    setProfileData(prev => ({ ...prev, nicTags: tags }));
+    setProfileData((prev: any) => ({ ...prev, nicTags: tags }));
     setViewState('dashboard');
     console.log("NIC Tagging completed. Finalizing registration...", tags);
     // api to be implemented here

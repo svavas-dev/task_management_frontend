@@ -10,7 +10,7 @@ import {
   ExternalLink,
   ShieldAlert
 } from 'lucide-react';
-import { GovernanceAction } from '@/pages/FunctionalMentor/types';
+import { GovernanceAction } from '@/pages/Mentor/types';
 
 interface GovernanceTabProps {
   colors: any;
