@@ -1,7 +1,8 @@
 // src/pages/GuestView/FooterSection.tsx
 
 import React from "react";
-import { Heart, Mail, MapPin, Globe } from "lucide-react";
+import { Heart, Mail, MapPin, Globe, Linkedin, Twitter, Instagram, Facebook } from "lucide-react";
+import logoImg from "@/assets/Sthitih_Logo.png";
 
 const FooterSection: React.FC = () => {
   const handleAnchorClick = (href: string) => {
@@ -12,7 +13,7 @@ const FooterSection: React.FC = () => {
   };
 
   return (
-    <footer className="relative bg-[#1B4332] text-[#FAF9F6] overflow-hidden">
+    <footer className="relative bg-gradient-to-br from-[#1B4332] to-[#396845] text-[#FAF9F6] overflow-hidden">
       {/* Top wave divider */}
       <div className="absolute top-0 left-0 right-0 -translate-y-[98%]">
         <svg viewBox="0 0 1440 60" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full">
@@ -23,16 +24,59 @@ const FooterSection: React.FC = () => {
         </svg>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-8 text-left">
+      <div className="max-w-[1800px] mx-auto px-6 sm:px-10 lg:px-16 pt-20 pb-12 text-left">
         {/* Filled Footer Columns Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 mb-12">
           
-          {/* Column 1: Sthitih About */}
-          <div className="lg:col-span-2 space-y-4">
-            <span className="text-2xl font-extrabold tracking-wider text-white block">Sthitih</span>
-            <p className="text-white/80 text-sm sm:text-base leading-relaxed max-w-sm font-normal">
-              Let's Build Your Project Emphatically. Sthitih integrates interactive Project Charters, fluid Kanban boards, and team velocity metrics into a comprehensive collaborative platform.
-            </p>
+          {/* Column 1: Sthitih Logo & Socials */}
+          <div className="lg:col-span-2 flex flex-col items-center lg:items-start justify-start">
+            <div className="flex flex-col items-center w-full max-w-[230px]">
+              <div className="mb-6 flex justify-center w-full">
+                <img
+                  src={logoImg}
+                  alt="Sthitih Logo"
+                  className="h-14 sm:h-16 w-auto object-contain brightness-0 invert"
+                />
+              </div>
+              
+              {/* Subtle faint horizontal line */}
+              <div className="w-full border-t border-[#FAF9F6]/15 mb-4" />
+
+              <div className="flex justify-between items-center w-full">
+                <a
+                  href="https://linkedin.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-[#BFB09C] hover:text-[#1B4332] transition-colors cursor-pointer"
+                >
+                  <Linkedin size={16} />
+                </a>
+                <a
+                  href="https://twitter.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-[#BFB09C] hover:text-[#1B4332] transition-colors cursor-pointer"
+                >
+                  <Twitter size={16} />
+                </a>
+                <a
+                  href="https://instagram.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-[#BFB09C] hover:text-[#1B4332] transition-colors cursor-pointer"
+                >
+                  <Instagram size={16} />
+                </a>
+                <a
+                  href="https://facebook.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-[#BFB09C] hover:text-[#1B4332] transition-colors cursor-pointer"
+                >
+                  <Facebook size={16} />
+                </a>
+              </div>
+            </div>
           </div>
 
           {/* Column 2: Quick Links */}
@@ -84,10 +128,10 @@ const FooterSection: React.FC = () => {
         <div className="border-t border-[#FAF9F6]/10 pt-6">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <p className="text-xs sm:text-sm text-[#FAF9F6]/60 font-normal">
-              Made by SVAVAS TECHNOLOGIES PRIVATE LIMITED.
+              DEVELOPED BY SVAVAS TECHNOLOGIES PRIVATE LIMITED.
             </p>
             <p className="flex items-center gap-1.5 text-xs sm:text-sm text-[#FAF9F6]/60 font-normal">
-              Made with <Heart size={12} className="text-[#BFB09C] fill-[#BFB09C]" /> for teams everywhere
+              Made with <Heart size={12} className="text-[#FF0303] fill-[#FF0303]" /> for teams everywhere
             </p>
           </div>
         </div>

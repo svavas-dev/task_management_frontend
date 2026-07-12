@@ -34,13 +34,13 @@ const Navbar: React.FC = () => {
       initial={{ y: -80 }}
       animate={{ y: 0 }}
       transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-      className={`fixed top-0 left-0 right-0 z-50 landing-navbar-glass transition-all duration-300 ${
+      className={`fixed top-3 left-0 right-0 z-50 landing-navbar-glass transition-all duration-300 ${
         scrolled
           ? "bg-[#FAF9F6]/95 border-b border-[#2D6A4F]/10 shadow-lg shadow-[#1B4332]/5"
           : "bg-transparent"
       }`}
     >
-      <div className="max-w-[1550px] mx-auto px-6 sm:px-10 lg:px-16">
+      <div className="max-w-[1800px] mx-auto px-6 sm:px-10 lg:px-16">
         <div className="flex items-center justify-between h-16 sm:h-20">
           {/* Logo on top-left */}
           <motion.div
@@ -51,7 +51,7 @@ const Navbar: React.FC = () => {
             <img
               src={logoImg}
               alt="Sthitih Logo"
-              className="h-10 sm:h-12 w-auto object-contain"
+              className="h-20 sm:h-18 w-auto object-contain"
             />
           </motion.div>
 

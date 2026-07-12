@@ -85,8 +85,9 @@ const modulesData = [
     title: "Ideation & Event Management",
     color: "#E76F51",
     features: [
-      "Conduct, evaluate, manage innovation events & hackathons.",
-      "Conduct workshops on market scope & requirements.",
+      "Event & Hackathon Management.",
+      "Market scope & requirements workshops.",
+      "Ideation tracking & performance analytics.",
     ],
   },
   {
@@ -95,8 +96,7 @@ const modulesData = [
     features: [
       "Project design and scope building.",
       "CSF, KRA & KPI mapping.",
-      "Readiness Assessment & analytics.",
-      "Industry-investor connects.",
+      "Readiness assessment & investor connects.",
     ],
   },
   {
@@ -104,7 +104,7 @@ const modulesData = [
     color: "#2D6A4F",
     features: [
       "Project and research deployment.",
-      "Separate student and faculty tracking.",
+      "Student and faculty milestone tracking.",
       "Assessments, surveys & repositories.",
     ],
   },
@@ -182,27 +182,23 @@ const HeroSection: React.FC = () => {
       <div className="absolute inset-0 bg-grid-pattern opacity-5 pointer-events-none" />
       <div className="absolute inset-0 bg-gradient-to-br from-[#FAF9F6] via-[#BFB09C]/10 to-[#FAF9F6]" />
 
-      <div className="relative z-10 max-w-[1550px] mx-auto px-6 sm:px-10 lg:px-16 w-full">
-        <div className="flex flex-col lg:flex-row items-center justify-between gap-12 lg:gap-16">
+      <div className="relative z-10 max-w-[1800px] mx-auto px-6 sm:px-10 lg:px-16 w-full">
+        <div className="flex flex-col lg:flex-row items-start justify-between gap-12 lg:gap-16">
           
           {/* Left Column: Business Vision & Sthitih Modules */}
-          <div className={`flex-1 space-y-6 text-left transition-all duration-1000 transform ${isInView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}>
-            {/* Tagline */}
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#2D6A4F]/10 border border-[#2D6A4F]/20 text-[#1B4332] text-xs sm:text-sm font-semibold uppercase tracking-wider">
-              <span>A SVAVAS Product</span>
-            </div>
+          <div className={`flex-1 min-w-0 space-y-6 text-left transition-all duration-1000 transform ${isInView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"} lg:mt-10`}>
 
             {/* Headline */}
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-[#1B4332] leading-tight tracking-tight">
-              Nurturing the State of{" "}
+              Cultivating{" "} 
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#2D6A4F] to-[#A89888]">
                 Institutional Well-being.
               </span>
             </h1>
 
             {/* Description */}
-            <p className="text-base sm:text-lg text-[#2C1810]/80 font-normal leading-relaxed">
-             Sthitih (enables) helps Educational Institutes monitor the health of programs, projects and learning outcomes. We facilitate effective knowledge transfer to build a robust innovation-entrepreneurial ecosystem.
+            <p className="text-base sm:text-lg text-[#2C1810]/80 font-normal leading-relaxed text-justify">
+             Sthitih enables Educational Institutions to prepare an in-depth learning deployment program, continously improve its processes and work-methods, and to develop a strong capability based eco system.
             </p>
 
             {/* The 3 Sthitih Modules: High-contrast distinct top-border cards */}
@@ -220,7 +216,7 @@ const HeroSection: React.FC = () => {
                     style={{ borderTopColor: mod.color }}
                   >
                     <div className="p-5 flex flex-col h-full">
-                      <h3 className="text-sm sm:text-base font-bold text-[#1B4332] uppercase tracking-wider min-h-[48px] flex items-center mb-3">{mod.title}</h3>
+                      <h3 className="text-sm sm:text-base font-bold text-[#1B4332] uppercase tracking-wider min-h-[80px] flex items-center">{mod.title}</h3>
                       
                       <div className="space-y-2 pt-3 border-t border-[#2D6A4F]/5 flex-grow">
                         {mod.features.map((feat, fIdx) => (
@@ -238,10 +234,19 @@ const HeroSection: React.FC = () => {
           </div>
 
           {/* Right Column: Clean Blueprint Savanna Core Values Infographic */}
-          <div className={`flex-1 w-full max-w-md lg:max-w-none text-left transition-all duration-1000 delay-[200ms] transform ${isInView ? "opacity-100 translate-x-0" : "opacity-0 translate-x-8"}`}>
+          <div className={`flex-1 min-w-0 w-full max-w-md lg:max-w-none text-left transition-all duration-1000 delay-[200ms] transform ${isInView ? "opacity-100 translate-x-0" : "opacity-0 translate-x-8"} lg:mt-[58px] relative`}>
             <SavannaValuesInfographic />
+            <div className="mt-6">
+              <h2 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-[#1B4332] leading-tight tracking-tight break-words">
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#705E4D] to-[#2D6A4F]">
+                Nurturing Individuals and Teams.
+                </span>
+              </h2>
+              <p className="mt-4 text-base sm:text-lg text-[#5E4B42]/80 leading-relaxed font-medium">
+                Sthitih provides opportunities to develop capabilities and set-up a continous improvement and learning cycle.
+              </p>
+            </div>
           </div>
-
         </div>
       </div>
     </section>

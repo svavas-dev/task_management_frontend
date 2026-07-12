@@ -11,7 +11,7 @@ const PricingSection: React.FC = () => {
     >
       <div className="absolute inset-0 bg-grid-pattern opacity-5 pointer-events-none" />
       
-      <div className="relative z-10 max-w-[1550px] mx-auto px-6 sm:px-10 lg:px-16 w-full flex items-center justify-center">
+      <div className="relative z-10 max-w-[1800px] mx-auto px-6 sm:px-10 lg:px-16 w-full flex items-center justify-center">
         
         <motion.div
           initial={{ opacity: 0, y: 25 }}

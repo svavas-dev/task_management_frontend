@@ -38,7 +38,7 @@ export const StorySection: React.FC = () => {
       {/* Subtle decorative background pattern */}
       <div className="absolute inset-0 bg-grid-pattern opacity-5 pointer-events-none" />  <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-[450px] h-[100px] rounded-full bg-gradient-to-br from-[#993300]/5 via-transparent to-transparent blur-3xl -z-10 pointer-events-none" />
 
-      <div className="max-w-[1550px] mx-auto px-6 sm:px-10 lg:px-16 relative z-10">
+      <div className="max-w-[1800px] mx-auto px-6 sm:px-10 lg:px-16 relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
 
           {/* Left Column: Vision & Emotional Copy (5/12 width) */}
@@ -57,12 +57,12 @@ export const StorySection: React.FC = () => {
             </h2>
 
             {/* Core Paragraphs */}
-            <div className="space-y-4 text-base sm:text-lg text-[#3E2C20]/80 font-normal leading-relaxed">
+            <div className="space-y-4 text-base sm:text-lg text-[#3E2C20]/80 font-normal leading-relaxed text-justify">
               <p>
                 Every year, institutions invest significant effort into student and research projects, yet many promising innovations are abandoned before they reach real-world impact. Whether due to graduating teams, fragmented documentation, funding gaps, or the well-known Innovation Valley of Death (TRL 4–7), valuable ideas often disappear despite demonstrating strong technical and market potential.
               </p>
-              <p className="text-[#5E4B42]/80 text-sm sm:text-base font-normal leading-relaxed">
-                Sthitih transforms these abandoned innovations into institutional assets by evaluating their commercialization readiness, preserving project knowledge, recommending the right skills and resources at the right time, and enabling future teams to continue where others left off—ensuring innovation evolves instead of starting over.
+              <p>
+                Sthitih transforms these abandoned innovations into institutional assets by evaluating their commercialization readiness, preserving project knowledge, recommending the right skills and resources at the right time, and enabling future teams to continue where others left off - ensuring innovation evolves instead of starting over.
               </p>
             </div>
 

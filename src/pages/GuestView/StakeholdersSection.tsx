@@ -36,7 +36,7 @@ export const StakeholdersSection: React.FC = () => {
       <div className="absolute inset-0 bg-grid-pattern opacity-5 pointer-events-none" />
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] rounded-full bg-gradient-to-tr from-[#993300]/5 to-transparent blur-3xl -z-10 pointer-events-none" />
 
-      <div className="max-w-[1550px] mx-auto px-6 sm:px-10 lg:px-16 relative z-10">
+      <div className="max-w-[1800px] mx-auto px-6 sm:px-10 lg:px-16 relative z-10">
         
         {/* Section Header */}
         <div className={`text-center max-w-3xl mx-auto mb-10 transition-all duration-1000 transform ${isInView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}>
