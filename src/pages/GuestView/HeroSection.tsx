@@ -39,7 +39,7 @@ const coreValues = [
     title: "Teaching the Young",
     icon: GraduationCap,
     color: "#2D6A4F",
-    description: "Active student mentor portals.",
+    description: "Active student mentor avenue.",
   },
   {
     title: "Foraging Cooperation",
@@ -86,7 +86,7 @@ const modulesData = [
     color: "#E76F51",
     features: [
       "Event & Hackathon Management.",
-      "Market scope & requirements workshops.",
+      "Market and Industry workshops.",
       "Ideation tracking & performance analytics.",
     ],
   },
@@ -95,8 +95,9 @@ const modulesData = [
     color: "#A89888",
     features: [
       "Project design and scope building.",
-      "CSF, KRA & KPI mapping.",
-      "Readiness assessment & investor connects.",
+      "SMART goals development.",
+      "Industry connects and assessments.",
+      "Behaviour and capability analytics.",
     ],
   },
   {
@@ -198,11 +199,11 @@ const HeroSection: React.FC = () => {
 
             {/* Description */}
             <p className="text-base sm:text-lg text-[#2C1810]/80 font-normal leading-relaxed text-justify">
-             Sthitih enables Educational Institutions to prepare an in-depth learning deployment program, continously improve its processes and work-methods, and to develop a strong capability based eco system.
+             Sthitih enables Educational Institutions to prepare an in-depth learning deployment program, continously improve its processes and work-methods, and to develop a strong capability based ecosystem.
             </p>
 
             {/* The 3 Sthitih Modules: High-contrast distinct top-border cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-6">
               {modulesData.map((mod, idx) => {
                 const delayStyles = [
                   "delay-[300ms]",
@@ -215,8 +216,8 @@ const HeroSection: React.FC = () => {
                     className={`h-full rounded-2xl bg-white border border-[#2D6A4F]/15 shadow-md flex flex-col hover:shadow-lg transition-all duration-700 transform ${delayStyles[idx]} ${isInView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"} overflow-hidden border-t-[5px]`}
                     style={{ borderTopColor: mod.color }}
                   >
-                    <div className="p-5 flex flex-col h-full">
-                      <h3 className="text-sm sm:text-base font-bold text-[#1B4332] uppercase tracking-wider min-h-[80px] flex items-center">{mod.title}</h3>
+                    <div className="pt-3 px-4 pb-5 flex flex-col h-full">
+                      <h3 className="text-xs sm:text-sm md:text-xs lg:text-sm xl:text-base font-bold text-[#1B4332] uppercase tracking-wider min-h-[64px] flex items-center justify-center text-center w-full">{mod.title}</h3>
                       
                       <div className="space-y-2 pt-3 border-t border-[#2D6A4F]/5 flex-grow">
                         {mod.features.map((feat, fIdx) => (

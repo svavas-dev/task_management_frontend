@@ -12,7 +12,7 @@ const MentorAdvisorLayout: React.FC<MentorAdvisorLayoutProps> = ({ children }) =
   const sidebarWidth = 80;
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] overflow-x-hidden font-sans">
+    <div className="min-h-screen bg-[#F5F0E9] overflow-x-hidden font-sans">
       <div className="flex min-h-screen">
         {/* Mentor Advisor Sidebar */}
         <div className="fixed h-screen z-50 w-20">

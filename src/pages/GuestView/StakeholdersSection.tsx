@@ -46,7 +46,7 @@ export const StakeholdersSection: React.FC = () => {
             One Ecosystem. Every Stakeholder. Infinite Impact.
           </h2>
           <p className="text-base sm:text-lg text-[#5E4B42]/85 font-normal leading-relaxed">
-            Sthitih unifies people, projects and processes to build a sustainable innovation culture across your entire institution.
+            Sthitih unifies people, projects and processes to build a sustainable innovation culture across the institution.
           </p>
         </div>
 
@@ -193,7 +193,7 @@ export const StakeholdersSection: React.FC = () => {
               
               <div className="mt-4 pt-2.5 border-t border-[#BFB09C]/20">
                 <p className="text-xs font-bold text-[#993300] bg-white/50 rounded-lg py-1.5 text-center uppercase tracking-wider">
-                  From idea to launch
+                  From idea to solution
                 </p>
               </div>
             </div>

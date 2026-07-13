@@ -1,799 +1,342 @@
-// src/pages/FunctionalMentor/Dashboard/index.tsx
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import { toast } from 'react-hot-toast';
 import { 
-  Award, 
-  ShieldCheck, 
-  Bell, 
-  MessageSquare, 
-  PieChart, 
   ArrowUpRight,
   Users,
-  AlertTriangle,
-  Mail,
-  UserCheck,
   BookOpen,
   Calendar,
-  Shield,
-  FileText,
-  Check,
   X,
-  ChevronDown,
-  ChevronUp,
-  Flag,
-  Target,
-  Lightbulb,
-  Coins,
   TrendingUp,
-  Wrench,
-  Briefcase,
   Clock,
   CheckCircle,
-  Loader2
+  Activity,
+  Send,
+  Download
 } from 'lucide-react';
-import { routes } from '@/config/routes';
 import { useAuth } from '@/hooks/useAuth';
 import { useMentorProjects } from '@/hooks/useMentorProjects';
-import { toast } from 'react-hot-toast';
-import { TableSkeleton, TeamMemberSkeleton, ProjectsPageSkeleton } from '@/components/skeleton';
-import ProjectCard from '@/pages/User/MyProjects/projectCard';
-
-// Components
-import OverviewTab from '@/pages/Mentor/Dashboard/overviewTab';
-
-// Services
 import { 
-  getUserRoleInProject,
-  getProjectCharterVersions,
-  submitCharterReviewDecision,
-  getCharterVersionById,
-  getallprojectmembers
-} from '@/services/pis.service';
-
-const colors = {
-  espresso: '#2C1810',
-  weatheredSaddle: '#8B5A2B',
-  desertSaddle: '#C66B3D',
-  cream: '#FDF6E9',
-  beige: '#FAF3E5'
-};
-
-const convertToNewCSFFormat = (legacyCSFs: any[]): any[] => {
-  if (!legacyCSFs || !Array.isArray(legacyCSFs)) return [];
-  return legacyCSFs.map((csf: any) => {
-    const rawKras = csf.kras || [];
-    let mappedKras = Array.isArray(rawKras) ? rawKras : [];
-    if (mappedKras.length === 0 && csf.targetOutcome && typeof csf.targetOutcome === "string") {
-      mappedKras = csf.targetOutcome
-        .split(",")
-        .map((item: string) => item.trim())
-        .filter((item: string) => item.length > 0)
-        .map((item: string, idx: number) => ({
-          id: `kra-reconstructed-${idx}-${Date.now()}-${Math.random()}`,
-          description: item,
-        }));
-    }
-    return {
-      id: csf.id || `csf-${Date.now()}-${Math.random()}`,
-      csf: csf.objective || csf.csf || "",
-      kras: mappedKras,
-      weight: Number(csf.weight) || 0,
-      trl: Number(csf.projectedTRL) || Number(csf.trl) || 1,
-      startDate: csf.startDate || "",
-      deadline: csf.endDate || csf.deadline || "",
-      budget: Number(csf.projectedBudget) || Number(csf.budget) || 0,
-    };
-  });
-};
-
-const formatCharterVersion = (
-  v: any,
-  projectName: string,
-  projectIndustry: string,
-): any => {
-  const risksText = v.risksAndAssumptions || v.risksAndChallenges || "";
-  return {
-    id: v.id,
-    version: `v${v.versionNumber}`,
-    versionNumber: v.versionNumber,
-    status: v.validationStatus || "DRAFT",
-    projectName: v.projectName || projectName,
-    projectType: v.projectType || "PRODUCT",
-    industry: v.industry || projectIndustry,
-    aim: v.aim || v.projectAim || "",
-    mission: v.mission || "",
-    vision: v.vision || "",
-    problemIdentified: v.problemIdentified || "",
-    stakeholders: v.stakeholders || [],
-    rolesAndResponsibilities: v.rolesAndResponsibilities || [],
-    timeline: v.timeline || {
-      startDate: v.projectstart || "",
-      endDate: v.projectend || "",
-      milestones: [],
-    },
-    successFactors: convertToNewCSFFormat(v.csfs || []),
-    csfs: v.csfs || [],
-    risksAndAssumptions: risksText,
-    risksAndChallenges: risksText,
-    approvalDate: v.approvalDate || "",
-    createdBy: v.createdBy || "",
-    createdAt: v.createdAt,
-    updatedAt: v.updatedAt || v.createdAt,
-    versionDate: new Date(v.createdAt).toLocaleDateString(),
-    validationFeedback: [],
-    projectstart: v.projectstart,
-    projectend: v.projectend,
-    projectAim: v.projectAim || v.aim || "",
-  };
-};
-
-const QuickActionCard = ({ title, icon: Icon, description, href }: any) => {
-  const navigate = useNavigate();
-  return (
-    <button 
-      onClick={() => navigate(href)}
-      className="p-6 rounded-3xl border bg-white shadow-sm hover:shadow-xl transition-all group text-left border-transparent hover:border-orange-200"
-    >
-      <div className="flex items-start justify-between mb-4">
-        <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-gray-50 group-hover:bg-orange-50 transition-colors">
-          <Icon className="w-6 h-6 text-gray-400 group-hover:text-orange-500 transition-colors" />
-        </div>
-        <div className="p-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity bg-orange-100 text-orange-600">
-           <ArrowUpRight className="w-4 h-4" />
-        </div>
-      </div>
-      <h3 className="font-bold text-lg mb-1" style={{ color: colors.espresso }}>{title}</h3>
-      <p className="text-xs font-medium" style={{ color: colors.weatheredSaddle }}>{description}</p>
-    </button>
-  );
-};
-
-const MentorStakeholderCard: React.FC<{ role: any; isLast?: boolean }> = ({ role, isLast }) => {
-  const [expanded, setExpanded] = React.useState(false);
-  return (
-    <div
-      className="py-4 transition-all"
-      style={{
-        borderBottom: isLast ? "none" : "1px solid rgba(139, 105, 73, 0.15)",
-      }}
-    >
-      <div className="flex items-start justify-between">
-        <div className="flex items-center gap-3 flex-1">
-          <div
-            className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
-            style={{
-              backgroundColor: "#FAF3E5",
-              color: "#8B5A2B",
-              border: `1px solid rgba(139, 105, 73, 0.2)`,
-            }}
-          >
-            <UserCheck size={18} />
-          </div>
-          <div>
-            <p className="text-base font-semibold text-gray-900">
-              {role.role}
-            </p>
-            <p className="text-sm mt-0.5 text-gray-500">
-              {role.stakeholderName || "Unassigned"}
-            </p>
-          </div>
-        </div>
-        <button
-          onClick={() => setExpanded(!expanded)}
-          className="p-1.5 rounded hover:bg-gray-100 mt-1 animate-in fade-in"
-        >
-          {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-        </button>
-      </div>
-      {expanded && (
-        <div className="mt-4 pl-[52px] space-y-4 animate-in slide-in-from-top-2 duration-200 text-left">
-          {role.responsibilities?.length > 0 && (
-            <div>
-              <div className="flex items-center gap-2 mb-2">
-                <span className="text-xs font-bold uppercase text-gray-400 tracking-wider">
-                  Responsibilities
-                </span>
-              </div>
-              <ul className="space-y-1.5 pl-2">
-                {role.responsibilities.map((resp: string, idx: number) => (
-                  <li
-                    key={idx}
-                    className="text-sm flex items-start gap-2 text-gray-600 animate-in fade-in"
-                  >
-                    <span className="text-green-500 mt-0.5">•</span>
-                    <span>{resp}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {role.expectations?.length > 0 && (
-            <div>
-              <div className="flex items-center gap-2 mb-2">
-                <span className="text-xs font-bold uppercase text-gray-400 tracking-wider">
-                  Expectations
-                </span>
-              </div>
-              <ul className="space-y-1.5 pl-2">
-                {role.expectations.map((exp: string, idx: number) => (
-                  <li
-                    key={idx}
-                    className="text-sm flex items-start gap-2 text-gray-600 animate-in fade-in"
-                  >
-                    <span className="text-blue-500 mt-0.5">→</span>
-                    <span>{exp}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-};
-
-interface MentorCharterWorkspaceProps {
-  projectName: string;
-  versions: any[];
-  displayVersion: any | null;
-  onViewVersion: (versionId: string) => void;
-  onReviewDecision: (versionId: string, decision: "APPROVED" | "FEEDBACK", comments?: string) => void;
-  isLoading: boolean;
-  colors: any;
-}
-
-const MentorCharterWorkspace: React.FC<MentorCharterWorkspaceProps> = ({
-  projectName,
-  versions,
-  displayVersion,
-  onViewVersion,
-  onReviewDecision,
-  isLoading,
-}) => {
-  const [showFeedback, setShowFeedback] = React.useState(false);
-  const [comments, setComments] = React.useState("");
-
-  if (isLoading) {
-    return <TableSkeleton />;
-  }
-
-  if (versions.length === 0) {
-    return (
-      <div className="text-center py-20 bg-white rounded-3xl border border-gray-100 shadow-sm">
-        <FileText className="w-12 h-12 mx-auto text-gray-300 mb-3" />
-        <h3 className="text-lg font-bold text-gray-800">No Pushed Charters</h3>
-        <p className="text-sm text-gray-500 max-w-md mx-auto mt-2">
-          No project charter version has been submitted for review yet. The Project Leader must push a charter version to begin validation.
-        </p>
-      </div>
-    );
-  }
-
-  const currentVersion = displayVersion || versions[0];
-  if (!currentVersion) return null;
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "SUBMITTED":
-        return (
-          <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 uppercase tracking-wider">
-            Pending Review
-          </span>
-        );
-      case "ACCEPTED":
-        return (
-          <span className="px-3 py-1 rounded-full text-xs font-bold bg-green-50 text-green-700 border border-green-200 uppercase tracking-wider">
-            Approved
-          </span>
-        );
-      case "NEEDS_REVISION":
-        return (
-          <span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 uppercase tracking-wider">
-            Needs Revision
-          </span>
-        );
-      default:
-        return (
-          <span className="px-3 py-1 rounded-full text-xs font-bold bg-gray-50 text-gray-600 border border-gray-200 uppercase tracking-wider">
-            {status}
-          </span>
-        );
-    }
-  };
-
-  return (
-    <div className="space-y-6">
-      {/* Executive Control Header */}
-      <div className="p-6 bg-white rounded-3xl border border-gray-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="flex items-center space-x-4 animate-in fade-in duration-300">
-          <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-[#FDF6E9]">
-            <Shield className="w-6 h-6 text-[#C66B3D]" />
-          </div>
-          <div>
-            <h3 className="font-bold text-lg text-gray-905 text-left">Charter Executive Dossier</h3>
-            <p className="text-xs text-gray-500 mt-0.5 text-left">
-              Review and approve structural configurations of <span className="font-bold">{projectName}</span>.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-4">
-          {/* Version Selector */}
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-gray-400 uppercase">Version</span>
-            <select
-              value={currentVersion.id}
-              onChange={(e) => onViewVersion(e.target.value)}
-              className="px-4 py-2 text-sm font-bold bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-800 transition-all cursor-pointer"
-            >
-              {versions.map((v) => (
-                <option key={v.id} value={v.id}>
-                  v{v.versionNumber} ({v.status === "SUBMITTED" ? "Review Pending" : v.status})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {getStatusBadge(currentVersion.status)}
-        </div>
-      </div>
-
-      {/* Review Actions Panel */}
-      {currentVersion.status === "SUBMITTED" && (
-        <motion.div
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="p-6 bg-[#FAF6F0] rounded-3xl border border-[#C66B3D]/20 shadow-md text-left"
-        >
-          {!showFeedback ? (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h4 className="font-bold text-gray-900">Awaiting Your Decision</h4>
-                <p className="text-xs text-gray-600 mt-0.5">Please evaluate the proposed success factors, timelines, and governance structures below.</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => onReviewDecision(currentVersion.id, "APPROVED")}
-                  className="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-green-700 hover:bg-green-800 shadow-md transition-all active:scale-95 flex items-center gap-1.5"
-                >
-                  <Check className="w-4 h-4" /> Approve Charter
-                </button>
-                <button
-                  onClick={() => setShowFeedback(true)}
-                  className="px-5 py-2.5 rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-gray-50 border border-gray-200 shadow-sm transition-all active:scale-95 flex items-center gap-1.5"
-                >
-                  <X className="w-4 h-4" /> Request Revision
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div>
-                <h4 className="font-bold text-gray-900">Provide Revision Feedback</h4>
-                <p className="text-xs text-gray-600 mt-0.5">Outline specific modifications the Project Leader needs to make before approval.</p>
-              </div>
-              <textarea
-                value={comments}
-                onChange={(e) => setComments(e.target.value)}
-                placeholder="e.g. Please revise Milestone 2 budget allocation, or increase testing TRL goals..."
-                rows={3}
-                className="w-full p-4 text-sm bg-white border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-amber-800 transition-all resize-none"
-              />
-              <div className="flex items-center justify-end gap-3">
-                <button
-                  onClick={() => setShowFeedback(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-gray-500 hover:text-gray-700 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={() => {
-                    if (!comments.trim()) {
-                      toast.error("Feedback comments are required for revision requests.");
-                      return;
-                    }
-                    onReviewDecision(currentVersion.id, "FEEDBACK", comments);
-                    setShowFeedback(false);
-                    setComments("");
-                  }}
-                  className="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#C66B3D] hover:bg-[#8B5A2B] shadow-md transition-all active:scale-95"
-                >
-                  Submit Revision Request
-                </button>
-              </div>
-            </div>
-          )}
-        </motion.div>
-      )}
-
-      {/* Redesigned Executive Dossier Card Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        
-        {/* Card 1: Strategic Vision & Context */}
-        <div className="p-6 bg-white rounded-3xl border border-gray-100 shadow-sm space-y-4 lg:col-span-2">
-          <div className="flex items-center gap-2 mb-2">
-            <BookOpen className="w-5 h-5 text-[#8B5A2B]" />
-            <h4 className="font-bold text-base text-gray-900 text-left">1. Strategic Scope & Problem Statement</h4>
-          </div>
-          
-          <div className="p-5 rounded-2xl bg-[#FDF6E9]/40 border border-[#FAF3E5] space-y-3 text-left">
-            <div>
-              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Problem Identified</p>
-              <blockquote className="mt-1.5 pl-4 border-l-2 border-[#C66B3D] text-sm italic text-gray-700 leading-relaxed">
-                "{currentVersion.problemIdentified || "No problem statement provided."}"
-              </blockquote>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-4 text-left">
-            <div className="p-4 rounded-xl bg-gray-50 border border-gray-100">
-              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Project Aim</p>
-              <p className="text-sm font-semibold text-gray-800 mt-2 leading-relaxed">{currentVersion.aim || "Not specified."}</p>
-            </div>
-            <div className="p-4 rounded-xl bg-gray-50 border border-gray-100">
-              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Mission Statement</p>
-              <p className="text-sm font-semibold text-gray-800 mt-2 leading-relaxed">{currentVersion.mission || "Not specified."}</p>
-            </div>
-            <div className="p-4 rounded-xl bg-gray-50 border border-gray-100">
-              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Long-term Vision</p>
-              <p className="text-sm font-semibold text-gray-800 mt-2 leading-relaxed">{currentVersion.vision || "Not specified."}</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 2: Execution Timeline & Roadmaps */}
-        <div className="p-6 bg-white rounded-3xl border border-gray-100 shadow-sm space-y-4 text-left">
-          <div className="flex items-center gap-2 mb-2">
-            <Calendar className="w-5 h-5 text-[#8B5A2B]" />
-            <h4 className="font-bold text-base text-gray-900">2. Development Timeline</h4>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="p-3 bg-gray-50 rounded-xl border border-gray-100">
-              <span className="text-[10px] font-bold text-gray-400 uppercase">Start Date</span>
-              <p className="text-sm font-bold text-gray-800 mt-1">
-                {currentVersion.timeline?.startDate ? new Date(currentVersion.timeline.startDate).toLocaleDateString() : "Not set"}
-              </p>
-            </div>
-            <div className="p-3 bg-gray-50 rounded-xl border border-gray-100">
-              <span className="text-[10px] font-bold text-gray-400 uppercase">Target End Date</span>
-              <p className="text-sm font-bold text-gray-800 mt-1">
-                {currentVersion.timeline?.endDate ? new Date(currentVersion.timeline.endDate).toLocaleDateString() : "Not set"}
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-4">
-            <h5 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Milestone Progress Tracking</h5>
-            {currentVersion.timeline?.milestones?.length > 0 ? (
-              <div className="space-y-4 pl-2 relative border-l border-amber-900/10 ml-2">
-                {currentVersion.timeline.milestones.map((m: any, idx: number) => (
-                  <div key={idx} className="relative pl-6">
-                    <div className="absolute -left-[5px] top-1.5 w-2 h-2 rounded-full bg-[#C66B3D]" />
-                    <span className="text-[10px] font-bold text-[#8B5A2B]">{m.date ? new Date(m.date).toLocaleDateString() : "No Date"}</span>
-                    <h6 className="text-xs font-bold text-gray-800 mt-0.5">{m.title}</h6>
-                    <p className="text-[11px] text-gray-500 mt-0.5">{m.description}</p>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-gray-400 italic">No milestones explicitly configured in this version.</p>
-            )}
-          </div>
-        </div>
-
-        {/* Card 3: Risks & Assumptions */}
-        <div className="p-6 bg-white rounded-3xl border border-gray-100 shadow-sm space-y-4 flex flex-col justify-between text-left">
-          <div>
-            <div className="flex items-center gap-2 mb-4">
-              <AlertTriangle className="w-5 h-5 text-[#8B5A2B]" />
-              <h4 className="font-bold text-base text-gray-900">3. Risks & Assumptions</h4>
-            </div>
-            
-            <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Identified Risks & Assumptions</p>
-            <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
-              {(() => {
-                const risksText = currentVersion.risksAndAssumptions || currentVersion.risksAndChallenges || "";
-                const risksArray = risksText.split("\n").map((r: string) => r.trim()).filter((r: string) => r.length > 0);
-                if (risksArray.length === 0) {
-                  return <p className="text-sm text-gray-500 italic">No risks or assumptions logged in this version.</p>;
-                }
-                return risksArray.map((risk: string, i: number) => (
-                  <div
-                    key={i}
-                    className="flex items-start gap-2 p-3 rounded-lg bg-gray-50 border border-gray-100"
-                  >
-                    <div className="w-2 h-2 rounded-full mt-1.5 bg-[#C66B3D]" />
-                    <p className="text-sm flex-1 text-gray-700 leading-relaxed">{risk}</p>
-                  </div>
-                ));
-              })()}
-            </div>
-          </div>
-        </div>
-
-        {/* Card 4: Roles & Responsibilities */}
-        <div className="p-6 bg-white rounded-3xl border border-gray-100 shadow-sm space-y-4 lg:col-span-2 text-left">
-          <div className="flex items-center gap-2 mb-2">
-            <UserCheck className="w-5 h-5 text-[#8B5A2B]" />
-            <h4 className="font-bold text-base text-gray-900">4. Roles & Responsibilities</h4>
-          </div>
-          
-          <div className="p-2">
-            {currentVersion.rolesAndResponsibilities?.length > 0 ? (
-              <div className="space-y-1">
-                {currentVersion.rolesAndResponsibilities.map((role: any, idx: number) => (
-                  <MentorStakeholderCard
-                    key={role.id || idx}
-                    role={role}
-                    isLast={idx === currentVersion.rolesAndResponsibilities.length - 1}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-8 bg-gray-50 rounded-2xl border border-gray-100">
-                <UserCheck className="w-8 h-8 mx-auto mb-2 text-gray-400" />
-                <p className="text-sm text-gray-500 italic">No roles defined yet</p>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Card 5: Critical Success Factors (CSFs & KRAs) */}
-        <div className="p-6 bg-white rounded-3xl border border-gray-100 shadow-sm space-y-4 lg:col-span-2 text-left">
-          <div className="flex items-center gap-2 mb-2">
-            <Award className="w-5 h-5 text-[#8B5A2B]" />
-            <h4 className="font-bold text-base text-gray-900">5. Critical Success Factors (CSFs) & Key Results</h4>
-          </div>
-
-          <div className="overflow-x-auto rounded-2xl border border-gray-100 shadow-inner">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-gray-50 border-b border-gray-100">
-                  <th className="p-3 font-bold text-gray-500 w-1/3">Objective / CSF</th>
-                  <th className="p-3 font-bold text-gray-500">Weight</th>
-                  <th className="p-3 font-bold text-gray-500">Target TRL</th>
-                  <th className="p-3 font-bold text-gray-500">Projected Budget</th>
-                  <th className="p-3 font-bold text-gray-500">Deadline</th>
-                  <th className="p-3 font-bold text-gray-500 w-1/4">Key Result Areas (KRAs)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {currentVersion.successFactors?.length > 0 ? (
-                  currentVersion.successFactors.map((csf: any, idx: number) => (
-                    <tr key={csf.id || idx} className="border-b border-gray-50 hover:bg-gray-50/50 align-top">
-                      <td className="p-3 font-semibold text-gray-800 leading-relaxed">{csf.csf}</td>
-                      <td className="p-3 text-gray-700 font-bold">{csf.weight}%</td>
-                      <td className="p-3 text-amber-800 font-bold">TRL {csf.trl}</td>
-                      <td className="p-3 text-green-700 font-bold">₹{Number(csf.budget).toLocaleString()}</td>
-                      <td className="p-3 text-gray-600 font-semibold">{csf.deadline ? new Date(csf.deadline).toLocaleDateString() : "N/A"}</td>
-                      <td className="p-3">
-                        {csf.kras?.length > 0 ? (
-                          <ul className="list-disc list-inside space-y-1 text-[11px] text-gray-600">
-                            {csf.kras.map((kra: any, kIdx: number) => (
-                              <li key={kra.id || kIdx} className="leading-relaxed">{kra.description}</li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <span className="text-gray-400 italic">No specific KRAs</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={6} className="p-4 text-center text-gray-400 italic">No success factors defined.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-      </div>
-    </div>
-  );
-};
+  portfolioProjects, 
+  calendarEventsByDate, 
+  feedItems 
+} from './dummyData';
 
 const GeneralMentorDashboard: React.FC<{
   projects: any[];
   isLoading: boolean;
-}> = ({ projects, isLoading }) => {
-  const navigate = useNavigate();
-  const [pendingApprovals, setPendingApprovals] = React.useState<any[]>([]);
-  const [loadingApprovals, setLoadingApprovals] = React.useState<boolean>(false);
+  onSelectProject: (id: string) => void;
+}> = ({ projects: _projects, onSelectProject }) => {
+  const [selectedDate, setSelectedDate] = React.useState<number>(13);
+  const [filterStatus, setFilterStatus] = React.useState<"ALL" | "HEALTHY" | "AT RISK" | "CRITICAL">("ALL");
 
   React.useEffect(() => {
     localStorage.setItem("activeView", "mentor");
   }, []);
 
-  React.useEffect(() => {
-    if (projects.length > 0) {
-      const fetchApprovals = async () => {
-        try {
-          setLoadingApprovals(true);
-          const approvals: any[] = [];
-          await Promise.all(
-            projects.map(async (project) => {
-              try {
-                const res = await getProjectCharterVersions(project.id);
-                const versions = res.data?.versions || [];
-                const pending = versions.filter((v: any) => v.validationStatus === "SUBMITTED");
-                pending.forEach((v: any) => {
-                  approvals.push({
-                    id: v.id,
-                    projectId: project.id,
-                    projectTitle: project.projectTitle,
-                    versionNumber: v.versionNumber,
-                    submittedAt: v.createdAt || new Date().toISOString(),
-                  });
-                });
-              } catch (e) {
-                console.error("Failed to fetch charter versions for project " + project.id, e);
-              }
-            })
-          );
-          setPendingApprovals(approvals);
-        } catch (err) {
-          console.error("Failed to fetch pending approvals:", err);
-        } finally {
-          setLoadingApprovals(false);
-        }
-      };
+  const calendarWeeks = [
+    [null, null, 11, 12, 13, 14, 15],
+    [16, 17, 18, 19, 20, 21, 22],
+    [23, 24, 25, null, null, null, null]
+  ];
 
-      fetchApprovals();
-    }
-  }, [projects]);
+  const dotDates = [13, 15, 16, 17, 20];
 
-  if (isLoading) {
-    return <ProjectsPageSkeleton />;
-  }
+  const handleCardClick = (dummyId: string) => {
+    onSelectProject(dummyId);
+  };
 
-  const visibleProjects = projects.slice(0, 3);
-  const hasMoreProjects = projects.length > 3;
+  const handleJoinSession = (title: string) => {
+    const loadingToast = toast.loading(`Connecting to "${title}" room...`);
+    setTimeout(() => {
+      toast.dismiss(loadingToast);
+      toast.success(`Successfully joined meeting!`);
+    }, 1500);
+  };
+
+  const activeEvents = calendarEventsByDate[selectedDate] || [];
 
   return (
-    <div className="w-full space-y-8">
-      {/* Projects Assigned Section */}
-      {projects.length === 0 ? (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-center py-20 rounded-3xl"
-          style={{ backgroundColor: colors.cream, border: `1px solid ${colors.weatheredSaddle}20` }}
-        >
-          <div className="w-16 h-16 mx-auto mb-4 rounded-2xl flex items-center justify-center bg-white/60">
-            <Briefcase className="w-6 h-6" style={{ color: colors.weatheredSaddle }} />
-          </div>
-          <h3 className="text-lg font-bold mb-2" style={{ color: colors.espresso }}>No Assigned Projects</h3>
-          <p className="text-sm max-w-md mx-auto" style={{ color: colors.weatheredSaddle }}>
-            You currently have no projects assigned to you as a mentor or advisor.
-          </p>
-        </motion.div>
-      ) : (
-        <div>
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-xl font-bold flex items-center" style={{ color: colors.espresso }}>
-              Assigned Projects
-            </h2>
-            {hasMoreProjects && (
-              <button
-                onClick={() => navigate(routes.projects)}
-                className="text-xs font-bold transition-all hover:opacity-85"
-                style={{ color: colors.desertSaddle }}
-              >
-                View More
-              </button>
-            )}
-          </div>
+    <div className="w-full text-left bg-transparent animate-in fade-in duration-300">
+      <style>{`
+        @keyframes pulse-orange-dot {
+          0% {
+            box-shadow: 0 0 0 0 rgba(198, 107, 61, 0.4);
+          }
+          70% {
+            box-shadow: 0 0 0 8px rgba(198, 107, 61, 0);
+          }
+          100% {
+            box-shadow: 0 0 0 0 rgba(198, 107, 61, 0);
+          }
+        }
+        .animate-pulse-orange {
+          animation: pulse-orange-dot 1.8s infinite;
+        }
+      `}</style>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {visibleProjects.map((project, index) => (
-              <ProjectCard
-                key={project.id}
-                project={project}
-                index={index}
-                progress={project.progress}
-                members={project.members}
-                role={project.userRole || "Mentor"}
-                onClick={() => navigate(`/projects/${project.id}`)}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Pending Approvals Section */}
-      {projects.length > 0 && (
-        <div className="rounded-[2rem] p-6 border flex flex-col bg-[#D8CBB5] shadow-sm min-h-[250px]" style={{ borderColor: "#B8A790" }}>
-          <div className="flex justify-between items-center mb-4">
-            <h4 className="text-sm font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: "#1B4332" }}>
-              <Clock className="w-4 h-4" style={{ color: "#2D6A4F" }} /> Pending Approvals
-            </h4>
-            <span className="text-xs font-bold" style={{ color: "#3B5B47" }}>
-              {pendingApprovals.length} validation{pendingApprovals.length !== 1 ? "s" : ""} pending
-            </span>
-          </div>
-
-          {loadingApprovals ? (
-            <div className="flex-grow flex items-center justify-center">
-              <Loader2 className="w-6 h-6 animate-spin text-[#2D6A4F]" />
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        {/* Left Column: Research Initiatives Grid */}
+        <div className="lg:col-span-2">
+          <div 
+            className="rounded-[2rem] p-6 border bg-[#FAF7F5]" 
+            style={{ borderColor: "#EEDDCC" }}
+          >
+            <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 mb-6">
+              <div>
+                <h2 
+                  className="text-xl font-extrabold text-left" 
+                  style={{ color: "#2C1810" }}
+                >
+                  Projects Under Your Mentorship
+                </h2>
+                <p className="text-xs text-gray-450 font-semibold text-left mt-1">
+                  Oversee active research pipelines and maturity validation.
+                </p>
+              </div>
+              
             </div>
-          ) : pendingApprovals.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 overflow-y-auto pr-1 flex-grow py-1">
-              {pendingApprovals.map((approval, i) => (
-                <motion.div
-                  key={approval.id || i}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.03 }}
-                  whileHover={{ y: -4, scale: 1.01, boxShadow: "0 12px 24px rgba(27,67,50,0.06)" }}
-                  onClick={() => {
-                    navigate(`/projects/${approval.projectId}/charter`);
-                  }}
-                  className="p-4 rounded-2xl border bg-white flex flex-col justify-between cursor-pointer transition-all h-[145px] text-left"
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {portfolioProjects.map((project) => (
+                <div
+                  key={project.id}
+                  onClick={() => handleCardClick(project.id)}
+                  className="bg-[#FAF5EE] rounded-3xl p-6 shadow-sm border border-[#E5DEC9] border-l-[6px] flex flex-col justify-between min-h-[260px] cursor-pointer hover:shadow-md hover:scale-[1.01] transition-all duration-300"
                   style={{ 
-                    borderColor: "rgba(45, 106, 79, 0.15)",
-                    borderLeft: `5px solid ${colors.desertSaddle}`
+                    borderLeftColor: project.status === "HEALTHY" 
+                      ? "#2D6A4F" 
+                      : project.status === "AT RISK"
+                      ? "#C66B3D"
+                      : "#D9534F"
                   }}
                 >
+                  {/* Top category & status */}
                   <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-extrabold text-sm text-[#1B4332] line-clamp-1 flex-1">
-                        {approval.projectTitle}
-                      </h3>
-                      <div className="flex items-center gap-1.5 flex-shrink-0">
-                        <span 
-                          className="text-[9px] px-1.5 py-0.5 rounded font-black uppercase tracking-wider border"
-                          style={{
-                            backgroundColor: `${colors.desertSaddle}20`,
-                            color: colors.desertSaddle,
-                            borderColor: `${colors.desertSaddle}40`
-                          }}
-                        >
-                          v{approval.versionNumber}
-                        </span>
-                        <span className="text-[9px] px-1.5 py-0.5 rounded font-black uppercase tracking-wider bg-orange-100 text-orange-850 border border-orange-200">
-                          SUBMITTED
-                        </span>
+                    <div className="flex justify-between items-start mb-2">
+                      <span className="text-[10px] font-black tracking-widest text-left text-[#C66B3D] uppercase">
+                        {project.category}
+                      </span>
+                      <span 
+                        className="text-[9px] font-black px-2.5 py-0.5 rounded-md tracking-wider uppercase"
+                        style={{
+                          backgroundColor: project.status === "HEALTHY" 
+                            ? "rgba(45, 106, 79, 0.08)" 
+                            : project.status === "AT RISK"
+                            ? "rgba(198, 107, 61, 0.08)"
+                            : "rgba(217, 83, 79, 0.08)",
+                          color: project.status === "HEALTHY" 
+                            ? "#2D6A4F" 
+                            : project.status === "AT RISK"
+                            ? "#C66B3D"
+                            : "#D9534F"
+                        }}
+                      >
+                        {project.status}
+                      </span>
+                    </div>
+
+                    {/* Title & Subtitle */}
+                    <h3 className="text-lg font-black text-left mb-1.5 leading-snug" style={{ color: "#2C1810" }}>
+                      {project.title}
+                    </h3>
+                    <p className="text-xs font-bold text-left mb-4 text-gray-500">
+                      {project.org} • Lead: {project.lead}
+                    </p>
+
+                    {/* Milestones progress steps */}
+                    <div className="mb-4" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex justify-between items-center text-xs font-black text-[#2C1810] mb-2">
+                        <span>Lifecycle Milestones</span>
+                        <span className="text-gray-400">{project.maturity} Maturity</span>
+                      </div>
+                      <div className="flex items-center justify-between w-full gap-0.5">
+                        {project.milestones.slice(0, 8).map((m, mIdx) => (
+                          <div 
+                            key={mIdx}
+                            className={`w-3.5 h-3.5 rounded-full flex-shrink-0 flex items-center justify-center ${
+                              m === false ? "animate-pulse-orange" : ""
+                            }`}
+                            style={{
+                              backgroundColor: m === true ? "#2D6A4F" : "transparent",
+                              border: m === true ? "none" : m === false ? "none" : "2px solid #E5DEC9",
+                            }}
+                          >
+                            {m === false && <div className="w-1.5 h-1.5 rounded-full bg-[#C66B3D]" />}
+                          </div>
+                        ))}
                       </div>
                     </div>
-                    <p className="text-[11px] text-gray-500 font-semibold line-clamp-2 mt-1.5 leading-relaxed">
-                      A new project charter version has been submitted for validation. Please review and validate.
-                    </p>
                   </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-gray-100 mt-2">
-                    <div className="flex items-center gap-1 text-[10px] text-gray-400 font-bold">
-                      <Clock className="w-3.5 h-3.5 text-[#2D6A4F]" />
-                      <span>{new Date(approval.submittedAt).toLocaleDateString()}</span>
-                    </div>
-                    
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate(`/projects/${approval.projectId}/charter`);
+                  {/* Warning/Attention box */}
+                  <div>
+                    <div 
+                      className="flex items-center gap-2 py-2 px-3 rounded-xl mb-4 border"
+                      style={{
+                        backgroundColor: project.status === "HEALTHY" ? "rgba(45, 106, 79, 0.05)" : project.status === "AT RISK" ? "#FFF8F2" : "#FFF0F0",
+                        borderColor: project.status === "HEALTHY" ? "#D1E2D9" : project.status === "AT RISK" ? "#FCE8D5" : "#FCE8E8",
+                        color: project.status === "HEALTHY" ? "#2D6A4F" : project.status === "AT RISK" ? "#8B5A2B" : "#C92A2A"
                       }}
-                      className="px-3 py-1.5 rounded-lg text-[10px] font-extrabold text-white transition-all hover:scale-105 active:scale-95"
-                      style={{ background: "linear-gradient(135deg, #2D6A4F, #1B4332)" }}
                     >
-                      Review
-                    </button>
+                      <span 
+                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                        style={{
+                          backgroundColor: project.status === "HEALTHY" ? "#2D6A4F" : project.status === "AT RISK" ? "#C66B3D" : "#D9534F"
+                        }}
+                      />
+                      <span 
+                        className="text-xs font-semibold leading-normal text-left"
+                      >
+                        {project.attention}
+                      </span>
+                    </div>
+
+                    {/* Footer team metrics */}
+                    <div className="pt-3 border-t border-gray-100 flex justify-between items-center text-xs">
+                      <div className="flex items-center gap-1.5 text-xs font-black text-[#2C1810]/60">
+                        <Users className="w-4 h-4 text-gray-450" />
+                        <span>{project.members} Team Members</span>
+                      </div>
+                      <button 
+                        className="font-black text-xs tracking-widest uppercase flex items-center gap-1 hover:opacity-80 transition-all"
+                        style={{ 
+                          color: project.status === "HEALTHY" 
+                            ? "#2D6A4F" 
+                            : project.status === "AT RISK"
+                            ? "#C66B3D"
+                            : "#D9534F"
+                        }}
+                      >
+                        <span>ENTER WORKSPACE &gt;</span>
+                      </button>
+                    </div>
                   </div>
-                </motion.div>
+
+                </div>
               ))}
             </div>
-          ) : (
-            <div className="py-8 text-center bg-white/70 border border-dashed rounded-2xl flex-grow flex flex-col justify-center" style={{ borderColor: "#B8A790" }}>
-              <CheckCircle className="w-10 h-10 mx-auto text-[#2D6A4F] mb-2" />
-              <p className="text-xs font-bold text-[#1B4332]">All approvals completed!</p>
-              <p className="text-[10px] mt-1 text-[#3B5B47]/80">You're fully up to date on today's validation goals.</p>
-            </div>
-          )}
+
+          </div>
         </div>
-      )}
+
+        {/* Right Column: Calendar Slots & Active Feed */}
+        <div className="space-y-6 text-left">
+          {/* Calendar Widget */}
+          <div 
+            className="bg-white rounded-[2rem] p-6 border shadow-sm"
+            style={{ borderColor: "rgba(139, 105, 73, 0.15)" }}
+          >
+            <div className="flex justify-between items-center mb-6">
+              <span className="text-sm font-black text-[#2C1810] tracking-widest uppercase">PORTFOLIO CALENDAR</span>
+              <span className="text-xs font-black text-gray-400 tracking-wider uppercase">JULY 2026</span>
+            </div>
+
+            {/* Weeks */}
+            <div className="grid grid-cols-7 gap-y-3 gap-x-1.5 text-center mb-4 text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+              <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+              
+              {calendarWeeks.flatMap((week) => 
+                week.map((day, idx) => {
+                  if (day === null) return <span key={`empty-${idx}`} />;
+                  const hasDot = dotDates.includes(day);
+                  const isSelected = selectedDate === day;
+
+                  return (
+                    <button
+                      key={day}
+                      onClick={() => setSelectedDate(day)}
+                      className={`w-8.5 h-8.5 rounded-xl flex flex-col items-center justify-center font-black text-xs transition-all hover:opacity-90 active:scale-95 ${
+                        isSelected 
+                          ? "bg-[#2D6A4F] text-white shadow-md scale-105" 
+                          : "bg-[#FAF7F5] text-[#2C1810] hover:bg-gray-150"
+                      }`}
+                    >
+                      <span className={hasDot ? "-mt-0.5" : ""}>{day}</span>
+                      {hasDot && (
+                        <span className={`w-1 h-1 rounded-full mt-0.5 ${isSelected ? "bg-[#FAF7F5]" : "bg-[#C66B3D]"}`} />
+                      )}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Event ledger list */}
+            <div className="border-t pt-4">
+              <span className="text-[9px] font-black text-[#C66B3D] tracking-widest block uppercase mb-3">
+                Reviews for July {selectedDate}
+              </span>
+              
+              {activeEvents.length === 0 ? (
+                <div className="flex items-center gap-2 text-gray-450 py-3 bg-gray-50 rounded-2xl px-3 text-xs font-semibold border border-dashed">
+                  <CheckCircle className="w-4 h-4 text-green-700" />
+                  <span>No reviews scheduled. All systems nominal.</span>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {activeEvents.map((ev) => (
+                    <div 
+                      key={ev.id}
+                      className="p-4 rounded-3xl bg-white border border-gray-150 border-l-[6px] border-l-[#C66B3D] flex justify-between items-center shadow-sm"
+                    >
+                      <div className="text-left">
+                        <h4 className="text-xs font-black text-[#2C1810] mb-0.5 leading-snug">{ev.title}</h4>
+                        <p className="text-[10px] text-gray-400 font-semibold leading-relaxed">
+                          {ev.project} • {ev.time}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => handleJoinSession(ev.title)}
+                        className="px-3.5 py-1.5 bg-[#C66B3D] text-white text-[9.5px] font-black uppercase rounded-full tracking-wider hover:opacity-90 active:scale-95 transition-all shrink-0 ml-3 shadow-sm"
+                      >
+                        JOIN
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Active Feed matching the image */}
+          <div 
+            className="bg-white rounded-[2rem] p-6 border shadow-sm"
+            style={{ borderColor: "rgba(139, 105, 73, 0.15)" }}
+          >
+            <div className="flex items-center gap-2 mb-6">
+              <TrendingUp className="w-5 h-5 text-[#2C1810]" />
+              <span className="text-sm font-black tracking-wider text-[#2C1810] uppercase">
+                ACTIVE FEED & ROADBLOCKS
+              </span>
+            </div>
+
+            <div className="relative border-l border-gray-150 pl-5 ml-2.5 space-y-6">
+              {feedItems.map((item) => (
+                <div key={item.id} className="relative">
+                  <div 
+                    className={`absolute -left-[27px] top-[3.5px] w-3.5 h-3.5 rounded-full border-2 border-white ${
+                      item.isGreen ? "bg-[#1B4332]" : "bg-gray-300"
+                    }`} 
+                  />
+                  <div className="flex items-center justify-between gap-3 mb-1">
+                    <span className="text-xs font-black text-[#2C1810] tracking-wide uppercase">{item.project}</span>
+                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{item.timeLabel}</span>
+                  </div>
+                  <p className="text-[13px] text-gray-600 font-semibold leading-relaxed text-left">
+                    <span className="font-extrabold text-[#2C1810] mr-1">{item.user}:</span> {item.message}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+        </div>
+
+      </div>
     </div>
   );
 };
@@ -804,810 +347,1250 @@ interface MentorDashboardContentProps {
 
 const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ projectId }) => {
   const auth = useAuth();
+  const { projects, loading } = useMentorProjects("Functional Mentor");
   const [searchParams, setSearchParams] = useSearchParams();
-  const { projects, loading, refresh } = useMentorProjects("Functional Mentor");
-  const [projectRole, setProjectRole] = React.useState<string>("");
-  const [hasPendingCharter, setHasPendingCharter] = React.useState<boolean>(false);
+
+  // Selected project ID for frontend-only workspace navigation
+  const [selectedProjectId, setSelectedProjectId] = React.useState<string | null>(null);
   
-  // Tabs: 'overview' | 'charter' | 'members'
-  const initialTab = (searchParams.get("tab") as "overview" | "charter" | "members") || "overview";
-  const [activeTab, setActiveTab] = React.useState<"overview" | "charter" | "members">(initialTab);
+  // Sync selectedProjectId with search parameters from React Router
+  const activeProjectId = projectId || searchParams.get("projectId") || selectedProjectId;
 
-  // Charter approval state
-  const [charterState, setCharterState] = React.useState<{
-    activeVersionId: string | null;
-    versions: any[];
-    isLoading: boolean;
-    error: string | null;
-  }>({
-    activeVersionId: null,
-    versions: [],
-    isLoading: false,
-    error: null,
-  });
-  const [viewingVersion, setViewingVersion] = React.useState<any | null>(null);
-  const [isViewingSpecific, setIsViewingSpecific] = React.useState<boolean>(false);
+  // Inner workspace subview tab trigger
+  const [subView, setSubView] = React.useState<"submissions" | "phases" | "chat" | "hours" | "charter">("submissions");
 
-  // Members state
-  const [members, setMembers] = React.useState<any[]>([]);
-  const [loadingMembers, setLoadingMembers] = React.useState<boolean>(false);
-
-  React.useEffect(() => {
-    if (projectId) {
-      getUserRoleInProject(projectId)
-        .then(res => {
-          if (res?.role) {
-            setProjectRole(res.role);
-          }
-        })
-        .catch(err => console.error("Failed to fetch project role:", err));
+  // Outcomes Dossier State list (custom styled representations for every document)
+  const [outcomes, setOutcomes] = React.useState([
+    { 
+      id: "charter", 
+      name: "Project Focus Charter & Research Theme", 
+      file: "Research_Theme_Charter_v2.pdf", 
+      version: "v2.0",
+      submitter: "Nitya Dixit", 
+      date: "12-07-2026", 
+      status: "Approved",
+      category: "THEME FINALIZATION",
+      timeLabel: "3 weeks ago",
+      details: "Decentralized Clinical Telemetry Systems",
+      desc: "Focusing on hardware interfaces, firmware loops, and low-latency micro-grids to ensure remote clinician warnings trigger instantly. Details include BLE communication specs and haptic vibration pattern triggers."
+    },
+    { 
+      id: "swot", 
+      name: "SWOT Analysis & Market Sizing Matrix", 
+      file: "SWOT_Analysis_Matrix.xlsx", 
+      version: "v1.2",
+      submitter: "Ananya Iyer", 
+      date: "13-07-2026", 
+      status: "Approved",
+      category: "MARKET OPPORTUNITY EXPLORATION",
+      timeLabel: "2 weeks ago",
+      details: "Strengths, Weaknesses, Opportunities, Threats",
+      desc: "Clinical environment risk matrix analyzing emergency room RF shielding, low component BOM costs, rural clinic adoption paths, and audio warning override interference guidelines."
+    },
+    { 
+      id: "lit", 
+      name: "Literature Survey & Citation Synthesis", 
+      file: "Literature_Survey_v3.pdf", 
+      version: "v3.1",
+      submitter: "Aarav Sharma", 
+      date: "11-07-2026", 
+      status: "Under Review",
+      category: "LITERATURE REVIEW & SYNTHESIS",
+      timeLabel: "1 week ago",
+      details: "ICU Alarm Mitigation Survey",
+      desc: "Critical compilation of 12 clinical studies measuring sensory threshold limits, haptic pulse frequencies, response latency, and alarm fatigue in telemetry workflows."
+    },
+    { 
+      id: "persona", 
+      name: "User Persona & Target Stakeholder Map", 
+      file: "User_Persona_ICU.pdf", 
+      version: "v1.0",
+      submitter: "Nitya Dixit", 
+      date: "10-07-2026", 
+      status: "Approved",
+      category: "FOUNDATIONAL KNOWLEDGE ASSESSMENT",
+      timeLabel: "4 days ago",
+      details: "Nurse Sarah (Age 34)",
+      desc: "Requires silent tactile feedback wristband notifications to bypass floor sensory alarm noise fatigue. Includes full empathy maps and clinical round time tracker flows."
+    },
+    { 
+      id: "bom", 
+      name: "BOM & Technical Blueprint Specifications", 
+      file: "BOM_Hardware_Specs.pdf", 
+      version: "v2.4",
+      submitter: "Nitya Dixit", 
+      date: "13-07-2026", 
+      status: "Revision Requested",
+      category: "TECHNICAL SPECS & BLUEPRINT",
+      timeLabel: "Yesterday",
+      details: "CAD PCB Node Layout",
+      desc: "Detailed STM32 node MCU schematics, BLE wireless module transceiver integration, haptic vibrator circuit layout, enclosure specs, and full bill of materials pricing index."
     }
-  }, [projectId]);
-  
-  const userName = auth.user?.name || "Mentor";
-  const displayRole = projectRole || auth.user?.role || "Functional Mentor";
+  ]);
 
-  const currentProject = projectId
-    ? projects.find((p) => p.id === projectId)
+  // Modal template review toggles
+  const [activeReviewOutcomeId, setActiveReviewOutcomeId] = React.useState<string | null>(null);
+  const [showFullTemplateModal, setShowFullTemplateModal] = React.useState<boolean>(false);
+  const [outcomeFeedback, setOutcomeFeedback] = React.useState<string>("");
+  
+  // Evaluation Logs Notepad ledger
+  const [evaluationLogs, setEvaluationLogs] = React.useState<Record<string, { action: string; comment: string; timestamp: string }[]>>({
+    "charter": [
+      { action: "Approved", comment: "Initial focus boundaries mapped correctly.", timestamp: "12-07-2026" }
+    ],
+    "swot": [
+      { action: "Approved", comment: "Market opportunities fit target clinical criteria.", timestamp: "13-07-2026" }
+    ]
+  });
+
+  // Availability schedule slots logged by mentor
+  const [scheduleSlots, setScheduleSlots] = React.useState([
+    { id: "slot-1", label: "Charter Review & Milestone Validation", time: "11:30 AM" },
+    { id: "slot-2", label: "Sustain-Grid AI Milestone Sync", time: "03:00 PM" }
+  ]);
+  const [newSlotLabel, setNewSlotLabel] = React.useState("");
+  const [newSlotTime, setNewSlotTime] = React.useState("09:00 AM");
+
+  // Mentorship Hours Log State
+  const [mentorshipHours, setMentorshipHours] = React.useState([
+    { id: "h-1", date: "08-07-2026", activity: "Offline PCB Schematic Review", type: "Offline Prep", hours: 2.5, status: "Signed-off" },
+    { id: "h-2", date: "10-07-2026", activity: "Online Milestone Review Sync", type: "Online Sync", hours: 1.5, status: "Signed-off" },
+    { id: "h-3", date: "12-07-2026", activity: "Offline Literature Survey Validation", type: "Offline Prep", hours: 3.0, status: "Signed-off" }
+  ]);
+  const [newHourActivity, setNewHourActivity] = React.useState("");
+  const [newHourType, setNewHourType] = React.useState("Offline Prep");
+  const [newHourValue, setNewHourValue] = React.useState("1.0");
+  const [newHourDate, setNewHourDate] = React.useState("2026-07-13");
+
+  // Encrypted Chat Threads channels state
+  const [activeChatChannel, setActiveChatChannel] = React.useState<string>("#student-team");
+  const [chatMessages, setChatMessages] = React.useState<Record<string, { id: string; sender: string; role: string; text: string; time: string }[]>>({
+    "#student-team": [
+      { id: "m1", sender: "Nitya Dixit", role: "Student Lead", text: "Dr. Roy, we updated the STM32 board layouts. Can you review?", time: "02:15 PM" },
+      { id: "m2", sender: "Aarav Sharma", role: "Developer", text: "Added the tactile sensory delay graphs as well.", time: "02:22 PM" }
+    ],
+    "#faculty-advisor": [
+      { id: "f1", sender: "Dr. Amit Roy", role: "Faculty Co-advisor", text: "I completed the ethics research clearance parameters.", time: "11:00 AM" }
+    ]
+  });
+  const [typedMessage, setTypedMessage] = React.useState("");
+
+  const projectsList = projects.length > 0 ? projects : portfolioProjects;
+  const currentProject = activeProjectId
+    ? projectsList.find((p) => p.id === activeProjectId)
     : null;
 
-  const filteredProjects = projectId
-    ? projects.filter((p) => p.id === projectId)
-    : projects;
-
-  if (!projectId) {
-    return (
-      <div className="min-h-screen" style={{ backgroundColor: "#F9FAFB" }}>
-        <div className="w-full px-6 pt-6 pb-6">
-          <GeneralMentorDashboard projects={filteredProjects} isLoading={loading} />
-        </div>
-      </div>
-    );
-  }
-
-  // Charter loaders
-  const loadCharterData = async (shouldResetViewing = true) => {
-    if (!projectId) return;
-    try {
-      setCharterState(prev => ({ ...prev, isLoading: true }));
-      if (shouldResetViewing) {
-        setIsViewingSpecific(false);
-      }
-      const versionsRes = await getProjectCharterVersions(projectId);
-      const rawVersions = versionsRes.data?.versions || [];
-      
-      const formatted = rawVersions.map((v: any) => 
-        formatCharterVersion(v, currentProject?.projectTitle || "Project", "")
-      );
-      
-      const pushedVersions = formatted.filter((v: any) => 
-        v.status === "SUBMITTED" || v.status === "ACCEPTED" || v.status === "NEEDS_REVISION"
-      );
-      
-      const activeId = versionsRes.data?.activeVersionId || null;
-      setCharterState({
-        activeVersionId: activeId,
-        versions: pushedVersions,
-        isLoading: false,
-        error: null,
-      });
-
-      const hasPending = pushedVersions.some((v: any) => v.status === "SUBMITTED");
-      setHasPendingCharter(hasPending);
-
-      const targetViewing = !isViewingSpecific || shouldResetViewing;
-
-      if (targetViewing) {
-        const submitted = pushedVersions.find((v: any) => v.status === "SUBMITTED");
-        const active = pushedVersions.find((v: any) => v.id === activeId);
-        const defaultVersion = submitted || active || pushedVersions[0] || null;
-        
-        if (defaultVersion) {
-          try {
-            const detailRes = await getCharterVersionById(defaultVersion.id);
-            const detailedVersion = formatCharterVersion(detailRes.data.version, currentProject?.projectTitle || "Project", "");
-            setViewingVersion(detailedVersion);
-          } catch (detailErr) {
-            console.error("Failed to load detailed default version:", detailErr);
-            setViewingVersion(defaultVersion);
-          }
-        } else {
-          setViewingVersion(null);
-        }
-      }
-    } catch (err) {
-      console.error("Failed to load charter versions:", err);
-      setCharterState(prev => ({
-        ...prev,
-        isLoading: false,
-        error: "Failed to load charter",
-      }));
-    }
-  };
-
-  const loadMembers = async () => {
-    if (!projectId) return;
-    try {
-      setLoadingMembers(true);
-      const res = await getallprojectmembers(projectId);
-      setMembers(Array.isArray(res) ? res : []);
-    } catch (err) {
-      console.error("Failed to fetch project members:", err);
-    } finally {
-      setLoadingMembers(false);
-    }
-  };
-
+  const activeItem = outcomes.find(o => o.id === activeReviewOutcomeId);
+  const logs = activeReviewOutcomeId ? (evaluationLogs[activeReviewOutcomeId as string] || []) : [];
   React.useEffect(() => {
-    if (projectId) {
-      loadCharterData(true);
-      loadMembers();
-    }
-  }, [projectId, currentProject]);
-
-  React.useEffect(() => {
-    const tabParam = searchParams.get("tab") as "overview" | "charter" | "members";
-    if (tabParam && tabParam !== activeTab) {
-      setActiveTab(tabParam);
-    }
-  }, [searchParams]);
-
-  const handleTabChange = (tab: "overview" | "charter" | "members") => {
-    setActiveTab(tab);
-    setSearchParams({ tab });
-  };
-
-  const handleViewVersion = async (versionId: string) => {
-    try {
-      setCharterState(prev => ({ ...prev, isLoading: true }));
-      const res = await getCharterVersionById(versionId);
-      const v = res.data.version;
-      const formatted = formatCharterVersion(v, currentProject?.projectTitle || "Project", "");
-      setViewingVersion(formatted);
-      setIsViewingSpecific(true);
-    } catch (err) {
-      console.error("Failed to load version for view:", err);
-      toast.error("Failed to load the selected version");
-    } finally {
-      setCharterState(prev => ({ ...prev, isLoading: false }));
-    }
-  };
-
-  const handleReviewDecision = async (
-    versionId: string,
-    decision: "APPROVED" | "FEEDBACK",
-    comments?: string
-  ) => {
-    try {
-      setCharterState(prev => ({ ...prev, isLoading: true }));
-      await submitCharterReviewDecision(versionId, { decision, comments });
-      if (decision === "APPROVED") {
-        toast.success("Charter approved successfully!");
-      } else {
-        toast.success("Feedback submitted. Leader will revise the charter.");
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowFullTemplateModal(false);
       }
-      setIsViewingSpecific(false);
-      await loadCharterData();
-    } catch (err) {
-      console.error("Failed to submit review decision:", err);
-      toast.error("Failed to submit decision");
-    } finally {
-      setCharterState(prev => ({ ...prev, isLoading: false }));
-    }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  const handleSelectProject = (id: string) => {
+    setSelectedProjectId(id);
+    setSearchParams({ projectId: id });
   };
 
-  // Determine sub-role for single project metrics
+  const handleAddSlot = () => {
+    if (!newSlotLabel.trim()) {
+      toast.error("Please enter availability slot details");
+      return;
+    }
+    const newSlot = {
+      id: `slot-${Date.now()}`,
+      label: newSlotLabel,
+      time: newSlotTime
+    };
+    setScheduleSlots(prev => [...prev, newSlot]);
+    toast.success("Availability slot logged!");
+    setNewSlotLabel("");
+  };
 
+  const handleRemoveSlot = (id: string) => {
+    setScheduleSlots(prev => prev.filter(s => s.id !== id));
+    toast.success("Availability slot removed");
+  };
+
+  const handleReviewDecision = (action: "Approved" | "Revision Requested") => {
+    if (!activeReviewOutcomeId) return;
+    
+    // Update outcome status
+    setOutcomes(prev => prev.map(o => o.id === activeReviewOutcomeId ? { ...o, status: action } : o));
+
+    // Log the transaction
+    const newLog = {
+      action,
+      comment: outcomeFeedback || "No feedback logged.",
+      timestamp: new Date().toLocaleDateString("en-GB")
+    };
+    setEvaluationLogs(prev => ({
+      ...prev,
+      [activeReviewOutcomeId]: [newLog, ...(prev[activeReviewOutcomeId] || [])]
+    }));
+
+    toast.success(`Successfully saved review decision: ${action}`);
+    setOutcomeFeedback("");
+    setActiveReviewOutcomeId(null);
+    setShowFullTemplateModal(false);
+  };
+
+  const handleLogHours = () => {
+    if (!newHourActivity.trim()) {
+      toast.error("Please specify a log activity description");
+      return;
+    }
+    // Format YYYY-MM-DD to DD-MM-YYYY if user used date picker
+    let displayDate = newHourDate;
+    if (newHourDate.includes("-")) {
+      const parts = newHourDate.split("-");
+      if (parts[0].length === 4) { // YYYY-MM-DD
+        displayDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
+      }
+    }
+    const newLog = {
+      id: `h-${Date.now()}`,
+      date: displayDate,
+      activity: newHourActivity,
+      type: newHourType,
+      hours: parseFloat(newHourValue),
+      status: "Signed-off"
+    };
+    setMentorshipHours(prev => [newLog, ...prev]);
+    toast.success("Mentorship hours successfully logged!");
+    setNewHourActivity("");
+  };
+
+  const handleDownloadTemplate = (item: any) => {
+    toast.success(`Downloading ${item.file}...`);
+    const link = document.createElement("a");
+    link.href = "#";
+    link.setAttribute("download", item.file);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleSendMessage = () => {
+    if (!typedMessage.trim()) return;
+    const newMsg = {
+      id: `m-${Date.now()}`,
+      sender: auth.user?.name || "Dr. Amit Roy",
+      role: "Faculty Mentor",
+      text: typedMessage,
+      time: new Date().toLocaleTimeString("en-US", { hour: '2-digit', minute: '2-digit' })
+    };
+    setChatMessages(prev => ({
+      ...prev,
+      [activeChatChannel]: [...(prev[activeChatChannel] || []), newMsg]
+    }));
+    setTypedMessage("");
+  };
+
+  // Sort: Approved first, then Under Review, then Revision Requested
+  const statusOrder: Record<string, number> = {
+    "Approved": 1,
+    "Under Review": 2,
+    "Revision Requested": 3
+  };
+  const sortedOutcomes = [...outcomes].sort((a, b) => statusOrder[a.status] - statusOrder[b.status]);
+
+  const totalHours = mentorshipHours.reduce((acc, curr) => acc + curr.hours, 0);
+  const onlineHours = mentorshipHours.filter(h => h.type === "Online Sync").reduce((acc, curr) => acc + curr.hours, 0);
+  const offlineHours = mentorshipHours.filter(h => h.type === "Offline Prep").reduce((acc, curr) => acc + curr.hours, 0);
+
+  const calendarWeeks = [
+    [null, null, 11, 12, 13, 14, 15],
+    [16, 17, 18, 19, 20, 21, 22],
+    [23, 24, 25, null, null, null, null]
+  ];
 
   return (
-    <div className="min-h-screen">
-      <div className="w-full">
-        {/* Top Header & Navigation Bar */}
-        <div className="px-3 pt-3 pb-2">
-          {/* Welcome Header */}
-          <motion.div 
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mb-6 flex items-center justify-between"
+    <div className="w-full p-8 text-left min-h-screen bg-[#F5F0E9] animate-in fade-in duration-300">
+      {!activeProjectId ? (
+        <GeneralMentorDashboard 
+          projects={projectsList} 
+          isLoading={loading} 
+          onSelectProject={handleSelectProject} 
+        />
+      ) : (
+        <div>
+          {/* Back to Portfolio Overview button */}
+          <button 
+            onClick={() => {
+              setSelectedProjectId(null);
+              setSearchParams({});
+            }}
+            className="px-4 py-1.5 bg-white border border-gray-200/80 hover:bg-gray-50 text-gray-650 hover:text-gray-900 text-xs font-bold rounded-full shadow-sm flex items-center gap-1.5 transition-all mb-4 w-fit"
           >
-            <div className="flex items-center space-x-6 animate-in fade-in duration-300">
-              <div className="w-16 h-16 rounded-2xl flex items-center justify-center shadow-2xl" 
-                   style={{ backgroundColor: colors.espresso }}>
-                <Award className="w-8 h-8" style={{ color: colors.cream }} />
+            <span>← Back to Portfolio Overview</span>
+          </button>
+
+          {/* Workspace header sub-navigation tabs */}
+          <div className="flex flex-col md:flex-row justify-between md:items-center gap-4 mb-6 border-b pb-4 border-gray-200/60 text-left">
+            <div>
+              <div className="flex items-center gap-2 mb-1.5">
+                <span className="px-2 py-0.5 bg-green-50/50 text-[#1B4332] text-[9px] font-black uppercase rounded-md tracking-wider border">
+                  IDEATION & CONCEPT VALIDATION
+                </span>
+                <span className="px-2 py-0.5 bg-amber-50 text-[#C66B3D] text-[9px] font-black uppercase rounded-md tracking-wider border">
+                  HEALTHY
+                </span>
               </div>
-              <div>
-                <h1 className="text-3xl font-bold tracking-tight lowercase first-letter:uppercase" 
-                    style={{ color: colors.espresso }}>
-                  {currentProject ? `Advisory: ${currentProject.projectTitle}` : "Mentor Control Center"}
-                </h1>
-                <div className="flex items-center gap-2 mt-2">
-                  <p className="text-sm font-bold opacity-80" style={{ color: colors.weatheredSaddle }}>
-                     {displayRole}
-                  </p>
-                  <div className="w-1 h-1 rounded-full bg-orange-400" />
-                  <p className="text-xs font-bold" style={{ color: colors.desertSaddle }}>
-                     {userName}
-                  </p>
-                </div>
-              </div>
+              <h2 className="text-xl font-extrabold text-[#2C1810]">
+                {currentProject ? ((currentProject as any).projectTitle || (currentProject as any).title) : "ojfnonfo35io"}
+              </h2>
+              <p className="text-xs text-gray-500 font-bold mt-1">
+                Student Lead: <span className="text-[#2C1810]">nitya dixit</span> • Research Lab: <span className="text-[#2C1810]">innovation labs</span>
+              </p>
             </div>
-            
-            <div className="hidden md:flex items-center space-x-4">
-               <div className="text-right">
-                  <p className="text-[10px] font-bold uppercase tracking-widest opacity-40 mb-1">Project Status</p>
-                  <div className="flex items-center gap-2">
-                     <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                     <p className="text-xs font-bold" style={{ color: colors.espresso }}>Systems Online</p>
+
+            <div className="flex flex-wrap gap-1 bg-white p-1 rounded-2xl border border-gray-200 shadow-sm text-xs font-bold w-fit">
+              {(["submissions", "phases", "chat", "hours", "charter"] as const).map((view) => (
+                <button
+                  key={view}
+                  onClick={() => {
+                    setSubView(view);
+                    setActiveReviewOutcomeId(null);
+                  }}
+                  className={`px-4 py-2 rounded-xl transition-all ${
+                    subView === view 
+                      ? "bg-[#1B4332] text-white shadow-sm font-black" 
+                      : "text-gray-400 hover:text-gray-900"
+                  }`}
+                >
+                  {view === "submissions" && "Submissions & Reviews"}
+                  {view === "phases" && "Research Phases"}
+                  {view === "chat" && "Secure Chat Workroom"}
+                  {view === "hours" && "Mentorship Hours Log"}
+                  {view === "charter" && "Charter Dossier"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Sub View Contents */}
+          <div className="w-full">
+            {subView === "submissions" && (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+                
+                {/* Submissions dossier (Left column) */}
+                <div className="lg:col-span-2">
+                  <div className="rounded-[2rem] p-6 border shadow-sm bg-[#FAF7F5]" style={{ borderColor: "#EEDDCC" }}>
+                    <div className="flex justify-between items-center mb-6">
+                      <div className="flex items-center gap-2">
+                        <BookOpen className="w-5 h-5 text-[#C66B3D]" />
+                        <h3 className="text-sm font-black text-[#2C1810] uppercase tracking-wider">
+                          Research Deliverables & Activity Submissions
+                        </h3>
+                      </div>
+                      <span className="px-3 py-1 bg-[#FAF5EE] text-[#2C1810] rounded-xl text-[10px] font-black tracking-widest uppercase border">
+                        5 Submissions
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {sortedOutcomes.map((item) => (
+                        <div 
+                          key={item.id}
+                          className="bg-[#FAF3E8] border border-[#D2C5B5] rounded-[2rem] p-6 flex flex-col justify-between min-h-[340px] hover:shadow-md transition-all animate-in zoom-in-95 duration-200"
+                        >
+                          <div>
+                            {/* Subtitle category status */}
+                            <div className="flex justify-between items-center mb-4">
+                              <span className="text-[9px] font-black tracking-widest uppercase text-gray-400">
+                                {item.category}
+                              </span>
+                              <span 
+                                className="px-2.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider"
+                                style={{
+                                  backgroundColor: item.status === "Approved" 
+                                    ? "rgba(45, 106, 79, 0.08)" 
+                                    : item.status === "Under Review"
+                                    ? "rgba(198, 107, 61, 0.08)"
+                                    : "rgba(217, 83, 79, 0.08)",
+                                  color: item.status === "Approved" 
+                                    ? "#2D6A4F" 
+                                    : item.status === "Under Review"
+                                    ? "#C66B3D"
+                                    : "#D9534F"
+                                }}
+                              >
+                                {item.status}
+                              </span>
+                            </div>
+
+                            {/* Creative unique box representations per type */}
+                            {item.id === "charter" && (
+                              <div className="bg-white p-4 rounded-2xl border border-gray-150 shadow-inner mb-4 min-h-[120px] text-left">
+                                <div className="flex justify-between text-[9px] text-[#C66B3D] font-black uppercase tracking-widest mb-2 border-b pb-1 border-gray-100">
+                                  <span>Focus Charter V2</span>
+                                  <span>Target Gate: Phase 2</span>
+                                </div>
+                                <h4 className="text-xs font-black text-[#2C1810] mb-1">{item.details}</h4>
+                                <p className="text-[10px] text-gray-500 font-semibold leading-relaxed">
+                                  {item.desc}
+                                </p>
+                              </div>
+                            )}
+
+                            {item.id === "swot" && (
+                              <div className="bg-white p-4 rounded-2xl border border-gray-150 shadow-inner mb-4 min-h-[120px] flex flex-col justify-between text-left">
+                                <span className="text-[9px] text-[#C66B3D] font-black uppercase tracking-widest block mb-2 border-b pb-1 border-gray-100">SWOT Preview Matrix</span>
+                                <div className="grid grid-cols-2 gap-1 text-[9px] font-bold text-center text-gray-700">
+                                  <div className="p-1 rounded bg-green-50 text-green-800">S: Strength</div>
+                                  <div className="p-1 rounded bg-blue-50 text-blue-800">W: Weakness</div>
+                                  <div className="p-1 rounded bg-purple-50 text-purple-800">O: Opportunity</div>
+                                  <div className="p-1 rounded bg-rose-50 text-rose-800">T: Threat</div>
+                                </div>
+                              </div>
+                            )}
+
+                            {item.id === "lit" && (
+                              <div className="bg-white p-4 rounded-2xl border border-gray-150 shadow-inner mb-4 min-h-[120px] flex flex-col justify-between text-left">
+                                <span className="text-[9px] text-[#C66B3D] font-black uppercase tracking-widest block mb-2 border-b pb-1 border-gray-100">Literature References Ledger</span>
+                                <div className="space-y-1">
+                                  <div className="flex justify-between items-center text-[9px] bg-gray-50 p-1.5 rounded font-bold">
+                                    <span className="truncate max-w-[100px] text-[#2C1810]">PubMed: Alarm Fatigue</span>
+                                    <span className="text-green-700">92% Match</span>
+                                  </div>
+                                  <div className="flex justify-between items-center text-[9px] bg-gray-50 p-1.5 rounded font-bold">
+                                    <span className="truncate max-w-[100px] text-[#2C1810]">IEEE: Low Latency IoT</span>
+                                    <span className="text-green-700">95% Match</span>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+
+                            {item.id === "persona" && (
+                              <div className="bg-white p-4 rounded-2xl border border-gray-150 shadow-inner mb-4 min-h-[120px] flex items-center gap-3 text-left">
+                                <div className="w-10 h-10 rounded-full bg-[#FAF5EE] border flex items-center justify-center font-black text-xs text-[#8B5A2B] shadow-sm shrink-0">
+                                  NS
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <h5 className="text-[10px] font-black text-[#2C1810]">Nurse Sarah (Age 34)</h5>
+                                  <p className="text-[9px] text-gray-400 italic font-semibold truncate mt-0.5">"Sensory noise bypass threshold..."</p>
+                                  <div className="w-full bg-gray-100 h-1 rounded-full mt-2 overflow-hidden">
+                                    <div className="bg-green-700 h-full w-[85%]" />
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+
+                            {item.id === "bom" && (
+                              <div className="bg-white p-4 rounded-2xl border border-gray-150 shadow-inner mb-4 min-h-[120px] flex flex-col justify-between text-left">
+                                <span className="text-[9px] text-[#C66B3D] font-black uppercase tracking-widest block mb-2 border-b pb-1 border-gray-100">PCB CAD Parts BOM List</span>
+                                <div className="space-y-1 text-[8.5px] font-bold">
+                                  <div className="flex justify-between"><span>STM32 Node MCU</span><span className="text-gray-500">$4.20</span></div>
+                                  <div className="flex justify-between"><span>BLE Transceiver</span><span className="text-gray-500">$2.10</span></div>
+                                  <div className="flex justify-between"><span>Haptic Driver Array</span><span className="text-gray-500">$1.50</span></div>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Deliverable footer info */}
+                            <h4 className="text-sm font-black text-[#2C1810] tracking-wide mt-1.5 leading-snug text-left">{item.name}</h4>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[9.5px] font-bold text-gray-450 text-left">
+                              <span className="font-black text-[#8B5A2B] bg-[#FAF5EE] border border-[#EEDDCC] px-1.5 py-0.2 rounded text-[8px] uppercase">
+                                {(item as any).version || "v1.0"}
+                              </span>
+                              <span>•</span>
+                              <span className="truncate max-w-[130px]">{item.file}</span>
+                              <span>•</span>
+                              <span className="capitalize">{item.submitter}</span>
+                            </div>
+                          </div>
+
+                          <div className="pt-4 border-t border-gray-150 flex justify-between items-center mt-4">
+                            <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{item.timeLabel}</span>
+                            <button
+                              onClick={() => {
+                                setActiveReviewOutcomeId(item.id);
+                                setOutcomeFeedback("");
+                                setShowFullTemplateModal(true);
+                              }}
+                              className="px-5 py-2.5 bg-[#8B5A2B] text-white rounded-xl text-xs font-black hover:bg-[#724A24] active:scale-95 uppercase tracking-wider shadow-sm transition-all"
+                            >
+                              Review
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-               </div>
-            </div>
-          </motion.div>
+                </div>
 
-          {/* Project Specific Tab Bar */}
-          {projectId && (
-            <div className="flex border-b mb-6 space-x-6" style={{ borderColor: `${colors.weatheredSaddle}20` }}>
-              <button
-                onClick={() => handleTabChange("overview")}
-                className={`pb-4 text-sm font-bold transition-all border-b-2 relative ${
-                  activeTab === "overview" 
-                    ? "text-amber-800 border-amber-800" 
-                    : "text-gray-400 border-transparent hover:text-gray-600"
-                }`}
-              >
-                Project Overview
-              </button>
-              <button
-                onClick={() => handleTabChange("charter")}
-                className={`pb-4 text-sm font-bold transition-all border-b-2 relative flex items-center gap-2 ${
-                  activeTab === "charter" 
-                    ? "text-amber-800 border-amber-800" 
-                    : "text-gray-400 border-transparent hover:text-gray-600"
-                }`}
-              >
-                <span>Charter Review</span>
-                {hasPendingCharter && (
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#C66B3D] animate-ping" />
-                )}
-              </button>
-              <button
-                onClick={() => handleTabChange("members")}
-                className={`pb-4 text-sm font-bold transition-all border-b-2 relative ${
-                  activeTab === "members" 
-                    ? "text-amber-800 border-amber-800" 
-                    : "text-gray-400 border-transparent hover:text-gray-600"
-                }`}
-              >
-                Team Members
-              </button>
-            </div>
-          )}
-        </div>
+                {/* Right column (Availability log slots) */}
+                <div className="lg:col-span-1">
+                  <div 
+                    className="bg-white rounded-3xl p-5 border shadow-sm text-left border-gray-200/80"
+                  >
+                    <div className="flex justify-between items-center mb-4">
+                      <div className="flex items-center gap-1.5">
+                        <Calendar className="w-4 h-4 text-gray-400" />
+                        <span className="text-xs font-black text-[#2C1810] tracking-wider">AVAILABILITY SLOTS</span>
+                      </div>
+                      <span className="text-[10px] font-black text-gray-400 tracking-wider">JULY 2026</span>
+                    </div>
 
-        {/* Main Content Area */}
-        <div className="px-3 pb-4">
-          <div className="mt-3 min-h-[500px]">
-            {/* Global Control Center actions (only if not inside a specific project) */}
-            {!projectId && (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12 animate-in fade-in duration-300">
-                 <QuickActionCard 
-                    title="Action Governance" 
-                    icon={ShieldCheck} 
-                    description="Verify architectural compliance and logs." 
-                    href={routes.mentorGovernance}
-                 />
-                 <QuickActionCard 
-                    title="Activity Feed" 
-                    icon={Bell} 
-                    description="Review mentions and critical project alerts." 
-                    href={routes.mentorNotifications}
-                 />
-                 <QuickActionCard 
-                    title="Messaging" 
-                    icon={MessageSquare} 
-                    description="Connect with project leads and team members." 
-                    href={routes.mentorCommunication}
-                 />
-                 <QuickActionCard 
-                    title="Impact Analytics" 
-                    icon={PieChart} 
-                    description="Analyze your advisory footprint over time." 
-                    href={routes.mentorDashboard + "/analytics"}
-                 />
+                    {/* Calendar days grid */}
+                    <div className="grid grid-cols-7 gap-y-3 gap-x-1 text-center mb-4 text-xs font-semibold text-gray-400 border-b pb-4">
+                      <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+                      
+                      {calendarWeeks.flatMap((week) => 
+                        week.map((day, idx) => {
+                          if (day === null) return <span key={`spec-empty-${idx}`} />;
+                          const isSpecial = day === 14;
+
+                          return (
+                            <div
+                              key={day}
+                              className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs"
+                              style={{
+                                backgroundColor: isSpecial ? "#1B4332" : "transparent",
+                                color: isSpecial ? "#FAF7F5" : "#2C1810"
+                              }}
+                            >
+                              {day}
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+
+                    {/* Add availability form */}
+                    <div className="space-y-4">
+                      <span className="text-[9px] font-black text-gray-400 tracking-widest block uppercase">
+                        Log Availability for July 14
+                      </span>
+                      
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          placeholder="Slot details..."
+                          value={newSlotLabel}
+                          onChange={(e) => setNewSlotLabel(e.target.value)}
+                          className="flex-1 px-3 py-2 text-xs bg-gray-50 border rounded-xl outline-none focus:bg-white text-gray-700 font-semibold"
+                        />
+                        <select
+                          value={newSlotTime}
+                          onChange={(e) => setNewSlotTime(e.target.value)}
+                          className="px-2 py-2 text-xs bg-gray-50 border rounded-xl outline-none text-gray-700 font-bold"
+                        >
+                          <option>09:00 AM</option>
+                          <option>10:00 AM</option>
+                          <option>11:30 AM</option>
+                          <option>02:00 PM</option>
+                          <option>03:00 PM</option>
+                        </select>
+                        <button
+                          onClick={handleAddSlot}
+                          className="w-8 h-8 rounded-full bg-[#1B4332] text-white flex items-center justify-center hover:opacity-95 font-extrabold"
+                        >
+                          +
+                        </button>
+                      </div>
+
+                      {/* Slots ledger */}
+                      <div className="space-y-2 pt-2 border-t">
+                        {scheduleSlots.map((slot) => (
+                          <div 
+                            key={slot.id}
+                            className="p-3 bg-[#FAF5EE]/60 border rounded-2xl flex justify-between items-center text-xs border-gray-200/50"
+                          >
+                            <div className="flex items-start gap-2.5">
+                              <Clock className="w-4 h-4 text-gray-400 mt-0.5 shrink-0" />
+                              <div>
+                                <p className="font-bold text-[#2C1810]">{slot.label}</p>
+                                <p className="text-[10px] text-gray-450 mt-0.5">Available: {slot.time}</p>
+                              </div>
+                            </div>
+                            <button 
+                              onClick={() => handleRemoveSlot(slot.id)}
+                              className="text-gray-455 hover:text-red-700 font-extrabold text-sm px-1.5"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
               </div>
             )}
 
-            {projectId ? (
-              <AnimatePresence mode="wait">
-                {/* Tab 1: Overview */}
-                {activeTab === "overview" && currentProject && (
-                  <motion.div
-                    key="overview"
-                    initial={{ opacity: 0, y: 15 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -15 }}
-                    className="space-y-8"
-                  >
+            {/* Research maturity phases visual map */}
+            {subView === "phases" && (
+              <div className="bg-white rounded-[2rem] p-8 border shadow-sm text-left max-w-4xl mx-auto border-gray-200/60 animate-in fade-in duration-200">
+                <div className="flex items-center gap-2 mb-6">
+                  <Activity className="w-5 h-5 text-[#C66B3D]" />
+                  <h3 className="text-base font-extrabold text-gray-900 uppercase tracking-wide">Research Phase Maturity Map</h3>
+                </div>
+                
+                <div className="relative border-l-2 pl-6 ml-4 space-y-8 border-[#FAF5EE]">
+                  <div className="relative">
+                    <div className="absolute -left-[31px] w-4.5 h-4.5 rounded-full bg-[#1B4332] border-4 border-white shadow flex items-center justify-center" />
+                    <h4 className="text-xs font-black text-gray-900 uppercase">Phase 1: Theme Finalization</h4>
+                    <p className="text-[11px] text-gray-500 font-semibold mt-1">Scope research boundaries and remote clinician hardware triggers. Approved & signed off.</p>
+                  </div>
+                  <div className="relative">
+                    <div className="absolute -left-[31px] w-4.5 h-4.5 rounded-full bg-[#1B4332] border-4 border-white shadow" />
+                    <h4 className="text-xs font-black text-gray-900 uppercase">Phase 2: Market opportunity Exploration</h4>
+                    <p className="text-[11px] text-gray-500 font-semibold mt-1">SWOT matrix validation and BLE MCU unit pricing index validation. Approved & signed off.</p>
+                  </div>
+                  <div className="relative">
+                    <div className="absolute -left-[31px] w-4.5 h-4.5 rounded-full bg-[#C66B3D] border-4 border-white shadow" />
+                    <h4 className="text-xs font-black text-[#C66B3D] uppercase">Phase 3: Literature Survey (Active)</h4>
+                    <p className="text-[11px] text-gray-500 font-semibold mt-1">Active review of ICU alarm sensory thresholds. Currently awaiting citation clearances.</p>
+                  </div>
+                </div>
+              </div>
+            )}
 
-                    {/* Project Canvas Section */}
-                    {(() => {
-                      const canvasVersion = viewingVersion || charterState.versions?.[0] || {
-                        aim: "No project aim defined in active charter.",
-                        problemIdentified: "No problem statement defined.",
-                        mission: "No mission statement defined.",
-                        vision: "No vision statement defined.",
-                        rolesAndResponsibilities: [],
-                        stakeholders: [],
-                        successFactors: [],
-                        timeline: { startDate: "", endDate: "", milestones: [] },
-                        risksAndAssumptions: "No risks logged.",
-                      };
-
-                      const sponsorRoles = canvasVersion.rolesAndResponsibilities?.filter((r: any) =>
-                        ["leader", "sponsor", "owner", "client", "co-leader"].some(s => r.role?.toLowerCase().includes(s))
-                      ) || [];
-
-                      const resourceRoles = canvasVersion.rolesAndResponsibilities?.filter((r: any) =>
-                        ["member", "developer", "engineer", "designer", "tester", "analyst", "manager"].some(s => r.role?.toLowerCase().includes(s))
-                      ) || [];
-
-                      const stakeholdersList = canvasVersion.stakeholders || [];
-                      const successFactorsList = canvasVersion.successFactors || [];
-                      const totalBudget = canvasVersion.successFactors?.reduce(
-                        (sum: number, csf: any) => sum + (Number(csf.budget) || 0),
-                        0
-                      ) || 0;
-
-                      const benefitsList = canvasVersion.successFactors?.flatMap((csf: any) => 
-                        csf.kras?.map((k: any) => k.description) || []
-                      ) || [];
-
-                      return (
-                        <div className="space-y-6">
-                          {/* Canvas Grid */}
-                          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-left">
-                            
-                            {/* COLUMN 1: FOUNDATION */}
-                            <div className="lg:col-span-3 flex flex-col gap-4">
-                              <div className="bg-gradient-to-r from-[#2C1810] to-[#3d2217] text-[#FAF3E5] font-extrabold text-center py-2 px-3 text-[11px] rounded-xl uppercase tracking-widest shadow-sm select-none border border-[#2C1810]/20">
-                                Foundation
-                              </div>
-                              <motion.div 
-                                initial={{ opacity: 0, y: 12 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ duration: 0.35, delay: 0.1 }}
-                                whileHover={{ y: -3 }}
-                                className="bg-white border border-[#8B5A2B]/10 hover:border-[#C66B3D]/30 rounded-2xl p-5 flex flex-col flex-1 shadow-sm hover:shadow-md transition-all duration-300 min-h-[350px]"
-                              >
-                                <div className="flex items-center gap-2.5 mb-4 border-b border-gray-100 pb-3">
-                                  <div className="p-2 rounded-xl bg-orange-50 text-[#C66B3D] shrink-0">
-                                    <Flag className="w-4.5 h-4.5" />
-                                  </div>
-                                  <div>
-                                    <h3 className="font-extrabold text-xs text-gray-900 uppercase tracking-wide">Purpose</h3>
-                                    <p className="text-[10px] text-gray-400">Why are we doing the project?</p>
-                                  </div>
-                                </div>
-                                <div className="space-y-4 text-xs text-gray-750 leading-relaxed mt-1 flex-1 overflow-y-auto max-h-[260px] pr-1">
-                                  {canvasVersion.aim ? (
-                                    <div>
-                                      <h4 className="font-extrabold text-[9px] uppercase tracking-wider text-gray-400 mb-1.5">Project Aim</h4>
-                                      <p className="bg-orange-50/15 p-3.5 rounded-xl border border-[#FAF3E5] shadow-sm leading-relaxed text-gray-700 font-medium">{canvasVersion.aim}</p>
-                                    </div>
-                                  ) : (
-                                    <p className="text-gray-400 italic text-center py-4">No aim logged in active charter.</p>
-                                  )}
-                                  {canvasVersion.problemIdentified && (
-                                    <div>
-                                      <h4 className="font-extrabold text-[9px] uppercase tracking-wider text-gray-400 mb-1.5">Problem Statement</h4>
-                                      <p className="bg-orange-50/15 p-3.5 rounded-xl border border-[#FAF3E5] shadow-sm leading-relaxed text-gray-700 font-medium">{canvasVersion.problemIdentified}</p>
-                                    </div>
-                                  )}
-                                </div>
-                              </motion.div>
-                            </div>
-
-                            {/* COLUMN 2: PEOPLE */}
-                            <div className="lg:col-span-5 flex flex-col gap-4">
-                              <div className="bg-gradient-to-r from-[#8B5A2B] to-[#9e6732] text-[#FAF3E5] font-extrabold text-center py-2 px-3 text-[11px] rounded-xl uppercase tracking-widest shadow-sm select-none border border-[#8B5A2B]/20">
-                                People
-                              </div>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
-                                <div className="flex flex-col gap-4 h-full">
-                                  {/* Sponsorship */}
-                                  <motion.div 
-                                    initial={{ opacity: 0, y: 12 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ duration: 0.35, delay: 0.15 }}
-                                    whileHover={{ y: -3 }}
-                                    className="bg-white border border-[#8B5A2B]/10 hover:border-[#C66B3D]/30 rounded-2xl p-4 flex flex-col shadow-sm hover:shadow-md transition-all duration-300 flex-1 min-h-[167px]"
-                                  >
-                                    <div className="flex items-center gap-2 mb-3 border-b border-gray-100 pb-2.5">
-                                      <div className="p-1.5 rounded-lg bg-orange-50 text-[#C66B3D] shrink-0">
-                                        <UserCheck className="w-4 h-4" />
-                                      </div>
-                                      <div>
-                                        <h3 className="font-extrabold text-[11px] text-gray-900 uppercase tracking-wide">Sponsorship</h3>
-                                        <p className="text-[9px] text-gray-400">Who is accountable?</p>
-                                      </div>
-                                    </div>
-                                    <div className="text-xs text-gray-700 space-y-2 flex-1 overflow-y-auto max-h-[110px] pr-1">
-                                      {sponsorRoles.length > 0 ? (
-                                        sponsorRoles.map((role: any, i: number) => (
-                                          <div key={i} className="bg-gradient-to-r from-orange-50/5 to-white p-2.5 rounded-xl border border-gray-100 shadow-sm flex items-center gap-2.5">
-                                            <div className="w-6 h-6 rounded-full bg-orange-50 text-orange-700 flex items-center justify-center font-bold text-[9px] shrink-0 border border-orange-100">
-                                              {(role.stakeholderName || "S").charAt(0).toUpperCase()}
-                                            </div>
-                                            <div className="min-w-0">
-                                              <span className="font-extrabold block text-gray-800 text-[9px] uppercase tracking-wider truncate">{role.role}</span>
-                                              <span className="text-gray-500 text-[10px] font-semibold truncate block">{role.stakeholderName || "Unassigned"}</span>
-                                            </div>
-                                          </div>
-                                        ))
-                                      ) : (
-                                        <p className="text-gray-400 italic text-[10px] text-center py-2">No sponsors logged.</p>
-                                      )}
-                                    </div>
-                                  </motion.div>
-
-                                  {/* Resources */}
-                                  <motion.div 
-                                    initial={{ opacity: 0, y: 12 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ duration: 0.35, delay: 0.2 }}
-                                    whileHover={{ y: -3 }}
-                                    className="bg-white border border-[#8B5A2B]/10 hover:border-[#C66B3D]/30 rounded-2xl p-4 flex flex-col shadow-sm hover:shadow-md transition-all duration-300 flex-1 min-h-[167px]"
-                                  >
-                                    <div className="flex items-center gap-2 mb-3 border-b border-gray-100 pb-2.5">
-                                      <div className="p-1.5 rounded-lg bg-orange-50 text-[#C66B3D] shrink-0">
-                                        <Wrench className="w-4 h-4" />
-                                      </div>
-                                      <div>
-                                        <h3 className="font-extrabold text-[11px] text-gray-900 uppercase tracking-wide">Resources</h3>
-                                        <p className="text-[9px] text-gray-400">Who will manage/deliver?</p>
-                                      </div>
-                                    </div>
-                                    <div className="text-xs text-gray-700 space-y-2 flex-1 overflow-y-auto max-h-[110px] pr-1">
-                                      {resourceRoles.length > 0 ? (
-                                        resourceRoles.map((role: any, i: number) => (
-                                          <div key={i} className="bg-gradient-to-r from-orange-50/5 to-white p-2.5 rounded-xl border border-gray-100 shadow-sm flex items-center gap-2.5">
-                                            <div className="w-6 h-6 rounded-full bg-orange-50 text-orange-700 flex items-center justify-center font-bold text-[9px] shrink-0 border border-orange-100">
-                                              {(role.stakeholderName || "R").charAt(0).toUpperCase()}
-                                            </div>
-                                            <div className="min-w-0">
-                                              <span className="font-extrabold block text-gray-800 text-[9px] uppercase tracking-wider truncate">{role.role}</span>
-                                              <span className="text-gray-500 text-[10px] font-semibold truncate block">{role.stakeholderName || "Unassigned"}</span>
-                                            </div>
-                                          </div>
-                                        ))
-                                      ) : (
-                                        <p className="text-gray-400 italic text-[10px] text-center py-2">No resources logged.</p>
-                                      )}
-                                    </div>
-                                  </motion.div>
-                                </div>
-
-                                {/* Stakeholders */}
-                                <motion.div 
-                                  initial={{ opacity: 0, y: 12 }}
-                                  animate={{ opacity: 1, y: 0 }}
-                                  transition={{ duration: 0.35, delay: 0.25 }}
-                                  whileHover={{ y: -3 }}
-                                  className="bg-white border border-[#8B5A2B]/10 hover:border-[#C66B3D]/30 rounded-2xl p-5 flex flex-col shadow-sm hover:shadow-md transition-all duration-300 min-h-[350px]"
-                                >
-                                  <div className="flex items-center gap-2.5 mb-4 border-b border-gray-100 pb-3">
-                                    <div className="p-2 rounded-xl bg-orange-50 text-[#C66B3D] shrink-0">
-                                      <Users className="w-4.5 h-4.5" />
-                                    </div>
-                                    <div>
-                                      <h3 className="font-extrabold text-xs text-gray-900 uppercase tracking-wide">Stakeholders</h3>
-                                      <p className="text-[10px] text-gray-400">Who is affected?</p>
-                                    </div>
-                                  </div>
-                                  <div className="text-xs text-gray-700 flex-1 overflow-y-auto max-h-[260px] space-y-2 pr-1">
-                                    {stakeholdersList.length > 0 ? (
-                                      stakeholdersList.map((st: any, i: number) => (
-                                        <div key={i} className="bg-gradient-to-r from-orange-50/5 to-white p-3 rounded-xl border border-gray-100 shadow-sm flex flex-col gap-1">
-                                          <span className="font-extrabold text-orange-850 text-[9px] uppercase tracking-wider">{st.role || "Stakeholder"}</span>
-                                          <p className="text-gray-700 font-semibold text-[11px] leading-relaxed">{st.stakeholderName}</p>
-                                        </div>
-                                      ))
-                                    ) : (
-                                      <p className="text-gray-400 italic text-center py-8">No stakeholders logged.</p>
-                                    )}
-                                  </div>
-                                </motion.div>
-                              </div>
-                            </div>
-
-                            {/* COLUMN 3: CREATION */}
-                            <div className="lg:col-span-4 flex flex-col gap-4">
-                              <div className="bg-gradient-to-r from-[#C66B3D] to-[#d47948] text-[#FAF3E5] font-extrabold text-center py-2 px-3 text-[11px] rounded-xl uppercase tracking-widest shadow-sm select-none border border-[#C66B3D]/20">
-                                Creation
-                              </div>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
-                                {/* Deliverables */}
-                                <motion.div 
-                                  initial={{ opacity: 0, y: 12 }}
-                                  animate={{ opacity: 1, y: 0 }}
-                                  transition={{ duration: 0.35, delay: 0.3 }}
-                                  whileHover={{ y: -3 }}
-                                  className="bg-white border border-[#8B5A2B]/10 hover:border-[#C66B3D]/30 rounded-2xl p-5 flex flex-col shadow-sm hover:shadow-md transition-all duration-300 min-h-[350px]"
-                                >
-                                  <div className="flex items-center gap-2.5 mb-4 border-b border-gray-100 pb-3">
-                                    <div className="p-2 rounded-xl bg-orange-50 text-[#C66B3D] shrink-0">
-                                      <Target className="w-4.5 h-4.5" />
-                                    </div>
-                                    <div>
-                                      <h3 className="font-extrabold text-xs text-gray-900 uppercase tracking-wide">Deliverables</h3>
-                                      <p className="text-[10px] text-gray-400">What will it deliver?</p>
-                                    </div>
-                                  </div>
-                                  <div className="text-xs text-gray-750 flex-1 overflow-y-auto max-h-[260px] space-y-3.5 pr-1">
-                                    {successFactorsList.length > 0 ? (
-                                      successFactorsList.map((sf: any, i: number) => (
-                                        <div key={i} className="bg-gradient-to-br from-orange-50/5 to-white p-3.5 rounded-xl border border-gray-100 shadow-sm flex flex-col gap-2">
-                                          <div className="flex items-center justify-between">
-                                            <span className="font-extrabold text-[#2C1810] text-[9px] uppercase tracking-wider">CSF #{i + 1}</span>
-                                            {sf.trl && (
-                                              <span className="px-2 py-0.5 bg-orange-50 text-orange-700 border border-orange-100 rounded text-[9px] font-bold">
-                                                TRL {sf.trl}
-                                              </span>
-                                            )}
-                                          </div>
-                                          <p className="text-gray-700 text-[11px] leading-relaxed font-semibold">{sf.csf}</p>
-                                        </div>
-                                      ))
-                                    ) : (
-                                      <p className="text-gray-400 italic text-center py-8">No success factors logged.</p>
-                                    )}
-                                  </div>
-                                </motion.div>
-
-                                <div className="flex flex-col gap-4 h-full">
-                                  {/* Plan */}
-                                  <motion.div 
-                                    initial={{ opacity: 0, y: 12 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ duration: 0.35, delay: 0.35 }}
-                                    whileHover={{ y: -3 }}
-                                    className="bg-white border border-[#8B5A2B]/10 hover:border-[#C66B3D]/30 rounded-2xl p-4 flex flex-col shadow-sm hover:shadow-md transition-all duration-300 flex-1 min-h-[167px]"
-                                  >
-                                    <div className="flex items-center gap-2 mb-3 border-b border-gray-100 pb-2.5">
-                                      <div className="p-1.5 rounded-lg bg-orange-50 text-[#C66B3D] shrink-0">
-                                        <Lightbulb className="w-4 h-4" />
-                                      </div>
-                                      <div>
-                                        <h3 className="font-extrabold text-[11px] text-gray-900 uppercase tracking-wide">Plan</h3>
-                                        <p className="text-[9px] text-gray-400">How / when?</p>
-                                      </div>
-                                    </div>
-                                    <div className="text-xs text-gray-700 flex-1 overflow-y-auto max-h-[110px] space-y-2 pr-1">
-                                      {(canvasVersion.timeline?.startDate || canvasVersion.timeline?.endDate) && (
-                                        <div className="bg-gradient-to-r from-orange-50/5 to-white p-2.5 rounded-xl border border-gray-100 shadow-sm">
-                                          <span className="text-[9px] text-gray-400 font-bold block mb-0.5 uppercase tracking-wider">Timeline</span>
-                                          <p className="font-extrabold text-[#2C1810] text-[10px] leading-tight">
-                                            {canvasVersion.timeline.startDate ? new Date(canvasVersion.timeline.startDate).toLocaleDateString() : "TBD"} - {canvasVersion.timeline.endDate ? new Date(canvasVersion.timeline.endDate).toLocaleDateString() : "TBD"}
-                                          </p>
-                                        </div>
-                                      )}
-                                      {canvasVersion.timeline?.milestones?.length > 0 ? (
-                                        <div className="bg-gradient-to-r from-orange-50/5 to-white p-2.5 rounded-xl border border-gray-100 shadow-sm">
-                                          <span className="text-[9px] text-gray-400 font-bold block mb-1 uppercase tracking-wider">Milestones</span>
-                                          <ul className="space-y-1 list-disc list-inside text-[10px] leading-relaxed text-gray-650 font-semibold">
-                                            {canvasVersion.timeline.milestones.slice(0, 2).map((m: any, idx: number) => (
-                                              <li key={idx} className="truncate" title={m.title}>
-                                                {m.title}
-                                              </li>
-                                            ))}
-                                          </ul>
-                                        </div>
-                                      ) : (
-                                        <p className="text-gray-400 italic text-[10px] text-center py-2">No milestones.</p>
-                                      )}
-                                    </div>
-                                  </motion.div>
-
-                                  {/* Risks (Renamed from Change!) */}
-                                  <motion.div 
-                                    initial={{ opacity: 0, y: 12 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ duration: 0.35, delay: 0.4 }}
-                                    whileHover={{ y: -3 }}
-                                    className="bg-white border border-[#8B5A2B]/10 hover:border-[#C66B3D]/30 rounded-2xl p-4 flex flex-col shadow-sm hover:shadow-md transition-all duration-300 flex-1 min-h-[167px]"
-                                  >
-                                    <div className="flex items-center gap-2 mb-3 border-b border-gray-100 pb-2.5">
-                                      <div className="p-1.5 rounded-lg bg-orange-50 text-[#C66B3D] shrink-0">
-                                        <AlertTriangle className="w-4 h-4" />
-                                      </div>
-                                      <div>
-                                        <h3 className="font-extrabold text-[11px] text-gray-900 uppercase tracking-wide">Risks</h3>
-                                        <p className="text-[9px] text-gray-400">Manage risks?</p>
-                                      </div>
-                                    </div>
-                                    <div className="text-xs text-gray-750 flex-1 overflow-y-auto max-h-[110px] pr-1">
-                                      {canvasVersion.risksAndAssumptions ? (
-                                        <p className="bg-orange-50/15 p-2.5 rounded-xl border border-[#FAF3E5] shadow-sm leading-relaxed text-[11px] font-semibold text-gray-700">
-                                          {canvasVersion.risksAndAssumptions}
-                                        </p>
-                                      ) : (
-                                        <p className="text-gray-400 italic text-[10px] text-center py-2">No risks logged.</p>
-                                      )}
-                                    </div>
-                                  </motion.div>
-                                </div>
-                              </div>
-                            </div>
-
-                          </div>
-
-                          {/* BOTTOM ROW: INVESTMENT & BENEFITS */}
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
-                            {/* Investment */}
-                            <motion.div 
-                              initial={{ opacity: 0, y: 12 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              transition={{ duration: 0.35, delay: 0.45 }}
-                              whileHover={{ y: -3 }}
-                              className="bg-white border border-[#8B5A2B]/10 hover:border-[#C66B3D]/30 rounded-2xl p-5 hover:shadow-md transition-all duration-300 flex flex-col min-h-[130px] shadow-sm"
-                            >
-                              <div className="flex items-center gap-2.5 mb-2.5 border-b border-gray-100 pb-2">
-                                <div className="p-2 rounded-xl bg-orange-50 text-[#C66B3D] shrink-0">
-                                  <Coins className="w-4.5 h-4.5" />
-                                </div>
-                                <div>
-                                  <h3 className="font-extrabold text-xs text-gray-900 uppercase tracking-wide">Investment</h3>
-                                  <p className="text-[10px] text-gray-400">How much will the project cost?</p>
-                                </div>
-                              </div>
-                              <div className="flex-1 flex items-center justify-start mt-2">
-                                <div>
-                                  <span className="text-3xl font-black text-[#2C1810]">
-                                    {totalBudget > 0 ? `₹${totalBudget.toLocaleString()}` : "Budget TBD"}
-                                  </span>
-                                  <p className="text-[11px] text-gray-400 mt-1 font-semibold">Sum of projected budgets from successive deliverables</p>
-                                </div>
-                              </div>
-                            </motion.div>
-
-                            {/* Benefits */}
-                            <motion.div 
-                              initial={{ opacity: 0, y: 12 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              transition={{ duration: 0.35, delay: 0.5 }}
-                              whileHover={{ y: -3 }}
-                              className="bg-white border border-[#8B5A2B]/10 hover:border-[#C66B3D]/30 rounded-2xl p-5 hover:shadow-md transition-all duration-300 flex flex-col min-h-[130px] shadow-sm"
-                            >
-                              <div className="flex items-center gap-2.5 mb-2.5 border-b border-gray-100 pb-2">
-                                <div className="p-2 rounded-xl bg-orange-50 text-[#C66B3D] shrink-0">
-                                  <TrendingUp className="w-4.5 h-4.5" />
-                                </div>
-                                <div>
-                                  <h3 className="font-extrabold text-xs text-gray-900 uppercase tracking-wide">Benefits</h3>
-                                  <p className="text-[10px] text-gray-400">What benefits / impact will it generate?</p>
-                                </div>
-                              </div>
-                              <div className="flex-1 overflow-y-auto max-h-[85px] text-xs text-gray-700 mt-2 pr-1">
-                                {benefitsList.length > 0 ? (
-                                  <ul className="list-disc list-inside space-y-1.5 text-[11px] leading-relaxed font-semibold">
-                                    {benefitsList.slice(0, 3).map((benefit: string, idx: number) => (
-                                      <li key={idx} className="truncate text-gray-750" title={benefit}>
-                                        {benefit}
-                                      </li>
-                                    ))}
-                                    {benefitsList.length > 3 && (
-                                      <li className="text-gray-400 text-[10px] list-none font-bold mt-1">
-                                        +{benefitsList.length - 3} more outcomes logged
-                                      </li>
-                                    )}
-                                  </ul>
-                                ) : successFactorsList.length > 0 ? (
-                                  <ul className="list-disc list-inside space-y-1.5 text-[11px] leading-relaxed font-semibold">
-                                    {successFactorsList.slice(0, 3).map((sf: any, idx: number) => (
-                                      <li key={idx} className="truncate text-gray-750" title={sf.csf}>
-                                        {sf.csf}
-                                      </li>
-                                    ))}
-                                  </ul>
-                                ) : (
-                                  <p className="text-gray-400 italic text-[11px] mt-1 text-center py-2">No success criteria logged.</p>
-                                )}
-                              </div>
-                            </motion.div>
-                          </div>
-
-                        </div>
-                      );
-                    })()}
-                  </motion.div>
-                )}
-
-              {/* Tab 2: Charter Approvals */}
-              {activeTab === "charter" && (
-                <motion.div
-                  key="charter"
-                  initial={{ opacity: 0, y: 15 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -15 }}
-                >
-                  {charterState.isLoading && charterState.versions.length === 0 ? (
-                    <TableSkeleton />
-                  ) : (
-                    <MentorCharterWorkspace
-                      projectName={currentProject?.projectTitle || "Project"}
-                      versions={charterState.versions}
-                      displayVersion={viewingVersion}
-                      onViewVersion={handleViewVersion}
-                      onReviewDecision={handleReviewDecision}
-                      isLoading={charterState.isLoading}
-                      colors={colors}
-                    />
-                  )}
-                </motion.div>
-              )}
-
-              {/* Tab 3: Team Members */}
-              {activeTab === "members" && (
-                <motion.div
-                  key="members"
-                  initial={{ opacity: 0, y: 15 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -15 }}
-                >
-                  {loadingMembers ? (
-                    <TeamMemberSkeleton />
-                  ) : members.length === 0 ? (
-                    <div className="text-center py-20 bg-white rounded-3xl border border-gray-100">
-                      <Users className="w-12 h-12 mx-auto text-gray-300 mb-3" />
-                      <p className="text-sm font-bold text-gray-500">No members found in this project.</p>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {members.map((member, idx) => {
-                        const name = member.fullName || member.name || member.username || "Team Member";
-                        const role = member.role || member.projectRole || "Member";
-                        const email = member.email || "";
-                        const username = member.username || "";
-                        const initials = name.split(" ").map((n: string) => n[0]).join("").toUpperCase().substring(0, 2);
-                        
+            {/* Interactive secure chat */}
+            {subView === "chat" && (
+              <div className="bg-white rounded-[2rem] p-6 border shadow-sm max-w-4xl mx-auto text-left border-gray-200/60 animate-in fade-in duration-200">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-6 min-h-[420px]">
+                  
+                  {/* Channels sidebar */}
+                  <div className="md:col-span-1 bg-[#FAF7F5] p-4 rounded-3xl border border-[#EEDDCC] flex flex-col gap-3 shadow-inner">
+                    <h4 className="text-[10px] font-black text-gray-450 tracking-widest uppercase mb-1">Chat Channels</h4>
+                    <div className="space-y-1.5">
+                      {["#student-team", "#faculty-advisor"].map((ch) => {
+                        const isActive = activeChatChannel === ch;
                         return (
-                          <motion.div
-                            key={member.id || member.userId || idx}
-                            whileHover={{ y: -4 }}
-                            className="p-6 bg-white rounded-3xl border border-gray-100 shadow-sm flex items-start gap-4"
+                          <button
+                            key={ch}
+                            onClick={() => setActiveChatChannel(ch)}
+                            className={`w-full text-left px-3 py-2.5 rounded-xl text-xs transition-all flex items-center justify-between border ${
+                              isActive
+                                ? "bg-[#2D6A4F] text-white border-transparent font-black shadow-sm"
+                                : "text-gray-400 border-transparent hover:bg-gray-100 hover:text-gray-900 font-bold"
+                            }`}
                           >
-                            <div className="w-12 h-12 rounded-2xl bg-[#C66B3D]/10 text-[#C66B3D] flex items-center justify-center font-bold text-base">
-                              {initials || "M"}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <h4 className="font-bold text-gray-900 truncate">{name}</h4>
-                              <p className="text-xs text-orange-600 font-semibold mt-0.5">{role}</p>
-                              {username && (
-                                <p className="text-[10px] text-gray-400 mt-1">@{username}</p>
-                              )}
-                              {email && (
-                                <a 
-                                  href={`mailto:${email}`}
-                                  className="mt-3 flex items-center gap-1.5 text-xs text-gray-500 hover:text-amber-800 transition-colors"
-                                >
-                                  <Mail className="w-3.5 h-3.5" />
-                                  <span className="truncate">{email}</span>
-                                </a>
-                              )}
-                            </div>
-                          </motion.div>
+                            <span>{ch}</span>
+                            {isActive && <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />}
+                          </button>
                         );
                       })}
                     </div>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          ) : (
-            <OverviewTab colors={colors} projects={filteredProjects} isLoading={loading} refreshProjects={refresh} />
-          )}
+                  </div>
+
+                  {/* Chat messages screen */}
+                  <div className="md:col-span-3 flex flex-col justify-between pl-2">
+                    
+                    {/* Header */}
+                    <div className="border-b pb-3 mb-4 flex justify-between items-center text-left">
+                      <div>
+                        <span className="text-sm font-black text-[#2C1810]">{activeChatChannel}</span>
+                        <p className="text-[9px] text-gray-400 font-semibold mt-0.5">Secure collaborative project room</p>
+                      </div>
+                      <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest bg-gray-50 px-2 py-0.5 rounded border border-gray-200">E2E ENCRYPTED</span>
+                    </div>
+
+                    {/* Message ledger scroll */}
+                    <div className="flex-1 space-y-4 overflow-y-auto mb-4 max-h-[300px] pr-1.5 flex flex-col">
+                      {(chatMessages[activeChatChannel] || []).map((msg) => {
+                        const isMe = msg.sender === (auth.user?.name || "Dr. Amit Roy");
+                        return (
+                          <div key={msg.id} className={`flex flex-col ${isMe ? "items-end" : "items-start"} max-w-[85%] ${isMe ? "ml-auto" : "mr-auto"}`}>
+                            <div className="flex items-center gap-1.5 mb-1 px-1">
+                              <span className="text-[10px] font-black text-[#2C1810]">{msg.sender}</span>
+                              <span className="text-[9px] font-bold text-gray-400">{msg.time}</span>
+                            </div>
+                            <div 
+                              className={`p-3.5 rounded-2xl text-[12px] font-semibold leading-relaxed ${
+                                isMe 
+                                  ? "bg-[#EAF2EE] border border-green-200/80 text-[#2C1810] rounded-tr-none" 
+                                  : "bg-[#FAF5EE] border border-[#EEDDCC] text-gray-700 rounded-tl-none"
+                              }`}
+                            >
+                              <p className="text-left leading-normal">{msg.text}</p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Send message text box form */}
+                    <div className="flex gap-2 border-t pt-3.5">
+                      <input
+                        type="text"
+                        placeholder={`Type message to ${activeChatChannel}...`}
+                        value={typedMessage}
+                        onChange={(e) => setTypedMessage(e.target.value)}
+                        onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}
+                        className="flex-1 px-4 py-2.5 bg-[#FAF7F5] focus:bg-white text-xs rounded-xl outline-none border border-gray-200 focus:border-gray-300 text-gray-700 font-semibold shadow-inner transition-all"
+                      />
+                      <button
+                        onClick={handleSendMessage}
+                        className="w-10 h-10 rounded-xl bg-[#2D6A4F] text-white flex items-center justify-center hover:opacity-95 shadow active:scale-95 transition-all"
+                      >
+                        <Send className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                  </div>
+
+                </div>
+              </div>
+            )}
+
+            {/* Interactive Mentorship Hours Log prep */}
+            {subView === "hours" && (
+              <div className="bg-white rounded-[2rem] p-6 border shadow-sm max-w-5xl mx-auto text-left border-gray-200/60 animate-in fade-in duration-200">
+                <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-start">
+                  
+                  {/* LEFT SIDE: Sizing metrics and Log Hours Form */}
+                  <div className="lg:col-span-2 space-y-6">
+                    
+                    {/* total hours online and offline summary */}
+                    <div className="bg-[#FAF7F5] border border-[#EEDDCC] rounded-3xl p-5 shadow-inner">
+                      <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest block mb-1">Cumulative Mentorship Hours</span>
+                      <h4 className="text-3xl font-black text-[#2C1810] mb-3">{totalHours} Hours</h4>
+                      
+                      <div className="grid grid-cols-2 gap-4 border-t border-[#8B5A2B]/10 pt-3.5 mb-4 text-xs">
+                        <div>
+                          <span className="block text-[9px] font-black text-gray-400 uppercase tracking-wider">Online Sync</span>
+                          <span className="font-extrabold text-[#2D6A4F]">{onlineHours} hrs</span>
+                        </div>
+                        <div>
+                          <span className="block text-[9px] font-black text-gray-400 uppercase tracking-wider">Offline Prep</span>
+                          <span className="font-extrabold text-[#C66B3D]">{offlineHours} hrs</span>
+                        </div>
+                      </div>
+
+                      <div className="w-full bg-gray-200 h-2 rounded-full overflow-hidden mb-2">
+                        <div className="bg-[#2D6A4F] h-full" style={{ width: `${Math.min(100, (totalHours / 30) * 100)}%` }} />
+                      </div>
+                      <div className="flex justify-between text-[9.5px] font-black text-gray-455 uppercase">
+                        <span>Milestone Log Target</span>
+                        <span>{totalHours} / 30 Hours</span>
+                      </div>
+                    </div>
+
+                    {/* Log Entry Form */}
+                    <div className="bg-gray-50/80 p-5 rounded-3xl border border-gray-200/60 space-y-4">
+                      <div className="flex items-center gap-1.5">
+                        <Clock className="w-4 h-4 text-[#C66B3D]" />
+                        <span className="text-xs font-black text-[#2C1810] tracking-wider uppercase">Log Mentorship Session</span>
+                      </div>
+
+                      <div className="space-y-3">
+                        <div>
+                          <label className="block text-[9px] font-black text-gray-400 uppercase tracking-wider mb-1">Activity Title / Topic</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. Reviewing CAD BOM sheets..."
+                            value={newHourActivity}
+                            onChange={(e) => setNewHourActivity(e.target.value)}
+                            className="w-full px-3 py-2 text-xs bg-white border rounded-xl outline-none focus:border-gray-300 font-semibold"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[9px] font-black text-gray-400 uppercase tracking-wider mb-1">Session Date</label>
+                            <input
+                              type="date"
+                              value={newHourDate}
+                              onChange={(e) => setNewHourDate(e.target.value)}
+                              className="w-full px-3 py-2 text-xs bg-white border rounded-xl outline-none focus:border-gray-300 font-bold"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[9px] font-black text-gray-400 uppercase tracking-wider mb-1">Duration (Hours)</label>
+                            <input
+                              type="number"
+                              step="0.5"
+                              min="0.5"
+                              value={newHourValue}
+                              onChange={(e) => setNewHourValue(e.target.value)}
+                              className="w-full px-3 py-2 text-xs bg-white border rounded-xl text-center font-black outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-[9px] font-black text-gray-400 uppercase tracking-wider mb-1">Session Type</label>
+                          <select
+                            value={newHourType}
+                            onChange={(e) => setNewHourType(e.target.value)}
+                            className="w-full px-3 py-2 text-xs bg-white border rounded-xl font-bold outline-none"
+                          >
+                            <option>Offline Prep</option>
+                            <option>Online Sync</option>
+                          </select>
+                        </div>
+
+                        <button
+                          onClick={handleLogHours}
+                          className="w-full py-2.5 bg-[#2D6A4F] text-white text-xs font-black rounded-xl uppercase tracking-wider shadow active:scale-[0.98] transition-all mt-2"
+                        >
+                          Log Advising Hours
+                        </button>
+                      </div>
+                    </div>
+
+                  </div>
+
+                  {/* RIGHT SIDE: Time Ledger Logs List */}
+                  <div className="lg:col-span-3 space-y-4">
+                    <h4 className="text-xs font-black text-[#2C1810] tracking-wider uppercase mb-1">Advising Time Ledger History</h4>
+                    <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">
+                      {mentorshipHours.map((h) => (
+                        <div key={h.id} className="p-4 bg-white border rounded-2xl flex justify-between items-center text-xs shadow-sm">
+                          <div>
+                            <h5 className="font-extrabold text-[#2C1810] text-sm text-left">{h.activity}</h5>
+                            <p className="text-[10px] text-gray-450 font-semibold mt-1 text-left">{h.date} • {h.type}</p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-extrabold text-[#2D6A4F] bg-green-50 border border-green-200/50 px-2 py-0.5 rounded">{h.hours} hrs</span>
+                            <span className="text-[9px] font-black text-gray-400 uppercase">{h.status}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                </div>
+              </div>
+            )}
+
+            {/* Charter parameters details */}
+            {subView === "charter" && (
+              <div className="bg-white rounded-[2rem] p-8 border shadow-sm text-left max-w-4xl mx-auto border-gray-200/60 animate-in fade-in duration-200">
+                <div className="flex items-center gap-2 mb-6">
+                  <BookOpen className="w-5 h-5 text-[#C66B3D]" />
+                  <h3 className="text-base font-extrabold text-gray-900 uppercase tracking-wide">Charter Parameters</h3>
+                </div>
+                <div className="grid grid-cols-2 gap-4 text-xs font-semibold text-gray-600 bg-gray-50 p-4 rounded-2xl border">
+                  <div><span>Target Milestone</span>: <span className="text-gray-900 font-bold">Milestone 4</span></div>
+                  <div><span>Research Lab Unit</span>: <span className="text-gray-900 font-bold">Innovation Labs</span></div>
+                  <div><span>Primary Sponsor</span>: <span className="text-gray-900 font-bold">Health Care Foundation</span></div>
+                  <div><span>Start Date</span>: <span className="text-gray-900 font-bold">01-06-2026</span></div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
-      </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* 3. HIGH-FIDELITY TEMPLATE MODAL OVERLAY (ACTUAL DETAILED FILLED TEMPLATES) */}
+      {/* ========================================================================= */}
+      {createPortal(
+        <AnimatePresence>
+          {showFullTemplateModal && activeReviewOutcomeId && activeItem && (
+            <div 
+              key="modal-backdrop"
+              className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[99999] flex items-center justify-center p-4 animate-in fade-in duration-200"
+              onClick={() => setShowFullTemplateModal(false)}
+            >
+              <motion.div
+                key="modal-content"
+                initial={{ opacity: 0, scale: 0.95, y: 20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 20 }}
+                transition={{ duration: 0.2 }}
+                onClick={(e) => e.stopPropagation()}
+                className="bg-[#FAF8F5] w-full max-w-5xl rounded-[2.5rem] shadow-2xl overflow-hidden border border-[#EEDDCC]"
+                style={{ maxHeight: "90vh" }}
+              >
+                
+                {/* Modal Header */}
+                <div 
+                  className="py-4 px-6 border-b flex justify-between items-center text-left"
+                  style={{ backgroundColor: "#FDFBF7", borderColor: "#EEDDCC" }}
+                >
+                  <div>
+                    <span className="text-[10px] font-black tracking-widest text-[#C66B3D] uppercase">Reviewing Deliverable Draft</span>
+                    <h3 className="text-base font-extrabold text-[#2C1810] mt-0.5">{activeItem!.name}</h3>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <button 
+                      onClick={() => handleDownloadTemplate(activeItem!)}
+                      className="px-4 py-2 bg-[#2D6A4F] text-white text-xs font-black uppercase rounded-xl tracking-wider hover:opacity-90 active:scale-95 flex items-center gap-2 transition-all shadow-sm"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>Download {activeItem!.file.split('.').pop()?.toUpperCase()}</span>
+                    </button>
+                    <button 
+                      onClick={() => setShowFullTemplateModal(false)}
+                      className="w-9 h-9 rounded-full bg-white flex items-center justify-center text-gray-500 border border-gray-200/80 transition-colors shadow-sm"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+              {/* Modal Body & Content Scroll */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-gray-200 overflow-y-auto" style={{ maxHeight: "calc(90vh - 140px)" }}>
+                
+                {/* LEFT & CENTER: Full Template Document Visualizations */}
+                <div className="lg:col-span-2 p-6 text-left space-y-6 overflow-y-auto" style={{ maxHeight: "calc(90vh - 140px)" }}>
+                  
+                  {/* Focus Charter Full Template */}
+                  {activeReviewOutcomeId === "charter" && (
+                    <div className="space-y-4 bg-white p-6 rounded-2xl border border-gray-200 text-left">
+                      <div className="border-b pb-3 mb-2 flex justify-between items-center text-gray-400 font-bold uppercase tracking-wider text-[10px]">
+                        <span>Project Focus Charter V2</span>
+                        <span>Maturity Target: Phase 2 Review</span>
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-black text-[#2C1810] uppercase mb-1">1. Research Theme Overview</h4>
+                        <p className="text-xs text-gray-600 leading-relaxed font-semibold">
+                          Decentralized Clinical Telemetry Systems to allow bedside nurse environments to bypass floor noise fatigue. Incorporates STM32 nodes sending wireless BLE micro-packets. The research specifically aims to deliver custom vibration wristbands that filter nuisance alarms and only trigger on critical priority telemetry feeds.
+                        </p>
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-black text-[#2C1810] uppercase mb-1.5">2. Technical Block Diagram Layout</h4>
+                        <div className="bg-[#FAF5EE] border rounded-xl p-4 flex items-center justify-center gap-2 border-dashed mb-2">
+                          <div className="px-2.5 py-1.5 bg-white border rounded text-[10px] font-bold text-gray-700 shadow-sm">[Sensory Node]</div>
+                          <div className="text-gray-450">→</div>
+                          <div className="px-2.5 py-1.5 bg-white border rounded text-[10px] font-bold text-gray-700 shadow-sm">[BLE Protocol]</div>
+                          <div className="text-gray-450">→</div>
+                          <div className="px-2.5 py-1.5 bg-white border rounded text-[10px] font-bold text-gray-700 shadow-sm">[MCU Haptic Watch]</div>
+                        </div>
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-black text-[#2C1810] uppercase mb-1">3. Validation Criteria</h4>
+                        <ul className="list-disc pl-4 text-xs text-gray-500 font-medium space-y-1">
+                          <li>Firmware warning trigger latency &lt; 250ms under heavy RF load.</li>
+                          <li>Continuous operating life using standard CR2032 cells &gt; 90 days.</li>
+                          <li>Silent haptic frequency response loop set between 150Hz - 250Hz.</li>
+                          <li>Packet drop tolerance threshold set strictly at &lt; 0.1% to guarantee safety.</li>
+                        </ul>
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-black text-[#2C1810] uppercase mb-1">4. Clinical Safety Protocols</h4>
+                        <p className="text-xs text-gray-600 leading-relaxed font-semibold">
+                          Features an override alarm buzzer if BLE contact drops for more than 15 seconds. Emergency tactile warnings are prioritised dynamically using haptic feedback intensity scaling.
+                        </p>
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-black text-[#2C1810] uppercase mb-1">5. Deployment Constraints</h4>
+                        <p className="text-xs text-gray-600 leading-relaxed font-semibold">
+                          Targeting pilot installation at ICU Wards of the partnering general hospital. Devices must be sterilizable with 70% IPA wipes without deteriorating the silicone strap or ABS enclosure.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* SWOT Matrix Full Template */}
+                  {activeReviewOutcomeId === "swot" && (
+                    <div className="space-y-4">
+                      <div className="border-b pb-2 mb-2 flex justify-between items-center text-gray-400 font-bold uppercase tracking-wider text-[10px]">
+                        <span>SWOT Analysis Template</span>
+                        <span>Filled by Ananya Iyer</span>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="p-4 rounded-2xl border text-left bg-green-50/60 border-green-200">
+                          <h4 className="text-xs font-black text-green-950 uppercase mb-2">S : STRENGTHS</h4>
+                          <ul className="list-disc pl-4 text-[10px] text-green-800 font-semibold space-y-1.5">
+                            <li>Low-cost hardware components (total prototype parts bill under $11).</li>
+                            <li>Experienced firmware lead (Nitya Dixit) with BLE profiling history.</li>
+                            <li>Strong clinical sponsor backing with direct access to hospital ICU.</li>
+                            <li>Fast-response haptic drivers with low latency feedback loops.</li>
+                          </ul>
+                        </div>
+                        <div className="p-4 rounded-2xl border text-left bg-blue-50/60 border-blue-200">
+                          <h4 className="text-xs font-black text-blue-950 uppercase mb-2">W : WEAKNESSES</h4>
+                          <ul className="list-disc pl-4 text-[10px] text-blue-800 font-semibold space-y-1.5">
+                            <li>Increased power drain during continuous wireless advertising sync cycles.</li>
+                            <li>Potential RF signals shielding caused by thick emergency room concrete.</li>
+                            <li>Fragile enclosure prototyping requiring clean injection mold tooling.</li>
+                          </ul>
+                        </div>
+                        <div className="p-4 rounded-2xl border text-left bg-purple-50/60 border-purple-200">
+                          <h4 className="text-xs font-black text-purple-950 uppercase mb-2">O : OPPORTUNITIES</h4>
+                          <ul className="list-disc pl-4 text-[10px] text-purple-800 font-semibold space-y-1.5">
+                            <li>Expedited regulatory clinical clearance for non-invasive wearables.</li>
+                            <li>Export mapping to auxiliary regional community care sub-stations.</li>
+                            <li>Broadening wristband diagnostics to patient vital sign triggers.</li>
+                          </ul>
+                        </div>
+                        <div className="p-4 rounded-2xl border text-left bg-rose-50/60 border-rose-200">
+                          <h4 className="text-xs font-black text-rose-950 uppercase mb-2">T : THREATS</h4>
+                          <ul className="list-disc pl-4 text-[10px] text-rose-800 font-semibold space-y-1.5">
+                            <li>Severe alarm noise and physical floor chaos masking wrist vibration.</li>
+                            <li>Supply chain volatility on low-power STM32 processor modules.</li>
+                            <li>Competing telemetry system providers holding critical haptic patents.</li>
+                          </ul>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Literature Survey Full Template */}
+                  {activeReviewOutcomeId === "lit" && (
+                    <div className="space-y-4">
+                      <div className="border-b pb-2 mb-2 flex justify-between items-center text-gray-400 font-bold uppercase tracking-wider text-[10px]">
+                        <span>Literature Survey Synthesis Matrix</span>
+                        <span>Filled by Aarav Sharma</span>
+                      </div>
+
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs text-left border-collapse">
+                          <thead>
+                            <tr className="bg-gray-100/80 border-b font-black text-gray-500 uppercase text-[9px] tracking-wider">
+                              <th className="p-2.5">Citation Key & Title</th>
+                              <th className="p-2.5">Key Methodology</th>
+                              <th className="p-2.5">Findings</th>
+                              <th className="p-2.5 text-center">Relevance Match</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y font-semibold text-gray-600 text-left">
+                            <tr className="hover:bg-gray-50">
+                              <td className="p-2.5 font-bold text-gray-900">[Smith21] Alarm Fatigue</td>
+                              <td className="p-2.5 text-[11px]">Observational study in general ICU wards</td>
+                              <td className="p-2.5 text-[11px]">34% of floor auditory alarms are noise nuisance false positives.</td>
+                              <td className="p-2.5 text-green-700 text-center">92%</td>
+                            </tr>
+                            <tr className="hover:bg-gray-50">
+                              <td className="p-2.5 font-bold text-gray-900">[IEEE23] BLE Latency</td>
+                              <td className="p-2.5 text-[11px]">Realtime packet rate wireless benchmark</td>
+                              <td className="p-2.5 text-[11px]">Sub-50ms packet transmission latency achieved using fast BLE advertise cycles.</td>
+                              <td className="p-2.5 text-green-700 text-center">95%</td>
+                            </tr>
+                            <tr className="hover:bg-gray-50">
+                              <td className="p-2.5 font-bold text-gray-900">[Chen22] Telemetry Noise</td>
+                              <td className="p-2.5 text-[11px]">Clinical telemetry wireless audit trials</td>
+                              <td className="p-2.5 text-[11px]">BLE packet drop rate is kept below 0.08% within shielded hospital wards.</td>
+                              <td className="p-2.5 text-green-700 text-center">96%</td>
+                            </tr>
+                            <tr className="hover:bg-gray-50">
+                              <td className="p-2.5 font-bold text-gray-900">[Kumar24] Haptic Response</td>
+                              <td className="p-2.5 text-[11px]">Tactile sensitivity and fatigue pilot test</td>
+                              <td className="p-2.5 text-[11px]">Vibration alert feedback accelerates ICU nurse response speeds by 42%.</td>
+                              <td className="p-2.5 text-green-700 text-center">98%</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* User Persona Full Template */}
+                  {activeReviewOutcomeId === "persona" && (
+                    <div className="space-y-5">
+                      <div className="border-b pb-2 flex justify-between items-center text-gray-400 font-bold uppercase tracking-wider text-[10px]">
+                        <span>Target User Persona Sheet</span>
+                        <span>Filled by Nitya Dixit</span>
+                      </div>
+
+                      <div className="bg-[#FAF5EE] rounded-2xl p-5 border flex flex-col md:flex-row gap-6 border-gray-200">
+                        {/* Avatar left column */}
+                        <div className="flex flex-col items-center text-center md:w-1/3 shrink-0">
+                          <div className="w-20 h-20 rounded-full bg-[#EEDDCC] flex items-center justify-center font-black text-3xl text-[#2C1810] shadow-sm mb-3">
+                            NS
+                          </div>
+                          <h4 className="text-sm font-black text-[#2C1810]">Sarah Jenkins, RN</h4>
+                          <p className="text-[10px] text-gray-400 font-semibold mt-0.5">ICU Charge Nurse • Age 34</p>
+                          <p className="text-[10px] text-gray-500 font-bold italic mt-3 leading-relaxed">
+                            "Floor sirens are overwhelming; I need tactile haptics to notify me silently."
+                          </p>
+                        </div>
+
+                        {/* Sliders right column */}
+                        <div className="flex-1 space-y-4 text-left">
+                          <div>
+                            <h5 className="text-[10px] font-black text-[#2C1810] uppercase mb-1">Frustrations & Pain Points</h5>
+                            <ul className="list-disc pl-4 text-[10px] text-gray-600 font-semibold space-y-1">
+                              <li>Auditory alarm fatigue causes critical telemetry alerts to be delayed or ignored.</li>
+                              <li>Bulky hardware pagers have short battery lives and heavy form factors.</li>
+                              <li>Nuisance alarms from loose patient sensors interrupt critical ICU care rounds.</li>
+                            </ul>
+                          </div>
+
+                          <div>
+                            <h5 className="text-[10px] font-black text-[#2C1810] uppercase mb-1">Key Goals & Needs</h5>
+                            <ul className="list-disc pl-4 text-[10px] text-gray-600 font-semibold space-y-1">
+                              <li>Receive silent, distinct vibration pulses for high-priority vitals triggers.</li>
+                              <li>Comfortable, sanitizable strap wearable design with continuous 90+ day battery runtime.</li>
+                              <li>Clear, clutter-free telemetry status dashboards for rapid team handoffs.</li>
+                            </ul>
+                          </div>
+
+                          <div className="space-y-2">
+                            <span className="text-[9px] font-black text-gray-455 uppercase block">Clinical Persona Sliders</span>
+                            
+                            <div>
+                              <div className="flex justify-between text-[9px] font-bold text-gray-500 mb-0.5"><span>Alarm Tolerance</span><span>Low (85%)</span></div>
+                              <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
+                                <div className="bg-[#C66B3D] h-full w-[85%]" />
+                              </div>
+                            </div>
+                            <div>
+                              <div className="flex justify-between text-[9px] font-bold text-gray-500 mb-0.5"><span>Floor Workload</span><span>Extreme (90%)</span></div>
+                              <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
+                                <div className="bg-[#C66B3D] h-full w-[90%]" />
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                      </div>
+                    </div>
+                  )}
+
+                  {/* BOM Blueprint Full Template */}
+                  {activeReviewOutcomeId === "bom" && (
+                    <div className="space-y-5">
+                      <div className="border-b pb-2 flex justify-between items-center text-gray-400 font-bold uppercase tracking-wider text-[10px]">
+                        <span>BOM Specifications & Blueprint Layout</span>
+                        <span>Filled by Nitya Dixit</span>
+                      </div>
+
+                      {/* Part List Table */}
+                      <div className="bg-white rounded-xl border overflow-hidden">
+                        <table className="w-full text-xs text-left border-collapse">
+                          <thead>
+                            <tr className="bg-gray-100 border-b font-black text-gray-400 uppercase text-[9px]">
+                              <th className="p-2">Component Part</th>
+                              <th className="p-2">Description</th>
+                              <th className="p-2 text-center">Qty</th>
+                              <th className="p-2 text-right">Unit Cost</th>
+                              <th className="p-2 text-right">Total</th>
+                            </tr>
+                          </thead>
+                          <tbody className="font-semibold text-gray-600">
+                            <tr className="border-b">
+                              <td className="p-2 font-bold text-gray-900">STM32 MCU</td>
+                              <td className="p-2 text-left">Low power ARM Cortex-M0 MCU module</td>
+                              <td className="p-2 text-center">1</td>
+                              <td className="p-2 text-right">$4.20</td>
+                              <td className="p-2 text-right">$4.20</td>
+                            </tr>
+                            <tr className="border-b">
+                              <td className="p-2 font-bold text-gray-900">BLE Chip</td>
+                              <td className="p-2 text-left">Low-power RF transceiver 2.4GHz module</td>
+                              <td className="p-2 text-center">1</td>
+                              <td className="p-2 text-right">$2.10</td>
+                              <td className="p-2 text-right">$2.10</td>
+                            </tr>
+                            <tr className="border-b">
+                              <td className="p-2 font-bold text-gray-900">Haptic Motor</td>
+                              <td className="p-2 text-left">Silent linear resonant haptic actuator motor</td>
+                              <td className="p-2 text-center">1</td>
+                              <td className="p-2 text-right">$0.90</td>
+                              <td className="p-2 text-right">$0.90</td>
+                            </tr>
+                            <tr className="border-b">
+                              <td className="p-2 font-bold text-gray-900">Battery Cell Holders</td>
+                              <td className="p-2 text-left">Dual CR2032 secure battery coin clips</td>
+                              <td className="p-2 text-center">2</td>
+                              <td className="p-2 text-right">$0.20</td>
+                              <td className="p-2 text-right">$0.40</td>
+                            </tr>
+                            <tr className="border-b">
+                              <td className="p-2 font-bold text-gray-900">Silicone Strap</td>
+                              <td className="p-2 text-left">Medical-grade anti-microbial watch straps</td>
+                              <td className="p-2 text-center">1</td>
+                              <td className="p-2 text-right">$1.50</td>
+                              <td className="p-2 text-right">$1.50</td>
+                            </tr>
+                            <tr className="border-b">
+                              <td className="p-2 font-bold text-gray-900">PCB Fabrications</td>
+                              <td className="p-2 text-left">Custom FR4 dual-layer copper board routing</td>
+                              <td className="p-2 text-center">1</td>
+                              <td className="p-2 text-right">$1.20</td>
+                              <td className="p-2 text-right">$1.20</td>
+                            </tr>
+                            <tr className="bg-gray-50 font-black text-[#2C1810]">
+                              <td className="p-2" colSpan={4}>Total Cost estimate</td>
+                              <td className="p-2 text-right">$10.30</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* PCB CAD Visual layout */}
+                      <div>
+                        <h5 className="text-[10px] font-black text-[#2C1810] uppercase mb-2">Simulated CAD Board layout</h5>
+                        <div className="h-28 rounded-2xl border bg-gray-950 relative flex items-center justify-center text-green-500 font-mono text-[9px] p-4">
+                          <div className="absolute top-2 left-2 border border-green-500/30 p-1 rounded">MCU Node</div>
+                          <div className="absolute bottom-2 right-2 border border-green-500/30 p-1 rounded">BLE Antenna</div>
+                          <div className="w-16 h-1 bg-green-500/40 absolute rotate-12" />
+                          <div className="w-24 h-0.5 bg-green-500/30 absolute -rotate-45" />
+                          <span>[ STM32_PCB_Layout_v2 • Dynamic Traces ]</span>
+                        </div>
+                      </div>
+
+                    </div>
+                  )}
+
+                </div>
+
+                {/* RIGHT COLUMN: Evaluation Notepad controls inside Modal */}
+                <div className="lg:col-span-1 p-6 text-left bg-[#FAF7F5] border-l border-gray-150 flex flex-col justify-between">
+                  <div className="space-y-6">
+                    <div>
+                      <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest block mb-2">Scope Review Feedback</span>
+                      <textarea
+                        rows={6}
+                        placeholder="Provide feedback recommendations or detail correction revisions here..."
+                        value={outcomeFeedback}
+                        onChange={(e) => setOutcomeFeedback(e.target.value)}
+                        className="w-full p-3 text-xs bg-white border border-[#EEDDCC] rounded-xl outline-none focus:border-[#8B5A2B] font-semibold leading-relaxed shadow-inner"
+                      />
+                    </div>
+
+                    <div className="flex gap-3">
+                      <button
+                        onClick={() => handleReviewDecision("Approved")}
+                        className="flex-1 py-3 bg-[#2D6A4F] text-white font-black text-xs rounded-xl hover:opacity-95 active:scale-95 transition-all uppercase tracking-wider shadow"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        onClick={() => handleReviewDecision("Revision Requested")}
+                        className="flex-1 py-3 bg-[#C66B3D] text-white font-black text-xs rounded-xl hover:opacity-95 active:scale-95 transition-all uppercase tracking-wider shadow"
+                      >
+                        Request Revision
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Evaluation Log history */}
+                  {logs.length > 0 && (
+                    <div className="border-t border-[#8B5A2B]/10 pt-4 mt-6">
+                      <span className="block text-[9px] uppercase font-black text-[#C66B3D] tracking-wider mb-3">Evaluation Log History</span>
+                      <div className="space-y-3 max-h-[160px] overflow-y-auto pr-1">
+                        {logs.map((log: any, idx: number) => (
+                          <div key={idx} className="bg-white p-2.5 rounded-xl border border-[#8B5A2B]/5 text-[11px] leading-normal shadow-sm">
+                            <div className="flex justify-between items-center font-bold mb-1">
+                              <span className={log.action === "Approved" ? "text-[#1B4332]" : "text-red-700"}>
+                                {log.action}
+                              </span>
+                              <span className="text-[9px] text-gray-400">{log.timestamp}</span>
+                            </div>
+                            <p className="text-gray-600 font-medium italic">"{log.comment}"</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                </div>
+
+              </div>
+
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
+
     </div>
   );
 };
