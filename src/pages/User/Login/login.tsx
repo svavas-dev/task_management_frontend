@@ -679,8 +679,8 @@ const Login: React.FC = () => {
               transition={{ delay: 0.5 }}
               className="grid grid-cols-3 gap-3 xl:gap-4 max-w-md"
             >
-              <StatCard icon={Users} value="10k+" label="Active Members" />
-              <StatCard icon={Globe} value="50+" label="Countries" />
+              <StatCard icon={Users} value="100" label="Active Members" />
+              <StatCard icon={Globe} value="10" label="Active Projects" />
               <StatCard icon={Zap} value="99.9%" label="Uptime" />
             </motion.div>
           </div>

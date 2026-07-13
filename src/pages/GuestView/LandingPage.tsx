@@ -3,6 +3,7 @@
 import React, { useEffect } from "react";
 import Navbar from "@/pages/GuestView/Navbar";
 import HeroSection from "@/pages/GuestView/HeroSection";
+import ObeCycleSection from "@/pages/GuestView/ObeCycleSection";
 // import PricingSection from "@/pages/GuestView/PricingSection";
 import StorySection from "@/pages/GuestView/StorySection";
 import StakeholdersSection from "@/pages/GuestView/StakeholdersSection";
@@ -117,6 +118,10 @@ const LandingPage: React.FC = () => {
       <main>
         <FadeInSection>
           <HeroSection />
+        </FadeInSection>
+
+        <FadeInSection>
+          <ObeCycleSection />
         </FadeInSection>
 
         <FadeInSection>

@@ -1,18 +1,18 @@
 // src/pages/GuestView/HeroSection.tsx
 
 import React, { useState, useEffect } from "react";
-import { 
-  Eye, 
-  MessageSquare, 
-  Network, 
-  GraduationCap, 
-  Users, 
-  Layers, 
-  Compass, 
-  Lightbulb, 
-  ShieldAlert, 
-  Target, 
-  Check 
+import {
+  Eye,
+  MessageSquare,
+  Network,
+  GraduationCap,
+  Users,
+  Layers,
+  Compass,
+  Lightbulb,
+  ShieldAlert,
+  Target,
+  Check
 } from "lucide-react";
 
 // Sthitih Core Meerkat Savannah Values - Clean and extremely concise for one-view scanning
@@ -114,7 +114,7 @@ const modulesData = [
 const SavannaValuesInfographic: React.FC = () => {
   return (
     <div className="relative p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-white to-[#BFB09C]/10 border border-[#2D6A4F]/20 shadow-xl">
-      
+
       {/* Blueprint Layout: 2 Columns of values with NO boxes, separated by a clean dashed line */}
       <div className="relative grid grid-cols-2 gap-x-6 gap-y-7">
         {/* Center vertical dividing line */}
@@ -123,18 +123,18 @@ const SavannaValuesInfographic: React.FC = () => {
         {coreValues.map((val, idx) => {
           const ValIcon = val.icon;
           return (
-            <div 
+            <div
               key={idx}
               className="flex gap-3 items-start text-left"
             >
               {/* Minimal Colored Circle Icon Badge */}
-              <div 
+              <div
                 className="w-7 h-7 rounded-full flex-shrink-0 flex items-center justify-center text-white shadow-sm mt-0.5"
                 style={{ backgroundColor: val.color }}
               >
                 <ValIcon size={12} />
               </div>
-              
+
               {/* Value Text Info */}
               <div className="space-y-1">
                 <h4 className="text-sm font-bold text-[#1B4332] uppercase tracking-wide leading-none">{val.title}</h4>
@@ -175,7 +175,7 @@ const HeroSection: React.FC = () => {
   }, []);
 
   return (
-    <section 
+    <section
       ref={containerRef}
       className="relative overflow-hidden bg-[#FAF9F6] pt-20 sm:pt-24 pb-0"
     >
@@ -185,13 +185,13 @@ const HeroSection: React.FC = () => {
 
       <div className="relative z-10 max-w-[1800px] mx-auto px-6 sm:px-10 lg:px-16 w-full">
         <div className="flex flex-col lg:flex-row items-start justify-between gap-12 lg:gap-16">
-          
+
           {/* Left Column: Business Vision & Sthitih Modules */}
           <div className={`flex-1 min-w-0 space-y-6 text-left transition-all duration-1000 transform ${isInView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"} lg:mt-10`}>
 
             {/* Headline */}
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-[#1B4332] leading-tight tracking-tight">
-              Cultivating{" "} 
+              Cultivating{" "}
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#2D6A4F] to-[#A89888]">
                 Institutional Well-being.
               </span>
@@ -199,7 +199,7 @@ const HeroSection: React.FC = () => {
 
             {/* Description */}
             <p className="text-base sm:text-lg text-[#2C1810]/80 font-normal leading-relaxed text-justify">
-             Sthitih enables Educational Institutions to prepare an in-depth learning deployment program, continously improve its processes and work-methods, and to develop a strong capability based ecosystem.
+              Sthitih enables Educational Institutions to prepare an in-depth learning deployment program, continously improve its processes and work-methods, and to develop a strong capability based ecosystem.
             </p>
 
             {/* The 3 Sthitih Modules: High-contrast distinct top-border cards */}
@@ -211,14 +211,14 @@ const HeroSection: React.FC = () => {
                   "delay-[600ms]"
                 ];
                 return (
-                  <div 
-                    key={idx} 
+                  <div
+                    key={idx}
                     className={`h-full rounded-2xl bg-white border border-[#2D6A4F]/15 shadow-md flex flex-col hover:shadow-lg transition-all duration-700 transform ${delayStyles[idx]} ${isInView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"} overflow-hidden border-t-[5px]`}
                     style={{ borderTopColor: mod.color }}
                   >
                     <div className="pt-3 px-4 pb-5 flex flex-col h-full">
                       <h3 className="text-xs sm:text-sm md:text-xs lg:text-sm xl:text-base font-bold text-[#1B4332] uppercase tracking-wider min-h-[64px] flex items-center justify-center text-center w-full">{mod.title}</h3>
-                      
+
                       <div className="space-y-2 pt-3 border-t border-[#2D6A4F]/5 flex-grow">
                         {mod.features.map((feat, fIdx) => (
                           <div key={fIdx} className="flex items-start gap-2 text-sm font-medium text-[#2C1810]/80 leading-relaxed">
@@ -240,7 +240,7 @@ const HeroSection: React.FC = () => {
             <div className="mt-6">
               <h2 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-[#1B4332] leading-tight tracking-tight break-words">
                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#705E4D] to-[#2D6A4F]">
-                Nurturing Individuals and Teams.
+                  Nurturing Individuals and Teams.
                 </span>
               </h2>
               <p className="mt-4 text-base sm:text-lg text-[#5E4B42]/80 leading-relaxed font-medium">

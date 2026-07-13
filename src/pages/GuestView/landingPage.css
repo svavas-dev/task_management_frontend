@@ -296,3 +296,9 @@ html {
   -webkit-user-drag: none !important;
   user-drag: none !important;
 }
+
+/* ── OBE Cycle Dotted Grid Background ── */
+.bg-dot-pattern {
+  background-image: radial-gradient(rgba(123, 107, 93, 0.15) 1.5px, transparent 1.5px);
+  background-size: 24px 24px;
+}

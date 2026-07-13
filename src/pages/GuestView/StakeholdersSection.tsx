@@ -43,7 +43,7 @@ export const StakeholdersSection: React.FC = () => {
 
 
           <h2 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-[#993300] via-[#5E4B42] to-[#1B4332] leading-tight tracking-tight mb-3">
-            One Ecosystem. Every Stakeholder. Infinite Impact.
+           One Ecosystem. Empowering Every Stakeholder.
           </h2>
           <p className="text-base sm:text-lg text-[#5E4B42]/85 font-normal leading-relaxed">
             Sthitih unifies people, projects and processes to build a sustainable innovation culture across the institution.

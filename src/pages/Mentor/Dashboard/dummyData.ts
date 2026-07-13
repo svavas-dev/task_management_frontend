@@ -33,10 +33,10 @@ export interface FeedItem {
 
 export const portfolioProjects: PortfolioProject[] = [
   {
-    id: "ojfnonfo35io",
+    id: "Automated Glass Scoring & Splitting System",
     category: "IDEATION & CONCEPT VALIDATION",
     status: "HEALTHY",
-    title: "ojfnonfo35io",
+    title: "Automated Glass Scoring & Splitting System",
     org: "innovation labs",
     lead: "nitya dixit",
     maturity: "42%",
@@ -117,7 +117,7 @@ export const calendarEventsByDate: Record<number, CalendarEvent[]> = {
     {
       id: "ev-14-1",
       title: "Charter Review & Milestone Validation",
-      project: "ojfnonfo35io",
+      project: "Automated Glass Scoring & Splitting System",
       time: "11:30 AM"
     },
     {
@@ -147,7 +147,7 @@ export const calendarEventsByDate: Record<number, CalendarEvent[]> = {
     {
       id: "ev-17-1",
       title: "Innovation Labs Sync",
-      project: "ojfnonfo35io",
+      project: "Automated Glass Scoring & Splitting System",
       time: "04:30 PM"
     }
   ],
@@ -164,7 +164,7 @@ export const calendarEventsByDate: Record<number, CalendarEvent[]> = {
 export const feedItems: FeedItem[] = [
   {
     id: "feed-1",
-    project: "OJFNONFO35IO",
+    project: "Automated Glass Scoring & Splitting System",
     timeLabel: "1 HOUR AGO",
     user: "Nitya Dixit",
     message: "Nitya Dixit submitted Charter version 2 for review.",
@@ -188,7 +188,7 @@ export const feedItems: FeedItem[] = [
   },
   {
     id: "feed-2",
-    project: "OJFNONFO35IO",
+    project: "Automated Glass Scoring & Splitting System",
     timeLabel: "2 DAYS AGO",
     user: "Team",
     message: "Team uploaded initial market opportunity exploration report.",

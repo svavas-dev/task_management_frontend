@@ -53,13 +53,13 @@ export const StorySection: React.FC = () => {
             {/* Headline */}
             <h2 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold text-[#1B4332] leading-tight tracking-tight">
               Every Abandoned Project is a Lost Opportunity. <br />
-              <span className="text-[#993300]">We Make Sure It Isn't.</span>
+              <span className="text-[#993300]">We ensure the right project endures.</span>
             </h2>
 
             {/* Core Paragraphs */}
             <div className="space-y-4 text-base sm:text-lg text-[#3E2C20]/80 font-normal leading-relaxed text-justify">
               <p>
-                Every year, institutions invest significant effort into student and research projects, yet many promising innovations are abandoned before they reach real-world impact. Whether due to graduating teams, fragmented documentation, funding gaps, or the well-known Innovation Valley of Death (TRL 4–7), valuable ideas often disappear despite demonstrating strong technical and market potential.
+            Across educational institutions, substantial investments are made in student and research-led innovation. However, many high-potential projects lose momentum before reaching deployment due to graduating teams, fragmented knowledge, funding gaps, and the Innovation Valley of Death (TRL 4–7). As a result, innovations with proven technical and market potential often fail to achieve lasting impact.
               </p>
               <p>
                 Sthitih transforms these abandoned innovations into institutional assets by evaluating their commercialization readiness, preserving project knowledge, recommending the right skills and resources at the right time, and enabling future teams to continue where others left off - ensuring innovation evolves instead of starting over.
@@ -140,7 +140,7 @@ export const StorySection: React.FC = () => {
           className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/20 backdrop-blur-md cursor-zoom-out"
           onClick={() => setIsModalOpen(false)}
         >
-          <div 
+          <div
             className="relative max-w-[95vw] max-h-[95vh] flex items-center justify-center p-4 cursor-default"
             onClick={(e) => e.stopPropagation()}
           >
