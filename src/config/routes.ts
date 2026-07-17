@@ -8,9 +8,12 @@
 export const routes = {
   // --- Landing Page ---
   landing: "/",
+  requestQuote: "/request-quote",
+  payment: "/payment/:invoiceId",
 
   // --- Auth Pages ---
   login: "/login",
+  superAdmin: "/super-admin",
   register: "/register",
   forgotPassword: "/forgot-password",
   mentorLogin: "/mentor-login",

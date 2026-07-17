@@ -73,6 +73,15 @@ const Navbar: React.FC = () => {
             <motion.button
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
+              onClick={() => navigate("/request-quote")}
+              className="px-5 py-2.5 rounded-xl text-sm font-bold transition-all duration-300 cursor-pointer text-[#1B4332] bg-[#FAF9F6] border border-[#1B4332]/25 hover:bg-[#1B4332]/10"
+            >
+              Request Quote
+            </motion.button>
+
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
               onClick={() => navigate("/login")}
               className="px-5 py-2.5 rounded-xl text-sm font-bold transition-all duration-300 cursor-pointer text-[#1B4332] border border-[#1B4332]/25 hover:bg-[#1B4332]/10"
             >
@@ -117,6 +126,12 @@ const Navbar: React.FC = () => {
             </button>
           ))}
           <div className="pt-3 border-t border-[#2D6A4F]/10 flex flex-col gap-2">
+            <button
+              onClick={() => { setMobileOpen(false); navigate("/request-quote"); }}
+              className="px-4 py-3 rounded-xl text-[#1B4332] bg-[#FAF9F6] border border-[#1B4332]/25 text-sm font-bold text-center hover:bg-[#1B4332]/10 transition-all cursor-pointer"
+            >
+              Request Quote
+            </button>
             <button
               onClick={() => { setMobileOpen(false); navigate("/login"); }}
               className="px-4 py-3 rounded-xl text-[#1B4332] border border-[#1B4332]/25 text-sm font-bold text-center hover:bg-[#1B4332]/10 transition-all cursor-pointer"

@@ -79,6 +79,9 @@ const MemberPerformanceDashboard = lazy(() => import("@/pages/ProjectLeader/Dash
 
 // Landing Page
 const LandingPage = lazy(() => import("@/pages/GuestView/LandingPage"));
+const RequestQuote = lazy(() => import("@/pages/GuestView/RequestQuote"));
+const PaymentPage = lazy(() => import("@/pages/GuestView/PaymentPage"));
+const SuperAdminDashboard = lazy(() => import("@/pages/SuperAdmin/SuperAdminDashboard"));
 
 // Chatroom Pages
 const MessagesPage = lazy(() => import("@/pages/Chatroom/MessagesPage"));
@@ -719,6 +722,22 @@ function App() {
               <Route
                 path={routes.landing}
                 element={<LandingPage />}
+              />
+
+              {/* Enterprise Request Pages */}
+              <Route
+                path={routes.requestQuote}
+                element={<RequestQuote />}
+              />
+              <Route
+                path={routes.payment}
+                element={<PaymentPage />}
+              />
+
+              {/* Super Admin Dashboard */}
+              <Route
+                path={routes.superAdmin}
+                element={<SuperAdminDashboard />}
               />
 
               <Route
