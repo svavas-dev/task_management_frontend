@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Building, User, Briefcase, Plus, Trash2, CheckCircle, ChevronRight, ChevronLeft, ArrowRight, XCircle } from "lucide-react";
 
