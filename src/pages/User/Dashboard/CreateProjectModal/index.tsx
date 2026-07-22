@@ -154,25 +154,25 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
   const mapPhaseToBackend = (phase: string): string => {
     switch (phase.toLowerCase()) {
       case "ideation":
-        return "IDEATION";
+        return "Problem Identification & Validation";
       case "initiation":
-        return "INITIATION";
+        return "Ideation & Concept Validation";
       case "planning":
-        return "PLANNING";
+        return "PoC";
       case "execution1":
       case "execution_phase1":
       case "early_execution":
-        return "EARLY_EXECUTION";
+        return "Prototype";
       case "execution2":
       case "execution_phase2":
       case "active_development":
-        return "ACTIVE_DEVELOPMENT";
+        return "Pilot";
       case "monitoring":
       case "control_monitoring":
       case "monitoring_control":
-        return "MONITORING_CONTROL";
+        return "Deployment";
       default:
-        return phase.toUpperCase();
+        return phase;
     }
   };
 
