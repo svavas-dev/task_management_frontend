@@ -90,6 +90,19 @@ export const routes = {
 
   // --- Member Performance Dashboard ---
   memberPerformance: "/projects/:projectId/:memberId/performance",
+
+  // --- Program Management Routes ---
+  deanDashboard: "/dean-dashboard",
+  faculty: "/faculty",
+  outcomes: "/outcomes",
+  outcomeDetail: "/outcomes/:id",
+  students: "/students",
+  achievements: "/achievements",
+  moderatorDashboard: "/moderator-dashboard",
+  coordinatorDashboard: "/coordinator-dashboard",
+  documents: "/documents",
+  programProjects: "/program-projects",
+  programProjectDetail: "/program-projects/:id",
 };
 
 /* ──────────────────────────────────────────────
@@ -125,6 +138,12 @@ export const getTaskDetailUrl = (taskId: string) => `/tasks/${taskId}`;
 
 export const getProjectDetailUrl = (projectId: string) =>
   `/projects/${projectId}`;
+
+export const getOutcomeDetailUrl = (outcomeId: string) =>
+  buildRoute(routes.outcomeDetail, { id: outcomeId });
+
+export const getProgramProjectDetailUrl = (projectId: string) =>
+  buildRoute(routes.programProjectDetail, { id: projectId });
 
 export const getSprintManagerUrl = (projectId: string) =>
   `/projects/${projectId}/sprints`;

@@ -15,6 +15,11 @@ import {
   Bell,
   Plus,
   LogIn,
+  GraduationCap,
+  Award,
+  FileText,
+  Target,
+  ShieldCheck,
   type LucideIcon,
 } from 'lucide-react';
 import { routes } from '@/config/routes';
@@ -90,6 +95,65 @@ export const NAVIGATION: NavSection[] = [
         icon: PlusCircle,
         description: 'Build a new form',
         roles: ['project_leader', 'project_co_leader'],
+      },
+    ],
+  },
+  {
+    title: 'Program Management',
+    items: [
+      {
+        label: 'Dean Dashboard',
+        path: routes.deanDashboard,
+        icon: GraduationCap,
+        description: 'Dean Overview',
+      },
+      {
+        label: 'Faculty Engagement',
+        path: routes.faculty,
+        icon: Users,
+        description: 'Faculty metrics & mentoring',
+      },
+      {
+        label: 'Outcome Assessment',
+        path: routes.outcomes,
+        icon: Target,
+        description: 'PO & PSO Attainment',
+      },
+      {
+        label: 'Students Pipeline',
+        path: routes.students,
+        icon: Users,
+        description: 'Student Registrations & Pipeline',
+      },
+      {
+        label: 'Achievements',
+        path: routes.achievements,
+        icon: Award,
+        description: 'Student & Program Achievements',
+      },
+      {
+        label: 'Coordinator',
+        path: routes.coordinatorDashboard,
+        icon: ShieldCheck,
+        description: 'Coordinator Dashboard',
+      },
+      {
+        label: 'Moderator',
+        path: routes.moderatorDashboard,
+        icon: ShieldCheck,
+        description: 'Moderator Dashboard',
+      },
+      {
+        label: 'Document Center',
+        path: routes.documents,
+        icon: FileText,
+        description: 'Central Document Repository',
+      },
+      {
+        label: 'Program Projects',
+        path: routes.programProjects,
+        icon: Folder,
+        description: 'PBL Program Projects',
       },
     ],
   },

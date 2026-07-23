@@ -92,6 +92,21 @@ const ChatModeratorSettings = lazy(() => import("@/pages/Chatroom/channel/modera
 const ChatNotificationsPage = lazy(() => import("@/pages/Chatroom/notifications/notificationsPage"));
 const ChatPinnedMessagesPage = lazy(() => import("@/pages/Chatroom/messages/pinnedMessagesPage"));
 
+// Program Management Pages (Restructured by Role)
+const DeanOverviewDashboard = lazy(() => import("@/pages/ProgramManagement/Dean/overviewDashboard"));
+const OutcomeAssessment = lazy(() => import("@/pages/ProgramManagement/Dean/Outcomes/outcomeAssessment"));
+const OutcomeDetail = lazy(() => import("@/pages/ProgramManagement/Dean/Outcomes/outcomeDetail"));
+const ProgramAchievementsList = lazy(() => import("@/pages/ProgramManagement/Dean/Achievements/achievementsList"));
+
+const CoordinatorDashboard = lazy(() => import("@/pages/ProgramManagement/Coordinator/coordinatorDashboard"));
+const DocumentCenter = lazy(() => import("@/pages/ProgramManagement/Coordinator/Documents/documentCenter"));
+const ProgramProjectsList = lazy(() => import("@/pages/ProgramManagement/Coordinator/Projects/programProjectsList"));
+const ProgramProjectDetail = lazy(() => import("@/pages/ProgramManagement/Coordinator/Projects/programProjectDetail"));
+const ProgramStudentsList = lazy(() => import("@/pages/ProgramManagement/Coordinator/Students/studentsList"));
+
+const FacultyEngagement = lazy(() => import("@/pages/ProgramManagement/Faculty/facultyEngagement"));
+const ModeratorDashboard = lazy(() => import("@/pages/ProgramManagement/Moderator/moderatorDashboard"));
+
 const ProjectsRouteWrapper: React.FC = () => {
   const activeView = localStorage.getItem("activeView") || "student";
   const ChosenLayout = activeView === "mentor" ? MentorAdvisorLayout : Layout;
@@ -712,6 +727,140 @@ function App() {
                     <Layout>
                       <Suspense fallback={<TableSkeleton />}>
                         <FormSettingsPage />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Program Management Protected Routes */}
+              <Route
+                path={routes.deanDashboard}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<DashboardSkeleton />}>
+                        <DeanOverviewDashboard />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={routes.faculty}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<DashboardSkeleton />}>
+                        <FacultyEngagement />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={routes.outcomes}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<DashboardSkeleton />}>
+                        <OutcomeAssessment />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={routes.outcomeDetail}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<DashboardSkeleton />}>
+                        <OutcomeDetail />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={routes.students}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<DashboardSkeleton />}>
+                        <ProgramStudentsList />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={routes.achievements}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<DashboardSkeleton />}>
+                        <ProgramAchievementsList />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={routes.coordinatorDashboard}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<DashboardSkeleton />}>
+                        <CoordinatorDashboard />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={routes.moderatorDashboard}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<DashboardSkeleton />}>
+                        <ModeratorDashboard />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={routes.documents}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<DashboardSkeleton />}>
+                        <DocumentCenter />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={routes.programProjects}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<ProjectsPageSkeleton />}>
+                        <ProgramProjectsList />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={routes.programProjectDetail}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<DashboardSkeleton />}>
+                        <ProgramProjectDetail />
                       </Suspense>
                     </Layout>
                   </ProtectedRoute>
