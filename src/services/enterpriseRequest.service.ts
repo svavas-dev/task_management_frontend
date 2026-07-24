@@ -57,3 +57,15 @@ export const getInvoiceByRequest = async (requestId: string) => {
   const response = await enterpriseApiClient.get(`/requests/${requestId}/invoice`);
   return response.data;
 };
+
+export const getInvoiceByRequestId = getInvoiceByRequest;
+
+export const approveEnterpriseRequest = async (requestId: string) => {
+  const response = await enterpriseApiClient.post(`/requests/${requestId}/approve`);
+  return response.data;
+};
+
+export const rejectEnterpriseRequest = async (requestId: string, remarks: string) => {
+  const response = await enterpriseApiClient.post(`/requests/${requestId}/reject`, { remarks });
+  return response.data;
+};

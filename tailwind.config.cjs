@@ -48,13 +48,47 @@ module.exports = {
           900: 'rgb(var(--surface-900))',
           950: 'rgb(var(--surface-950))',
         },
+        /* Program Management (PBL) Theme Colors */
+        pbl: {
+          green: {
+            light: '#FDF6E9',
+            medium: '#C66B3D',
+            main: '#8B5A2B',
+            dark: '#2C1810',
+            hover: '#1A0D07',
+          },
+          sand: {
+            bg: '#FAF7F5',
+            light: '#FAF3E5',
+            main: '#EEDDCC',
+            dark: '#8B5A2B',
+            border: '#EEDDCC',
+          },
+          success: {
+            main: '#8B5A2B',
+            bg: '#FDF6E9',
+          },
+          warning: {
+            main: '#C66B3D',
+            bg: '#FAF3E5',
+          },
+          danger: {
+            main: '#E76F51',
+            bg: '#FAF7F5',
+          },
+          info: {
+            main: '#C66B3D',
+            bg: '#FDF6E9',
+          },
+        },
       },
 
       /* --------------------
        🅰️ Typography
       -------------------- */
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['Outfit', 'sans-serif'],
       },
 
       /* --------------------

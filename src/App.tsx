@@ -733,137 +733,115 @@ function App() {
                 }
               />
 
-              {/* Program Management Protected Routes */}
+              {/* Program Management Public Routes */}
               <Route
                 path={routes.deanDashboard}
                 element={
-                  <ProtectedRoute>
-                    <Layout>
-                      <Suspense fallback={<DashboardSkeleton />}>
-                        <DeanOverviewDashboard />
-                      </Suspense>
-                    </Layout>
-                  </ProtectedRoute>
+                  <Layout>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <DeanOverviewDashboard />
+                    </Suspense>
+                  </Layout>
                 }
               />
               <Route
                 path={routes.faculty}
                 element={
-                  <ProtectedRoute>
-                    <Layout>
-                      <Suspense fallback={<DashboardSkeleton />}>
-                        <FacultyEngagement />
-                      </Suspense>
-                    </Layout>
-                  </ProtectedRoute>
+                  <Layout>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <FacultyEngagement />
+                    </Suspense>
+                  </Layout>
                 }
               />
               <Route
                 path={routes.outcomes}
                 element={
-                  <ProtectedRoute>
-                    <Layout>
-                      <Suspense fallback={<DashboardSkeleton />}>
-                        <OutcomeAssessment />
-                      </Suspense>
-                    </Layout>
-                  </ProtectedRoute>
+                  <Layout>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <OutcomeAssessment />
+                    </Suspense>
+                  </Layout>
                 }
               />
               <Route
                 path={routes.outcomeDetail}
                 element={
-                  <ProtectedRoute>
-                    <Layout>
-                      <Suspense fallback={<DashboardSkeleton />}>
-                        <OutcomeDetail />
-                      </Suspense>
-                    </Layout>
-                  </ProtectedRoute>
+                  <Layout>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <OutcomeDetail />
+                    </Suspense>
+                  </Layout>
                 }
               />
               <Route
                 path={routes.students}
                 element={
-                  <ProtectedRoute>
-                    <Layout>
-                      <Suspense fallback={<DashboardSkeleton />}>
-                        <ProgramStudentsList />
-                      </Suspense>
-                    </Layout>
-                  </ProtectedRoute>
+                  <Layout>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <ProgramStudentsList />
+                    </Suspense>
+                  </Layout>
                 }
               />
               <Route
                 path={routes.achievements}
                 element={
-                  <ProtectedRoute>
-                    <Layout>
-                      <Suspense fallback={<DashboardSkeleton />}>
-                        <ProgramAchievementsList />
-                      </Suspense>
-                    </Layout>
-                  </ProtectedRoute>
+                  <Layout>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <ProgramAchievementsList />
+                    </Suspense>
+                  </Layout>
                 }
               />
               <Route
                 path={routes.coordinatorDashboard}
                 element={
-                  <ProtectedRoute>
-                    <Layout>
-                      <Suspense fallback={<DashboardSkeleton />}>
-                        <CoordinatorDashboard />
-                      </Suspense>
-                    </Layout>
-                  </ProtectedRoute>
+                  <Layout>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <CoordinatorDashboard />
+                    </Suspense>
+                  </Layout>
                 }
               />
               <Route
                 path={routes.moderatorDashboard}
                 element={
-                  <ProtectedRoute>
-                    <Layout>
-                      <Suspense fallback={<DashboardSkeleton />}>
-                        <ModeratorDashboard />
-                      </Suspense>
-                    </Layout>
-                  </ProtectedRoute>
+                  <Layout>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <ModeratorDashboard />
+                    </Suspense>
+                  </Layout>
                 }
               />
               <Route
                 path={routes.documents}
                 element={
-                  <ProtectedRoute>
-                    <Layout>
-                      <Suspense fallback={<DashboardSkeleton />}>
-                        <DocumentCenter />
-                      </Suspense>
-                    </Layout>
-                  </ProtectedRoute>
+                  <Layout>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <DocumentCenter />
+                    </Suspense>
+                  </Layout>
                 }
               />
               <Route
                 path={routes.programProjects}
                 element={
-                  <ProtectedRoute>
-                    <Layout>
-                      <Suspense fallback={<ProjectsPageSkeleton />}>
-                        <ProgramProjectsList />
-                      </Suspense>
-                    </Layout>
-                  </ProtectedRoute>
+                  <Layout>
+                    <Suspense fallback={<ProjectsPageSkeleton />}>
+                      <ProgramProjectsList />
+                    </Suspense>
+                  </Layout>
                 }
               />
               <Route
                 path={routes.programProjectDetail}
                 element={
-                  <ProtectedRoute>
-                    <Layout>
-                      <Suspense fallback={<DashboardSkeleton />}>
-                        <ProgramProjectDetail />
-                      </Suspense>
-                    </Layout>
-                  </ProtectedRoute>
+                  <Layout>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <ProgramProjectDetail />
+                    </Suspense>
+                  </Layout>
                 }
               />
 

@@ -35,6 +35,8 @@ export const getPaymentByInvoice = async (invoiceId: string) => {
   return response.data;
 };
 
+export const getPaymentByInvoiceId = getPaymentByInvoice;
+
 export const verifyPayment = async (paymentId: string, payload: any = {}) => {
   const response = await paymentApiClient.post(`/payments/${paymentId}/verify`, payload);
   return response.data;

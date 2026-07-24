@@ -1,345 +1,1014 @@
+// @/pages/SuperAdmin/superAdminDashboard.tsx
+
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { LogOut, Shield, Search, CheckCircle, XCircle, FileText, ChevronDown, ChevronUp, AlertCircle, RefreshCw } from "lucide-react";
-import { getAllRequests, getInvoiceByRequest } from "@/services/enterpriseRequest.service";
-import { getPaymentByInvoice, verifyPayment, rejectPayment } from "@/services/payment.service";
+import {
+  Shield,
+  Mail,
+  Lock,
+  LogOut,
+  RefreshCw,
+  CheckCircle,
+  Clock,
+  AlertTriangle,
+  ArrowRight,
+  FileText,
+  Users,
+  Search,
+  X,
+  ExternalLink,
+} from "lucide-react";
+import logoImg from "@/assets/Sthitih_Logo.png";
+import { getAllRequests, getInvoiceByRequestId, approveEnterpriseRequest, rejectEnterpriseRequest } from "@/services/enterpriseRequest.service";
+import { getPaymentByInvoiceId } from "@/services/payment.service";
+import { getAllUsers } from "@/services/auth.service";
 
-// If pageTransition is missing, we fallback to motion.div
-const Wrapper = ({ children }: { children: React.ReactNode }) => (
-  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-    {children}
-  </motion.div>
-);
 
-export default function SuperAdminDashboard() {
-  const [isLoggedIn, setIsLoggedIn] = useState(() => localStorage.getItem("superAdmin_authenticated") === "true");
-  
-  // Login State
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [loginError, setLoginError] = useState("");
 
-  // Data State
+// Types for toast notifications
+interface Toast {
+  id: string;
+  message: string;
+  type: "success" | "error" | "info";
+}
+
+const EnterpriseQuotesView: React.FC = () => {
   const [requests, setRequests] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [expandedRow, setExpandedRow] = useState<string | null>(null);
-  
-  // Detail State
-  const [activeInvoice, setActiveInvoice] = useState<any>(null);
-  const [activePayment, setActivePayment] = useState<any>(null);
-  const [loadingDetails, setLoadingDetails] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [selectedRequest, setSelectedRequest] = useState<any>(null);
+
+  const [actionModal, setActionModal] = useState<'none' | 'approve' | 'reject' | 'success'>('none');
+  const [rejectRemarks, setRejectRemarks] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
-    if (isLoggedIn) {
-      fetchRequests();
-    }
-  }, [isLoggedIn]);
+    const fetchData = async () => {
+      try {
+        const res = await getAllRequests();
+        const reqs = res.data || [];
 
-  const fetchRequests = async () => {
-    setLoading(true);
-    try {
-      const res = await getAllRequests();
-      // Ensure we have an array
-      setRequests(Array.isArray(res?.data) ? res.data : []);
-    } catch (error) {
-      console.error("Failed to fetch requests", error);
-    } finally {
-      setLoading(false);
-    }
-  };
+        const enrichedReqs = await Promise.all(
+          reqs.map(async (req: any) => {
+            let invoice = null;
+            let payment = null;
 
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (email === "admin@sthiti.edu" && password === "admin123") {
-      setIsLoggedIn(true);
-      localStorage.setItem("superAdmin_authenticated", "true");
-      setLoginError("");
-    } else {
-      setLoginError("Invalid credentials. Try: admin@sthiti.edu / admin123");
-    }
-  };
+            if (req.status !== "DRAFT" && req.status !== "SUBMITTED" && req.status !== "APPROVED") {
+              try {
+                const invRes = await getInvoiceByRequestId(req.id);
+                invoice = invRes.data;
+                if (invoice) {
+                  try {
+                    const payRes = await getPaymentByInvoiceId(invoice.id);
+                    payment = payRes.data;
+                  } catch (e) { }
+                }
+              } catch (e) { }
+            }
+            return { ...req, invoice, payment };
+          })
+        );
 
-  const handleLogout = () => {
-    setIsLoggedIn(false);
-    localStorage.removeItem("superAdmin_authenticated");
-  };
+        setRequests(enrichedReqs);
+      } catch (err) {
+        console.error("Failed to fetch", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, []);
 
-  const handleExpand = async (request: any) => {
-    if (expandedRow === request.id) {
-      setExpandedRow(null);
-      return;
-    }
-    setExpandedRow(request.id);
-    setActiveInvoice(null);
-    setActivePayment(null);
-    setLoadingDetails(true);
-    
-    try {
-      // Get Invoice
-      const invoiceRes = await getInvoiceByRequest(request.id);
-      const invoice = invoiceRes?.data;
-      if (invoice) {
-        setActiveInvoice(invoice);
-        // Get Payment
-        try {
-          const paymentRes = await getPaymentByInvoice(invoice.id);
-          setActivePayment(paymentRes?.data);
-        } catch (err) {
-          console.warn("No payment found for invoice", invoice.id);
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (actionModal !== 'none' && actionModal !== 'success') {
+          setActionModal('none');
+        } else if (actionModal === 'none' && selectedRequest) {
+          setSelectedRequest(null);
         }
       }
-    } catch (err) {
-      console.warn("No invoice found for request", request.id);
-    } finally {
-      setLoadingDetails(false);
-    }
-  };
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [actionModal, selectedRequest]);
 
-  const handleVerify = async (paymentId: string) => {
+  const handleConfirmApprove = async () => {
+    if (!selectedRequest) return;
     setActionLoading(true);
     try {
-      await verifyPayment(paymentId);
-      // Optimistic update
-      setActivePayment({ ...activePayment, status: "VERIFIED" });
-      fetchRequests();
-    } catch (err) {
-      console.error("Failed to verify", err);
+      await approveEnterpriseRequest(selectedRequest.id);
+      // Update local state to show APPROVED
+      setRequests((prev) =>
+        prev.map(r => r.id === selectedRequest.id ? { ...r, status: "APPROVED" } : r)
+      );
+      setSelectedRequest((prev: any) =>
+        prev ? { ...prev, status: "APPROVED" } : prev
+      );
+      setActionModal('success');
+    } catch (err: any) {
+      console.error(err);
+      alert("Failed to approve request: " + (err.response?.data?.message || err.message));
+      setActionModal('none');
     } finally {
       setActionLoading(false);
     }
   };
 
-  const handleReject = async (paymentId: string) => {
+  const handleReject = async () => {
+    if (!selectedRequest || !rejectRemarks.trim()) return;
     setActionLoading(true);
     try {
-      await rejectPayment(paymentId);
-      // Optimistic update
-      setActivePayment({ ...activePayment, status: "REJECTED" });
-      fetchRequests();
-    } catch (err) {
-      console.error("Failed to reject", err);
+      await rejectEnterpriseRequest(selectedRequest.id, rejectRemarks);
+      // Update local state to show REJECTED
+      setRequests((prev) =>
+        prev.map(r => r.id === selectedRequest.id ? { ...r, status: "REJECTED" } : r)
+      );
+      setSelectedRequest((prev: any) =>
+        prev ? { ...prev, status: "REJECTED" } : prev
+      );
+      setActionModal('success');
+    } catch (err: any) {
+      console.error(err);
+      alert("Failed to reject request: " + (err.response?.data?.message || err.message));
+      setActionModal('none');
     } finally {
       setActionLoading(false);
     }
   };
-
-  const filteredRequests = requests.filter((r) => 
-    r.organizationName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    r.moderatorEmail?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  if (!isLoggedIn) {
-    return (
-      <Wrapper>
-        <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] p-4">
-          <div className="bg-white p-8 rounded-3xl shadow-xl border border-[#2D6A4F]/20 max-w-md w-full">
-            <div className="flex justify-center mb-6">
-              <div className="w-16 h-16 bg-[#1B4332] rounded-full flex items-center justify-center text-white">
-                <Shield size={32} />
-              </div>
-            </div>
-            <h1 className="text-2xl font-bold text-center text-[#1B4332] mb-2">Super Admin Portal</h1>
-            <p className="text-center text-[#1B4332]/70 mb-8">Sign in to manage enterprise requests</p>
-            
-            <form onSubmit={handleLogin} className="space-y-4">
-              {loginError && (
-                <div className="bg-red-50 text-red-600 p-3 rounded-lg text-sm flex items-center gap-2">
-                  <AlertCircle size={16} /> {loginError}
-                </div>
-              )}
-              <div>
-                <label className="block text-sm font-semibold text-[#1B4332] mb-1">Email</label>
-                <input type="email" value={email} onChange={e => setEmail(e.target.value)} required className="w-full border border-[#2D6A4F]/20 rounded-xl p-3 bg-[#FAF9F6] focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]" />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-[#1B4332] mb-1">Password</label>
-                <input type="password" value={password} onChange={e => setPassword(e.target.value)} required className="w-full border border-[#2D6A4F]/20 rounded-xl p-3 bg-[#FAF9F6] focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]" />
-              </div>
-              <button type="submit" className="w-full bg-[#2D6A4F] text-white py-3 rounded-xl font-bold hover:bg-[#1B4332] transition-colors mt-4">
-                Sign In
-              </button>
-            </form>
-          </div>
-        </div>
-      </Wrapper>
-    );
-  }
 
   return (
-    <Wrapper>
-      <div className="min-h-screen bg-[#FAF9F6] pb-12 mt-20">
-        {/* Header */}
-        <div className="bg-[#1B4332] px-8 py-6 text-white flex justify-between items-center shadow-lg">
-          <div className="flex items-center gap-3">
-            <Shield size={28} className="text-[#FF8C42]" />
-            <h1 className="text-2xl font-bold">Super Admin Dashboard</h1>
+    <>
+      <div className="bg-white border border-pbl-sand-border/40 rounded-2xl p-6 shadow-sm">
+        <h3 className="text-lg font-bold text-pbl-green-dark uppercase tracking-wider mb-4">Enterprise Quotes & Payments</h3>
+        {loading ? (
+          <div className="flex justify-center p-8"><RefreshCw className="w-8 h-8 animate-spin text-pbl-green-medium" /></div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+            {requests.map((r) => (
+              <motion.div
+                key={r.id}
+                whileHover={{ scale: 1.02 }}
+                onClick={() => setSelectedRequest(r)}
+                className="p-5 border border-pbl-sand-border/60 rounded-2xl cursor-pointer hover:shadow-lg transition-all bg-[#FAF7F5] hover:bg-white flex flex-col justify-between h-full group"
+              >
+                <div>
+                  <div className="flex justify-between items-start mb-3">
+                    <h4 className="font-black text-pbl-green-dark text-lg truncate pr-2 group-hover:text-pbl-green-main transition-colors">{r.organizationName}</h4>
+                    <span className="inline-block px-2.5 py-1 rounded-lg text-[9px] font-extrabold border bg-white border-pbl-sand-border shadow-sm text-pbl-green-dark shrink-0">
+                      {r.status === 'APPROVED' ? 'APPROVED' : (r.payment ? r.payment.status : r.status)}
+                    </span>
+                  </div>
+                  <p className="text-xs text-pbl-sand-dark font-bold mb-1 flex items-center gap-1.5"><Mail className="w-3 h-3" /> {r.moderatorEmail}</p>
+                  <p className="text-xs font-bold text-pbl-green-medium flex items-center gap-1.5"><Clock className="w-3 h-3" /> {r.billingCycle} - {r.contractDuration}M Plan</p>
+                </div>
+
+                <div className="mt-5 pt-4 border-t border-pbl-sand-border/50 flex justify-between items-end bg-white -mx-5 -mb-5 p-5 rounded-b-2xl border-x-0 border-b-0">
+                  <div>
+                    <p className="text-[9px] text-pbl-sand-dark font-extrabold uppercase tracking-widest mb-0.5">Invoice Total</p>
+                    <p className="font-black text-lg text-pbl-green-dark leading-none">
+                      {r.invoice ? `₹${r.invoice.grandTotal}` : "-"}
+                    </p>
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+            {requests.length === 0 && (
+              <div className="col-span-full py-12 text-center text-sm font-bold text-pbl-sand-dark bg-[#FAF7F5] rounded-2xl border border-dashed border-pbl-sand-border">
+                No enterprise requests found in the system.
+              </div>
+            )}
           </div>
-          <button onClick={handleLogout} className="flex items-center gap-2 text-white/80 hover:text-white hover:bg-white/10 px-4 py-2 rounded-lg transition-colors">
-            <LogOut size={18} /> Logout
-          </button>
+        )}
+      </div>
+
+      <AnimatePresence>
+        {selectedRequest && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setSelectedRequest(null)}
+              className="fixed inset-0 bg-pbl-green-dark/60 backdrop-blur-md"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto bg-[#FAF7F5] rounded-3xl shadow-2xl p-6 sm:p-8 border border-white/20 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+            >
+              <div className="mb-6 pb-6 border-b border-pbl-sand-border/50 flex justify-between items-start">
+                <div>
+                  <div className="inline-flex items-center gap-2 mb-3">
+                    <span className="px-3 py-1 bg-pbl-green-main text-white text-xs font-black uppercase tracking-wider rounded-lg">
+                      {selectedRequest.status === 'APPROVED' ? 'APPROVED' : (selectedRequest.payment ? selectedRequest.payment.status : selectedRequest.status)}
+                    </span>
+                    <span className="text-xs font-bold text-pbl-sand-dark">
+                      REQ: {selectedRequest.requestNumber}
+                    </span>
+                  </div>
+                  <h2 className="text-3xl font-black text-pbl-green-dark">{selectedRequest.organizationName}</h2>
+                  <p className="text-sm font-semibold text-pbl-green-medium mt-1 uppercase tracking-wider">{selectedRequest.organizationType}</p>
+                </div>
+
+                {selectedRequest.payment?.status === "UNDER_VERIFICATION" && (
+                  <div className="flex gap-3">
+                    <button
+                      onClick={() => setActionModal('reject')}
+                      className="px-6 py-3 bg-white text-red-600 border border-red-200 rounded-xl font-bold text-sm shadow-sm hover:bg-red-50 transition-colors"
+                    >
+                      Reject
+                    </button>
+                    <button
+                      onClick={() => setActionModal('approve')}
+                      className="px-6 py-3 bg-pbl-green-main text-white rounded-xl font-bold text-sm shadow-md hover:bg-pbl-green-dark transition-colors"
+                    >
+                      Approve & Provision
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Organization Details */}
+                <div className="bg-white p-5 rounded-2xl border border-pbl-sand-border shadow-sm">
+                  <h4 className="text-xs font-black text-pbl-sand-dark uppercase tracking-widest mb-4 flex items-center gap-2">
+                    <Shield className="w-4 h-4" /> Org Details
+                  </h4>
+                  <div className="space-y-3 text-sm">
+                    <div><span className="font-semibold text-pbl-sand-dark">Reg. Number:</span> <span className="font-bold text-pbl-green-dark">{selectedRequest.registrationNumber || "N/A"}</span></div>
+                    <div><span className="font-semibold text-pbl-sand-dark">GST Number:</span> <span className="font-bold text-pbl-green-dark">{selectedRequest.gstNumber || "N/A"}</span></div>
+                    <div><span className="font-semibold text-pbl-sand-dark">Country:</span> <span className="font-bold text-pbl-green-dark">{selectedRequest.country}</span></div>
+                    <div><span className="font-semibold text-pbl-sand-dark">State / City:</span> <span className="font-bold text-pbl-green-dark">{selectedRequest.state}, {selectedRequest.city}</span></div>
+                    <div><span className="font-semibold text-pbl-sand-dark">Timezone:</span> <span className="font-bold text-pbl-green-dark">{selectedRequest.timezone}</span></div>
+                    <div>
+                      <span className="font-semibold text-pbl-sand-dark block mb-1">Billing Address:</span>
+                      <div className="p-3 bg-[#FAF7F5] rounded-xl text-xs font-semibold text-pbl-green-dark border border-pbl-sand-border/50">
+                        {selectedRequest.billingAddress}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Contact & Commercials */}
+                <div className="space-y-6">
+                  <div className="bg-white p-5 rounded-2xl border border-pbl-sand-border shadow-sm">
+                    <h4 className="text-xs font-black text-pbl-sand-dark uppercase tracking-widest mb-4 flex items-center gap-2">
+                      <Mail className="w-4 h-4" /> Primary Contact
+                    </h4>
+                    <div className="space-y-3 text-sm">
+                      <div><span className="font-semibold text-pbl-sand-dark">Name:</span> <span className="font-bold text-pbl-green-dark">{selectedRequest.moderatorName}</span></div>
+                      <div><span className="font-semibold text-pbl-sand-dark">Email:</span> <span className="font-bold text-pbl-green-dark">{selectedRequest.moderatorEmail}</span></div>
+                      <div><span className="font-semibold text-pbl-sand-dark">Phone:</span> <span className="font-bold text-pbl-green-dark">{selectedRequest.moderatorPhone}</span></div>
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-2xl border border-pbl-sand-border shadow-sm">
+                    <h4 className="text-xs font-black text-pbl-sand-dark uppercase tracking-widest mb-4 flex items-center gap-2">
+                      <FileText className="w-4 h-4" /> Commercial Plan
+                    </h4>
+                    <div className="space-y-3 text-sm">
+                      <div><span className="font-semibold text-pbl-sand-dark">Billing Cycle:</span> <span className="font-bold text-pbl-green-dark">{selectedRequest.billingCycle}</span></div>
+                      <div><span className="font-semibold text-pbl-sand-dark">Duration:</span> <span className="font-bold text-pbl-green-dark">{selectedRequest.contractDuration} Months</span></div>
+                      <div><span className="font-semibold text-pbl-sand-dark">Seats:</span> <span className="font-bold text-pbl-green-dark">{selectedRequest.estimatedSeatCount} Estimated</span></div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Invoicing and Payment Status */}
+                <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Invoice Box */}
+                  <div className="bg-pbl-green-dark p-6 rounded-2xl border border-pbl-green-main/30 text-white shadow-xl relative overflow-hidden">
+                    <div className="absolute top-0 right-0 p-4 opacity-10">
+                      <FileText className="w-24 h-24" />
+                    </div>
+                    <h4 className="text-xs font-black text-pbl-green-main uppercase tracking-widest mb-4 relative z-10">
+                      Invoice Details
+                    </h4>
+                    {selectedRequest.invoice ? (
+                      <div className="space-y-3 text-sm relative z-10">
+                        <div><span className="font-semibold text-pbl-sand-dark/80">Invoice #:</span> <span className="font-bold text-white">{selectedRequest.invoice.invoiceNumber}</span></div>
+                        <div><span className="font-semibold text-pbl-sand-dark/80">Date:</span> <span className="font-bold text-white">{new Date(selectedRequest.invoice.invoiceDate).toLocaleDateString()}</span></div>
+                        <div><span className="font-semibold text-pbl-sand-dark/80">Due:</span> <span className="font-bold text-pbl-danger-main">{new Date(selectedRequest.invoice.dueDate).toLocaleDateString()}</span></div>
+                        <div><span className="font-semibold text-pbl-sand-dark/80">Status:</span> <span className="font-bold text-white">{selectedRequest.invoice.status}</span></div>
+                        <div className="pt-4 mt-2 border-t border-white/10 flex justify-between items-end">
+                          <span className="font-bold text-pbl-sand-dark">Grand Total:</span>
+                          <span className="text-3xl font-black text-pbl-green-main leading-none">
+                            ₹{selectedRequest.invoice.grandTotal}
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="py-8 text-center text-sm font-bold text-white/50 relative z-10">
+                        No invoice has been generated for this request yet.
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Payment Box */}
+                  <div className="bg-white p-6 rounded-2xl border border-pbl-sand-border shadow-sm">
+                    <h4 className="text-xs font-black text-pbl-sand-dark uppercase tracking-widest mb-4">
+                      Payment Verification
+                    </h4>
+                    {selectedRequest.payment ? (
+                      <div className="space-y-3 text-sm">
+                        <div><span className="font-semibold text-pbl-sand-dark">Payment ID:</span> <span className="font-bold text-pbl-green-dark">{selectedRequest.payment.id}</span></div>
+                        <div><span className="font-semibold text-pbl-sand-dark">Method:</span> <span className="font-bold text-pbl-green-dark">{selectedRequest.payment.paymentMethod}</span></div>
+                        <div><span className="font-semibold text-pbl-sand-dark">Reference:</span> <span className="font-bold text-pbl-green-dark">{selectedRequest.payment.transactionReference}</span></div>
+                        <div><span className="font-semibold text-pbl-sand-dark">Status:</span>
+                          <span className={`ml-2 inline-block px-2.5 py-1 rounded-lg text-[9px] font-black border uppercase tracking-wider ${selectedRequest.payment.status === "VERIFIED"
+                              ? "bg-pbl-green-light border-pbl-green-main/30 text-pbl-green-dark"
+                              : "bg-[#FDF6E9] border-pbl-green-medium/25 text-pbl-green-medium"
+                            }`}>
+                            {selectedRequest.payment.status}
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="py-8 text-center text-sm font-bold text-pbl-sand-dark bg-[#FAF7F5] rounded-xl border border-dashed border-pbl-sand-border h-full flex items-center justify-center">
+                        <div>
+                          <Clock className="w-8 h-8 text-pbl-sand-dark/50 mx-auto mb-2" />
+                          <p>No payment submitted yet.</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ACTION MODAL OVERLAY */}
+      <AnimatePresence>
+        {actionModal !== 'none' && (
+          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => actionModal !== 'success' && setActionModal('none')}
+              className="absolute inset-0 bg-pbl-green-dark/40 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 10 }}
+              className="relative bg-white rounded-2xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-pbl-sand-border"
+            >
+              {actionModal === 'approve' && (
+                <div className="text-center">
+                  <CheckCircle className="w-16 h-16 text-pbl-green-main mx-auto mb-4" />
+                  <h3 className="text-xl font-black text-pbl-green-dark mb-2">Confirm Approval</h3>
+                  <p className="text-sm text-pbl-sand-dark mb-6">
+                    Are you sure you want to approve this request? This will automatically provision the organization and coordinator accounts.
+                  </p>
+                  <div className="flex gap-3 justify-center">
+                    <button
+                      onClick={() => setActionModal('none')}
+                      disabled={actionLoading}
+                      className="px-5 py-2.5 rounded-xl font-bold text-sm text-pbl-sand-dark bg-[#FAF7F5] border border-pbl-sand-border hover:bg-pbl-sand-border disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={handleConfirmApprove}
+                      disabled={actionLoading}
+                      className="px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-pbl-green-main hover:bg-pbl-green-dark disabled:opacity-50 flex items-center gap-2"
+                    >
+                      {actionLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : null}
+                      Yes, Approve
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {actionModal === 'reject' && (
+                <div>
+                  <h3 className="text-xl font-black text-pbl-green-dark mb-2">Reject Request</h3>
+                  <p className="text-sm text-pbl-sand-dark mb-4">Please provide a reason for rejecting this request.</p>
+                  <textarea
+                    value={rejectRemarks}
+                    onChange={(e) => setRejectRemarks(e.target.value)}
+                    placeholder="Enter rejection remarks..."
+                    className="w-full p-3 rounded-xl border border-pbl-sand-border/50 bg-[#FAF7F5] focus:outline-none focus:ring-2 focus:ring-pbl-green-main/30 mb-6 text-sm resize-none h-32"
+                  />
+                  <div className="flex gap-3 justify-end">
+                    <button
+                      onClick={() => setActionModal('none')}
+                      disabled={actionLoading}
+                      className="px-5 py-2.5 rounded-xl font-bold text-sm text-pbl-sand-dark bg-[#FAF7F5] border border-pbl-sand-border hover:bg-pbl-sand-border disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={handleReject}
+                      disabled={actionLoading || !rejectRemarks.trim()}
+                      className="px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 flex items-center gap-2"
+                    >
+                      {actionLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : null}
+                      Submit Rejection
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {actionModal === 'success' && (
+                <div className="text-center">
+                  <div className="w-16 h-16 bg-pbl-green-light rounded-full flex items-center justify-center mx-auto mb-4">
+                    <CheckCircle className="w-8 h-8 text-pbl-green-main" />
+                  </div>
+                  <h3 className="text-xl font-black text-pbl-green-dark mb-2">Success!</h3>
+                  <p className="text-sm text-pbl-sand-dark mb-6">The enterprise request has been processed successfully.</p>
+                  <button
+                    onClick={() => {
+                      setActionModal('none');
+                      setSelectedRequest(null);
+                    }}
+                    className="w-full px-5 py-3 rounded-xl font-bold text-sm text-white bg-pbl-green-main hover:bg-pbl-green-dark"
+                  >
+                    Done
+                  </button>
+                </div>
+              )}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </>
+  );
+};
+
+const UsersListView: React.FC = () => {
+  const [users, setUsers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedUser, setSelectedUser] = useState<any>(null);
+
+  useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const data = await getAllUsers();
+        // Filter out super admin
+        const filtered = data.filter((u: any) => {
+          const email = (u.username || u.email || "").toLowerCase();
+          return email !== "admin@sthitih.edu" && email !== "admin@sthiti.edu";
+        });
+        setUsers(filtered);
+      } catch (err) {
+        console.error("Failed to load users", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchUsers();
+  }, []);
+
+  const filteredUsers = users.filter((u) => {
+    const searchLower = searchQuery.toLowerCase();
+    const username = (u.username || "").toLowerCase();
+    const fullName = `${u.Firstname || ""} ${u.lastname || ""}`.toLowerCase();
+    const email = (u.email || u.username || "").toLowerCase();
+    const role = (u.role || "User").toLowerCase();
+    const institute = (u.institute || "").toLowerCase();
+    return username.includes(searchLower) || fullName.includes(searchLower) || email.includes(searchLower) || role.includes(searchLower) || institute.includes(searchLower);
+  });
+
+  return (
+    <>
+      <div className="bg-white border border-pbl-sand-border/40 rounded-2xl p-6 shadow-sm">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+          <div>
+            <h3 className="text-lg font-bold text-pbl-green-dark uppercase tracking-wider">Registered Users</h3>
+            <p className="text-xs font-bold text-pbl-sand-dark mt-0.5">Total: {filteredUsers.length} active platform accounts</p>
+          </div>
+          <div className="relative w-full sm:w-72">
+            <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-pbl-sand-dark">
+              <Search className="w-4 h-4" />
+            </span>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search by name, email, role..."
+              className="w-full pl-9 pr-4 py-2 bg-pbl-sand-bg/40 border border-pbl-sand-border rounded-xl text-xs font-semibold text-pbl-green-dark placeholder-pbl-sand-dark/50 focus:outline-none focus:ring-1 focus:ring-pbl-green-main focus:bg-white transition-all"
+            />
+          </div>
         </div>
 
-        <div className="max-w-6xl mx-auto px-4 mt-8">
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-xl font-bold text-[#1B4332]">Enterprise Requests</h2>
-            <div className="flex items-center gap-4">
-              <div className="relative">
-                <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#1B4332]/50" />
-                <input 
-                  type="text" 
-                  placeholder="Search organization..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10 pr-4 py-2 rounded-xl border border-[#2D6A4F]/20 bg-white focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] w-64"
-                />
-              </div>
-              <button onClick={fetchRequests} className="p-2 bg-white border border-[#2D6A4F]/20 rounded-xl text-[#1B4332] hover:bg-[#2D6A4F]/10 transition-colors">
-                <RefreshCw size={20} className={loading ? "animate-spin" : ""} />
-              </button>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl shadow-sm border border-[#2D6A4F]/20 overflow-hidden">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-[#FAF9F6] text-[#1B4332] border-b border-[#2D6A4F]/20">
-                  <th className="p-4 font-semibold">Organization</th>
-                  <th className="p-4 font-semibold">Moderator</th>
-                  <th className="p-4 font-semibold">Type</th>
-                  <th className="p-4 font-semibold">Status</th>
-                  <th className="p-4 font-semibold text-right">Action</th>
+        {loading ? (
+          <div className="flex justify-center p-8"><RefreshCw className="w-8 h-8 animate-spin text-pbl-green-medium" /></div>
+        ) : (
+          <div className="overflow-x-auto border border-pbl-sand-border/40 rounded-xl bg-white shadow-sm">
+            <table className="min-w-full divide-y divide-pbl-sand-border/30">
+              <thead className="bg-[#FAF7F5]">
+                <tr>
+                  <th className="px-6 py-4 text-left text-[10px] font-black text-pbl-green-dark uppercase tracking-wider">Name / Username</th>
+                  <th className="px-6 py-4 text-left text-[10px] font-black text-pbl-green-dark uppercase tracking-wider">Email</th>
+                  <th className="px-6 py-4 text-left text-[10px] font-black text-pbl-green-dark uppercase tracking-wider">Role</th>
+                  <th className="px-6 py-4 text-left text-[10px] font-black text-pbl-green-dark uppercase tracking-wider">Institution</th>
+                  <th className="px-6 py-4 text-left text-[10px] font-black text-pbl-green-dark uppercase tracking-wider">Joined Date</th>
                 </tr>
               </thead>
-              <tbody>
-                {filteredRequests.length === 0 ? (
+              <tbody className="divide-y divide-pbl-sand-border/20 bg-white">
+                {filteredUsers.map((u) => {
+                  const fullName = `${u.Firstname || ""} ${u.lastname || ""}`.trim() || u.username || "Unknown User";
+                  const dateStr = u.createdAt ? new Date(u.createdAt).toLocaleDateString("en-IN", {
+                    year: 'numeric', month: 'short', day: 'numeric'
+                  }) : "N/A";
+                  return (
+                    <tr
+                      key={u.id || u.userId}
+                      onClick={() => setSelectedUser(u)}
+                      className="hover:bg-pbl-green-light/20 cursor-pointer transition-colors"
+                    >
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-full bg-pbl-green-light border border-pbl-green-main/20 flex items-center justify-center font-bold text-xs text-pbl-green-dark">
+                            {fullName.charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <div className="text-xs font-black text-pbl-green-dark">{fullName}</div>
+                            {u.username && <div className="text-[10px] text-pbl-sand-dark font-semibold">@{u.username}</div>}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-xs font-bold text-pbl-sand-dark">
+                        {u.email || u.username || "N/A"}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-black tracking-wider uppercase bg-pbl-green-light border border-pbl-green-main/10 text-pbl-green-main">
+                          {u.role || "User"}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-xs font-bold text-pbl-green-dark/80">
+                        {u.institute || "N/A"}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-xs font-bold text-pbl-sand-dark">
+                        {dateStr}
+                      </td>
+                    </tr>
+                  );
+                })}
+                {filteredUsers.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="p-8 text-center text-[#1B4332]/50">
-                      {loading ? "Loading requests..." : "No enterprise requests found."}
+                    <td colSpan={5} className="px-6 py-12 text-center text-xs font-bold text-pbl-sand-dark bg-[#FAF7F5]">
+                      No users found matching your search.
                     </td>
                   </tr>
-                ) : (
-                  filteredRequests.map((req) => (
-                    <React.Fragment key={req.id}>
-                      <tr className="border-b border-[#2D6A4F]/10 hover:bg-[#FAF9F6]/50 transition-colors">
-                        <td className="p-4">
-                          <div className="font-bold text-[#1B4332]">{req.organizationName}</div>
-                          <div className="text-xs text-[#1B4332]/60">{req.city}, {req.country}</div>
-                        </td>
-                        <td className="p-4">
-                          <div className="text-sm font-medium">{req.moderatorName}</div>
-                          <div className="text-xs text-[#1B4332]/60">{req.moderatorEmail}</div>
-                        </td>
-                        <td className="p-4 text-sm">{req.organizationType}</td>
-                        <td className="p-4">
-                          <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
-                            req.status === 'APPROVED' ? 'bg-green-100 text-green-700' : 
-                            req.status === 'SUBMITTED' ? 'bg-blue-100 text-blue-700' : 
-                            'bg-gray-100 text-gray-700'
-                          }`}>
-                            {req.status}
-                          </span>
-                        </td>
-                        <td className="p-4 text-right">
-                          <button onClick={() => handleExpand(req)} className="p-2 rounded-lg bg-[#2D6A4F]/10 text-[#1B4332] hover:bg-[#2D6A4F] hover:text-white transition-colors inline-flex items-center gap-2 text-sm font-semibold">
-                            {expandedRow === req.id ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                            {expandedRow === req.id ? "Close" : "Verify"}
-                          </button>
-                        </td>
-                      </tr>
-                      <AnimatePresence>
-                        {expandedRow === req.id && (
-                          <motion.tr
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: "auto" }}
-                            exit={{ opacity: 0, height: 0 }}
-                            className="bg-[#FAF9F6] border-b border-[#2D6A4F]/20"
-                          >
-                            <td colSpan={5} className="p-0">
-                              <div className="p-6">
-                                {loadingDetails ? (
-                                  <div className="flex items-center justify-center p-4 gap-2 text-[#1B4332]/60">
-                                    <RefreshCw size={18} className="animate-spin" /> Fetching payment details...
-                                  </div>
-                                ) : (
-                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    {/* Invoice Info */}
-                                    <div className="bg-white p-5 rounded-xl border border-[#2D6A4F]/10 shadow-sm">
-                                      <h3 className="flex items-center gap-2 font-bold text-[#1B4332] border-b pb-2 mb-3">
-                                        <FileText size={18} /> Invoice Details
-                                      </h3>
-                                      {activeInvoice ? (
-                                        <div className="space-y-2 text-sm">
-                                          <div className="flex justify-between"><span className="text-gray-500">Invoice Number:</span> <span className="font-semibold">{activeInvoice.invoiceNumber}</span></div>
-                                          <div className="flex justify-between"><span className="text-gray-500">Amount Due:</span> <span className="font-semibold text-[#2D6A4F]">{activeInvoice.currency} {activeInvoice.grandTotal}</span></div>
-                                          <div className="flex justify-between"><span className="text-gray-500">Status:</span> <span className="font-semibold">{activeInvoice.status}</span></div>
-                                          <div className="flex justify-between"><span className="text-gray-500">Payment Terms:</span> <span>{activeInvoice.paymentTerms}</span></div>
-                                        </div>
-                                      ) : (
-                                        <div className="text-sm text-gray-500 italic">No invoice generated for this request yet.</div>
-                                      )}
-                                    </div>
-
-                                    {/* Payment Info */}
-                                    <div className="bg-white p-5 rounded-xl border border-[#2D6A4F]/10 shadow-sm">
-                                      <h3 className="flex items-center gap-2 font-bold text-[#1B4332] border-b pb-2 mb-3">
-                                        <CheckCircle size={18} /> Payment Details
-                                      </h3>
-                                      {activePayment ? (
-                                        <div className="space-y-3 text-sm">
-                                          <div className="flex justify-between"><span className="text-gray-500">Method:</span> <span className="font-semibold">{activePayment.paymentMethod}</span></div>
-                                          <div className="flex justify-between"><span className="text-gray-500">Reference:</span> <span className="font-mono">{activePayment.transactionReference}</span></div>
-                                          <div className="flex justify-between"><span className="text-gray-500">Amount Paid:</span> <span className="font-semibold">{activePayment.amount}</span></div>
-                                          <div className="flex justify-between items-center">
-                                            <span className="text-gray-500">Status:</span> 
-                                            <span className={`px-2 py-0.5 rounded text-xs font-bold ${
-                                              activePayment.status === 'VERIFIED' ? 'bg-green-100 text-green-700' :
-                                              activePayment.status === 'REJECTED' ? 'bg-red-100 text-red-700' :
-                                              'bg-yellow-100 text-yellow-700'
-                                            }`}>
-                                              {activePayment.status}
-                                            </span>
-                                          </div>
-                                          
-                                          {activePayment.status === "PENDING" && (
-                                            <div className="flex gap-2 pt-4 mt-2 border-t border-gray-100">
-                                              <button 
-                                                onClick={() => handleVerify(activePayment.id)}
-                                                disabled={actionLoading}
-                                                className="flex-1 bg-[#2D6A4F] hover:bg-[#1B4332] text-white py-2 rounded-lg font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
-                                              >
-                                                <CheckCircle size={16} /> Verify
-                                              </button>
-                                              <button 
-                                                onClick={() => handleReject(activePayment.id)}
-                                                disabled={actionLoading}
-                                                className="flex-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 py-2 rounded-lg font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
-                                              >
-                                                <XCircle size={16} /> Reject
-                                              </button>
-                                            </div>
-                                          )}
-                                        </div>
-                                      ) : (
-                                        <div className="text-sm text-gray-500 italic">No payment submitted for this invoice yet.</div>
-                                      )}
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            </td>
-                          </motion.tr>
-                        )}
-                      </AnimatePresence>
-                    </React.Fragment>
-                  ))
                 )}
               </tbody>
             </table>
           </div>
-        </div>
+        )}
       </div>
-    </Wrapper>
+
+      <AnimatePresence>
+        {selectedUser && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setSelectedUser(null)}
+              className="fixed inset-0 bg-pbl-green-dark/60 backdrop-blur-md"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-[#FAF7F5] rounded-3xl shadow-2xl p-6 sm:p-8 border border-white/20 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+            >
+              <div className="mb-6 pb-4 border-b border-pbl-sand-border/50 flex justify-between items-start">
+                <div className="flex items-center gap-4">
+                  <div className="w-14 h-14 rounded-full bg-pbl-green-main text-white flex items-center justify-center font-black text-xl shadow-md border border-white/40">
+                    {(`${selectedUser.Firstname || ""} ${selectedUser.lastname || ""}`).trim().charAt(0).toUpperCase() || "?"}
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-black text-pbl-green-dark leading-tight">
+                      {`${selectedUser.Firstname || ""} ${selectedUser.lastname || ""}`.trim() || selectedUser.username}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-2 mt-1">
+                      <span className="px-2 py-0.5 bg-pbl-green-light border border-pbl-green-main/10 text-[9px] font-black tracking-wider uppercase rounded text-pbl-green-main">
+                        {selectedUser.role || "User"}
+                      </span>
+                      {selectedUser.username && (
+                        <span className="text-xs text-pbl-sand-dark font-semibold">
+                          @{selectedUser.username}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setSelectedUser(null)}
+                  className="p-2 hover:bg-pbl-sand-border/30 rounded-xl text-pbl-sand-dark transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="space-y-6">
+                {/* Contact & Personal details */}
+                <div className="bg-white border border-pbl-sand-border/40 rounded-2xl p-5 shadow-sm space-y-4">
+                  <h4 className="text-[10px] font-black text-pbl-green-dark uppercase tracking-wider border-b border-pbl-sand-border/20 pb-2">Profile Details</h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                    <div>
+                      <p className="text-[10px] text-pbl-sand-dark font-extrabold uppercase tracking-wide">Email</p>
+                      <p className="font-bold text-pbl-green-dark mt-0.5">{selectedUser.email || selectedUser.username || "N/A"}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-pbl-sand-dark font-extrabold uppercase tracking-wide">Gender</p>
+                      <p className="font-bold text-pbl-green-dark mt-0.5">{selectedUser.gender || "N/A"}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-pbl-sand-dark font-extrabold uppercase tracking-wide">Country</p>
+                      <p className="font-bold text-pbl-green-dark mt-0.5">{selectedUser.country || "N/A"}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-pbl-sand-dark font-extrabold uppercase tracking-wide">Pincode</p>
+                      <p className="font-bold text-pbl-green-dark mt-0.5">{selectedUser.pincode || "N/A"}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Academic/Professional Info */}
+                <div className="bg-white border border-pbl-sand-border/40 rounded-2xl p-5 shadow-sm space-y-4">
+                  <h4 className="text-[10px] font-black text-pbl-green-dark uppercase tracking-wider border-b border-pbl-sand-border/20 pb-2">Academic Information</h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                    <div>
+                      <p className="text-[10px] text-pbl-sand-dark font-extrabold uppercase tracking-wide">Institute</p>
+                      <p className="font-bold text-pbl-green-dark mt-0.5">{selectedUser.institute || "N/A"}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-pbl-sand-dark font-extrabold uppercase tracking-wide">Course / Branch</p>
+                      <p className="font-bold text-pbl-green-dark mt-0.5">{selectedUser.course || "N/A"}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-pbl-sand-dark font-extrabold uppercase tracking-wide">Year of Passing</p>
+                      <p className="font-bold text-pbl-green-dark mt-0.5">{selectedUser.yearofpassing || "N/A"}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Skills & About */}
+                <div className="bg-white border border-pbl-sand-border/40 rounded-2xl p-5 shadow-sm space-y-4">
+                  <h4 className="text-[10px] font-black text-pbl-green-dark uppercase tracking-wider border-b border-pbl-sand-border/20 pb-2">Skills & About</h4>
+                  <div className="space-y-3 text-xs">
+                    <div>
+                      <p className="text-[10px] text-pbl-sand-dark font-extrabold uppercase tracking-wide mb-1">About</p>
+                      <p className="font-bold text-pbl-green-dark/80 leading-relaxed bg-[#FAF7F5] p-3 rounded-xl border border-pbl-sand-border/30">
+                        {selectedUser.about || "No profile bio available."}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-pbl-sand-dark font-extrabold uppercase tracking-wide mb-1">Skills</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {selectedUser.skills && Array.isArray(selectedUser.skills) && selectedUser.skills.length > 0 ? (
+                          selectedUser.skills.map((skill: string, index: number) => (
+                            <span key={index} className="px-2.5 py-1 bg-pbl-green-light border border-pbl-green-main/10 rounded-lg font-bold text-pbl-green-dark">
+                              {skill}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-pbl-sand-dark italic font-semibold">No skills specified.</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Links */}
+                <div className="bg-white border border-pbl-sand-border/40 rounded-2xl p-5 shadow-sm space-y-4">
+                  <h4 className="text-[10px] font-black text-pbl-green-dark uppercase tracking-wider border-b border-pbl-sand-border/20 pb-2">Professional Links</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    {selectedUser.links && Object.entries(selectedUser.links).map(([key, val]: any) => {
+                      if (!val) return null;
+                      return (
+                        <a
+                          key={key}
+                          href={val}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-between p-3 border border-pbl-sand-border/50 rounded-xl hover:bg-pbl-green-light/20 text-pbl-green-dark font-bold transition-colors"
+                        >
+                          <span className="capitalize">{key}</span>
+                          <ExternalLink className="w-3.5 h-3.5 text-pbl-sand-dark" />
+                        </a>
+                      );
+                    })}
+                    {(!selectedUser.links || Object.values(selectedUser.links).every(v => !v)) && (
+                      <p className="text-pbl-sand-dark italic font-semibold col-span-full">No professional links added.</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </>
   );
-}
+};
+
+export const SuperAdminDashboard: React.FC = () => {
+  // Authentication state (persisted in localStorage for convenience)
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
+    return localStorage.getItem("superAdmin_authenticated") === "true";
+  });
+
+  const [activeTab, setActiveTab] = useState<"quotes" | "users">("quotes");
+
+  // Login credentials state
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  // Toasts state
+  const [toasts, setToasts] = useState<Toast[]>([]);
+
+  // Toast helper function
+  const showToast = (message: string, type: "success" | "error" | "info" = "success") => {
+    const id = Math.random().toString(36).substring(2, 9);
+    setToasts((prev) => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4000);
+  };
+
+  // Handle Super Admin Login
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError("");
+
+    if (!loginEmail || !loginPassword) {
+      setLoginError("Please enter both email and password.");
+      return;
+    }
+
+    setLoginLoading(true);
+
+    // Mock network lag
+    setTimeout(() => {
+      if ((loginEmail === "admin@sthitih.edu" || loginEmail === "admin@sthiti.edu") && loginPassword === "admin123") {
+        setIsLoggedIn(true);
+        localStorage.setItem("superAdmin_authenticated", "true");
+        showToast("Authenticated successfully as Super Admin!", "success");
+      } else {
+        setLoginError("Invalid email or password. Use: admin@sthitih.edu / admin123");
+        showToast("Authentication failed.", "error");
+      }
+      setLoginLoading(false);
+    }, 1000);
+  };
+
+  // Handle Logout
+  const handleLogout = () => {
+    setIsLoggedIn(false);
+    localStorage.removeItem("superAdmin_authenticated");
+    showToast("Logged out of Super Admin Portal.", "info");
+  };
+
+
+
+  return (
+    <div className="min-h-screen bg-[#FAF7F5] font-sans antialiased text-pbl-green-dark">
+      {/* Toast System */}
+      <div className="fixed top-6 right-6 z-50 flex flex-col gap-3 max-w-sm pointer-events-none">
+        <AnimatePresence>
+          {toasts.map((toast) => (
+            <motion.div
+              key={toast.id}
+              initial={{ opacity: 0, y: -20, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.15 } }}
+              className={`p-4 rounded-xl shadow-lg border text-sm font-bold flex items-center gap-3 backdrop-blur-md pointer-events-auto ${toast.type === "success"
+                  ? "bg-pbl-green-light border-pbl-green-main/30 text-pbl-green-dark"
+                  : toast.type === "error"
+                    ? "bg-pbl-danger-bg border-pbl-danger-main/30 text-pbl-danger-main"
+                    : "bg-pbl-sand-light border-pbl-sand-border text-pbl-green-medium"
+                }`}
+            >
+              {toast.type === "success" && <CheckCircle className="w-5 h-5 text-pbl-green-medium flex-shrink-0" />}
+              {toast.type === "error" && <AlertTriangle className="w-5 h-5 text-pbl-danger-main flex-shrink-0" />}
+              {toast.type === "info" && <Clock className="w-5 h-5 text-pbl-green-medium flex-shrink-0" />}
+              <span>{toast.message}</span>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+
+      {/* LOGIN VIEW */}
+      {!isLoggedIn ? (
+        <div className="min-h-screen flex flex-col justify-center items-center p-6 relative overflow-hidden bg-gradient-to-br from-[#FAF7F5] via-[#FAF3E5] to-[#EEDDCC]">
+          {/* Ambient Design Spheres */}
+          <div className="absolute top-[-10%] left-[-10%] w-[40vw] h-[40vw] rounded-full bg-pbl-green-light/60 blur-[120px]" />
+          <div className="absolute bottom-[-10%] right-[-10%] w-[35vw] h-[35vw] rounded-full bg-pbl-sand-main/40 blur-[100px]" />
+
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: "easeOut" }}
+            className="w-full max-w-md"
+          >
+            {/* Header & Logo */}
+            <div className="flex flex-col items-center mb-8 text-center">
+              <div className="bg-white border border-pbl-sand-border p-2.5 rounded-2xl shadow-sm mb-4">
+                <img src={logoImg} alt="Sthitih Logo" className="h-14 w-auto object-contain" />
+              </div>
+              <h2 className="text-3xl font-extrabold text-pbl-green-dark">Sthitih PBL Portal</h2>
+              <p className="text-sm font-semibold text-pbl-sand-dark tracking-wide uppercase mt-1">
+                Super Admin Gateway
+              </p>
+            </div>
+
+            {/* Login Card */}
+            <div className="bg-white/80 backdrop-blur-xl border border-white/60 p-8 rounded-3xl shadow-xl shadow-pbl-green-dark/5 space-y-6">
+              <div className="text-center">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-pbl-green-light rounded-full border border-pbl-green-main/10 text-xs font-bold text-pbl-green-main">
+                  <Shield className="w-3.5 h-3.5" /> Authorization Required
+                </div>
+              </div>
+
+              <form onSubmit={handleLogin} className="space-y-4">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-pbl-sand-dark uppercase tracking-wider block">
+                    Super Admin Email
+                  </label>
+                  <div className="relative">
+                    <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-pbl-sand-dark">
+                      <Mail className="w-4 h-4" />
+                    </span>
+                    <input
+                      type="email"
+                      value={loginEmail}
+                      onChange={(e) => setLoginEmail(e.target.value)}
+                      placeholder="admin@sthitih.edu"
+                      className="w-full pl-10 pr-4 py-3 bg-pbl-sand-bg/40 border border-pbl-sand-border rounded-xl text-sm font-semibold text-pbl-green-dark placeholder-pbl-sand-dark/50 focus:outline-none focus:ring-1 focus:ring-pbl-green-main focus:bg-white transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-pbl-sand-dark uppercase tracking-wider block">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-pbl-sand-dark">
+                      <Lock className="w-4 h-4" />
+                    </span>
+                    <input
+                      type="password"
+                      value={loginPassword}
+                      onChange={(e) => setLoginPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full pl-10 pr-4 py-3 bg-pbl-sand-bg/40 border border-pbl-sand-border rounded-xl text-sm font-semibold text-pbl-green-dark placeholder-pbl-sand-dark/50 focus:outline-none focus:ring-1 focus:ring-pbl-green-main focus:bg-white transition-all"
+                    />
+                  </div>
+                </div>
+
+                {loginError && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    className="p-3 bg-pbl-danger-bg border border-pbl-danger-main/20 rounded-xl text-xs font-bold text-pbl-danger-main flex items-center gap-2"
+                  >
+                    <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                    <span>{loginError}</span>
+                  </motion.div>
+                )}
+
+                <motion.button
+                  whileHover={{ scale: 1.01 }}
+                  whileTap={{ scale: 0.99 }}
+                  disabled={loginLoading}
+                  type="submit"
+                  className="w-full py-3 px-4 bg-pbl-green-main hover:bg-pbl-green-dark text-white rounded-xl font-bold text-sm transition-all duration-200 cursor-pointer shadow-md shadow-pbl-green-main/15 flex justify-center items-center gap-2"
+                >
+                  {loginLoading ? (
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <>
+                      Verify and Enter <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </motion.button>
+              </form>
+            </div>
+
+            {/* Quick credentials helper for testability */}
+            <div className="text-center mt-6">
+              <span className="text-xs text-pbl-sand-dark/70 font-semibold">
+                Test Credentials: <code className="bg-pbl-sand-main/30 px-1.5 py-0.5 rounded text-pbl-green-dark">admin@sthitih.edu</code> / <code className="bg-pbl-sand-main/30 px-1.5 py-0.5 rounded text-pbl-green-dark">admin123</code>
+              </span>
+            </div>
+          </motion.div>
+        </div>
+      ) : (
+        /* DASHBOARD VIEW */
+        <div className="flex min-h-screen relative overflow-x-hidden">
+          {/* Custom Super Admin Sidebar (Fixed left, width 80px / w-20) */}
+          <aside className="fixed inset-y-0 left-0 z-30 w-20 flex flex-col h-screen bg-pbl-sand-bg items-center py-4 justify-between border-r border-pbl-sand-border">
+            {/* Logo Spacer */}
+            <div className="h-16 flex items-center justify-center">
+              <div className="w-10 h-10 rounded-xl bg-pbl-green-main flex items-center justify-center shadow-md">
+                <Shield className="w-5.5 h-5.5 text-white" />
+              </div>
+            </div>
+
+            {/* Nav */}
+            <nav className="flex-1 flex flex-col items-center pt-8 space-y-5 w-full">
+              <button
+                onClick={() => setActiveTab("quotes")}
+                className="relative group flex items-center justify-center w-full focus:outline-none"
+              >
+                <div className={`flex items-center justify-center w-12 h-12 rounded-xl transition-all duration-200 cursor-pointer ${
+                  activeTab === "quotes"
+                    ? "text-white bg-pbl-green-main shadow-md shadow-pbl-green-main/30 border-l-2 border-pbl-green-medium"
+                    : "text-pbl-green-main/70 hover:text-pbl-green-dark hover:bg-pbl-green-light/40"
+                }`}>
+                  <FileText className="w-5.5 h-5.5" />
+                </div>
+                <div className="absolute left-20 bg-pbl-green-dark border border-pbl-green-main/30 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-xl opacity-0 translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-250 pointer-events-none whitespace-nowrap z-50">
+                  Enterprise Quotes
+                </div>
+              </button>
+
+              <button
+                onClick={() => setActiveTab("users")}
+                className="relative group flex items-center justify-center w-full focus:outline-none"
+              >
+                <div className={`flex items-center justify-center w-12 h-12 rounded-xl transition-all duration-200 cursor-pointer ${
+                  activeTab === "users"
+                    ? "text-white bg-pbl-green-main shadow-md shadow-pbl-green-main/30 border-l-2 border-pbl-green-medium"
+                    : "text-pbl-green-main/70 hover:text-pbl-green-dark hover:bg-pbl-green-light/40"
+                }`}>
+                  <Users className="w-5.5 h-5.5" />
+                </div>
+                <div className="absolute left-20 bg-pbl-green-dark border border-pbl-green-main/30 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-xl opacity-0 translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-250 pointer-events-none whitespace-nowrap z-50">
+                  Users List
+                </div>
+              </button>
+            </nav>
+
+            {/* Logout Action at the Bottom */}
+            <div className="pb-4">
+              <button
+                onClick={handleLogout}
+                className="w-11 h-11 rounded-full bg-pbl-danger-bg hover:bg-pbl-danger-main/15 text-pbl-danger-main flex items-center justify-center border border-pbl-sand-border shadow-sm transition-all duration-250 cursor-pointer active:scale-95 animate-none"
+                title="Log Out from Portal"
+              >
+                <LogOut className="w-5 h-5" />
+              </button>
+            </div>
+          </aside>
+
+          {/* Custom Super Admin Header (Fixed top, h-16, shifted left by ml-20) */}
+          <header className="fixed top-0 left-0 right-0 z-40 h-16 ml-20 bg-pbl-sand-bg border-b border-pbl-sand-border/70 px-6 flex items-center justify-between">
+            <div className="flex flex-col justify-center">
+              <h1 className="text-lg font-black tracking-tight leading-tight text-pbl-green-dark">
+                Super Admin Dashboard
+              </h1>
+              <span className="text-xs font-semibold uppercase tracking-wider text-pbl-sand-dark">
+                Dean Invitation & Access Center
+              </span>
+            </div>
+
+            <div className="flex items-center space-x-4">
+              {/* Active session label */}
+              <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-pbl-sand-border text-[11px] font-extrabold uppercase tracking-wider rounded-xl text-pbl-green-main">
+                <span className="w-1.5 h-1.5 bg-pbl-green-medium rounded-full animate-ping" /> System Live
+              </span>
+
+              {/* Divider */}
+              <div className="h-6 w-px bg-pbl-sand-border/40" />
+
+              {/* Identity Panel */}
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-full bg-pbl-green-dark border border-pbl-green-main/30 flex items-center justify-center font-bold text-xs text-white">
+                  SA
+                </div>
+                <div className="hidden md:block text-left">
+                  <p className="text-xs font-black text-pbl-green-dark leading-tight">Super Administrator</p>
+                  <p className="text-[9px] font-bold text-pbl-sand-dark">admin@sthitih.edu</p>
+                </div>
+              </div>
+            </div>
+          </header>
+
+          {/* Main Dashboard Area */}
+          <div className="flex-grow min-w-0 min-h-screen w-full pt-16 ml-20 bg-[#FAF7F5]">
+            <main className="p-6 max-w-[1600px] mx-auto space-y-6">
+              {activeTab === "quotes" ? <EnterpriseQuotesView /> : <UsersListView />}
+            </main>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default SuperAdminDashboard;
