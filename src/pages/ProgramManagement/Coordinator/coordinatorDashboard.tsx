@@ -7,6 +7,11 @@ import FacultyDetails from "./FacultyDetails";
 import StudentDetails from "./StudentDetails";
 import TeamsDetails from "./TeamsDetails";
 import ProblemDetails from "./ProblemDetails";
+import CoordinatorSidebar from "./CoordinatorSidebar";
+import ProgramSetupView from "./ProgramSetupView";
+import StakeholderManagementView from "./StakeholderManagementView";
+import MilestonesAndRubricsView from "./MilestonesAndRubricsView";
+import EvaluationsView from "./Evaluations/EvaluationsView";
 
 const CoordinatorDashboard = () => {
   const [isPopulatedMode, setIsPopulatedMode] = useState(false);
@@ -42,13 +47,20 @@ const CoordinatorDashboard = () => {
           <StakeholderWizard onSuccess={handleWizardSuccess} />
         </div>
       ) : (
-        <div className="w-full h-full p-4 transition-all duration-500">
+        <div className="flex w-full h-full overflow-hidden">
+          <CoordinatorSidebar activeView={activeView} setActiveView={setActiveView} />
+          <div className="flex-1 p-4 transition-all duration-500 overflow-y-auto bg-[#F4F1EA]">
 
           <AnimatePresence mode="wait">
             {activeView === 'faculty' && <motion.div key="faculty" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}><FacultyDetails onBack={() => setActiveView('overview')} /></motion.div>}
             {activeView === 'students' && <motion.div key="students" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}><StudentDetails onBack={() => setActiveView('overview')} /></motion.div>}
             {activeView === 'teams' && <motion.div key="teams" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}><TeamsDetails onBack={() => setActiveView('overview')} /></motion.div>}
             {activeView === 'problems' && <motion.div key="problems" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}><ProblemDetails onBack={() => setActiveView('overview')} /></motion.div>}
+            
+            {activeView === 'program_setup' && <motion.div key="program_setup" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="w-full h-full"><ProgramSetupView /></motion.div>}
+            {activeView === 'stakeholders' && <motion.div key="stakeholders" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="w-full h-full"><StakeholderManagementView /></motion.div>}
+            {activeView === 'milestones' && <motion.div key="milestones" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="w-full h-full"><MilestonesAndRubricsView /></motion.div>}
+            {activeView === 'evaluations' && <motion.div key="evaluations" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="w-full h-full"><EvaluationsView /></motion.div>}
 
             {activeView === 'overview' && (
               <motion.div key="overview" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} className="space-y-6">
@@ -405,8 +417,40 @@ const CoordinatorDashboard = () => {
 
               </motion.div>
             )}
-          </AnimatePresence>
 
+            {/* Placeholder for new views */}
+            {![
+              "faculty",
+              "students",
+              "teams",
+              "problems",
+              "overview",
+              "program_setup",
+              "stakeholders",
+              "milestones",
+              "evaluations",
+            ].includes(activeView) && (
+              <motion.div
+                key="placeholder"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="w-full h-full flex flex-col items-center justify-center bg-white rounded-[24px] shadow-sm border border-[#E8DFD1] p-8 text-center"
+              >
+                <div className="w-16 h-16 bg-[#E3EFE8] rounded-full flex items-center justify-center mb-4">
+                  <Shield className="w-8 h-8 text-[#688E75]" />
+                </div>
+                <h2 className="text-2xl font-bold text-[#2A2B2A] mb-2 capitalize">
+                  {activeView.replace("_", " ")}
+                </h2>
+                <p className="text-[#6E6259] max-w-md">
+                  This feature is currently under construction as part of the new PBL Management System scale-up.
+                </p>
+              </motion.div>
+            )}
+
+          </AnimatePresence>
+        </div>
         </div>
       )}
     </div>
