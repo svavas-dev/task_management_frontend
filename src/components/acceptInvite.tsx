@@ -2,8 +2,10 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { validateInvite, acceptExternalInvite } from "@/services/pis.service";
+import { getInvitationByToken, getMyMemberships, acceptInvitation } from "@/services/program.service";
 import { getMyProfile } from "@/services/auth.service";
+import { useAuth } from "@/hooks/useAuth";
+import { useEnterprise } from "@/context/EnterpriseContext";
 import MentorAdvisorProfileCompletion from "@/components/MentorAdvisorProfile/mentorAdvisorProfileCompletion";
 import {
   CheckCircle,
@@ -66,6 +68,8 @@ const isInviteExpired = (expiresAt: string) => {
 function AcceptInvite() {
   const { token } = useParams<{ token: string }>();
   const navigate = useNavigate();
+  const auth = useAuth();
+  const { setMemberships, setActiveMembership } = useEnterprise();
   const [loading, setLoading] = useState(true);
   const [inviteData, setInviteData] = useState<InviteData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -73,23 +77,12 @@ function AcceptInvite() {
   const [showCompletionForm, setShowCompletionForm] = useState(false);
   const [pendingRedirectPath, setPendingRedirectPath] = useState<string | null>(null);
 
-  const isMentorRole = (role: string) => 
-    MENTOR_ROLES.includes(role) || 
-    role.toLowerCase().includes("mentor") || 
-    role.toLowerCase().includes("advisor");
-
-  const getRedirectPath = (role: string, projectId: string) => {
-    const normalizedRole = role.toLowerCase().trim();
-    if (normalizedRole === "functional mentor") {
-      return `/mentor-dashboard?projectId=${projectId}`;
-    } else if (normalizedRole === "industry mentor") {
-      return `/industry-mentor-dashboard?projectId=${projectId}`;
-    } else if (normalizedRole === "technical mentor") {
-      return `/technical-mentor-dashboard?projectId=${projectId}`;
-    } else if (normalizedRole === "advisor") {
-      return `/advisor-dashboard?projectId=${projectId}`;
-    }
-    return `/projects/${projectId}`;
+  const isMentorRole = (role?: string) => {
+    if (!role) return false;
+    const lower = role.toLowerCase();
+    return MENTOR_ROLES.includes(role) || 
+      lower.includes("mentor") || 
+      lower.includes("advisor");
   };
 
   useEffect(() => {
@@ -103,67 +96,126 @@ function AcceptInvite() {
 
   const checkInviteAndUser = async () => {
     try {
-      const response = await validateInvite(token!);
+      console.log("=== ACCEPT INVITE FLOW: checkInviteAndUser ===");
+      console.log("1. Fetching invite details for token:", token);
+      
+      // 1. Fetch from Program Manager
+      const rawData = await getInvitationByToken(token!);
+      const pmData = rawData.data || rawData; // Extract if wrapped in { success, data }
+      
+      console.log("2. Received invite data from backend:", pmData);
+      const mappedInviteData: InviteData = {
+        valid: true,
+        invite: {
+          id: pmData.invitationId,
+          email: pmData.email,
+          role: pmData.role,
+          category: "",
+          message: `You've been invited as a ${pmData.role}`,
+          expiresAt: pmData.expiresAt,
+          isExternal: true, // Treat as external to trigger right logic if needed
+          project: {
+            id: pmData.programId || pmData.enterpriseId || "enterprise",
+            title: pmData.name || "Enterprise Access",
+          },
+          inviter: {
+            id: "",
+            name: "Program Manager",
+          },
+          existingUser: true, // Route to login instead of register for now
+        },
+      };
 
-      if (!response.data.valid) {
-        setError(response.data.message || "Invalid invitation");
-        setLoading(false);
-        return;
-      }
-
-      setInviteData(response.data);
+      setInviteData(mappedInviteData);
 
       const authToken = localStorage.getItem("accessToken");
+      console.log("3. Checking authToken:", !!authToken);
 
       if (authToken) {
+        console.log("4. User is authenticated, showing accept UI");
         setLoading(false);
         return;
       }
 
-      // Unauthenticated user: store invitation state and redirect to sign up or log in
-      sessionStorage.setItem(
-        "pendingInvite",
-        JSON.stringify({
-          token,
-          inviteData: response.data,
-        }),
-      );
-
-      if (response.data.invite.existingUser) {
-        navigate("/login", {
-          replace: true,
-          state: {
-            from: `/accept-invite/${token}`,
-            inviteToken: token,
-            inviteData: response.data,
-            email: response.data.invite.email,
-          },
-        });
-      } else {
-        navigate("/register", {
-          replace: true,
-          state: {
-            inviteToken: token,
-            inviteData: response.data,
-          },
-        });
-      }
+      console.log("4. User is NOT authenticated, redirecting to login with returnTo param");
+      // Unauthenticated user: redirect to log in with returnTo
+      navigate(`/login?returnTo=/accept-invite/${token}`, {
+        replace: true
+      });
+      
     } catch (err: any) {
       console.error("Verification error:", err);
-      setError(err?.response?.data?.message || "Failed to verify invitation");
+      setError(err?.response?.data?.message || err?.message || "Failed to verify invitation");
       setLoading(false);
     }
   };
 
   const handleAcceptAndRedirect = async () => {
     try {
+      console.log("=== ACCEPT INVITE FLOW: handleAcceptAndRedirect ===");
       setIsAccepting(true);
-      const response = await acceptExternalInvite(token!);
-      sessionStorage.removeItem("pendingInvite");
+      
+      console.log("1. Fetching IAM User ID from auth.user");
+      const iamUserId = auth.user?.id;
+      if (!iamUserId) {
+        throw new Error("User ID not found in auth context");
+      }
 
-      const projectId = response.data.project?.id;
-      const role = response.data.role?.role || response.data.role || "";
-      const redirectPath = getRedirectPath(role, projectId);
+      console.log("2. Calling acceptInvitation API with token and iamUserId:", iamUserId);
+      await acceptInvitation(token!, iamUserId);
+      console.log("3. Successfully accepted invite");
+
+      // Refresh session post-acceptance
+      if (auth.refreshRolesAndProjects) {
+        console.log("3. Refreshing roles and projects");
+        await auth.refreshRolesAndProjects();
+      } else if (auth.refreshUserProjectsCount) {
+        console.log("3. Refreshing user projects count");
+        await auth.refreshUserProjectsCount();
+      }
+
+      const role = inviteData?.invite.role || "";
+      let redirectPath = "/";
+
+      // 1. Fetch updated memberships from backend
+      try {
+        console.log("4. Fetching updated memberships");
+        const membershipsData = await getMyMemberships();
+        
+        let membershipsArray = [];
+        if (Array.isArray(membershipsData)) {
+          membershipsArray = membershipsData;
+        } else if (membershipsData?.memberships && Array.isArray(membershipsData.memberships)) {
+          membershipsArray = membershipsData.memberships;
+        } else if (membershipsData?.data?.memberships && Array.isArray(membershipsData.data.memberships)) {
+          membershipsArray = membershipsData.data.memberships;
+        } else if (membershipsData?.data && Array.isArray(membershipsData.data)) {
+          membershipsArray = membershipsData.data;
+        }
+        
+        console.log("5. Received memberships array:", membershipsArray);
+        
+        // 2. Set them in global context
+        setMemberships(membershipsArray);
+
+        // 3. Determine redirect path
+        if (membershipsArray.length === 1) {
+          console.log("6a. Exactly 1 membership. Setting active and redirecting to /enterprise");
+          setActiveMembership(membershipsArray[0]);
+          redirectPath = "/enterprise";
+        } else if (membershipsArray.length > 1) {
+          console.log("6b. Multiple memberships. Redirecting to /select-enterprise");
+          redirectPath = "/select-enterprise";
+        } else {
+          console.log("6c. 0 memberships returned. Fallback to /user-dashboard");
+          redirectPath = "/user-dashboard";
+        }
+      } catch (err) {
+        console.error("Failed to fetch memberships post-accept", err);
+        redirectPath = "/user-dashboard"; // fallback
+      }
+
+      console.log("7. Final redirect path resolved to:", redirectPath);
 
       // Check profile completeness if they are a mentor/advisor
       const inviteRole = inviteData?.invite?.role || "";
@@ -187,6 +239,7 @@ function AcceptInvite() {
           );
           
           if (!isComplete) {
+            console.log("8. Mentor profile incomplete. Redirecting to completion form.");
             setPendingRedirectPath(redirectPath);
             setShowCompletionForm(true);
             setIsAccepting(false);
@@ -201,12 +254,17 @@ function AcceptInvite() {
         }
       }
 
-      navigate(redirectPath, {
-        replace: true,
-        state: {
-          message: `Welcome! You've joined as ${role}`,
-        },
-      });
+      // Delay navigation to let React context flush before EnterpriseLayout mounts
+      setTimeout(() => {
+        console.log(`7. Final redirect path resolved to: ${redirectPath}`);
+        navigate(redirectPath, {
+          replace: true,
+          state: {
+            message: `Welcome! You've joined as ${role}`,
+          },
+        });
+      }, 0);
+      
     } catch (err: any) {
       console.error("INVITE ACCEPT FAILED:", err);
       setError(err?.response?.data?.message || "Failed to accept invitation");

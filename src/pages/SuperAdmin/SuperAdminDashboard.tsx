@@ -19,8 +19,9 @@ import {
   ExternalLink,
 } from "lucide-react";
 import logoImg from "@/assets/Sthitih_Logo.png";
-import { getAllRequests, getInvoiceByRequestId, approveEnterpriseRequest, rejectEnterpriseRequest } from "@/services/enterpriseRequest.service";
-import { getPaymentByInvoiceId } from "@/services/payment.service";
+import { getAllRequests, getInvoiceByRequest as getInvoiceByRequestId, approveEnterpriseRequest, rejectEnterpriseRequest } from "@/services/billing.service";
+import { getPaymentByInvoiceId, verifyPayment } from "@/services/billing.service";
+import { provisionEnterprise } from "@/services/program.service";
 import { getAllUsers } from "@/services/auth.service";
 
 
@@ -37,7 +38,7 @@ const EnterpriseQuotesView: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [selectedRequest, setSelectedRequest] = useState<any>(null);
 
-  const [actionModal, setActionModal] = useState<'none' | 'approve' | 'reject' | 'success'>('none');
+  const [actionModal, setActionModal] = useState<'none' | 'approve' | 'reject' | 'success' | 'verify' | 'provision'>('none');
   const [rejectRemarks, setRejectRemarks] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
@@ -108,6 +109,55 @@ const EnterpriseQuotesView: React.FC = () => {
     } catch (err: any) {
       console.error(err);
       alert("Failed to approve request: " + (err.response?.data?.message || err.message));
+      setActionModal('none');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleProvision = async () => {
+    if (!selectedRequest) return;
+    setActionLoading(true);
+    try {
+      await provisionEnterprise(selectedRequest.id);
+      
+      // Update local state to show APPROVED / PROVISIONED
+      setRequests((prev) =>
+        prev.map(r => r.id === selectedRequest.id ? { ...r, status: "APPROVED" } : r)
+      );
+      setSelectedRequest((prev: any) =>
+        prev ? { ...prev, status: "APPROVED" } : prev
+      );
+      setActionModal('success');
+    } catch (err: any) {
+      console.error(err);
+      alert("Failed to provision enterprise: " + (err.response?.data?.message || err.message));
+      setActionModal('none');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleVerifyPayment = async () => {
+    if (!selectedRequest || !selectedRequest.payment) return;
+    setActionLoading(true);
+    try {
+      await verifyPayment(selectedRequest.payment.id, {
+        remarks: "Verified by Super Admin",
+        verifiedBy: "Super Admin",
+      });
+      
+      // Update local state to show payment VERIFIED
+      setRequests((prev) =>
+        prev.map(r => r.id === selectedRequest.id ? { ...r, payment: { ...r.payment, status: "VERIFIED" } } : r)
+      );
+      setSelectedRequest((prev: any) =>
+        prev ? { ...prev, payment: { ...prev.payment, status: "VERIFIED" } } : prev
+      );
+      setActionModal('success');
+    } catch (err: any) {
+      console.error(err);
+      alert("Failed to verify payment: " + (err.response?.data?.message || err.message));
       setActionModal('none');
     } finally {
       setActionLoading(false);
@@ -220,10 +270,20 @@ const EnterpriseQuotesView: React.FC = () => {
                       Reject
                     </button>
                     <button
-                      onClick={() => setActionModal('approve')}
+                      onClick={() => setActionModal('verify')}
                       className="px-6 py-3 bg-pbl-green-main text-white rounded-xl font-bold text-sm shadow-md hover:bg-pbl-green-dark transition-colors"
                     >
-                      Approve & Provision
+                      Verify Payment
+                    </button>
+                  </div>
+                )}
+                {selectedRequest.payment?.status === "VERIFIED" && selectedRequest.status !== "APPROVED" && (
+                  <div className="flex gap-3">
+                    <button
+                      onClick={() => setActionModal('provision')}
+                      className="px-6 py-3 bg-pbl-green-main text-white rounded-xl font-bold text-sm shadow-md hover:bg-pbl-green-dark transition-colors"
+                    >
+                      Provision
                     </button>
                   </div>
                 )}
@@ -380,6 +440,60 @@ const EnterpriseQuotesView: React.FC = () => {
                     >
                       {actionLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : null}
                       Yes, Approve
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {actionModal === 'verify' && (
+                <div className="text-center">
+                  <CheckCircle className="w-16 h-16 text-pbl-green-main mx-auto mb-4" />
+                  <h3 className="text-xl font-black text-pbl-green-dark mb-2">Verify Payment</h3>
+                  <p className="text-sm text-pbl-sand-dark mb-6">
+                    Are you sure you want to verify this payment? Upon verification, you can provision slots.
+                  </p>
+                  <div className="flex gap-3 justify-center">
+                    <button
+                      onClick={() => setActionModal('none')}
+                      disabled={actionLoading}
+                      className="px-5 py-2.5 rounded-xl font-bold text-sm text-pbl-sand-dark bg-[#FAF7F5] border border-pbl-sand-border hover:bg-pbl-sand-border disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={handleVerifyPayment}
+                      disabled={actionLoading}
+                      className="px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-pbl-green-main hover:bg-pbl-green-dark disabled:opacity-50 flex items-center gap-2"
+                    >
+                      {actionLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : null}
+                      Yes, Verify
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {actionModal === 'provision' && (
+                <div className="text-center">
+                  <CheckCircle className="w-16 h-16 text-pbl-green-main mx-auto mb-4" />
+                  <h3 className="text-xl font-black text-pbl-green-dark mb-2">Provision Enterprise</h3>
+                  <p className="text-sm text-pbl-sand-dark mb-6">
+                    Are you sure you want to provision this enterprise? This will approve the request, allocate programs, and send invitation emails.
+                  </p>
+                  <div className="flex gap-3 justify-center">
+                    <button
+                      onClick={() => setActionModal('none')}
+                      disabled={actionLoading}
+                      className="px-5 py-2.5 rounded-xl font-bold text-sm text-pbl-sand-dark bg-[#FAF7F5] border border-pbl-sand-border hover:bg-pbl-sand-border disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={handleProvision}
+                      disabled={actionLoading}
+                      className="px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-pbl-green-main hover:bg-pbl-green-dark disabled:opacity-50 flex items-center gap-2"
+                    >
+                      {actionLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : null}
+                      Yes, Provision
                     </button>
                   </div>
                 </div>

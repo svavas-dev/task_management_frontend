@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowLeft, CheckCircle, CreditCard, XCircle, Shield } from "lucide-react";
-import { submitPayment, getInvoiceById, PaymentPayload } from "@/services/payment.service";
+import { submitPayment, getInvoiceById, PaymentPayload } from "@/services/billing.service";
 
 const PAYMENT_METHODS = [
   { label: "Bank Transfer", value: "BANK_TRANSFER" },

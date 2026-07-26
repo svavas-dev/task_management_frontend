@@ -6,15 +6,19 @@ import {
   Route,
   Navigate,
   useParams,
+  useLocation,
 } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "@/context/authProvider";
+import { EnterpriseProvider } from "@/context/EnterpriseContext";
 import Layout from "@/components/layout";
 import { routes } from "@/config/routes";
 import ProtectedRoute from "@/components/RoutesProtection/protectedRoute";
 import PublicOnlyRoute from "@/components/RoutesProtection/publicOnlyRoute";
 import MentorAdvisorLayout from "@/components/mentorAdvisorLayout";
+import SelectEnterprise from "@/pages/User/Login/SelectEnterprise";
+import EnterpriseLayout from "@/pages/User/Dashboard/EnterpriseLayout";
 import {
   DashboardSkeleton,
   ProjectsPageSkeleton,
@@ -145,12 +149,24 @@ const FormsTabWrapper = () => {
   );
 };
 
+// Redirect component to catch /invite?token=... and send it to /login?invite=...
+const InviteRedirect = () => {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const token = params.get("token");
+  if (token) {
+    return <Navigate to={`/login?invite=${token}`} replace />;
+  }
+  return <Navigate to="/login" replace />;
+};
+
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <Router>
         <AuthProvider>
-          <Toaster
+          <EnterpriseProvider>
+            <Toaster
             position="top-right"
             containerStyle={{ zIndex: 10000 }}
             toastOptions={{
@@ -586,6 +602,19 @@ function App() {
                 }
               />
 
+              <Route
+                path={routes.moderatorDashboard}
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<DashboardSkeleton />}>
+                        <ModeratorDashboard />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
+
               {/* Chatroom Routes - Nested under /messages */}
               <Route
                 path={routes.messages}
@@ -804,16 +833,7 @@ function App() {
                   </Layout>
                 }
               />
-              <Route
-                path={routes.moderatorDashboard}
-                element={
-                  <Layout>
-                    <Suspense fallback={<DashboardSkeleton />}>
-                      <ModeratorDashboard />
-                    </Suspense>
-                  </Layout>
-                }
-              />
+
               <Route
                 path={routes.documents}
                 element={
@@ -851,6 +871,9 @@ function App() {
                 element={<LandingPage />}
               />
 
+              {/* Catch email invite links and redirect to login */}
+              <Route path="/invite" element={<InviteRedirect />} />
+
               {/* Enterprise Request Pages */}
               <Route
                 path={routes.requestQuote}
@@ -862,6 +885,22 @@ function App() {
               />
 
               {/* Super Admin Dashboard */}
+              <Route
+                path="/select-enterprise"
+                element={
+                  <ProtectedRoute>
+                    <SelectEnterprise />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/enterprise"
+                element={
+                  <ProtectedRoute>
+                    <EnterpriseLayout />
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path={routes.superAdmin}
                 element={<SuperAdminDashboard />}
@@ -879,6 +918,7 @@ function App() {
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
+          </EnterpriseProvider>
         </AuthProvider>
       </Router>
     </QueryClientProvider>

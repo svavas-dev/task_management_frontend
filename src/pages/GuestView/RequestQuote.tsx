@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Building, User, Briefcase, Plus, Trash2, CheckCircle, ChevronRight, ChevronLeft, ArrowRight, XCircle } from "lucide-react";
 
 import { useNavigate } from "react-router-dom";
-import { createEnterpriseRequest, generateInvoice, EnterpriseRequestPayload } from "@/services/enterpriseRequest.service";
+import { createEnterpriseRequest, generateInvoice, EnterpriseRequestPayload } from "@/services/billing.service";
 
 const STEPS = ["Organization", "Moderator", "Commercials", "Programs", "Confirm"];
 

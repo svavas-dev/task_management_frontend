@@ -1,6 +1,6 @@
 // @/pages/User/Login/login.tsx
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import logoImg from "@/assets/Sthitih_Logo.png";
 import { motion } from "framer-motion";
@@ -19,9 +19,11 @@ import {
   googleLogin,
   linkedinLogin,
 } from "@/services/auth.service";
+import { getMyMemberships, acceptInvitation } from "@/services/program.service";
 import { useAuth } from "@/hooks/useAuth";
 import { GoogleOAuthProvider, GoogleLogin } from "@react-oauth/google";
 import { useLinkedIn } from "react-linkedin-login-oauth2";
+import { useEnterprise } from "@/context/EnterpriseContext";
 
 // Savanna Earthy Palette (from mentorLogin)
 const colors = {
@@ -356,14 +358,15 @@ const GoogleLoginButton = ({
 
 // Main Login Component
 const Login: React.FC = () => {
-  useEffect(() => {
-    return () => {};
-  }, []);
   const navigate = useNavigate();
   const location = useLocation();
   const authContext = useAuth();
+  
 
   // State for OTP flow
+
+  const { setMemberships, setActiveMembership } = useEnterprise();
+
   const [loginId, setLoginId] = useState("");
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
@@ -397,10 +400,10 @@ const Login: React.FC = () => {
 
         const result = await linkedinLogin(userData);
 
-        const roleFlags = await authContext.login(result.token, result.user);
+        await authContext.login(result.token, result.user);
 
         // Check for pending invite after login
-        handlePostLoginRedirect(result.token, result.user, roleFlags);
+        handlePostLoginRedirect(result.token, result.user);
       } catch (error) {
         setLoginError("LinkedIn login failed. Please try again.");
       } finally {
@@ -412,28 +415,48 @@ const Login: React.FC = () => {
     },
   });
 
-  // Helper function to handle post-login redirect
-  const handlePostLoginRedirect = (
+  const handlePostLoginRedirect = async (
     _token: string,
     _user: any,
-    roleFlags?: { isMentorOrAdvisor: boolean; isNormalUser: boolean }
+    memberships: any[] = []
   ) => {
-    const pendingInvite = sessionStorage.getItem("pendingInvite");
+    console.log("=== LOGIN FLOW: handlePostLoginRedirect ===");
+    console.log("1. Received memberships from OTP verify:", memberships);
 
-    if (pendingInvite) {
-      const { token: inviteToken } = JSON.parse(pendingInvite);
+    const params = new URLSearchParams(location.search);
+    const returnTo = params.get("returnTo");
+    const inviteToken = params.get("invite");
+    console.log("2. URL returnTo parameter is:", returnTo);
+    console.log("2b. URL inviteToken parameter is:", inviteToken);
 
-      // IMPORTANT:
-      // DO NOT REMOVE pendingInvite HERE
+    let finalMemberships = memberships;
 
-      navigate(`/accept-invite/${inviteToken}`, {
-        replace: true,
-      });
+    // IMPORTANT: If API Gateway orchestration is not fully implemented yet,
+    // the frontend must explicitly call acceptInvitation and then fetch the updated memberships!
+    if (inviteToken) {
+      try {
+        console.log("3c. Found invite token in URL! Calling acceptInvitation...");
+        await acceptInvitation(inviteToken, _user.id);
+        console.log("4c. Successfully accepted invitation!");
+        
+        // Since the user is now in a new program, we MUST fetch updated memberships
+        const res = await getMyMemberships();
+        finalMemberships = res.memberships || [];
+        console.log("5c. Refetched memberships post-invite:", finalMemberships);
+      } catch (err) {
+        console.error("Failed to accept invite during login. Proceeding anyway...", err);
+      }
+    }
 
+    if (returnTo) {
+      console.log("3a. Found returnTo, redirecting:", returnTo);
+      navigate(returnTo, { replace: true });
       return;
     }
 
+    console.log("3b. No returnTo found. Checking location.state.from:", location.state?.from);
     if (location.state?.from) {
+      console.log("4a. Found location.state.from, redirecting:", location.state.from);
       navigate(location.state.from, {
         replace: true,
       });
@@ -441,16 +464,29 @@ const Login: React.FC = () => {
       return;
     }
 
-    // Route based on computed role flags from login
-    if (roleFlags?.isMentorOrAdvisor && !roleFlags?.isNormalUser) {
-      // User is ONLY a mentor/advisor — go directly to mentor dashboard
-      localStorage.setItem("activeView", "mentor");
-      navigate("/mentor-dashboard", { replace: true });
-    } else {
-      // User is a student (or has both roles) — go to user dashboard
-      localStorage.setItem("activeView", "student");
-      navigate("/user-dashboard", { replace: true });
-    }
+    console.log("4b. No routing overrides found. Proceeding to set global context.");
+    // Set memberships in global context first
+    setMemberships(finalMemberships);
+
+    // Delay navigation by 1 tick to allow React context state to flush. 
+    // Otherwise, EnterpriseLayout might mount with the old empty array state and instantly redirect back out.
+    setTimeout(() => {
+      if (finalMemberships.length === 0) {
+        console.log("5a. 0 memberships. B2C user routing to /user-dashboard");
+        // User is a normal B2C user
+        localStorage.setItem("activeView", "student");
+        navigate("/user-dashboard", { replace: true });
+      } else if (finalMemberships.length === 1) {
+        console.log("5b. 1 membership. Setting active and routing to /enterprise");
+        // Automatically select the single membership
+        setActiveMembership(finalMemberships[0]);
+        navigate("/enterprise", { replace: true });
+      } else {
+        console.log("5c. Multiple memberships. Routing to /select-enterprise");
+        // Multiple memberships -> show enterprise selector
+        navigate("/select-enterprise", { replace: true });
+      }
+    }, 10);
   };
 
   const validateLoginId = (id: string): boolean => {
@@ -503,20 +539,23 @@ const Login: React.FC = () => {
         const response = (await verifyOTP(loginId, otp)) as {
           token: string;
           user: any;
+          memberships?: any[];
         };
 
         if (!response.token || !response.user) {
           throw new Error("Invalid response from server");
         }
 
-        await authContext.login(response.token, response.user).then((roleFlags) => {
+        const memberships = response.memberships ?? [];
+
+        await authContext.login(response.token, response.user).then(() => {
 
           if (rememberMe) {
             localStorage.setItem("rememberMe", "true");
           }
 
           // Check for pending invite after login
-          handlePostLoginRedirect(response.token, response.user, roleFlags);
+          handlePostLoginRedirect(response.token, response.user, memberships);
         });
       }
     } catch (err) {
@@ -599,10 +638,10 @@ const Login: React.FC = () => {
 
       const response = await googleLogin(googleUser);
 
-      const roleFlags = await authContext.login(response.token, response.user);
+      await authContext.login(response.token, response.user);
 
       // Check for pending invite after login
-      handlePostLoginRedirect(response.token, response.user, roleFlags);
+      handlePostLoginRedirect(response.token, response.user);
     } catch (error) {
       setLoginError("Google login failed. Please try again.");
     } finally {

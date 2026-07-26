@@ -117,6 +117,29 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     return <Navigate to="/unauthorized" replace />;
   }
 
+  // 3. Moderator role checks
+  // @ts-ignore - Assuming auth.user has role property
+  const globalRole = auth.user?.role?.toLowerCase().trim();
+  const isModerator = globalRole === "moderator";
+  const isModeratorPath = location.pathname.startsWith(routes.moderatorDashboard);
+
+  // Block non-moderators from accessing moderator dashboard
+  if (isModeratorPath && !isModerator) {
+    return <Navigate to="/unauthorized" replace />;
+  }
+
+  // Block moderators from accessing other protected dashboards/areas
+  const isCommonPath = 
+    location.pathname.startsWith(routes.profile) ||
+    location.pathname.startsWith(routes.settings) ||
+    location.pathname.startsWith(routes.notifications) ||
+    location.pathname.startsWith(routes.help) ||
+    location.pathname.startsWith(routes.messages);
+
+  if (isModerator && !isModeratorPath && !isCommonPath) {
+    return <Navigate to={routes.moderatorDashboard} replace />;
+  }
+
   // If we have a single project ID and we're on the dashboard, redirect to project dashboard
   if (isRedirecting && singleProjectId && location.pathname === routes.dashboard) {
     return <Navigate to={getProjectDetailUrl(singleProjectId)} replace />;

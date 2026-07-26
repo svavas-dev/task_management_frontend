@@ -26,6 +26,18 @@ export const verifyOTP = async (loginId: string, otp: string) => {
 };
 
 /**
+ * Accept Invitation (For Authenticated Users)
+ * POST /auth/accept-invite
+ */
+export const acceptInviteAuth = async (inviteToken: string) => {
+  const { data } = await apiClient.post("/auth/accept-invite", {
+    inviteToken
+  });
+
+  return data;
+};
+
+/**
  * Register team (Signup)
  * POST /auth/signup
  */
