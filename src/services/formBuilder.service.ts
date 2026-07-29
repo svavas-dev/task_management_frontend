@@ -52,7 +52,7 @@ export const formApi = {
 
   /** Create a new form */
   create: async (
-    body: { title?: string; description?: string } = {}
+    body: { title?: string; description?: string; schema?: FormSchema; settings?: FormSettings } = {}
   ): Promise<FormData> => {
     const { data } = await formBuilderClient.post<
       ApiResponse<FormData>
@@ -74,6 +74,14 @@ export const formApi = {
       ApiResponse<FormData>
     >(`/forms/${id}`, body);
 
+    return data.data;
+  },
+
+  /** Update form settings */
+  updateSettings: async (id: string, settings: FormSettings): Promise<FormData> => {
+    const { data } = await formBuilderClient.put<
+      ApiResponse<FormData>
+    >(`/forms/${id}`, { settings });
     return data.data;
   },
 

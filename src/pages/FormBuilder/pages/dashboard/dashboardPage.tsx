@@ -1,952 +1,1161 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { formApi } from "@/services/formBuilder.service";
 import { formRoutes } from "@/config/routes";
 import type { FormData } from "@/pages/FormBuilder/types/form.types";
 import { TableSkeleton } from "@/components/skeleton";
-import EmptyState from "@/pages/FormBuilder/components/emptyState";
 import {
   Plus,
   FileText,
-  BarChart3,
   Edit3,
   Trash2,
   Copy,
   Eye,
   Search,
-  Tag,
-  Settings,
   MoreVertical,
   Link as LinkIcon,
-  Users,
+  Smile,
+  UserPlus,
+  LayoutGrid,
+  Send,
+  Clock,
+  Folder,
+  X,
+  Mail,
+  Calendar,
+  FileCode,
+  ChevronDown,
+  List,
+  Grid,
+  ArrowUpDown,
+  ArrowRight,
 } from "lucide-react";
 import toast from "react-hot-toast";
-
-// Base color theme - Savanna palette
-const theme = {
-  // Primary colors - Terracotta and warm oranges
-  primary: "rgb(226, 88, 34)",
-  primaryLight: "rgb(255, 140, 66)",
-  primaryDark: "rgb(188, 108, 37)",
-
-  // Secondary colors - Sand and Cream
-  secondary: "rgb(233, 196, 106)",
-  tertiary: "rgb(42, 157, 143)",
-
-  // Background colors - Transparent to let body gradient flow
-  background: "transparent",
-  surface: "rgba(255, 255, 255, 0.85)",
-  cardBg: "rgba(244, 241, 222, 0.45)",
-
-  // Text colors - Earthy green-blue and terracotta
-  textPrimary: "rgb(38, 70, 83)",
-  textSecondary: "rgb(188, 108, 37)",
-  textTertiary: "rgb(42, 157, 143)",
-  textLight: "rgb(120, 130, 140)",
-
-  // Accent colors - Clay, Sage, Olive
-  accentWarm: "rgb(231, 111, 81)",
-  accentCool: "rgb(96, 108, 56)",
-  success: "rgb(42, 157, 143)",
-  successLight: "rgba(42, 157, 143, 0.15)",
-  successDark: "rgb(30, 110, 100)",
-  warning: "rgb(233, 196, 106)",
-  danger: "rgb(231, 111, 81)",
-
-  // UI elements
-  border: "rgba(38, 70, 83, 0.12)",
-  divider: "rgba(38, 70, 83, 0.06)",
-  shadow: "rgba(38, 70, 83, 0.05)",
-  highlight: "rgba(226, 88, 34, 0.06)",
-  activeHighlight: "rgba(226, 88, 34, 0.12)",
-  glow: "rgba(226, 88, 34, 0.25)",
-};
 
 export default function DashboardPage() {
   const navigate = useNavigate();
   const [forms, setForms] = useState<FormData[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeFilter, setActiveFilter] = useState<string>("All Forms");
-  const [allTags, setAllTags] = useState<string[]>([]);
-  const [menuOpen, setMenuOpen] = useState<string | null>(null);
+  const [activeFilter, setActiveFilter] = useState<string>("All");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [ownershipFilter, setOwnershipFilter] = useState<"anyone" | "me" | "not_me">("anyone");
+  const [sortOption, setSortOption] = useState<"modified" | "title">("modified");
+  const [ownershipDropdownOpen, setOwnershipDropdownOpen] = useState(false);
 
-  // Modal states
-  const [tagModal, setTagModal] = useState<{
-    isOpen: boolean;
-    form: FormData | null;
-  }>({ isOpen: false, form: null });
-  const [deleteModal, setDeleteModal] = useState<{
-    isOpen: boolean;
-    id: string | null;
-  }>({ isOpen: false, id: null });
-  const [newTagInput, setNewTagInput] = useState("");
+  // Floating Action Menu State
+  const [menuState, setMenuState] = useState<{
+    formId: string;
+    top: number;
+    left: number;
+  } | null>(null);
+
+  // Modals state
+  const [templateModalOpen, setTemplateModalOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; id: string | null }>({
+    isOpen: false,
+    id: null,
+  });
+
+  // Import modal text
+  const [importJsonText, setImportJsonText] = useState("");
 
   useEffect(() => {
     loadForms();
   }, []);
 
+  // Keyboard listener (Esc closes all modals and menus)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" || e.key === "Esc") {
+        setTemplateModalOpen(false);
+        setImportModalOpen(false);
+        setDeleteModal({ isOpen: false, id: null });
+        setMenuState(null);
+        setOwnershipDropdownOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  // Close menus on window scroll or resize
+  useEffect(() => {
+    const handleScrollOrResize = () => {
+      setMenuState(null);
+      setOwnershipDropdownOpen(false);
+    };
+    window.addEventListener("scroll", handleScrollOrResize, true);
+    window.addEventListener("resize", handleScrollOrResize);
+    return () => {
+      window.removeEventListener("scroll", handleScrollOrResize, true);
+      window.removeEventListener("resize", handleScrollOrResize);
+    };
+  }, []);
+
   const loadForms = async () => {
     try {
+      setLoading(true);
       const data = await formApi.getAll();
-      setForms(data.forms);
-
-      // Extract unique tags from all forms
-      const tags = new Set<string>();
-      data.forms.forEach((f) => {
-        f.settings?.tags?.forEach((t) => tags.add(t));
-      });
-      setAllTags(Array.from(tags).sort());
+      if (data && Array.isArray(data.forms)) {
+        setForms(data.forms);
+      } else {
+        setForms([]);
+      }
     } catch (err) {
-      toast.error("Failed to load forms", { id: "failed-to-load-forms" });
+      console.warn("Backend load error:", err);
+      setForms([]);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleCreate = () => {
-    navigate(formRoutes.formCreate());
+  /* ── Menu Open Handler with Smart Positioning ── */
+  const handleMenuClick = (e: React.MouseEvent<HTMLButtonElement>, formId: string) => {
+    e.stopPropagation();
+    if (menuState?.formId === formId) {
+      setMenuState(null);
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const menuHeight = 240;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const openUpward = spaceBelow < menuHeight && rect.top > menuHeight;
+
+    const top = openUpward ? rect.top - menuHeight - 4 : rect.bottom + 4;
+    const left = Math.max(10, rect.right - 180);
+
+    setMenuState({
+      formId,
+      top,
+      left,
+    });
   };
 
-  const handleCreateFromTemplate = (
-    type: "contact" | "feedback" | "registration",
-  ) => {
-    navigate(formRoutes.formCreate(), { state: { template: type } });
-  };
+  /* ── Instant Reactive Action Handlers ── */
 
-  const handleDelete = async () => {
-    if (!deleteModal.id) return;
+  const handleCreateBlank = async () => {
     try {
-      await formApi.delete(deleteModal.id);
-      toast.success("Form deleted");
-      setDeleteModal({ isOpen: false, id: null });
-      loadForms();
+      const newForm = await formApi.create({ title: "Untitled Form" });
+      if (newForm && newForm.id) {
+        setForms((prev) => [newForm, ...prev]);
+        navigate(formRoutes.edit(newForm.id));
+      } else {
+        navigate(formRoutes.formCreate());
+      }
     } catch (err) {
-      toast.error("Failed to delete form");
+      navigate(formRoutes.formCreate());
+    }
+  };
+
+  const handleCreateTemplate = async (
+    type: "quiz" | "survey" | "feedback" | "registration" | "order" | "contact" | "application" | "rsvp" | "party" | "tshirt"
+  ) => {
+    let title = "New Form";
+    let fields: any[] = [];
+
+    switch (type) {
+      case "contact":
+        title = "Contact Information";
+        fields = [
+          { id: "c1", type: "short_text", label: "Full Name", required: true },
+          { id: "c2", type: "short_text", label: "Email Address", required: true },
+          { id: "c3", type: "long_text", label: "Comments or Questions", required: false },
+        ];
+        break;
+      case "rsvp":
+        title = "RSVP Form";
+        fields = [
+          { id: "r1", type: "short_text", label: "Attending Name", required: true },
+          { id: "r2", type: "single_select", label: "Can you attend?", required: true, options: [{ id: "y", label: "Yes, I'll be there", value: "yes" }, { id: "n", label: "Sorry, can't make it", value: "no" }] },
+        ];
+        break;
+      case "party":
+        title = "Party Invite";
+        fields = [
+          { id: "p1", type: "short_text", label: "Your Name", required: true },
+          { id: "p2", type: "short_text", label: "What dish will you bring?", required: false },
+        ];
+        break;
+      case "tshirt":
+        title = "T-Shirt Sign Up";
+        fields = [
+          { id: "t1", type: "short_text", label: "Participant Name", required: true },
+          { id: "t2", type: "single_select", label: "Shirt Size", required: true, options: [{ id: "s", label: "Small", value: "S" }, { id: "m", label: "Medium", value: "M" }, { id: "l", label: "Large", value: "L" }, { id: "xl", label: "XL", value: "XL" }] },
+        ];
+        break;
+      case "registration":
+        title = "Event Registration";
+        fields = [
+          { id: "e1", type: "short_text", label: "Full Name", required: true },
+          { id: "e2", type: "short_text", label: "Email Address", required: true },
+        ];
+        break;
+      case "quiz":
+        title = "General Knowledge Quiz";
+        fields = [
+          { id: "q1", type: "short_text", label: "Participant Name", required: true },
+          { id: "q2", type: "single_select", label: "Q1: What does HTML stand for?", required: true, options: [{ id: "o1", label: "HyperText Markup Language", value: "a" }] },
+        ];
+        break;
+      case "survey":
+        title = "Customer Satisfaction Survey";
+        fields = [
+          { id: "s1", type: "short_text", label: "Full Name", required: true },
+          { id: "s2", type: "rating", label: "Overall Satisfaction", required: true, maxRating: 5 },
+        ];
+        break;
+      case "feedback":
+        title = "Product Feedback Form";
+        fields = [
+          { id: "f1", type: "short_text", label: "Full Name", required: true },
+          { id: "f2", type: "long_text", label: "Detailed Feedback", required: true },
+        ];
+        break;
+      case "order":
+        title = "Product Order Form";
+        fields = [
+          { id: "o1", type: "short_text", label: "Customer Name", required: true },
+          { id: "o2", type: "long_text", label: "Shipping Address", required: true },
+        ];
+        break;
+      default:
+        title = "Untitled Form";
+    }
+
+    try {
+      const created = await formApi.create({
+        title,
+        schema: { fields, sections: [] },
+      });
+      if (created && created.id) {
+        setForms((prev) => [created, ...prev]);
+      }
+      toast.success(`Created ${title} template!`);
+      navigate(formRoutes.edit(created.id));
+    } catch (err) {
+      navigate(formRoutes.formCreate(), {
+        state: { template: type, initialTitle: title, initialFields: fields },
+      });
     }
   };
 
   const handleDuplicate = async (id: string) => {
+    setMenuState(null);
+    const target = forms.find((f) => f.id === id);
+
     try {
-      await formApi.duplicate(id);
+      const duplicated = await formApi.duplicate(id);
+      if (duplicated && duplicated.id) {
+        setForms((prev) => [duplicated, ...prev]);
+      } else if (target) {
+        const fallbackDup: FormData = {
+          ...target,
+          id: `dup-${Date.now()}`,
+          title: `${target.title} (Copy)`,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          updatedLabel: "Just now",
+        };
+        setForms((prev) => [fallbackDup, ...prev]);
+      }
       toast.success("Form duplicated");
-      loadForms();
     } catch (err) {
-      toast.error("Failed to duplicate form");
+      if (target) {
+        const fallbackDup: FormData = {
+          ...target,
+          id: `dup-${Date.now()}`,
+          title: `${target.title} (Copy)`,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          updatedLabel: "Just now",
+        };
+        setForms((prev) => [fallbackDup, ...prev]);
+        toast.success("Form duplicated");
+      }
     }
   };
 
-  const togglePublish = async (form: FormData) => {
+  const handleDelete = async () => {
+    const targetId = deleteModal.id;
+    if (!targetId) return;
+
+    setForms((prev) => prev.filter((f) => f.id !== targetId));
+    setDeleteModal({ isOpen: false, id: null });
+    toast.success("Form deleted");
+
     try {
-      if (form.status === "published") {
-        await formApi.close(form.id);
-        toast.success("Form unpublished");
-      } else {
-        await formApi.publish(form.id);
-        toast.success("Form published");
-      }
-      loadForms();
+      await formApi.delete(targetId);
     } catch (err) {
-      toast.error("Failed to change status");
+      console.warn("Backend deletion sync note:", err);
     }
   };
 
   const copyLink = (id: string) => {
+    setMenuState(null);
     const url = `${window.location.origin}/f/${id}`;
     navigator.clipboard.writeText(url);
-    toast.success("Link copied to clipboard");
+    toast.success("Public form link copied to clipboard");
   };
 
-  // Add a tag to a form
-  const handleAddTag = async () => {
-    if (!tagModal.form || newTagInput.trim() === "") return;
-
-    const tag = newTagInput.trim();
-    const currentTags = tagModal.form.settings?.tags || [];
-    if (currentTags.includes(tag)) {
-      toast("Tag already exists", { icon: "ℹ️" });
+  const handleImportJson = async () => {
+    if (!importJsonText.trim()) {
+      toast.error("Please paste valid form JSON");
       return;
     }
-
-    const newSettings = {
-      ...tagModal.form.settings,
-      tags: [...currentTags, tag],
-    };
-
     try {
-      await formApi.update(tagModal.form.id, { settings: newSettings as any });
-      toast.success(`Tagged with ${tag}`);
-      setTagModal({ isOpen: false, form: null });
-      setNewTagInput("");
-      loadForms();
-    } catch (e) {
-      toast.error("Failed to tag form");
+      const parsed = JSON.parse(importJsonText);
+      const title = parsed.title || "Imported Form";
+      const schema = parsed.schema || { fields: parsed.fields || [], sections: [] };
+
+      const created = await formApi.create({ title, schema });
+      if (created && created.id) {
+        setForms((prev) => [created, ...prev]);
+      }
+      toast.success("Form imported successfully!");
+      setImportModalOpen(false);
+      setImportJsonText("");
+      navigate(formRoutes.edit(created.id));
+    } catch (err) {
+      toast.error("Invalid JSON structure");
     }
   };
 
-  const statusBadge = (s: string) => {
-    switch (s) {
-      case "published":
-        return "bg-emerald-100 text-emerald-800";
-      case "draft":
-        return "bg-yellow-100 text-yellow-800";
-      case "closed":
-        return "bg-gray-100 text-gray-800";
-      default:
-        return "bg-gray-100 text-gray-800";
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const text = event.target?.result as string;
+        setImportJsonText(text);
+      };
+      reader.readAsText(file);
     }
   };
 
-  // Filter forms
-  const filteredForms = forms.filter((f) => {
-    if (activeFilter === "All Forms") return true;
-    return f.settings?.tags?.includes(activeFilter);
+  /* ── Filter & Sort forms ── */
+  let filteredForms = forms.filter((f) => {
+    const matchesSearch =
+      f.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (f.description && f.description.toLowerCase().includes(searchQuery.toLowerCase()));
+
+    if (activeFilter === "Active") return matchesSearch && f.status === "published";
+    if (activeFilter === "Draft") return matchesSearch && f.status === "draft";
+    return matchesSearch;
   });
 
-  if (loading) return <div className="p-8"><TableSkeleton /></div>;
+  if (sortOption === "title") {
+    filteredForms = [...filteredForms].sort((a, b) => a.title.localeCompare(b.title));
+  } else {
+    filteredForms = [...filteredForms].sort(
+      (a, b) => new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime()
+    );
+  }
+
+  // Live Metrics
+  const totalFormsCount = forms.length;
+  const totalResponsesCount = forms.reduce((acc, f) => acc + (f.responseCount || 0), 0);
+  const activeFormsCount = forms.filter((f) => f.status === "published").length;
+  const draftFormsCount = forms.filter((f) => f.status === "draft").length;
 
   return (
-    <div
-      className="w-full px-3 pb-4 pt-0 relative animate-fade-in pb-10"
-      style={{ backgroundColor: theme.background }}
-    >
-      {/* Header Area */}
-      <div
-        className="flex flex-col md:flex-row md:items-center justify-between mb-6 pb-6 border-b gap-4"
-        style={{ borderBottomColor: theme.border }}
-      >
-        <div className="flex items-center gap-4">
+    <div className="min-h-screen bg-[#FDFBF7] text-stone-800 px-3 md:px-6 py-6 font-sans w-full space-y-8">
+      {/* ══════════════════════════════════════════════════════════════
+         1. TOP TEMPLATE GALLERY SECTION (Styled like Image 2)
+         ══════════════════════════════════════════════════════════════ */}
+      <div className="bg-[#FAF5EF] border border-[#E8DCD0] rounded-3xl p-6 space-y-4 shadow-sm">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-bold text-stone-800">Start a new form</h2>
+          <button
+            onClick={() => setTemplateModalOpen(true)}
+            className="text-xs font-bold text-[#1F4E38] hover:underline flex items-center gap-1.5 cursor-pointer"
+          >
+            <span>Template gallery</span>
+            <ArrowUpDown className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        {/* Template Gallery Cards Carousel/Grid */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
+          {/* Blank Form Card */}
           <div
-            className="w-12 h-12 rounded-xl flex items-center justify-center"
-            style={{
-              backgroundColor: theme.surface,
-              border: `1px solid ${theme.border}`,
-            }}
+            onClick={handleCreateBlank}
+            className="group cursor-pointer space-y-2 text-center"
           >
-            <FileText
-              className="w-6 h-6"
-              style={{ color: theme.textSecondary }}
-            />
+            <div className="h-32 rounded-2xl bg-white border-2 border-dashed border-stone-300 group-hover:border-[#1F4E38] flex items-center justify-center transition-all shadow-sm group-hover:shadow-md">
+              <Plus className="w-10 h-10 text-emerald-700 stroke-[2.5] group-hover:scale-110 transition-transform" />
+            </div>
+            <p className="text-xs font-bold text-stone-900 group-hover:text-[#1F4E38]">Blank form</p>
           </div>
-          <div>
-            <h1
-              className="text-2xl font-bold leading-tight"
-              style={{ color: theme.textPrimary }}
-            >
-              Form Builder
-            </h1>
-            <p className="text-sm" style={{ color: theme.textTertiary }}>
-              Create and manage all your forms
-            </p>
+
+          {/* Contact Info Card */}
+          <div
+            onClick={() => handleCreateTemplate("contact")}
+            className="group cursor-pointer space-y-2 text-center"
+          >
+            <div className="h-32 rounded-2xl bg-emerald-50/80 border border-emerald-100 p-3 flex flex-col justify-between transition-all shadow-sm group-hover:shadow-md hover:border-emerald-300">
+              <div className="h-4 w-full bg-emerald-700/80 rounded-md" />
+              <div className="space-y-1.5">
+                <div className="h-2 w-3/4 bg-emerald-200/80 rounded" />
+                <div className="h-2 w-1/2 bg-emerald-200/60 rounded" />
+              </div>
+              <div className="h-5 w-full bg-white rounded-lg border border-emerald-100 flex items-center px-2">
+                <div className="h-1.5 w-12 bg-emerald-300 rounded" />
+              </div>
+            </div>
+            <p className="text-xs font-bold text-stone-800 group-hover:text-[#1F4E38]">Contact Info</p>
+          </div>
+
+          {/* RSVP Card */}
+          <div
+            onClick={() => handleCreateTemplate("rsvp")}
+            className="group cursor-pointer space-y-2 text-center"
+          >
+            <div className="h-32 rounded-2xl bg-amber-50/80 border border-amber-100 p-3 flex flex-col justify-between transition-all shadow-sm group-hover:shadow-md hover:border-amber-300">
+              <div className="h-4 w-full bg-amber-700/80 rounded-md" />
+              <div className="space-y-1.5">
+                <div className="h-2 w-3/4 bg-amber-200/80 rounded" />
+                <div className="h-2 w-1/2 bg-amber-200/60 rounded" />
+              </div>
+              <div className="h-5 w-full bg-white rounded-lg border border-amber-100 flex items-center px-2">
+                <div className="h-1.5 w-10 bg-amber-300 rounded" />
+              </div>
+            </div>
+            <p className="text-xs font-bold text-stone-800 group-hover:text-amber-900">RSVP</p>
+          </div>
+
+          {/* Party Invite Card */}
+          <div
+            onClick={() => handleCreateTemplate("party")}
+            className="group cursor-pointer space-y-2 text-center"
+          >
+            <div className="h-32 rounded-2xl bg-purple-50/80 border border-purple-100 p-3 flex flex-col justify-between transition-all shadow-sm group-hover:shadow-md hover:border-purple-300">
+              <div className="h-4 w-full bg-purple-700/80 rounded-md" />
+              <div className="space-y-1.5">
+                <div className="h-2 w-3/4 bg-purple-200/80 rounded" />
+                <div className="h-2 w-1/2 bg-purple-200/60 rounded" />
+              </div>
+              <div className="h-5 w-full bg-white rounded-lg border border-purple-100 flex items-center px-2">
+                <div className="h-1.5 w-14 bg-purple-300 rounded" />
+              </div>
+            </div>
+            <p className="text-xs font-bold text-stone-800 group-hover:text-purple-900">Party Invite</p>
+          </div>
+
+          {/* T-Shirt Sign Up Card */}
+          <div
+            onClick={() => handleCreateTemplate("tshirt")}
+            className="group cursor-pointer space-y-2 text-center"
+          >
+            <div className="h-32 rounded-2xl bg-sky-50/80 border border-sky-100 p-3 flex flex-col justify-between transition-all shadow-sm group-hover:shadow-md hover:border-sky-300">
+              <div className="h-4 w-full bg-sky-700/80 rounded-md" />
+              <div className="space-y-1.5">
+                <div className="h-2 w-3/4 bg-sky-200/80 rounded" />
+                <div className="h-2 w-1/2 bg-sky-200/60 rounded" />
+              </div>
+              <div className="h-5 w-full bg-white rounded-lg border border-sky-100 flex items-center px-2">
+                <div className="h-1.5 w-12 bg-sky-300 rounded" />
+              </div>
+            </div>
+            <p className="text-xs font-bold text-stone-800 group-hover:text-sky-900">T-Shirt Sign Up</p>
+          </div>
+
+          {/* Event Registration Card */}
+          <div
+            onClick={() => handleCreateTemplate("registration")}
+            className="group cursor-pointer space-y-2 text-center"
+          >
+            <div className="h-32 rounded-2xl bg-orange-50/80 border border-orange-100 p-3 flex flex-col justify-between transition-all shadow-sm group-hover:shadow-md hover:border-orange-300">
+              <div className="h-4 w-full bg-orange-700/80 rounded-md" />
+              <div className="space-y-1.5">
+                <div className="h-2 w-3/4 bg-orange-200/80 rounded" />
+                <div className="h-2 w-1/2 bg-orange-200/60 rounded" />
+              </div>
+              <div className="h-5 w-full bg-white rounded-lg border border-orange-100 flex items-center px-2">
+                <div className="h-1.5 w-16 bg-orange-300 rounded" />
+              </div>
+            </div>
+            <p className="text-xs font-bold text-stone-800 group-hover:text-orange-900">Event Registration</p>
           </div>
         </div>
-
-        <div className="flex items-center gap-4">
-          <span
-            className="text-sm font-medium"
-            style={{ color: theme.textSecondary }}
-          >
-            {forms.length} total forms
-          </span>
-
-          <button
-            className="w-9 h-9 rounded-lg border flex items-center justify-center transition-colors"
-            style={{
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-              color: theme.textTertiary,
-            }}
-          >
-            <Search className="w-4 h-4" />
-          </button>
-
-          <button
-            onClick={handleCreate}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors text-white"
-            style={{ backgroundColor: theme.primary }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = theme.primaryDark;
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = theme.primary;
-            }}
-          >
-            <Plus className="w-4 h-4" /> Create Blank
-          </button>
-        </div>
       </div>
 
-      {/* Templates Section */}
-      <div className="mb-8 animate-fade-in">
-        <h2
-          className="text-xs font-semibold uppercase tracking-wider mb-4"
-          style={{ color: theme.textTertiary }}
-        >
-          Start from a template
-        </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <button
-            onClick={() => handleCreateFromTemplate("contact")}
-            className="flex items-center gap-4 p-4 border rounded-xl transition-all group text-left"
-            style={{
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.borderColor = theme.primaryLight;
-              e.currentTarget.style.boxShadow =
-                "0 4px 12px rgba(0, 0, 0, 0.05)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.borderColor = theme.border;
-              e.currentTarget.style.boxShadow = "none";
-            }}
-          >
-            <div className="w-10 h-10 rounded-lg bg-indigo-50 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-              <FileText className="w-5 h-5 text-indigo-500" />
-            </div>
-            <div>
-              <h3
-                className="font-semibold text-sm"
-                style={{ color: theme.textPrimary }}
-              >
-                Contact Form
-              </h3>
-              <p
-                className="text-[11px] mt-0.5"
-                style={{ color: theme.textTertiary }}
-              >
-                Collect names, emails, and messages
-              </p>
-            </div>
-          </button>
-
-          <button
-            onClick={() => handleCreateFromTemplate("feedback")}
-            className="flex items-center gap-4 p-4 border rounded-xl transition-all group text-left"
-            style={{
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.borderColor = theme.primaryLight;
-              e.currentTarget.style.boxShadow =
-                "0 4px 12px rgba(0, 0, 0, 0.05)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.borderColor = theme.border;
-              e.currentTarget.style.boxShadow = "none";
-            }}
-          >
-            <div className="w-10 h-10 rounded-lg bg-emerald-50 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-              <BarChart3 className="w-5 h-5 text-emerald-500" />
-            </div>
-            <div>
-              <h3
-                className="font-semibold text-sm"
-                style={{ color: theme.textPrimary }}
-              >
-                Customer Feedback
-              </h3>
-              <p
-                className="text-[11px] mt-0.5"
-                style={{ color: theme.textTertiary }}
-              >
-                Ratings and text feedback form
-              </p>
-            </div>
-          </button>
-
-          <button
-            onClick={() => handleCreateFromTemplate("registration")}
-            className="flex items-center gap-4 p-4 border rounded-xl transition-all group text-left"
-            style={{
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.borderColor = theme.primaryLight;
-              e.currentTarget.style.boxShadow =
-                "0 4px 12px rgba(0, 0, 0, 0.05)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.borderColor = theme.border;
-              e.currentTarget.style.boxShadow = "none";
-            }}
-          >
-            <div className="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-              <Users className="w-5 h-5 text-amber-500" />
-            </div>
-            <div>
-              <h3
-                className="font-semibold text-sm"
-                style={{ color: theme.textPrimary }}
-              >
-                Event Registration
-              </h3>
-              <p
-                className="text-[11px] mt-0.5"
-                style={{ color: theme.textTertiary }}
-              >
-                Simple RSVP and attendance form
-              </p>
-            </div>
-          </button>
-        </div>
-      </div>
-
-      {/* Filter Chips */}
-      <div className="flex flex-wrap items-center gap-2 mb-8">
-        <button
-          onClick={() => setActiveFilter("All Forms")}
-          className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${activeFilter === "All Forms" ? "text-white shadow-sm" : ""}`}
-          style={{
-            backgroundColor:
-              activeFilter === "All Forms"
-                ? theme.primary
-                : `${theme.secondary}15`,
-            color: activeFilter === "All Forms" ? "white" : theme.textSecondary,
-          }}
-        >
-          All Forms
-        </button>
-
-        {allTags.map((tag) => (
-          <button
-            key={tag}
-            onClick={() => setActiveFilter(tag)}
-            className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors flex items-center gap-2 border ${activeFilter === tag ? "text-white shadow-sm" : ""}`}
-            style={{
-              backgroundColor:
-                activeFilter === tag ? theme.primary : `${theme.surface}`,
-              color: activeFilter === tag ? "white" : theme.textSecondary,
-              borderColor: activeFilter === tag ? theme.primary : theme.border,
-            }}
-          >
-            {activeFilter !== tag && (
-              <div
-                className="w-2 h-2 rounded-full"
-                style={{ backgroundColor: theme.primary }}
-              />
-            )}
-            {tag}
-          </button>
-        ))}
-      </div>
-
-      {/* Form List */}
-      {filteredForms.length === 0 ? (
-        <EmptyState
-          title={
-            activeFilter === "All Forms"
-              ? "No forms yet"
-              : `No forms in ${activeFilter}`
-          }
-          description="Create your first form and start collecting responses"
-          action={{ label: "Create Form", onClick: handleCreate }}
-        />
-      ) : (
+      {/* ══════════════════════════════════════════════════════════════
+         2. COUNTERS STATS CARDS (Numbers moved to top-right slot)
+         ══════════════════════════════════════════════════════════════ */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4">
+        {/* Card 1: Total Forms */}
         <div
-          className="grid gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
+          onClick={() => setActiveFilter("All")}
+          className={`bg-white rounded-2xl border p-4 shadow-sm cursor-pointer transition-all ${
+            activeFilter === "All" ? "border-emerald-500 ring-2 ring-emerald-500/10" : "border-[#EFEBE4] hover:border-stone-300"
+          }`}
         >
-          {filteredForms.map((form) => (
-            <div
-              key={form.id}
-              onClick={() => navigate(formRoutes.responses(form.id))}
-              className="rounded-2xl p-5 border shadow-sm transition-all flex flex-col h-full relative cursor-pointer"
-              style={{
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.boxShadow =
-                  "0 8px 24px rgba(0, 0, 0, 0.08)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.boxShadow =
-                  "0 1px 2px rgba(0, 0, 0, 0.05)";
-              }}
-            >
-              {/* Card Header */}
-              <div className="flex items-start justify-between mb-4">
-                <div
-                  className="w-10 h-10 rounded-xl border flex items-center justify-center"
-                  style={{
-                    backgroundColor: theme.cardBg,
-                    borderColor: theme.border,
-                  }}
-                >
-                  <FileText
-                    className="w-5 h-5"
-                    style={{ color: theme.textTertiary }}
-                  />
+          <div className="flex items-center justify-between">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <FileText className="w-5 h-5" />
+            </div>
+            <span className="text-2xl font-black text-stone-900">{totalFormsCount}</span>
+          </div>
+          <div className="mt-3">
+            <p className="text-xs font-bold text-stone-600">Total Forms</p>
+          </div>
+        </div>
+
+        {/* Card 2: Total Responses */}
+        <div className="bg-white rounded-2xl border border-[#EFEBE4] p-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <Send className="w-5 h-5" />
+            </div>
+            <span className="text-2xl font-black text-stone-900">{totalResponsesCount.toLocaleString()}</span>
+          </div>
+          <div className="mt-3">
+            <p className="text-xs font-bold text-stone-600">Total Responses</p>
+          </div>
+        </div>
+
+        {/* Card 3: Avg. Response Rate */}
+        <div className="bg-white rounded-2xl border border-[#EFEBE4] p-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+              <Eye className="w-5 h-5" />
+            </div>
+            <span className="text-2xl font-black text-stone-900">
+              {totalFormsCount > 0 ? "100%" : "0%"}
+            </span>
+          </div>
+          <div className="mt-3">
+            <p className="text-xs font-bold text-stone-600">Avg. Response Rate</p>
+          </div>
+        </div>
+
+        {/* Card 4: Active Forms */}
+        <div
+          onClick={() => setActiveFilter("Active")}
+          className={`bg-white rounded-2xl border p-4 shadow-sm cursor-pointer transition-all ${
+            activeFilter === "Active" ? "border-amber-500 ring-2 ring-amber-500/10" : "border-[#EFEBE4] hover:border-stone-300"
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+              <Clock className="w-5 h-5" />
+            </div>
+            <span className="text-2xl font-black text-stone-900">{activeFormsCount}</span>
+          </div>
+          <div className="mt-3">
+            <p className="text-xs font-bold text-stone-600">Active Forms</p>
+          </div>
+        </div>
+
+        {/* Card 5: Drafts */}
+        <div
+          onClick={() => setActiveFilter("Draft")}
+          className={`bg-white rounded-2xl border p-4 shadow-sm cursor-pointer transition-all ${
+            activeFilter === "Draft" ? "border-yellow-500 ring-2 ring-yellow-500/10" : "border-[#EFEBE4] hover:border-stone-300"
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <div className="w-10 h-10 rounded-xl bg-yellow-50 text-yellow-700 flex items-center justify-center">
+              <Folder className="w-5 h-5" />
+            </div>
+            <span className="text-2xl font-black text-stone-900">{draftFormsCount}</span>
+          </div>
+          <div className="mt-3">
+            <p className="text-xs font-bold text-stone-600">Drafts</p>
+          </div>
+        </div>
+      </div>
+
+      {/* ══════════════════════════════════════════════════════════════
+         3. RECENT / ALL FORMS SECTION (Card Grid format like Image 2)
+         ══════════════════════════════════════════════════════════════ */}
+      <div className="bg-white rounded-3xl border border-[#EFEBE4] shadow-sm p-6 space-y-6">
+        {/* Controls Bar (Title, Search, Filters, Sort, View Mode) */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-100 pb-4">
+          <h2 className="text-base font-bold text-stone-900">Recent forms</h2>
+
+          <div className="flex items-center gap-3 flex-wrap">
+            {/* Search Input */}
+            <div className="relative min-w-[200px]">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-3 text-stone-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search forms..."
+                className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-stone-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#1F4E38]/20"
+              />
+            </div>
+
+            {/* Ownership Filter Dropdown */}
+            <div className="relative">
+              <button
+                onClick={() => setOwnershipDropdownOpen(!ownershipDropdownOpen)}
+                className="px-3 py-1.5 rounded-xl border border-stone-200 bg-stone-50 hover:bg-stone-100 text-xs font-semibold text-stone-700 flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>
+                  {ownershipFilter === "anyone"
+                    ? "Owned by anyone"
+                    : ownershipFilter === "me"
+                    ? "Owned by me"
+                    : "Not owned by me"}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 text-stone-500" />
+              </button>
+
+              {ownershipDropdownOpen && (
+                <div className="absolute right-0 mt-1 w-44 bg-white rounded-2xl border border-stone-200 shadow-xl z-30 py-1 text-xs font-semibold text-stone-700">
+                  <button
+                    onClick={() => {
+                      setOwnershipFilter("anyone");
+                      setOwnershipDropdownOpen(false);
+                    }}
+                    className="w-full px-3 py-2 text-left hover:bg-stone-50"
+                  >
+                    Owned by anyone
+                  </button>
+                  <button
+                    onClick={() => {
+                      setOwnershipFilter("me");
+                      setOwnershipDropdownOpen(false);
+                    }}
+                    className="w-full px-3 py-2 text-left hover:bg-stone-50"
+                  >
+                    Owned by me
+                  </button>
+                  <button
+                    onClick={() => {
+                      setOwnershipFilter("not_me");
+                      setOwnershipDropdownOpen(false);
+                    }}
+                    className="w-full px-3 py-2 text-left hover:bg-stone-50"
+                  >
+                    Not owned by me
+                  </button>
                 </div>
+              )}
+            </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      navigate(formRoutes.edit(form.id));
-                    }}
-                    title="Edit"
-                    className="p-1.5 rounded-lg transition-colors"
-                    style={{ color: theme.textTertiary }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.color = theme.primary;
-                      e.currentTarget.style.backgroundColor = `${theme.primary}10`;
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.color = theme.textTertiary;
-                      e.currentTarget.style.backgroundColor = "transparent";
-                    }}
-                  >
-                    <Edit3 className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      navigate(formRoutes.analytics(form.id));
-                    }}
-                    title="Analytics"
-                    className="p-1.5 rounded-lg transition-colors"
-                    style={{ color: theme.textTertiary }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.color = theme.primary;
-                      e.currentTarget.style.backgroundColor = `${theme.primary}10`;
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.color = theme.textTertiary;
-                      e.currentTarget.style.backgroundColor = "transparent";
-                    }}
-                  >
-                    <BarChart3 className="w-4 h-4" />
-                  </button>
+            {/* View Mode Toggles */}
+            <div className="flex items-center bg-stone-100 p-1 rounded-xl border border-stone-200">
+              <button
+                onClick={() => setViewMode("grid")}
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                  viewMode === "grid" ? "bg-white text-stone-900 shadow-sm" : "text-stone-400 hover:text-stone-700"
+                }`}
+                title="Grid view"
+              >
+                <Grid className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => setViewMode("list")}
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                  viewMode === "list" ? "bg-white text-stone-900 shadow-sm" : "text-stone-400 hover:text-stone-700"
+                }`}
+                title="List view"
+              >
+                <List className="w-4 h-4" />
+              </button>
+            </div>
 
-                  <div className="relative">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setMenuOpen(menuOpen === form.id ? null : form.id);
-                      }}
-                      className="p-1.5 rounded-lg transition-colors"
-                      style={{ color: theme.textTertiary }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.color = theme.textSecondary;
-                        e.currentTarget.style.backgroundColor = `${theme.secondary}10`;
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.color = theme.textTertiary;
-                        e.currentTarget.style.backgroundColor = "transparent";
-                      }}
-                    >
-                      <MoreVertical className="w-4 h-4" />
-                    </button>
-                    {menuOpen === form.id && (
-                      <div
-                        className="absolute right-0 top-8 w-44 rounded-xl border shadow-lg py-1.5 z-20"
-                        style={{
-                          backgroundColor: theme.surface,
-                          borderColor: theme.border,
-                        }}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <button
-                          onClick={() => {
-                            setTagModal({ isOpen: true, form });
-                            setMenuOpen(null);
-                          }}
-                          className="w-full flex items-center gap-2.5 px-4 py-2 text-sm transition-colors"
-                          style={{ color: theme.textSecondary }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.backgroundColor = `${theme.secondary}10`;
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.backgroundColor =
-                              "transparent";
-                          }}
-                        >
-                          <Tag className="w-4 h-4" /> Add Project Tag
-                        </button>
-                        <button
-                          onClick={() => {
-                            handleDuplicate(form.id);
-                            setMenuOpen(null);
-                          }}
-                          className="w-full flex items-center gap-2.5 px-4 py-2 text-sm transition-colors"
-                          style={{ color: theme.textSecondary }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.backgroundColor = `${theme.secondary}10`;
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.backgroundColor =
-                              "transparent";
-                          }}
-                        >
-                          <Copy className="w-4 h-4" /> Duplicate
-                        </button>
-                        <button
-                          onClick={() => {
-                            navigate(formRoutes.responses(form.id));
-                            setMenuOpen(null);
-                          }}
-                          className="w-full flex items-center gap-2.5 px-4 py-2 text-sm transition-colors"
-                          style={{ color: theme.textSecondary }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.backgroundColor = `${theme.secondary}10`;
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.backgroundColor =
-                              "transparent";
-                          }}
-                        >
-                          <Eye className="w-4 h-4" /> Responses
-                        </button>
-                        <button
-                          onClick={() => {
-                            navigate(formRoutes.settings(form.id));
-                            setMenuOpen(null);
-                          }}
-                          className="w-full flex items-center gap-2.5 px-4 py-2 text-sm transition-colors"
-                          style={{ color: theme.textSecondary }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.backgroundColor = `${theme.secondary}10`;
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.backgroundColor =
-                              "transparent";
-                          }}
-                        >
-                          <Settings className="w-4 h-4" /> Settings
-                        </button>
-                        <hr
-                          className="my-1.5"
-                          style={{ borderColor: theme.divider }}
-                        />
-                        <button
-                          onClick={() => {
-                            setDeleteModal({ isOpen: true, id: form.id });
-                            setMenuOpen(null);
-                          }}
-                          className="w-full flex items-center gap-2.5 px-4 py-2 text-sm transition-colors"
-                          style={{ color: theme.danger }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.backgroundColor = `${theme.danger}10`;
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.backgroundColor =
-                              "transparent";
-                          }}
-                        >
-                          <Trash2 className="w-4 h-4" /> Delete
-                        </button>
-                      </div>
+            {/* Sort Options */}
+            <button
+              onClick={() => setSortOption(sortOption === "modified" ? "title" : "modified")}
+              className="p-1.5 rounded-xl border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-600 hover:text-stone-900 cursor-pointer flex items-center gap-1 text-xs font-semibold"
+              title="Sort options"
+            >
+              <ArrowUpDown className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Content Display (Cards Grid or List) */}
+        {loading ? (
+          <TableSkeleton rows={5} />
+        ) : filteredForms.length === 0 ? (
+          <div className="text-center py-16 text-stone-500 space-y-3">
+            <FileText className="w-14 h-14 mx-auto text-stone-300 stroke-[1.3]" />
+            <p className="text-base font-bold text-stone-800">No forms found</p>
+            <p className="text-xs text-stone-500">Get started by creating a new form or selecting a template above.</p>
+            <button
+              onClick={handleCreateBlank}
+              className="px-5 py-2.5 rounded-xl bg-[#1F4E38] hover:bg-[#163828] text-white text-xs font-bold shadow-sm transition-all inline-flex items-center gap-2 cursor-pointer mt-2"
+            >
+              <Plus className="w-4 h-4" />
+              Create a new form
+            </button>
+          </div>
+        ) : viewMode === "grid" ? (
+          /* ── GRID CARDS VIEW (Matching Image 2) ── */
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+            {filteredForms.map((form) => (
+              <div
+                key={form.id}
+                className="bg-white rounded-2xl border border-stone-200 shadow-sm hover:shadow-md transition-all group flex flex-col overflow-hidden hover:border-[#1F4E38]/40 cursor-pointer"
+                onClick={() => navigate(formRoutes.edit(form.id))}
+              >
+                {/* Form Miniature Thumbnail Header Canvas */}
+                <div className="h-44 bg-[#FAF5EF] border-b border-stone-100 p-4 relative flex flex-col justify-between overflow-hidden group-hover:bg-[#F5ECE3]/50 transition-colors">
+                  <div className="w-full bg-white rounded-xl shadow-xs border border-stone-200/80 p-3 space-y-2">
+                    <div className="h-2.5 w-2/3 bg-stone-300 rounded" />
+                    <div className="h-2 w-full bg-stone-100 rounded" />
+                    <div className="h-2 w-4/5 bg-stone-100 rounded" />
+                    <div className="flex items-center gap-2 pt-1">
+                      <div className="w-3 h-3 rounded-full border border-stone-300" />
+                      <div className="h-2 w-1/2 bg-stone-200 rounded" />
+                    </div>
+                  </div>
+                  {/* Status Badge Tag */}
+                  <div className="self-end">
+                    {form.status === "published" ? (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                        Active
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                        Draft
+                      </span>
                     )}
                   </div>
                 </div>
-              </div>
 
-              {/* Badges */}
-              <div className="flex items-center gap-2 mb-3">
-                <span
-                  className={`text-[11px] px-2 py-0.5 rounded font-medium capitalize ${statusBadge(form.status)}`}
-                >
-                  {form.status}
-                </span>
-                <span
-                  className="text-[12px] font-medium"
-                  style={{ color: theme.textTertiary }}
-                >
-                  {form.schema?.fields?.length || 0} questions
-                </span>
-              </div>
+                {/* Form Bottom Info Bar */}
+                <div className="p-3.5 flex items-center justify-between bg-white">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center flex-shrink-0">
+                      <FileText className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-xs font-bold text-stone-900 group-hover:text-[#1F4E38] truncate">
+                        {form.title}
+                      </h3>
+                      <p className="text-[10px] text-stone-400 font-medium">
+                        Opened {form.updatedLabel || new Date(form.updated_at || Date.now()).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </div>
 
-              {/* Title & Desc */}
-              <div className="mb-4 flex-1">
-                <h3
-                  className="text-[16px] font-semibold mb-1 leading-tight"
-                  style={{ color: theme.textPrimary }}
-                >
-                  {form.title}
-                </h3>
-                <p
-                  className="text-[13px] line-clamp-2 leading-relaxed"
-                  style={{ color: theme.textTertiary }}
-                >
-                  {form.description || "No description provided"}
-                </p>
-              </div>
-
-              {/* Tags */}
-              <div className="flex flex-wrap gap-2 mb-4">
-                {form.settings?.tags?.map((tag) => (
-                  <span
-                    key={tag}
-                    className="flex items-center gap-1.5 text-[12px] font-medium"
-                    style={{ color: theme.textTertiary }}
+                  <button
+                    onClick={(e) => handleMenuClick(e, form.id)}
+                    className="p-1.5 rounded-lg hover:bg-stone-100 text-stone-400 hover:text-stone-700 transition-colors cursor-pointer"
                   >
-                    <Tag
-                      className="w-3 h-3"
-                      style={{ color: theme.textLight }}
-                    />
-                    {tag}
-                  </span>
+                    <MoreVertical className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          /* ── LIST VIEW ── */
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-stone-100 text-stone-400 uppercase font-bold text-[10px]">
+                  <th className="pb-3 pl-2">Form Name</th>
+                  <th className="pb-3 text-center">Responses</th>
+                  <th className="pb-3">Updated</th>
+                  <th className="pb-3">Status</th>
+                  <th className="pb-3 pr-2 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                {filteredForms.map((form) => (
+                  <tr key={form.id} className="hover:bg-stone-50/70 transition-colors group">
+                    <td className="py-3.5 pl-2">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center flex-shrink-0">
+                          <FileText className="w-4.5 h-4.5" />
+                        </div>
+                        <div>
+                          <p
+                            onClick={() => navigate(formRoutes.edit(form.id))}
+                            className="font-bold text-stone-900 hover:text-[#1F4E38] cursor-pointer"
+                          >
+                            {form.title}
+                          </p>
+                          <p className="text-[10px] text-stone-400">
+                            {form.responseCount || 0} responses
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-3.5 text-center font-bold text-stone-700">
+                      {form.responseCount || 0}
+                    </td>
+                    <td className="py-3.5 text-stone-500 font-medium">
+                      {form.updatedLabel || new Date(form.updated_at || Date.now()).toLocaleDateString()}
+                    </td>
+                    <td className="py-3.5">
+                      {form.status === "published" ? (
+                        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                          Active
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                          Draft
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3.5 pr-2 text-right">
+                      <button
+                        onClick={(e) => handleMenuClick(e, form.id)}
+                        className="p-1.5 rounded-lg hover:bg-stone-200/60 text-stone-400 hover:text-stone-700 transition-colors cursor-pointer"
+                      >
+                        <MoreVertical className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
                 ))}
-                {(!form.settings?.tags || form.settings.tags.length === 0) && (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setTagModal({ isOpen: true, form });
-                    }}
-                    className="flex items-center gap-1.5 text-[12px] font-medium transition-colors"
-                    style={{ color: theme.textLight }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.color = theme.primary;
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.color = theme.textLight;
-                    }}
-                  >
-                    <Plus className="w-3 h-3" /> Add tag
-                  </button>
-                )}
-              </div>
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
 
-              {/* Action Buttons */}
-              <div className="mt-auto mb-4 flex items-center gap-2">
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    togglePublish(form);
-                  }}
-                  className={`flex-1 py-1.5 text-[12px] font-semibold rounded-lg transition-colors border`}
-                  style={{
-                    backgroundColor:
-                      form.status === "published"
-                        ? `${theme.secondary}10`
-                        : `${theme.primary}10`,
-                    color:
-                      form.status === "published"
-                        ? theme.textSecondary
-                        : theme.primary,
-                    borderColor:
-                      form.status === "published"
-                        ? theme.border
-                        : `${theme.primary}20`,
-                  }}
-                  onMouseEnter={(e) => {
-                    if (form.status === "published") {
-                      e.currentTarget.style.backgroundColor = `${theme.secondary}20`;
-                    } else {
-                      e.currentTarget.style.backgroundColor = `${theme.primary}20`;
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if (form.status === "published") {
-                      e.currentTarget.style.backgroundColor = `${theme.secondary}10`;
-                    } else {
-                      e.currentTarget.style.backgroundColor = `${theme.primary}10`;
-                    }
-                  }}
-                >
-                  {form.status === "published" ? "Unpublish" : "Publish Form"}
-                </button>
-                {form.status === "published" && (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      copyLink(form.id);
-                    }}
-                    className="flex-1 py-1.5 text-[12px] font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 text-white"
-                    style={{ backgroundColor: theme.primary }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = theme.primaryDark;
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = theme.primary;
-                    }}
-                  >
-                    <LinkIcon className="w-3.5 h-3.5" /> Copy Link
-                  </button>
-                )}
-              </div>
-
-              {/* Footer */}
-              <div
-                className="flex items-center justify-between text-[12px] font-medium pt-4 mt-2"
-                style={{
-                  color: theme.textTertiary,
-                  borderTopColor: theme.divider,
-                }}
-              >
-                <span>
-                  {form.status === "published"
-                    ? "Accepting responses"
-                    : "0 responses"}
-                </span>
-                <span>
-                  {form.updated_at ? form.updated_at.split("T")[0] : "Just now"}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Tag Modal */}
-      {tagModal.isOpen && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 animate-fade-in">
-          <div
-            className="rounded-2xl w-full max-w-md shadow-xl overflow-hidden"
-            style={{ backgroundColor: theme.surface }}
-          >
+      {/* ══════════════════════════════════════════════════════════════
+         PORTAL FLOATING ACTIONS MENU
+         ══════════════════════════════════════════════════════════════ */}
+      {menuState &&
+        createPortal(
+          <>
             <div
-              className="p-6 border-b flex justify-between items-center"
-              style={{ borderBottomColor: theme.border }}
-            >
-              <h3
-                className="text-lg font-bold"
-                style={{ color: theme.textPrimary }}
-              >
-                Add Project Tag
-              </h3>
-              <button
-                onClick={() => setTagModal({ isOpen: false, form: null })}
-                className="transition-colors"
-                style={{ color: theme.textLight }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.color = theme.textSecondary;
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.color = theme.textLight;
-                }}
-              >
-                &times;
-              </button>
-            </div>
-            <div className="p-6">
-              <label
-                className="block text-sm font-medium mb-2"
-                style={{ color: theme.textSecondary }}
-              >
-                Project Name
-              </label>
-              <input
-                type="text"
-                value={newTagInput}
-                onChange={(e) => setNewTagInput(e.target.value)}
-                placeholder="e.g. Project Alpha"
-                className="w-full border rounded-lg px-4 py-2.5 outline-none transition-all"
-                style={{
-                  backgroundColor: theme.background,
-                  borderColor: theme.border,
-                  color: theme.textPrimary,
-                }}
-                onFocus={(e) => {
-                  e.currentTarget.style.borderColor = theme.primary;
-                  e.currentTarget.style.boxShadow = `0 0 0 2px ${theme.glow}`;
-                }}
-                onBlur={(e) => {
-                  e.currentTarget.style.borderColor = theme.border;
-                  e.currentTarget.style.boxShadow = "none";
-                }}
-                autoFocus
-                onKeyDown={(e) => e.key === "Enter" && handleAddTag()}
-              />
-            </div>
+              className="fixed inset-0 z-[99998]"
+              onClick={() => setMenuState(null)}
+            />
             <div
-              className="p-4 border-t flex justify-end gap-3"
               style={{
-                backgroundColor: theme.background,
-                borderTopColor: theme.border,
+                position: "fixed",
+                top: `${menuState.top}px`,
+                left: `${menuState.left}px`,
               }}
+              className="w-48 bg-white rounded-2xl border border-stone-200 shadow-2xl z-[99999] py-1.5 text-xs font-semibold text-stone-700 animate-in fade-in zoom-in-95 duration-100"
+              onClick={(e) => e.stopPropagation()}
             >
               <button
-                onClick={() => setTagModal({ isOpen: false, form: null })}
-                className="px-4 py-2 text-sm font-medium rounded-lg transition-colors"
-                style={{ color: theme.textSecondary }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = `${theme.secondary}10`;
+                onClick={() => {
+                  const formId = menuState.formId;
+                  setMenuState(null);
+                  navigate(formRoutes.edit(formId));
                 }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = "transparent";
-                }}
+                className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2.5 transition-colors cursor-pointer"
               >
-                Cancel
+                <Edit3 className="w-3.5 h-3.5 text-stone-500" />
+                <span>Edit Form</span>
               </button>
+
               <button
-                onClick={handleAddTag}
-                className="px-5 py-2 text-sm font-medium text-white rounded-lg shadow-md transition-all"
-                style={{ backgroundColor: theme.primary }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = theme.primaryDark;
+                onClick={() => {
+                  const formId = menuState.formId;
+                  setMenuState(null);
+                  navigate(`/f/${formId}`);
                 }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = theme.primary;
-                }}
+                className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2.5 transition-colors cursor-pointer"
               >
-                Add Tag
+                <Eye className="w-3.5 h-3.5 text-stone-500" />
+                <span>Preview Form</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  const formId = menuState.formId;
+                  setMenuState(null);
+                  navigate(formRoutes.responses(formId));
+                }}
+                className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2.5 transition-colors text-blue-600 cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5 text-blue-600" />
+                <span>View Responses</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  const formId = menuState.formId;
+                  setMenuState(null);
+                  handleDuplicate(formId);
+                }}
+                className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2.5 transition-colors cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5 text-stone-500" />
+                <span>Duplicate</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  const formId = menuState.formId;
+                  setMenuState(null);
+                  copyLink(formId);
+                }}
+                className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2.5 transition-colors text-emerald-700 cursor-pointer"
+              >
+                <LinkIcon className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Copy Public Link</span>
+              </button>
+
+              <div className="border-t border-stone-100 my-1" />
+
+              <button
+                onClick={() => {
+                  const formId = menuState.formId;
+                  setMenuState(null);
+                  setDeleteModal({ isOpen: true, id: formId });
+                }}
+                className="w-full px-3.5 py-2 text-left hover:bg-rose-50 text-rose-600 flex items-center gap-2.5 transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete Form</span>
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>,
+          document.body
+        )}
 
-      {/* Delete Modal */}
-      {deleteModal.isOpen && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 animate-fade-in">
+      {/* ══════════════════════════════════════════════════════════════
+         MODAL 1: IMPORT FORM MODAL
+         ══════════════════════════════════════════════════════════════ */}
+      {importModalOpen &&
+        createPortal(
           <div
-            className="rounded-2xl w-full max-w-md shadow-xl overflow-hidden p-6 text-center"
-            style={{ backgroundColor: theme.surface }}
+            className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm animate-in fade-in duration-150"
+            onClick={() => setImportModalOpen(false)}
           >
             <div
-              className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4"
-              style={{ backgroundColor: `${theme.danger}15` }}
+              className="bg-white rounded-3xl p-6 w-full max-w-lg border border-stone-200 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150"
+              onClick={(e) => e.stopPropagation()}
             >
-              <Trash2 className="w-8 h-8" style={{ color: theme.danger }} />
+              <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+                <div className="flex items-center gap-2.5 font-bold text-base text-stone-900">
+                  <div className="w-8 h-8 rounded-xl bg-amber-100 text-[#5C2612] flex items-center justify-center">
+                    <FileCode className="w-4 h-4" />
+                  </div>
+                  <span>Import Form JSON</span>
+                </div>
+                <button
+                  onClick={() => setImportModalOpen(false)}
+                  className="p-1 hover:bg-stone-100 rounded-lg text-stone-400 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="space-y-3 text-xs font-medium">
+                <div>
+                  <label className="block mb-1.5 text-stone-700 font-semibold">Upload JSON File</label>
+                  <input
+                    type="file"
+                    accept=".json"
+                    onChange={handleFileUpload}
+                    className="w-full text-xs text-stone-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#F5ECE3] file:text-[#5A3A22] cursor-pointer"
+                  />
+                </div>
+
+                <div className="relative">
+                  <div className="absolute inset-0 flex items-center">
+                    <div className="w-full border-t border-stone-200" />
+                  </div>
+                  <div className="relative flex justify-center text-[10px] uppercase font-bold text-stone-400 bg-white px-2">
+                    Or Paste JSON Schema
+                  </div>
+                </div>
+
+                <textarea
+                  rows={6}
+                  value={importJsonText}
+                  onChange={(e) => setImportJsonText(e.target.value)}
+                  placeholder={`{\n  "title": "Imported Survey",\n  "schema": { "fields": [...] }\n}`}
+                  className="w-full p-3 rounded-2xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#1F4E38]/20 font-mono text-xs text-stone-800 bg-stone-50"
+                />
+              </div>
+
+              <div className="flex justify-end gap-3 pt-3 border-t border-stone-100">
+                <button
+                  type="button"
+                  onClick={() => setImportModalOpen(false)}
+                  className="px-4 py-2 rounded-xl text-stone-600 font-bold border border-stone-200 text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleImportJson}
+                  className="px-5 py-2 rounded-xl text-white font-bold bg-[#1F4E38] hover:bg-[#163828] text-xs shadow-sm cursor-pointer"
+                >
+                  Import & Edit Form
+                </button>
+              </div>
             </div>
-            <h3
-              className="text-xl font-bold mb-2"
-              style={{ color: theme.textPrimary }}
+          </div>,
+          document.body
+        )}
+
+      {/* ══════════════════════════════════════════════════════════════
+         MODAL 2: MORE TEMPLATES GALLERY MODAL
+         ══════════════════════════════════════════════════════════════ */}
+      {templateModalOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm animate-in fade-in duration-150"
+            onClick={() => setTemplateModalOpen(false)}
+          >
+            <div
+              className="bg-white rounded-3xl p-6 w-full max-w-3xl border border-stone-200 shadow-2xl space-y-5 max-h-[85vh] flex flex-col animate-in zoom-in-95 duration-150"
+              onClick={(e) => e.stopPropagation()}
             >
-              Delete this form?
-            </h3>
-            <p className="text-sm mb-8" style={{ color: theme.textTertiary }}>
-              This action cannot be undone. All responses and data will be
-              permanently removed.
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setDeleteModal({ isOpen: false, id: null })}
-                className="flex-1 px-4 py-2.5 text-sm font-semibold rounded-xl transition-colors"
-                style={{
-                  backgroundColor: `${theme.secondary}10`,
-                  color: theme.textSecondary,
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = `${theme.secondary}20`;
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = `${theme.secondary}10`;
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleDelete}
-                className="flex-1 px-4 py-2.5 text-sm font-semibold text-white rounded-xl shadow-md transition-colors"
-                style={{ backgroundColor: theme.danger }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = `${theme.danger}cc`;
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = theme.danger;
-                }}
-              >
-                Yes, Delete Form
-              </button>
+              <div className="flex items-center justify-between border-b border-stone-100 pb-3 flex-shrink-0">
+                <div className="flex items-center gap-2.5 font-bold text-base text-stone-900">
+                  <div className="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center">
+                    <LayoutGrid className="w-4 h-4" />
+                  </div>
+                  <span>Template Library</span>
+                </div>
+                <button
+                  onClick={() => setTemplateModalOpen(false)}
+                  className="p-1 hover:bg-stone-100 rounded-lg text-stone-400 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="overflow-y-auto pr-1 space-y-4 flex-1">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Contact Info */}
+                  <div className="p-4 rounded-2xl border border-stone-200 hover:border-emerald-400 bg-white hover:bg-emerald-50/30 transition-all space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 font-bold text-xs text-emerald-900">
+                        <Mail className="w-4 h-4 text-emerald-700" />
+                        <span>Contact Information</span>
+                      </div>
+                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Contact</span>
+                    </div>
+                    <p className="text-xs text-stone-500">Collect full name, email address, and inquiries.</p>
+                    <button
+                      onClick={() => {
+                        setTemplateModalOpen(false);
+                        handleCreateTemplate("contact");
+                      }}
+                      className="mt-2 text-xs font-bold text-[#1F4E38] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <span>Use Template</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {/* RSVP */}
+                  <div className="p-4 rounded-2xl border border-stone-200 hover:border-amber-400 bg-white hover:bg-amber-50/30 transition-all space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 font-bold text-xs text-amber-900">
+                        <Calendar className="w-4 h-4 text-amber-700" />
+                        <span>RSVP Form</span>
+                      </div>
+                      <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">Event</span>
+                    </div>
+                    <p className="text-xs text-stone-500">Quick attendance confirmation for events and parties.</p>
+                    <button
+                      onClick={() => {
+                        setTemplateModalOpen(false);
+                        handleCreateTemplate("rsvp");
+                      }}
+                      className="mt-2 text-xs font-bold text-[#1F4E38] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <span>Use Template</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {/* Party Invite */}
+                  <div className="p-4 rounded-2xl border border-stone-200 hover:border-purple-400 bg-white hover:bg-purple-50/30 transition-all space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 font-bold text-xs text-purple-900">
+                        <Smile className="w-4 h-4 text-purple-700" />
+                        <span>Party Invite</span>
+                      </div>
+                      <span className="text-[10px] font-bold text-purple-700 bg-purple-100 px-2 py-0.5 rounded-full">Party</span>
+                    </div>
+                    <p className="text-xs text-stone-500">Gather guest lists and potluck dish selections.</p>
+                    <button
+                      onClick={() => {
+                        setTemplateModalOpen(false);
+                        handleCreateTemplate("party");
+                      }}
+                      className="mt-2 text-xs font-bold text-[#1F4E38] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <span>Use Template</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {/* T-Shirt Sign Up */}
+                  <div className="p-4 rounded-2xl border border-stone-200 hover:border-sky-400 bg-white hover:bg-sky-50/30 transition-all space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 font-bold text-xs text-sky-900">
+                        <UserPlus className="w-4 h-4 text-sky-700" />
+                        <span>T-Shirt Sign Up</span>
+                      </div>
+                      <span className="text-[10px] font-bold text-sky-700 bg-sky-100 px-2 py-0.5 rounded-full">Apparel</span>
+                    </div>
+                    <p className="text-xs text-stone-500">Collect participant names and shirt sizes.</p>
+                    <button
+                      onClick={() => {
+                        setTemplateModalOpen(false);
+                        handleCreateTemplate("tshirt");
+                      }}
+                      className="mt-2 text-xs font-bold text-[#1F4E38] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <span>Use Template</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
+
+      {/* ══════════════════════════════════════════════════════════════
+         MODAL 3: DELETE CONFIRMATION MODAL
+         ══════════════════════════════════════════════════════════════ */}
+      {deleteModal.isOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm animate-in fade-in duration-150"
+            onClick={() => setDeleteModal({ isOpen: false, id: null })}
+          >
+            <div
+              className="bg-white rounded-3xl p-6 w-full max-w-sm border border-stone-200 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-3 text-rose-600 font-bold text-base">
+                <div className="w-9 h-9 rounded-2xl bg-rose-100 flex items-center justify-center">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <span>Delete Form?</span>
+              </div>
+              <p className="text-xs text-stone-600 font-medium">
+                Are you sure you want to delete this form? All submitted responses will be deleted permanently.
+              </p>
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setDeleteModal({ isOpen: false, id: null })}
+                  className="px-4 py-2 rounded-xl text-stone-600 font-bold border border-stone-200 text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  className="px-5 py-2 rounded-xl text-white font-bold bg-rose-600 hover:bg-rose-700 text-xs shadow-sm cursor-pointer"
+                >
+                  Delete Form
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

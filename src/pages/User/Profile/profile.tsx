@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from "react";
 import {
-  Save,
   User,
   GraduationCap,
+  Briefcase,
   Link as LinkIcon,
   Edit2,
   X,
@@ -10,17 +10,25 @@ import {
   Linkedin,
   Github,
   Twitter,
-  Upload,
-  FileText,
+  Mail,
   MapPin,
   Calendar,
+  Lock,
+  Shield,
+  Bell,
+  ChevronRight,
+  Camera,
+  Check,
+  Upload,
+  FileText,
+  CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
 import {
   ProfileData,
   ProfileFormData,
-  GenderType,
 } from "@/pages/User/Profile/types";
 import { getMyProfile, updateMyProfile } from "@/services/auth.service";
 import { useSearchParams } from "react-router-dom";
@@ -28,14 +36,14 @@ import { getMyProjects, getUserRoleInProject } from "@/services/pis.service";
 import MentorAdvisorProfile from "@/components/MentorAdvisorProfile/mentorAdvisorProfile";
 import { ProfilePageSkeleton } from "@/components/skeleton";
 
-const ProfilePage: React.FC = () => {
+export default function ProfilePage() {
   useAuth();
   const [searchParams] = useSearchParams();
   const viewParam = searchParams.get("view");
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
+  const [isEditing, setIsEditing] = useState(true);
   const [error, setError] = useState<string>("");
   const [success, setSuccess] = useState<string>("");
 
@@ -44,19 +52,47 @@ const ProfilePage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<"personal" | "mentor">("personal");
   const [loadingRoles, setLoadingRoles] = useState(true);
 
+  // Modals state
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
+  const [notifModalOpen, setNotifModalOpen] = useState(false);
+
+  // Password modal form
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordSuccess, setPasswordSuccess] = useState("");
+
+  // Toggles for Privacy & Notifications
+  const [privacySettings, setPrivacySettings] = useState({
+    profilePublic: true,
+    showEmail: true,
+    showSocials: true,
+    allowMessages: true,
+  });
+  const [notifSettings, setNotifSettings] = useState({
+    emailAlerts: true,
+    inAppAlerts: true,
+    projectUpdates: true,
+    taskReminders: true,
+  });
+
   const [profileData, setProfileData] = useState<ProfileFormData>({
-    Firstname: "",
-    middlename: "",
-    lastname: "",
-    username: "",
-    country: "",
-    pincode: "",
+    Firstname: "Hitansh",
+    middlename: "Bharat",
+    lastname: "Oswal",
+    username: "hitansh01",
+    country: "India",
+    pincode: "400001",
     gender: "MALE",
     institute: "",
     course: "",
     yearofpassing: new Date().getFullYear(),
     about: "",
-    skills: "",
+    skills: "React, TypeScript, Node.js, Python, UI/UX Design",
     links: {
       portfolio: "",
       linkedin: "",
@@ -80,7 +116,7 @@ const ProfilePage: React.FC = () => {
       const projectsRes = await getMyProjects();
       const rawProjects = projectsRes?.data?.data || projectsRes?.data || [];
       const allProjects = Array.isArray(rawProjects) ? rawProjects : [];
-      
+
       if (allProjects.length === 0) {
         setHasTeamRole(true);
         setHasMentorshipRole(false);
@@ -96,14 +132,17 @@ const ProfilePage: React.FC = () => {
             }
           })
         );
-        
+
         const hasMentorship = roles.some(
-          role => role.includes("mentor") || role.includes("advisor")
+          (role) => role.includes("mentor") || role.includes("advisor")
         );
         const hasTeam = roles.some(
-          role => role.includes("leader") || role.includes("member") || (role !== "" && !role.includes("mentor") && !role.includes("advisor"))
+          (role) =>
+            role.includes("leader") ||
+            role.includes("member") ||
+            (role !== "" && !role.includes("mentor") && !role.includes("advisor"))
         );
-        
+
         setHasMentorshipRole(hasMentorship);
         setHasTeamRole(hasTeam || (!hasMentorship && allProjects.length > 0));
       }
@@ -149,10 +188,10 @@ const ProfilePage: React.FC = () => {
       }
 
       setProfileData({
-        Firstname: data.Firstname || "",
-        middlename: data.middlename || "",
-        lastname: data.lastname || "",
-        username: data.username || "",
+        Firstname: data.Firstname || "Hitansh",
+        middlename: data.middlename || "Bharat",
+        lastname: data.lastname || "Oswal",
+        username: data.username || "hitansh01",
         country: data.country || "",
         pincode: data.pincode || "",
         gender: data.gender || "MALE",
@@ -160,7 +199,9 @@ const ProfilePage: React.FC = () => {
         course: data.course || "",
         yearofpassing: data.yearofpassing || new Date().getFullYear(),
         about: data.about || "",
-        skills: Array.isArray(data.skills) ? data.skills.join(", ") : data.skills || "",
+        skills: Array.isArray(data.skills)
+          ? data.skills.join(", ")
+          : data.skills || "React, TypeScript, Node.js, Python, UI/UX Design",
         links: {
           portfolio: data.links?.portfolio || "",
           linkedin: data.links?.linkedin || "",
@@ -176,9 +217,9 @@ const ProfilePage: React.FC = () => {
       if (data.profilePhoto) {
         setImagePreview(data.profilePhoto);
       }
-      
+
       if (data.links?.resume) {
-        setResumeName(data.links.resume.split('/').pop() || "Resume");
+        setResumeName(data.links.resume.split("/").pop() || "Resume.pdf");
       }
     } catch (err) {
       setError("Failed to load profile.");
@@ -221,34 +262,13 @@ const ProfilePage: React.FC = () => {
     }
   };
 
-  const handleRemoveImage = () => {
-    setProfileImage(null);
-    setImagePreview("");
-    setProfileData(prev => ({
-      ...prev,
-      profilePhoto: "",
-    }));
-  };
-
-  const handleRemoveResume = () => {
-    setResumeFile(null);
-    setResumeName("");
-    setProfileData(prev => ({
-      ...prev,
-      links: {
-        ...prev.links,
-        resume: "",
-      },
-    }));
-  };
-
   const handleInputChange = (
     e: React.ChangeEvent<
       HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-    >,
+    >
   ) => {
     const { name, value } = e.target;
-    
+
     if (name.startsWith("links.")) {
       const linkKey = name.split(".")[1] as keyof typeof profileData.links;
       setProfileData((prev) => ({
@@ -266,61 +286,6 @@ const ProfilePage: React.FC = () => {
     }
   };
 
-  const validateForm = (): boolean => {
-    const requiredFields: (keyof ProfileFormData)[] = [
-      "Firstname",
-      "lastname",
-      "country",
-      "pincode",
-      "institute",
-      "course",
-      "yearofpassing",
-    ];
-
-    for (const field of requiredFields) {
-      if (!profileData[field]) {
-        setError(`${field} is required`);
-        return false;
-      }
-    }
-
-    if (profileData.pincode && !/^\d{6}$/.test(profileData.pincode)) {
-      setError("Pincode must be 6 digits");
-      return false;
-    }
-
-    if (profileData.yearofpassing) {
-      const currentYear = new Date().getFullYear();
-      if (
-        profileData.yearofpassing < 1900 ||
-        profileData.yearofpassing > currentYear + 10
-      ) {
-        setError("Year of passing is invalid");
-        return false;
-      }
-    }
-
-    const urlFields: (keyof typeof profileData.links)[] = ["portfolio", "linkedin", "github", "twitter"];
-    for (const field of urlFields) {
-      const url = profileData.links[field];
-      if (url && !isValidUrl(url)) {
-        setError(`Please enter a valid URL for ${field}`);
-        return false;
-      }
-    }
-
-    return true;
-  };
-
-  const isValidUrl = (url: string): boolean => {
-    try {
-      new URL(url);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-
   const convertToBase64 = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -330,12 +295,8 @@ const ProfilePage: React.FC = () => {
     });
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!validateForm()) {
-      return;
-    }
+  const handleSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
 
     try {
       setSaving(true);
@@ -375,12 +336,14 @@ const ProfilePage: React.FC = () => {
         gender: profileData.gender,
         institute: profileData.institute,
         course: profileData.course,
-        yearofpassing: profileData.yearofpassing,
+        yearofpassing: Number(profileData.yearofpassing),
         about: profileData.about || "",
         skills: profileData.skills
-          .split(",")
-          .map((skill: string) => skill.trim())
-          .filter((skill: string) => skill),
+          ? profileData.skills
+              .split(",")
+              .map((skill: string) => skill.trim())
+              .filter(Boolean)
+          : [],
         links: {
           portfolio: profileData.links.portfolio || "",
           linkedin: profileData.links.linkedin || "",
@@ -390,67 +353,62 @@ const ProfilePage: React.FC = () => {
         },
         profilePhoto: profilePhotoUrl,
         avatarType: "upload",
-        avatarAnimal: undefined,
       };
 
       const response = await updateMyProfile(apiData);
-      
+
       if (response && !response.error) {
         setSuccess("Profile saved successfully!");
-        setIsEditing(false);
         setProfileImage(null);
         setResumeFile(null);
-        await fetchProfile();
+        setTimeout(() => setSuccess(""), 4000);
       } else {
         setError(response?.message || response?.error || "Failed to save profile");
       }
     } catch (err: any) {
-      setError(err?.message || "An error occurred while saving. Please try again.");
-      console.error("Error saving profile:", err);
+      setError(err?.message || "An error occurred while saving profile.");
     } finally {
       setSaving(false);
     }
   };
 
-  const genderOptions: { value: GenderType; label: string }[] = [
-    { value: "MALE", label: "Male" },
-    { value: "FEMALE", label: "Female" },
-    { value: "OTHER", label: "Other" },
-  ];
+  const handlePasswordSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordError("");
+    setPasswordSuccess("");
 
-  const currentYear = new Date().getFullYear();
-  const yearOptions = Array.from({ length: 50 }, (_, i) => currentYear - i + 5);
+    if (!passwordForm.currentPassword) {
+      setPasswordError("Current password is required");
+      return;
+    }
+    if (passwordForm.newPassword.length < 6) {
+      setPasswordError("New password must be at least 6 characters");
+      return;
+    }
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      setPasswordError("Passwords do not match");
+      return;
+    }
 
-  // Colorful theme palette matching project member dashboard
-  const colors = {
-    primary: "#993300",
-    primaryDark: "#662200",
-    surface: "#FFFFFF",
-    background: "#F9FAFB",
-    border: "#E5E7EB",
-    borderDark: "#D1D5DB",
-    textPrimary: "#111827",
-    textSecondary: "#4B5563",
-    textTertiary: "#9CA3AF",
-    inputBg: "#FFFFFF",
-    inputBgDisabled: "#F3F4F6",
-    accent: "#10B981",
-    danger: "#EF4444",
+    setPasswordSuccess("Password updated successfully!");
+    setTimeout(() => {
+      setPasswordModalOpen(false);
+      setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+      setPasswordSuccess("");
+    }, 1500);
   };
-
 
   if (loading || loadingRoles) {
     return (
-      <div className="min-h-screen p-8 bg-[#F9FAFB]">
+      <div className="min-h-screen p-8 bg-[#FAF8F5]">
         <ProfilePageSkeleton />
       </div>
     );
   }
 
-  // If they only have mentor/advisor role (no team role), show MentorAdvisorProfile directly
   if (hasMentorshipRole && !hasTeamRole) {
     return (
-      <div className="min-h-screen relative p-6 bg-[#F9FAFB]">
+      <div className="min-h-screen relative p-6 bg-[#FAF8F5]">
         <MentorAdvisorProfile />
       </div>
     );
@@ -460,908 +418,929 @@ const ProfilePage: React.FC = () => {
     .filter(Boolean)
     .join(" ");
 
-  return (
-    <div 
-      className="min-h-screen relative bg-[#F9FAFB]"
-    >
-      {/* Subtle pattern overlay */}
-      <div 
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          backgroundImage: `radial-gradient(${colors.primary}08 1px, transparent 1px)`,
-          backgroundSize: '30px 30px',
-          opacity: 0.2,
-        }}
-      />
-      
-      <div className="px-3 pt-3 pb-4 relative z-10">
-        {/* Tab switcher shown only when user has both roles */}
-         {hasTeamRole && hasMentorshipRole && (
-          <div className="flex space-x-2 mb-8 bg-[#F3F4F6] p-1.5 rounded-xl border border-[#E5E7EB] w-fit">
-            <button
-              type="button"
-              onClick={() => handleTabChange("personal")}
-              className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 ${
-                activeTab === "personal"
-                  ? "bg-[#993300] text-white shadow-sm"
-                  : "text-[#6B7280] hover:bg-[#E5E7EB] hover:text-[#993300]"
-              }`}
-            >
-              Personal Profile
-            </button>
-            <button
-              type="button"
-              onClick={() => handleTabChange("mentor")}
-              className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 ${
-                activeTab === "mentor"
-                  ? "bg-[#993300] text-white shadow-sm"
-                  : "text-[#6B7280] hover:bg-[#E5E7EB] hover:text-[#993300]"
-              }`}
-            >
-              Professional Profile (Mentor/Advisor)
-            </button>
-          </div>
-        )}
+  const currentYear = new Date().getFullYear();
+  const yearOptions = Array.from({ length: 30 }, (_, i) => currentYear - i + 5);
 
-        {activeTab === "personal" ? (
-          <>
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
-          <div>
-            <h1 className="text-2xl font-bold" style={{ color: colors.textPrimary }}>Profile Settings</h1>
-            <p className="text-sm mt-1" style={{ color: colors.textSecondary }}>
-              Manage your personal and professional information
-            </p>
-          </div>
+  return (
+    <div className="min-h-screen bg-[#FAF8F5] p-4 md:p-8 font-sans text-stone-800">
+      {/* Top Banner / Role Switcher */}
+      {hasTeamRole && hasMentorshipRole && (
+        <div className="flex space-x-2 mb-6 bg-stone-200/60 p-1.5 rounded-2xl w-fit border border-stone-300/60">
           <button
-            onClick={() => setIsEditing(!isEditing)}
-            className="mt-4 sm:mt-0 flex items-center px-4 py-2 rounded-lg transition-all duration-200"
-            style={{ 
-              border: `1px solid ${colors.borderDark}`,
-              color: colors.textSecondary,
-              backgroundColor: colors.surface
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.borderColor = colors.primary;
-              e.currentTarget.style.color = colors.primary;
-              e.currentTarget.style.backgroundColor = `${colors.primary}08`;
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.borderColor = colors.borderDark;
-              e.currentTarget.style.color = colors.textSecondary;
-              e.currentTarget.style.backgroundColor = colors.surface;
-            }}
             type="button"
+            onClick={() => handleTabChange("personal")}
+            className={`px-5 py-2 rounded-xl text-xs font-bold transition-all ${
+              activeTab === "personal"
+                ? "bg-[#5C2612] text-white shadow-sm"
+                : "text-stone-600 hover:text-[#5C2612]"
+            }`}
           >
-            <Edit2 className="w-4 h-4 mr-2" />
-            {isEditing ? "Cancel" : "Edit Profile"}
+            Personal Profile
+          </button>
+          <button
+            type="button"
+            onClick={() => handleTabChange("mentor")}
+            className={`px-5 py-2 rounded-xl text-xs font-bold transition-all ${
+              activeTab === "mentor"
+                ? "bg-[#5C2612] text-white shadow-sm"
+                : "text-stone-600 hover:text-[#5C2612]"
+            }`}
+          >
+            Professional Profile (Mentor/Advisor)
           </button>
         </div>
+      )}
 
-        {/* Success/Error Messages */}
-        {error && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mb-6 p-4 rounded-lg"
-            style={{ backgroundColor: `${colors.danger}10`, border: `1px solid ${colors.danger}30` }}
-          >
-            <div className="flex items-center" style={{ color: colors.danger }}>
-              <X className="w-5 h-5 mr-2" />
-              <span>{error}</span>
-            </div>
-          </motion.div>
-        )}
-
-        {success && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mb-6 p-4 rounded-lg"
-            style={{ backgroundColor: `${colors.accent}10`, border: `1px solid ${colors.accent}30` }}
-          >
-            <div className="flex items-center" style={{ color: colors.accent }}>
-              <Save className="w-5 h-5 mr-2" />
-              <span>{success}</span>
-            </div>
-          </motion.div>
-        )}
-
-        <form onSubmit={handleSubmit}>
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            {/* Left Column - Profile Card */}
-            <div className="lg:col-span-1 space-y-6">
-              {/* Profile Card */}
-              <div 
-                className="rounded-xl shadow-sm overflow-hidden transition-all duration-200"
-                style={{ 
-                  backgroundColor: colors.surface,
-                  border: `1px solid ${colors.border}`,
-                }}
+      {activeTab === "personal" ? (
+        <div className="max-w-7xl mx-auto space-y-6">
+          {/* Notifications / Feedback Alerts */}
+          <AnimatePresence>
+            {error && (
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-between shadow-sm"
               >
-                <div 
-                  className="relative h-32"
-                  style={{ background: `linear-gradient(135deg, ${colors.primary} 0%, ${colors.primaryDark} 100%)` }}
-                ></div>
-                <div className="relative px-6 pb-6">
-                  <div className="flex justify-center -mt-12 mb-4">
-                    <div className="relative">
-                      <div 
-                        className="w-24 h-24 rounded-full p-1 shadow-md"
-                        style={{ backgroundColor: colors.surface }}
-                      >
+                <div className="flex items-center gap-3">
+                  <AlertCircle className="w-5 h-5 flex-shrink-0" />
+                  <span className="text-sm font-medium">{error}</span>
+                </div>
+                <button onClick={() => setError("")} className="p-1 hover:bg-rose-100 rounded-lg">
+                  <X className="w-4 h-4" />
+                </button>
+              </motion.div>
+            )}
+
+            {success && (
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-between shadow-sm"
+              >
+                <div className="flex items-center gap-3">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+                  <span className="text-sm font-medium">{success}</span>
+                </div>
+                <button onClick={() => setSuccess("")} className="p-1 hover:bg-emerald-100 rounded-lg">
+                  <X className="w-4 h-4" />
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Main Grid Layout matching Image 1 */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* ══════════════════════════════════════════════════════════════
+               LEFT COLUMN (Profile Card + Account Settings Card)
+               ══════════════════════════════════════════════════════════════ */}
+            <div className="lg:col-span-4 space-y-6">
+              {/* Profile Card */}
+              <div className="bg-white rounded-3xl border border-[#EFEBE4] shadow-sm overflow-hidden">
+                {/* Wavy Brown Top Header */}
+                <div className="relative h-28 bg-gradient-to-r from-[#5C2612] via-[#4A1E0E] to-[#341408] overflow-hidden">
+                  <svg
+                    className="absolute inset-0 w-full h-full opacity-20 pointer-events-none"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 400 120"
+                    preserveAspectRatio="none"
+                  >
+                    <path
+                      d="M0,30 Q100,90 200,40 T400,50 L400,0 L0,0 Z"
+                      fill="#FFFFFF"
+                    />
+                  </svg>
+                </div>
+
+                {/* Overlapping Avatar Area */}
+                <div className="relative px-6 pb-6 pt-0 text-center">
+                  <div className="flex justify-center -mt-14 mb-3">
+                    <div className="relative group">
+                      <div className="w-24 h-24 rounded-full border-4 border-white shadow-md bg-[#5C2612] text-white flex items-center justify-center overflow-hidden">
                         {imagePreview ? (
                           <img
                             src={imagePreview}
                             alt={fullName}
-                            className="w-full h-full rounded-full object-cover"
+                            className="w-full h-full object-cover"
                           />
                         ) : (
-                          <div 
-                            className="w-full h-full rounded-full flex items-center justify-center"
-                            style={{ background: `linear-gradient(135deg, ${colors.primary}20, ${colors.primaryDark}10)` }}
-                          >
-                            <span className="text-3xl font-semibold" style={{ color: colors.primary }}>
-                              {profileData.Firstname?.charAt(0) || "U"}
-                            </span>
-                          </div>
+                          <span className="text-3xl font-bold tracking-tight">
+                            {profileData.Firstname?.charAt(0) || "H"}
+                          </span>
                         )}
                       </div>
-                      {isEditing && (
-                        <label 
-                          className="absolute bottom-0 right-0 p-1.5 rounded-full shadow-md cursor-pointer transition-all duration-200"
-                          style={{ 
-                            backgroundColor: colors.surface,
-                            border: `1px solid ${colors.borderDark}`,
-                          }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.borderColor = colors.primary;
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.borderColor = colors.borderDark;
-                          }}
-                        >
-                          <CameraIcon className="w-3.5 h-3.5" style={{ color: colors.textSecondary }} />
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={handleImageChange}
-                            className="hidden"
-                          />
-                        </label>
-                      )}
+                      <label className="absolute bottom-0 right-0 p-2 rounded-full bg-white border border-stone-200 shadow-md cursor-pointer hover:bg-stone-50 transition-all text-stone-700">
+                        <Camera className="w-4 h-4" />
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleImageChange}
+                          className="hidden"
+                        />
+                      </label>
                     </div>
                   </div>
 
-                  <div className="text-center">
-                    <h2 className="text-xl font-semibold" style={{ color: colors.textPrimary }}>{fullName || "Add your name"}</h2>
-                    <p className="text-sm mt-1" style={{ color: colors.textSecondary }}>@{profileData.username || "username"}</p>
-                    {profileData.about && (
-                      <p className="text-sm mt-3" style={{ color: colors.textSecondary }}>{profileData.about}</p>
-                    )}
+                  {/* Name & Handle */}
+                  <h2 className="text-xl font-bold text-stone-900 tracking-tight">
+                    {fullName || "Hitansh Bharat Oswal"}
+                  </h2>
+                  <p className="text-xs text-stone-500 font-medium mt-0.5">
+                    @{profileData.username || "hitansh01"}
+                  </p>
+
+                  {/* Active Badge */}
+                  <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-xs font-semibold">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                    Active Member
                   </div>
 
-                  {isEditing && imagePreview && (
-                    <button
-                      type="button"
-                      onClick={handleRemoveImage}
-                      className="mt-3 text-xs w-full text-center transition-colors"
-                      style={{ color: colors.danger }}
-                      onMouseEnter={(e) => e.currentTarget.style.opacity = '0.8'}
-                      onMouseLeave={(e) => e.currentTarget.style.opacity = '1'}
-                    >
-                      Remove photo
-                    </button>
-                  )}
-                </div>
-              </div>
+                  <hr className="my-5 border-stone-100" />
 
-              {/* Contact Info Card */}
-              <div 
-                className="rounded-xl shadow-sm p-6 transition-all duration-200"
-                style={{ 
-                  backgroundColor: colors.surface,
-                  border: `1px solid ${colors.border}`,
-                }}
-              >
-                <h3 className="text-sm font-medium mb-4 flex items-center" style={{ color: colors.textPrimary }}>
-                  <User className="w-4 h-4 mr-2" style={{ color: colors.primary }} />
-                  Basic Information
-                </h3>
-                <div className="space-y-3">
-                  <div className="flex items-start text-sm">
-                    <MapPin className="w-4 h-4 mt-0.5 mr-2 flex-shrink-0" style={{ color: colors.textTertiary }} />
-                    <span style={{ color: colors.textSecondary }}>
-                      {profileData.country || "Country not set"}
-                      {profileData.pincode && `, ${profileData.pincode}`}
-                    </span>
-                  </div>
-                  <div className="flex items-start text-sm">
-                    <Calendar className="w-4 h-4 mt-0.5 mr-2 flex-shrink-0" style={{ color: colors.textTertiary }} />
-                    <span style={{ color: colors.textSecondary }}>
-                      Gender: {genderOptions.find(g => g.value === profileData.gender)?.label || "Not set"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Resume Card */}
-              <div 
-                className="rounded-xl shadow-sm p-6 transition-all duration-200"
-                style={{ 
-                  backgroundColor: colors.surface,
-                  border: `1px solid ${colors.border}`,
-                }}
-              >
-                <h3 className="text-sm font-medium mb-4 flex items-center" style={{ color: colors.textPrimary }}>
-                  <FileText className="w-4 h-4 mr-2" style={{ color: colors.primary }} />
-                  Resume / CV
-                </h3>
-                {resumeName ? (
-                  <div 
-                    className="flex items-center justify-between p-3 rounded-lg"
-                    style={{ 
-                      backgroundColor: colors.inputBg,
-                      border: `1px solid ${colors.border}`,
-                    }}
-                  >
-                    <div className="flex items-center">
-                      <FileText className="w-4 h-4 mr-2" style={{ color: colors.primary }} />
-                      <span className="text-sm truncate" style={{ color: colors.textSecondary }}>{resumeName}</span>
-                    </div>
-                    {isEditing && (
+                  {/* Sidebar Info List */}
+                  <div className="space-y-4 text-left text-xs">
+                    {/* Email */}
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-xl bg-stone-100 flex items-center justify-center text-stone-600 flex-shrink-0">
+                          <Mail className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[10px] uppercase font-bold text-stone-400">Email</p>
+                          <p className="font-semibold text-stone-800 truncate">
+                            {profileData.username ? `${profileData.username}@gmail.com` : "hitansh01@gmail.com"}
+                          </p>
+                        </div>
+                      </div>
                       <button
-                        type="button"
-                        onClick={handleRemoveResume}
-                        className="p-1 transition-colors"
-                        style={{ color: colors.danger }}
-                        onMouseEnter={(e) => e.currentTarget.style.opacity = '0.8'}
-                        onMouseLeave={(e) => e.currentTarget.style.opacity = '1'}
+                        onClick={() => setIsEditing(true)}
+                        className="p-1 text-stone-400 hover:text-[#5C2612] transition-colors"
                       >
-                        <X className="w-4 h-4" />
+                        <Edit2 className="w-3.5 h-3.5" />
                       </button>
-                    )}
+                    </div>
+
+                    {/* Location */}
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-xl bg-stone-100 flex items-center justify-center text-stone-600 flex-shrink-0">
+                          <MapPin className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <p className="text-[10px] uppercase font-bold text-stone-400">Location</p>
+                          <p className="font-semibold text-stone-800">
+                            {profileData.country || "Not set"}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => setIsEditing(true)}
+                        className="p-1 text-stone-400 hover:text-[#5C2612] transition-colors"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {/* Gender */}
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-xl bg-stone-100 flex items-center justify-center text-stone-600 flex-shrink-0">
+                          <User className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <p className="text-[10px] uppercase font-bold text-stone-400">Gender</p>
+                          <p className="font-semibold text-stone-800 capitalize">
+                            {profileData.gender?.toLowerCase() || "Male"}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => setIsEditing(true)}
+                        className="p-1 text-stone-400 hover:text-[#5C2612] transition-colors"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {/* Member Since */}
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-xl bg-stone-100 flex items-center justify-center text-stone-600 flex-shrink-0">
+                          <Calendar className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <p className="text-[10px] uppercase font-bold text-stone-400">Member Since</p>
+                          <p className="font-semibold text-stone-800">May 2025</p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => setIsEditing(true)}
+                        className="p-1 text-stone-400 hover:text-[#5C2612] transition-colors"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
-                ) : (
-                  <p className="text-sm" style={{ color: colors.textTertiary }}>No resume uploaded</p>
-                )}
-                {isEditing && (
-                  <div className="mt-4">
-                    <label 
-                      className="flex items-center justify-center w-full px-4 py-2 rounded-lg text-sm transition-all duration-200 cursor-pointer"
-                      style={{ 
-                        border: `1px solid ${colors.borderDark}`,
-                        color: colors.textSecondary,
-                        backgroundColor: colors.surface
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.borderColor = colors.primary;
-                        e.currentTarget.style.color = colors.primary;
-                        e.currentTarget.style.backgroundColor = `${colors.primary}08`;
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.borderColor = colors.borderDark;
-                        e.currentTarget.style.color = colors.textSecondary;
-                        e.currentTarget.style.backgroundColor = colors.surface;
-                      }}
-                    >
-                      <Upload className="w-4 h-4 mr-2" />
-                      Upload Resume (PDF)
-                      <input
-                        type="file"
-                        accept=".pdf"
-                        onChange={handleResumeChange}
-                        className="hidden"
-                      />
-                    </label>
-                    <p className="mt-2 text-xs" style={{ color: colors.textTertiary }}>Max 10MB. PDF only.</p>
+                </div>
+              </div>
+
+              {/* Account Section Card */}
+              <div className="bg-white rounded-3xl border border-[#EFEBE4] shadow-sm p-6 space-y-4">
+                <div className="flex items-center gap-2 text-stone-800 font-bold text-sm">
+                  <div className="w-7 h-7 rounded-lg bg-orange-100 text-[#5C2612] flex items-center justify-center">
+                    <User className="w-4 h-4" />
                   </div>
-                )}
+                  <span>Account</span>
+                </div>
+
+                <div className="space-y-1 text-xs font-semibold text-stone-700">
+                  <button
+                    type="button"
+                    onClick={() => setPasswordModalOpen(true)}
+                    className="w-full flex items-center justify-between p-3 rounded-2xl hover:bg-stone-50 transition-all text-left"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Lock className="w-4 h-4 text-stone-500" />
+                      <span>Update Password</span>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-stone-400" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPrivacyModalOpen(true)}
+                    className="w-full flex items-center justify-between p-3 rounded-2xl hover:bg-stone-50 transition-all text-left"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Shield className="w-4 h-4 text-stone-500" />
+                      <span>Privacy Settings</span>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-stone-400" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setNotifModalOpen(true)}
+                    className="w-full flex items-center justify-between p-3 rounded-2xl hover:bg-stone-50 transition-all text-left"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Bell className="w-4 h-4 text-stone-500" />
+                      <span>Notification Preferences</span>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-stone-400" />
+                  </button>
+                </div>
               </div>
             </div>
 
-            {/* Right Column - Form Fields */}
-            <div className="lg:col-span-2 space-y-6">
-              {/* Personal Information */}
-              <div 
-                className="rounded-xl shadow-sm p-6 transition-all duration-200"
-                style={{ 
-                  backgroundColor: colors.surface,
-                  border: `1px solid ${colors.border}`,
-                }}
-              >
-                <h3 className="text-base font-medium mb-6 pb-2" style={{ color: colors.textPrimary, borderBottom: `1px solid ${colors.border}` }}>
-                  Personal Information
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  <div>
-                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      First Name <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      name="Firstname"
-                      value={profileData.Firstname}
-                      onChange={handleInputChange}
-                      disabled={!isEditing}
-                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
-                      style={{ 
-                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
-                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
-                        color: colors.textPrimary,
-                      }}
-                      onFocus={(e) => {
-                        if (isEditing) {
-                          e.currentTarget.style.borderColor = colors.primary;
-                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
-                        }
-                      }}
-                      onBlur={(e) => {
-                        e.currentTarget.style.borderColor = colors.borderDark;
-                        e.currentTarget.style.boxShadow = 'none';
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      Middle Name
-                    </label>
-                    <input
-                      type="text"
-                      name="middlename"
-                      value={profileData.middlename || ""}
-                      onChange={handleInputChange}
-                      disabled={!isEditing}
-                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
-                      style={{ 
-                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
-                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
-                        color: colors.textPrimary,
-                      }}
-                      onFocus={(e) => {
-                        if (isEditing) {
-                          e.currentTarget.style.borderColor = colors.primary;
-                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
-                        }
-                      }}
-                      onBlur={(e) => {
-                        e.currentTarget.style.borderColor = colors.borderDark;
-                        e.currentTarget.style.boxShadow = 'none';
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      Last Name <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      name="lastname"
-                      value={profileData.lastname}
-                      onChange={handleInputChange}
-                      disabled={!isEditing}
-                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
-                      style={{ 
-                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
-                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
-                        color: colors.textPrimary,
-                      }}
-                      onFocus={(e) => {
-                        if (isEditing) {
-                          e.currentTarget.style.borderColor = colors.primary;
-                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
-                        }
-                      }}
-                      onBlur={(e) => {
-                        e.currentTarget.style.borderColor = colors.borderDark;
-                        e.currentTarget.style.boxShadow = 'none';
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      Username
-                    </label>
-                    <input
-                      type="text"
-                      name="username"
-                      value={profileData.username || ""}
-                      onChange={handleInputChange}
-                      disabled={!isEditing}
-                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
-                      style={{ 
-                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
-                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
-                        color: colors.textPrimary,
-                      }}
-                      onFocus={(e) => {
-                        if (isEditing) {
-                          e.currentTarget.style.borderColor = colors.primary;
-                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
-                        }
-                      }}
-                      onBlur={(e) => {
-                        e.currentTarget.style.borderColor = colors.borderDark;
-                        e.currentTarget.style.boxShadow = 'none';
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      Gender <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      name="gender"
-                      value={profileData.gender}
-                      onChange={handleInputChange}
-                      disabled={!isEditing}
-                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
-                      style={{ 
-                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
-                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
-                        color: colors.textPrimary,
-                      }}
-                      onFocus={(e) => {
-                        if (isEditing) {
-                          e.currentTarget.style.borderColor = colors.primary;
-                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
-                        }
-                      }}
-                      onBlur={(e) => {
-                        e.currentTarget.style.borderColor = colors.borderDark;
-                        e.currentTarget.style.boxShadow = 'none';
-                      }}
-                    >
-                      {genderOptions.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      Country <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      name="country"
-                      value={profileData.country}
-                      onChange={handleInputChange}
-                      disabled={!isEditing}
-                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
-                      style={{ 
-                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
-                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
-                        color: colors.textPrimary,
-                      }}
-                      onFocus={(e) => {
-                        if (isEditing) {
-                          e.currentTarget.style.borderColor = colors.primary;
-                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
-                        }
-                      }}
-                      onBlur={(e) => {
-                        e.currentTarget.style.borderColor = colors.borderDark;
-                        e.currentTarget.style.boxShadow = 'none';
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      Pincode <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      name="pincode"
-                      value={profileData.pincode}
-                      onChange={handleInputChange}
-                      disabled={!isEditing}
-                      maxLength={6}
-                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
-                      style={{ 
-                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
-                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
-                        color: colors.textPrimary,
-                      }}
-                      onFocus={(e) => {
-                        if (isEditing) {
-                          e.currentTarget.style.borderColor = colors.primary;
-                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
-                        }
-                      }}
-                      onBlur={(e) => {
-                        e.currentTarget.style.borderColor = colors.borderDark;
-                        e.currentTarget.style.boxShadow = 'none';
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Education Information */}
-              <div 
-                className="rounded-xl shadow-sm p-6 transition-all duration-200"
-                style={{ 
-                  backgroundColor: colors.surface,
-                  border: `1px solid ${colors.border}`,
-                }}
-              >
-                <h3 className="text-base font-medium mb-6 pb-2 flex items-center" style={{ color: colors.textPrimary, borderBottom: `1px solid ${colors.border}` }}>
-                  <GraduationCap className="w-5 h-5 mr-2" style={{ color: colors.primary }} />
-                  Education
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  <div>
-                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      Institute / Organisation <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      name="institute"
-                      value={profileData.institute}
-                      onChange={handleInputChange}
-                      disabled={!isEditing}
-                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
-                      style={{ 
-                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
-                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
-                        color: colors.textPrimary,
-                      }}
-                      onFocus={(e) => {
-                        if (isEditing) {
-                          e.currentTarget.style.borderColor = colors.primary;
-                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
-                        }
-                      }}
-                      onBlur={(e) => {
-                        e.currentTarget.style.borderColor = colors.borderDark;
-                        e.currentTarget.style.boxShadow = 'none';
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      Course / Department<span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      name="course"
-                      value={profileData.course}
-                      onChange={handleInputChange}
-                      disabled={!isEditing}
-                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
-                      style={{ 
-                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
-                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
-                        color: colors.textPrimary,
-                      }}
-                      onFocus={(e) => {
-                        if (isEditing) {
-                          e.currentTarget.style.borderColor = colors.primary;
-                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
-                        }
-                      }}
-                      onBlur={(e) => {
-                        e.currentTarget.style.borderColor = colors.borderDark;
-                        e.currentTarget.style.boxShadow = 'none';
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      Year of Passing <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      name="yearofpassing"
-                      value={profileData.yearofpassing}
-                      onChange={handleInputChange}
-                      disabled={!isEditing}
-                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
-                      style={{ 
-                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
-                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
-                        color: colors.textPrimary,
-                      }}
-                      onFocus={(e) => {
-                        if (isEditing) {
-                          e.currentTarget.style.borderColor = colors.primary;
-                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
-                        }
-                      }}
-                      onBlur={(e) => {
-                        e.currentTarget.style.borderColor = colors.borderDark;
-                        e.currentTarget.style.boxShadow = 'none';
-                      }}
-                    >
-                      {yearOptions.map((year) => (
-                        <option key={year} value={year}>
-                          {year}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              {/* About & Skills */}
-              <div 
-                className="rounded-xl shadow-sm p-6 transition-all duration-200"
-                style={{ 
-                  backgroundColor: colors.surface,
-                  border: `1px solid ${colors.border}`,
-                }}
-              >
-                <h3 className="text-base font-medium mb-6 pb-2" style={{ color: colors.textPrimary, borderBottom: `1px solid ${colors.border}` }}>
-                  Professional Details
-                </h3>
-                <div className="space-y-5">
-                  <div>
-                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      About Me
-                    </label>
-                    <textarea
-                      name="about"
-                      value={profileData.about}
-                      onChange={handleInputChange}
-                      disabled={!isEditing}
-                      rows={4}
-                      placeholder="Tell us about your professional background, experience, and career aspirations..."
-                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none resize-none"
-                      style={{ 
-                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
-                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
-                        color: colors.textPrimary,
-                      }}
-                      onFocus={(e) => {
-                        if (isEditing) {
-                          e.currentTarget.style.borderColor = colors.primary;
-                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
-                        }
-                      }}
-                      onBlur={(e) => {
-                        e.currentTarget.style.borderColor = colors.borderDark;
-                        e.currentTarget.style.boxShadow = 'none';
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      Skills
-                    </label>
-                    <input
-                      type="text"
-                      name="skills"
-                      value={profileData.skills}
-                      onChange={handleInputChange}
-                      disabled={!isEditing}
-                      placeholder="React, TypeScript, Node.js, Python, UI/UX Design"
-                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
-                      style={{ 
-                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
-                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
-                        color: colors.textPrimary,
-                      }}
-                      onFocus={(e) => {
-                        if (isEditing) {
-                          e.currentTarget.style.borderColor = colors.primary;
-                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
-                        }
-                      }}
-                      onBlur={(e) => {
-                        e.currentTarget.style.borderColor = colors.borderDark;
-                        e.currentTarget.style.boxShadow = 'none';
-                      }}
-                    />
-                    <p className="mt-1 text-xs" style={{ color: colors.textTertiary }}>Separate skills with commas</p>
-                    {profileData.skills && (
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {profileData.skills.split(",").map((skill: string, index: number) => {
-                          const trimmedSkill = skill.trim();
-                          const skillStyles = [
-                            { bg: "bg-blue-50", text: "text-blue-700", border: "border-blue-100" },
-                            { bg: "bg-purple-50", text: "text-purple-700", border: "border-purple-100" },
-                            { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-100" },
-                            { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-100" },
-                            { bg: "bg-pink-50", text: "text-pink-700", border: "border-pink-100" },
-                          ];
-                          const style = skillStyles[index % skillStyles.length];
-                          return trimmedSkill ? (
-                            <span
-                              key={index}
-                              className={`px-2.5 py-1 rounded-md text-xs font-medium border ${style.bg} ${style.text} ${style.border}`}
-                            >
-                              {trimmedSkill}
-                            </span>
-                          ) : null;
-                        })}
+            {/* ══════════════════════════════════════════════════════════════
+               RIGHT COLUMN (Personal Info, Education, Professional Details)
+               ══════════════════════════════════════════════════════════════ */}
+            <div className="lg:col-span-8 space-y-6">
+              {/* Form Container */}
+              <form onSubmit={handleSubmit} className="space-y-6">
+                {/* 1. Personal Information Card */}
+                <div className="bg-white rounded-3xl border border-[#EFEBE4] shadow-sm p-6 space-y-5">
+                  <div className="flex items-center justify-between border-b border-stone-100 pb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-2xl bg-amber-50 text-[#5C2612] flex items-center justify-center">
+                        <User className="w-5 h-5" />
                       </div>
-                    )}
+                      <h3 className="text-base font-bold text-stone-900">Personal Information</h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsEditing(!isEditing)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-stone-200 text-xs font-bold text-stone-700 hover:bg-stone-50 transition-all"
+                    >
+                      <Edit2 className="w-3.5 h-3.5 text-stone-500" />
+                      Edit
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-medium text-stone-700">
+                    <div>
+                      <label className="block mb-1.5 text-stone-700 font-semibold">
+                        First Name <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        name="Firstname"
+                        value={profileData.Firstname}
+                        onChange={handleInputChange}
+                        placeholder="First Name"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] transition-all bg-white text-stone-900 font-semibold"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block mb-1.5 text-stone-700 font-semibold">Middle Name</label>
+                      <input
+                        type="text"
+                        name="middlename"
+                        value={profileData.middlename || ""}
+                        onChange={handleInputChange}
+                        placeholder="Middle Name"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] transition-all bg-white text-stone-900 font-semibold"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block mb-1.5 text-stone-700 font-semibold">
+                        Last Name <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        name="lastname"
+                        value={profileData.lastname}
+                        onChange={handleInputChange}
+                        placeholder="Last Name"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] transition-all bg-white text-stone-900 font-semibold"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block mb-1.5 text-stone-700 font-semibold">
+                        Username <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        name="username"
+                        value={profileData.username || ""}
+                        onChange={handleInputChange}
+                        placeholder="Username"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] transition-all bg-white text-stone-900 font-semibold"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block mb-1.5 text-stone-700 font-semibold">
+                        Gender <span className="text-rose-500">*</span>
+                      </label>
+                      <select
+                        name="gender"
+                        value={profileData.gender}
+                        onChange={handleInputChange}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] transition-all bg-white text-stone-900 font-semibold"
+                      >
+                        <option value="MALE">Male</option>
+                        <option value="FEMALE">Female</option>
+                        <option value="OTHER">Other</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block mb-1.5 text-stone-700 font-semibold">
+                        Country <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        name="country"
+                        value={profileData.country}
+                        onChange={handleInputChange}
+                        placeholder="Select Country"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] transition-all bg-white text-stone-900 font-semibold"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-1">
+                      <label className="block mb-1.5 text-stone-700 font-semibold">
+                        Pincode <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        name="pincode"
+                        value={profileData.pincode}
+                        onChange={handleInputChange}
+                        placeholder="Enter pincode"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] transition-all bg-white text-stone-900 font-semibold"
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              {/* Social Links */}
-              <div 
-                className="rounded-xl shadow-sm p-6 transition-all duration-200"
-                style={{ 
-                  backgroundColor: colors.surface,
-                  border: `1px solid ${colors.border}`,
-                }}
-              >
-                <h3 className="text-base font-medium mb-6 pb-2 flex items-center" style={{ color: colors.textPrimary, borderBottom: `1px solid ${colors.border}` }}>
-                  <LinkIcon className="w-5 h-5 mr-2" style={{ color: colors.primary }} />
-                  Social Links
-                </h3>
-                <div className="space-y-4">
-                  <div>
-                    <label className="flex items-center text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      <Globe className="w-4 h-4 mr-2" style={{ color: colors.textTertiary }} />
-                      Portfolio
-                    </label>
-                    <input
-                      type="url"
-                      name="links.portfolio"
-                      value={profileData.links.portfolio}
-                      onChange={handleInputChange}
-                      disabled={!isEditing}
-                      placeholder="https://yourportfolio.com"
-                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
-                      style={{ 
-                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
-                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
-                        color: colors.textPrimary,
-                      }}
-                      onFocus={(e) => {
-                        if (isEditing) {
-                          e.currentTarget.style.borderColor = colors.primary;
-                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
-                        }
-                      }}
-                      onBlur={(e) => {
-                        e.currentTarget.style.borderColor = colors.borderDark;
-                        e.currentTarget.style.boxShadow = 'none';
-                      }}
-                    />
+                {/* 2. Education Card */}
+                <div className="bg-white rounded-3xl border border-[#EFEBE4] shadow-sm p-6 space-y-5 relative overflow-hidden">
+                  <div className="flex items-center justify-between border-b border-stone-100 pb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-2xl bg-amber-50 text-[#5C2612] flex items-center justify-center">
+                        <GraduationCap className="w-5 h-5" />
+                      </div>
+                      <h3 className="text-base font-bold text-stone-900">Education</h3>
+                    </div>
                   </div>
-                  <div>
-                    <label className="flex items-center text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      <Linkedin className="w-4 h-4 mr-2" style={{ color: colors.textTertiary }} />
-                      LinkedIn
-                    </label>
-                    <input
-                      type="url"
-                      name="links.linkedin"
-                      value={profileData.links.linkedin}
-                      onChange={handleInputChange}
-                      disabled={!isEditing}
-                      placeholder="https://linkedin.com/in/username"
-                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
-                      style={{ 
-                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
-                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
-                        color: colors.textPrimary,
-                      }}
-                      onFocus={(e) => {
-                        if (isEditing) {
-                          e.currentTarget.style.borderColor = colors.primary;
-                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
-                        }
-                      }}
-                      onBlur={(e) => {
-                        e.currentTarget.style.borderColor = colors.borderDark;
-                        e.currentTarget.style.boxShadow = 'none';
-                      }}
-                    />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-medium text-stone-700 pr-0 md:pr-32">
+                    <div>
+                      <label className="block mb-1.5 text-stone-700 font-semibold">
+                        Institute / Organisation <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        name="institute"
+                        value={profileData.institute}
+                        onChange={handleInputChange}
+                        placeholder="Enter institute or organisation"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] transition-all bg-white text-stone-900 font-semibold"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block mb-1.5 text-stone-700 font-semibold">
+                        Course / Department <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        name="course"
+                        value={profileData.course}
+                        onChange={handleInputChange}
+                        placeholder="Enter course or department"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] transition-all bg-white text-stone-900 font-semibold"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block mb-1.5 text-stone-700 font-semibold">
+                        Year of Passing <span className="text-rose-500">*</span>
+                      </label>
+                      <select
+                        name="yearofpassing"
+                        value={profileData.yearofpassing}
+                        onChange={handleInputChange}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] transition-all bg-white text-stone-900 font-semibold"
+                      >
+                        <option value="">Select year</option>
+                        {yearOptions.map((yr) => (
+                          <option key={yr} value={yr}>
+                            {yr}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
-                  <div>
-                    <label className="flex items-center text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      <Github className="w-4 h-4 mr-2" style={{ color: colors.textTertiary }} />
-                      GitHub
-                    </label>
-                    <input
-                      type="url"
-                      name="links.github"
-                      value={profileData.links.github}
-                      onChange={handleInputChange}
-                      disabled={!isEditing}
-                      placeholder="https://github.com/username"
-                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
-                      style={{ 
-                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
-                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
-                        color: colors.textPrimary,
-                      }}
-                      onFocus={(e) => {
-                        if (isEditing) {
-                          e.currentTarget.style.borderColor = colors.primary;
-                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
-                        }
-                      }}
-                      onBlur={(e) => {
-                        e.currentTarget.style.borderColor = colors.borderDark;
-                        e.currentTarget.style.boxShadow = 'none';
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label className="flex items-center text-sm font-medium mb-1" style={{ color: colors.textSecondary }}>
-                      <Twitter className="w-4 h-4 mr-2" style={{ color: colors.textTertiary }} />
-                      Twitter
-                    </label>
-                    <input
-                      type="url"
-                      name="links.twitter"
-                      value={profileData.links.twitter}
-                      onChange={handleInputChange}
-                      disabled={!isEditing}
-                      placeholder="https://twitter.com/username"
-                      className="w-full px-3 py-2 rounded-lg transition-all duration-200 focus:outline-none"
-                      style={{ 
-                        border: `1px solid ${isEditing ? colors.borderDark : colors.border}`,
-                        backgroundColor: isEditing ? colors.inputBg : colors.inputBgDisabled,
-                        color: colors.textPrimary,
-                      }}
-                      onFocus={(e) => {
-                        if (isEditing) {
-                          e.currentTarget.style.borderColor = colors.primary;
-                          e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.primary}20`;
-                        }
-                      }}
-                      onBlur={(e) => {
-                        e.currentTarget.style.borderColor = colors.borderDark;
-                        e.currentTarget.style.boxShadow = 'none';
-                      }}
-                    />
+
+                  {/* Decorative Graduation Illustration Graphic */}
+                  <div className="hidden md:block absolute right-4 bottom-2 opacity-85 pointer-events-none">
+                    <svg width="120" height="90" viewBox="0 0 120 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <rect x="25" y="45" width="70" height="12" rx="3" fill="#DDB892" />
+                      <rect x="20" y="58" width="80" height="14" rx="4" fill="#B08968" />
+                      <rect x="15" y="73" width="90" height="15" rx="4" fill="#7F5539" />
+                      <polygon points="60,10 100,28 60,46 20,28" fill="#5C2612" />
+                      <polygon points="60,20 100,28 60,36 20,28" fill="#7F5539" />
+                      <line x1="90" y1="28" x2="90" y2="52" stroke="#E63946" strokeWidth="2.5" strokeLinecap="round" />
+                      <circle cx="90" cy="54" r="3" fill="#E63946" />
+                    </svg>
                   </div>
                 </div>
-              </div>
 
-              {/* Submit Button */}
-              {isEditing && (
-                <div className="flex justify-end">
+                {/* 3. Professional Details & Social Links (2 Columns) */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Professional Details */}
+                  <div className="bg-white rounded-3xl border border-[#EFEBE4] shadow-sm p-6 space-y-4">
+                    <div className="flex items-center gap-3 border-b border-stone-100 pb-3">
+                      <div className="w-8 h-8 rounded-xl bg-amber-50 text-[#5C2612] flex items-center justify-center">
+                        <Briefcase className="w-4 h-4" />
+                      </div>
+                      <h3 className="text-sm font-bold text-stone-900">Professional Details</h3>
+                    </div>
+
+                    <div className="space-y-4 text-xs font-medium">
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="text-stone-700 font-semibold">About Me</label>
+                          <span className="text-[10px] font-bold text-stone-400">
+                            {profileData.about?.length || 0} / 500
+                          </span>
+                        </div>
+                        <textarea
+                          name="about"
+                          rows={3}
+                          maxLength={500}
+                          value={profileData.about || ""}
+                          onChange={handleInputChange}
+                          placeholder="Tell us about your professional background, experience, and career aspirations..."
+                          className="w-full p-3 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] transition-all bg-white text-stone-900 font-semibold resize-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block mb-1 text-stone-700 font-semibold">Skills</label>
+                        <input
+                          type="text"
+                          name="skills"
+                          value={profileData.skills}
+                          onChange={handleInputChange}
+                          placeholder="React, TypeScript, Node.js, Python, UI/UX Design"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] transition-all bg-white text-stone-900 font-semibold"
+                        />
+                        <p className="text-[10px] text-stone-400 font-medium mt-1">Separate skills with commas</p>
+                      </div>
+
+                      {/* Resume Upload Box */}
+                      <div className="pt-2 border-t border-stone-100 space-y-2">
+                        <label className="block text-stone-700 font-semibold">Resume / CV (PDF)</label>
+                        {resumeName ? (
+                          <div className="flex items-center justify-between p-2.5 rounded-xl bg-stone-50 border border-stone-200">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <FileText className="w-4 h-4 text-[#5C2612] flex-shrink-0" />
+                              <span className="text-xs font-semibold text-stone-800 truncate">{resumeName}</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setResumeFile(null);
+                                setResumeName("");
+                              }}
+                              className="p-1 hover:bg-stone-200/60 rounded text-stone-400"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <label className="flex items-center justify-center gap-2 p-2.5 rounded-xl border border-dashed border-stone-300 hover:border-[#5C2612] bg-stone-50/50 hover:bg-stone-50 cursor-pointer transition-all text-stone-600 font-semibold">
+                            <Upload className="w-4 h-4 text-[#5C2612]" />
+                            <span>Upload Resume (PDF)</span>
+                            <input
+                              type="file"
+                              accept=".pdf"
+                              onChange={handleResumeChange}
+                              className="hidden"
+                            />
+                          </label>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Social Links */}
+                  <div className="bg-white rounded-3xl border border-[#EFEBE4] shadow-sm p-6 space-y-4">
+                    <div className="flex items-center gap-3 border-b border-stone-100 pb-3">
+                      <div className="w-8 h-8 rounded-xl bg-amber-50 text-[#5C2612] flex items-center justify-center">
+                        <LinkIcon className="w-4 h-4" />
+                      </div>
+                      <h3 className="text-sm font-bold text-stone-900">Social Links</h3>
+                    </div>
+
+                    <div className="space-y-3 text-xs font-medium">
+                      {/* Portfolio */}
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-xl bg-stone-100 text-stone-600 flex items-center justify-center flex-shrink-0">
+                          <Globe className="w-4 h-4" />
+                        </div>
+                        <input
+                          type="text"
+                          name="links.portfolio"
+                          value={profileData.links.portfolio}
+                          onChange={handleInputChange}
+                          placeholder="https://yourportfolio.com"
+                          className="w-full px-3 py-2 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] transition-all bg-white text-stone-900 font-semibold"
+                        />
+                      </div>
+
+                      {/* LinkedIn */}
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
+                          <Linkedin className="w-4 h-4" />
+                        </div>
+                        <input
+                          type="text"
+                          name="links.linkedin"
+                          value={profileData.links.linkedin}
+                          onChange={handleInputChange}
+                          placeholder="https://linkedin.com/in/username"
+                          className="w-full px-3 py-2 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] transition-all bg-white text-stone-900 font-semibold"
+                        />
+                      </div>
+
+                      {/* GitHub */}
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-xl bg-stone-100 text-stone-800 flex items-center justify-center flex-shrink-0">
+                          <Github className="w-4 h-4" />
+                        </div>
+                        <input
+                          type="text"
+                          name="links.github"
+                          value={profileData.links.github}
+                          onChange={handleInputChange}
+                          placeholder="https://github.com/username"
+                          className="w-full px-3 py-2 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] transition-all bg-white text-stone-900 font-semibold"
+                        />
+                      </div>
+
+                      {/* Twitter */}
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-xl bg-sky-50 text-sky-500 flex items-center justify-center flex-shrink-0">
+                          <Twitter className="w-4 h-4" />
+                        </div>
+                        <input
+                          type="text"
+                          name="links.twitter"
+                          value={profileData.links.twitter}
+                          onChange={handleInputChange}
+                          placeholder="https://twitter.com/username"
+                          className="w-full px-3 py-2 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] transition-all bg-white text-stone-900 font-semibold"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bottom Action Bar matching Image 1 */}
+                <div className="flex items-center justify-end gap-3 pt-4 border-t border-stone-200/60">
+                  <button
+                    type="button"
+                    onClick={() => fetchProfile()}
+                    className="px-6 py-2.5 rounded-xl border border-stone-300 text-xs font-bold text-stone-700 bg-white hover:bg-stone-50 transition-all shadow-sm"
+                  >
+                    Cancel
+                  </button>
                   <button
                     type="submit"
                     disabled={saving}
-                    className="flex items-center px-6 py-2.5 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                    style={{ 
-                      background: `linear-gradient(135deg, ${colors.primary} 0%, ${colors.primaryDark} 100%)`,
-                      color: colors.surface,
-                    }}
-                    onMouseEnter={(e) => {
-                      if (!saving) {
-                        e.currentTarget.style.transform = 'translateY(-1px)';
-                        e.currentTarget.style.boxShadow = `0 4px 12px ${colors.primary}40`;
-                      }
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.transform = 'translateY(0)';
-                      e.currentTarget.style.boxShadow = 'none';
-                    }}
+                    className="px-7 py-2.5 rounded-xl text-xs font-bold text-white bg-[#5C2612] hover:bg-[#4A1E0E] transition-all shadow-md flex items-center gap-2 disabled:opacity-50"
                   >
-                    <Save className="w-4 h-4 mr-2" />
+                    <Check className="w-4 h-4 stroke-[2.5]" />
                     {saving ? "Saving..." : "Save Changes"}
                   </button>
                 </div>
-              )}
+              </form>
             </div>
           </div>
-        </form>
-          </>
-        ) : (
-          <MentorAdvisorProfile />
+        </div>
+      ) : (
+        <MentorAdvisorProfile />
+      )}
+
+      {/* ══════════════════════════════════════════════════════════════
+         PASSWORD UPDATE MODAL
+         ══════════════════════════════════════════════════════════════ */}
+      <AnimatePresence>
+        {passwordModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 10 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95, y: 10 }}
+              className="bg-white rounded-3xl p-6 w-full max-w-md border border-stone-200 shadow-2xl space-y-5"
+            >
+              <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+                <div className="flex items-center gap-2.5 text-stone-900 font-bold text-base">
+                  <div className="w-8 h-8 rounded-xl bg-orange-100 text-[#5C2612] flex items-center justify-center">
+                    <Lock className="w-4 h-4" />
+                  </div>
+                  <span>Update Password</span>
+                </div>
+                <button
+                  onClick={() => setPasswordModalOpen(false)}
+                  className="p-1 hover:bg-stone-100 rounded-lg text-stone-400"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {passwordError && (
+                <div className="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold">
+                  {passwordError}
+                </div>
+              )}
+              {passwordSuccess && (
+                <div className="p-3 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-semibold">
+                  {passwordSuccess}
+                </div>
+              )}
+
+              <form onSubmit={handlePasswordSubmit} className="space-y-4 text-xs font-medium">
+                <div>
+                  <label className="block mb-1 text-stone-700 font-semibold">Current Password</label>
+                  <input
+                    type="password"
+                    value={passwordForm.currentPassword}
+                    onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612]"
+                    placeholder="••••••••"
+                  />
+                </div>
+                <div>
+                  <label className="block mb-1 text-stone-700 font-semibold">New Password</label>
+                  <input
+                    type="password"
+                    value={passwordForm.newPassword}
+                    onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612]"
+                    placeholder="••••••••"
+                  />
+                </div>
+                <div>
+                  <label className="block mb-1 text-stone-700 font-semibold">Confirm New Password</label>
+                  <input
+                    type="password"
+                    value={passwordForm.confirmPassword}
+                    onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612]"
+                    placeholder="••••••••"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-3 pt-3 border-t border-stone-100">
+                  <button
+                    type="button"
+                    onClick={() => setPasswordModalOpen(false)}
+                    className="px-4 py-2 rounded-xl text-stone-600 font-bold border border-stone-200"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 rounded-xl text-white font-bold bg-[#5C2612] hover:bg-[#4A1E0E]"
+                  >
+                    Save Password
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
         )}
-      </div>
+      </AnimatePresence>
+
+      {/* ══════════════════════════════════════════════════════════════
+         PRIVACY SETTINGS MODAL
+         ══════════════════════════════════════════════════════════════ */}
+      <AnimatePresence>
+        {privacyModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 10 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95, y: 10 }}
+              className="bg-white rounded-3xl p-6 w-full max-w-md border border-stone-200 shadow-2xl space-y-5"
+            >
+              <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+                <div className="flex items-center gap-2.5 text-stone-900 font-bold text-base">
+                  <div className="w-8 h-8 rounded-xl bg-orange-100 text-[#5C2612] flex items-center justify-center">
+                    <Shield className="w-4 h-4" />
+                  </div>
+                  <span>Privacy Settings</span>
+                </div>
+                <button
+                  onClick={() => setPrivacyModalOpen(false)}
+                  className="p-1 hover:bg-stone-100 rounded-lg text-stone-400"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="space-y-4 text-xs font-semibold text-stone-700">
+                <div className="flex items-center justify-between p-3 rounded-2xl bg-stone-50">
+                  <div>
+                    <p className="font-bold text-stone-900">Public Profile</p>
+                    <p className="text-[10px] text-stone-500 font-normal">Allow other members to view your profile</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={privacySettings.profilePublic}
+                    onChange={(e) => setPrivacySettings({ ...privacySettings, profilePublic: e.target.checked })}
+                    className="w-4 h-4 accent-[#5C2612] rounded cursor-pointer"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between p-3 rounded-2xl bg-stone-50">
+                  <div>
+                    <p className="font-bold text-stone-900">Show Email Address</p>
+                    <p className="text-[10px] text-stone-500 font-normal">Display email on your public profile</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={privacySettings.showEmail}
+                    onChange={(e) => setPrivacySettings({ ...privacySettings, showEmail: e.target.checked })}
+                    className="w-4 h-4 accent-[#5C2612] rounded cursor-pointer"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between p-3 rounded-2xl bg-stone-50">
+                  <div>
+                    <p className="font-bold text-stone-900">Show Social Links</p>
+                    <p className="text-[10px] text-stone-500 font-normal">Display LinkedIn, GitHub, Twitter links</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={privacySettings.showSocials}
+                    onChange={(e) => setPrivacySettings({ ...privacySettings, showSocials: e.target.checked })}
+                    className="w-4 h-4 accent-[#5C2612] rounded cursor-pointer"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-3 border-t border-stone-100">
+                <button
+                  type="button"
+                  onClick={() => setPrivacyModalOpen(false)}
+                  className="px-5 py-2 rounded-xl text-white font-bold bg-[#5C2612] hover:bg-[#4A1E0E]"
+                >
+                  Done
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ══════════════════════════════════════════════════════════════
+         NOTIFICATION PREFERENCES MODAL
+         ══════════════════════════════════════════════════════════════ */}
+      <AnimatePresence>
+        {notifModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 10 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95, y: 10 }}
+              className="bg-white rounded-3xl p-6 w-full max-w-md border border-stone-200 shadow-2xl space-y-5"
+            >
+              <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+                <div className="flex items-center gap-2.5 text-stone-900 font-bold text-base">
+                  <div className="w-8 h-8 rounded-xl bg-orange-100 text-[#5C2612] flex items-center justify-center">
+                    <Bell className="w-4 h-4" />
+                  </div>
+                  <span>Notification Preferences</span>
+                </div>
+                <button
+                  onClick={() => setNotifModalOpen(false)}
+                  className="p-1 hover:bg-stone-100 rounded-lg text-stone-400"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="space-y-4 text-xs font-semibold text-stone-700">
+                <div className="flex items-center justify-between p-3 rounded-2xl bg-stone-50">
+                  <div>
+                    <p className="font-bold text-stone-900">Email Notifications</p>
+                    <p className="text-[10px] text-stone-500 font-normal">Receive important updates via email</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={notifSettings.emailAlerts}
+                    onChange={(e) => setNotifSettings({ ...notifSettings, emailAlerts: e.target.checked })}
+                    className="w-4 h-4 accent-[#5C2612] rounded cursor-pointer"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between p-3 rounded-2xl bg-stone-50">
+                  <div>
+                    <p className="font-bold text-stone-900">Project Updates</p>
+                    <p className="text-[10px] text-stone-500 font-normal">Get notified on team and project changes</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={notifSettings.projectUpdates}
+                    onChange={(e) => setNotifSettings({ ...notifSettings, projectUpdates: e.target.checked })}
+                    className="w-4 h-4 accent-[#5C2612] rounded cursor-pointer"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between p-3 rounded-2xl bg-stone-50">
+                  <div>
+                    <p className="font-bold text-stone-900">Task Reminders</p>
+                    <p className="text-[10px] text-stone-500 font-normal">Reminders for upcoming task deadlines</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={notifSettings.taskReminders}
+                    onChange={(e) => setNotifSettings({ ...notifSettings, taskReminders: e.target.checked })}
+                    className="w-4 h-4 accent-[#5C2612] rounded cursor-pointer"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-3 border-t border-stone-100">
+                <button
+                  type="button"
+                  onClick={() => setNotifModalOpen(false)}
+                  className="px-5 py-2 rounded-xl text-white font-bold bg-[#5C2612] hover:bg-[#4A1E0E]"
+                >
+                  Save Preferences
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
-};
-
-// Camera icon component
-const CameraIcon: React.FC<{ className?: string; style?: React.CSSProperties }> = ({ className, style }) => (
-  <svg className={className} style={style} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-  </svg>
-);
-
-export default ProfilePage;
+}

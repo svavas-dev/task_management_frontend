@@ -146,7 +146,7 @@ export const TeamMemberSkeleton: React.FC = () => {
   );
 };
 
-export const TableSkeleton: React.FC = () => {
+export const TableSkeleton: React.FC<{ rows?: number }> = ({ rows = 5 }) => {
   return (
     <div className="border border-gray-200 rounded-xl overflow-hidden bg-white animate-pulse w-full">
       <div className="bg-gray-50 p-4 border-b border-gray-200 flex justify-between">
@@ -155,7 +155,7 @@ export const TableSkeleton: React.FC = () => {
         <SkeletonBlock width="10%" height="16px" />
       </div>
       <div className="divide-y divide-gray-100">
-        {[1, 2, 3, 4, 5].map((i) => (
+        {Array.from({ length: rows }).map((_, i) => (
           <div key={i} className="p-4 flex justify-between items-center">
             <div className="flex items-center gap-3 w-1/3">
               <SkeletonBlock width="24px" height="24px" borderRadius="6px" />

@@ -234,17 +234,17 @@ const Dashboard: React.FC = () => {
       setIsProfileComplete(isComplete);
       localStorage.setItem("profileCompleteStatus", isComplete ? "complete" : "incomplete");
 
-      if (!isComplete) {
-        const lastAlert = localStorage.getItem("lastProfileAlertToastTime");
-        const now = Date.now();
-        if (!lastAlert || (now - Number(lastAlert) > 24 * 60 * 60 * 1000)) {
-          toast.error("Action Required: Please complete your profile to enable all features.", {
-            id: "profile-completion-toast",
-            duration: 6000,
-          });
-          localStorage.setItem("lastProfileAlertToastTime", String(now));
-        }
-      }
+      // if (!isComplete) {
+      //   const lastAlert = localStorage.getItem("lastProfileAlertToastTime");
+      //   const now = Date.now();
+      //   if (!lastAlert || (now - Number(lastAlert) > 24 * 60 * 60 * 1000)) {
+      //     toast.error("Action Required: Please complete your profile to enable all features.", {
+      //       id: "profile-completion-toast",
+      //       duration: 6000,
+      //     });
+      //     localStorage.setItem("lastProfileAlertToastTime", String(now));
+      //   }
+      // }
 
       // Check if user is a mentor or advisor in any project
       const rawProjects = projectsRes.data?.data || projectsRes.data || [];

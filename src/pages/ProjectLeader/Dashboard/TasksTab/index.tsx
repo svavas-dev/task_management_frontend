@@ -1416,43 +1416,6 @@ const TasksTab: React.FC<TasksTabProps> = ({
         </AnimatePresence>
       )}
 
-      {/* Empty State */}
-      {!loading.tasks && !errors.tasks && tasks.length === 0 && (
-        <div
-          className="rounded-xl p-8 text-center"
-          style={{
-            backgroundColor: colors.surface,
-            border: `1px solid ${colors.border}`,
-          }}
-        >
-          <div className="flex flex-col items-center gap-4 max-w-sm mx-auto">
-            <div
-              className="w-16 h-16 rounded-full flex items-center justify-center"
-              style={{
-                backgroundColor: colors.highlight,
-                border: `1px solid ${colors.border}`,
-              }}
-            >
-              <CheckSquare size={28} style={{ color: colors.primary }} />
-            </div>
-            <div>
-              <h3
-                className="text-lg font-semibold mb-2"
-                style={{ color: colors.textPrimary }}
-              >
-                No tasks yet
-              </h3>
-              <p
-                className="text-sm mb-4"
-                style={{ color: colors.textSecondary }}
-              >
-                Create your first task to get started with project management
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Create Task Modal */}
       <AnimatePresence>
         {showTaskModal && (

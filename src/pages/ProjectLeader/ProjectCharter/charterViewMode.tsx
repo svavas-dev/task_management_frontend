@@ -2,7 +2,8 @@
 //
 // Professional charter view — matches the platform's dashboard design language exactly.
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Target,
@@ -17,6 +18,7 @@ import {
   ArrowLeft,
   History,
   X,
+  Info,
 } from "lucide-react";
 import {
   CharterVersion,
@@ -26,6 +28,7 @@ import {
   KRA,
 } from "@/pages/ProjectLeader/ProjectCharter/types";
 import { VersionHistory } from "@/pages/ProjectLeader/ProjectCharter/versionHistory";
+import { getNicCodes } from "@/services/pis.service";
 
 /* ═══════════════════════════════════════
    Color system — matching overviewTab
@@ -214,6 +217,16 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
 }) => {
   const [showVersionDrawer, setShowVersionDrawer] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
+  const [isIndustryModalOpen, setIsIndustryModalOpen] = useState(false);
+  const [nicCodesList, setNicCodesList] = useState<any[]>([]);
+
+  useEffect(() => {
+    getNicCodes().then((res) => {
+      if (res && Array.isArray(res.data)) {
+        setNicCodesList(res.data);
+      }
+    }).catch((err) => console.error("Failed to fetch NIC codes", err));
+  }, []);
 
   /* ── Computed ── */
   const st = statusConfig[displayVersion.status] || statusConfig.DRAFT;
@@ -221,7 +234,7 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
   const isMentor = userRole === "MENTOR";
   const isActive = displayVersion.id === state.activeVersionId;
 
-  const canEdit = isLeader && displayVersion.status === "DRAFT";
+  const canEdit = isLeader;
   const canAccept =
     (isMentor && displayVersion.status === "SUBMITTED") ||
     (isLeader && projectMentors.length === 0 && displayVersion.status === "DRAFT");
@@ -229,6 +242,14 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
   const canDelete = isLeader && displayVersion.status === "DRAFT";
   const canSendToReview = isLeader && displayVersion.status === "DRAFT" && projectMentors.length > 0;
   const isMentorReview = displayVersion.status === "SUBMITTED" && isMentor;
+
+  const resolvedNicObj = nicCodesList.find(
+    (item: any) =>
+      (displayVersion.nicCode && String(item.code || item.nicCode || "").trim() === String(displayVersion.nicCode).trim()) ||
+      (displayVersion.industry && item.description && item.description.toLowerCase().trim() === displayVersion.industry.toLowerCase().trim())
+  );
+  const resolvedIndustryDesc = resolvedNicObj?.description || displayVersion.industry || "No industry description available.";
+  const displayNicCode = displayVersion.nicCode || resolvedNicObj?.code || resolvedNicObj?.nicCode || "Not Set";
 
   const totalWeight = displayVersion.successFactors?.reduce((s, c) => s + c.weight, 0) || 0;
   const totalBudget = displayVersion.successFactors?.reduce((s, c) => s + (c.budget || 0), 0) || 0;
@@ -384,7 +405,7 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
               </div>
               {aim ? (
                 <div className="pl-3.5 border-l-4 border-[#2D6A4F] py-0.5 bg-[#E2ECE9]/25 rounded-r-xl">
-                  <p className="text-sm font-bold text-gray-800 leading-relaxed font-serif italic">
+                  <p className="text-sm font-bold text-gray-800 leading-relaxed font-serif italic text-justify">
                     "{aim}"
                   </p>
                 </div>
@@ -403,7 +424,7 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
               </div>
               {displayVersion.problemIdentified ? (
                 <div className="pl-3.5 border-l-4 border-amber-500 py-0.5 bg-amber-50/40 rounded-r-xl">
-                  <p className="text-sm font-extrabold text-gray-800 leading-relaxed italic">
+                  <p className="text-sm font-extrabold text-gray-800 leading-relaxed italic text-justify">
                     "{displayVersion.problemIdentified}"
                   </p>
                 </div>
@@ -420,7 +441,7 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
                   Our Mission
                 </h3>
                 {displayVersion.mission ? (
-                  <p className="text-xs font-bold text-gray-700 leading-relaxed bg-[#E2ECE9]/20 p-3 rounded-xl border border-[#2D6A4F]/10">
+                  <p className="text-xs font-bold text-gray-700 leading-relaxed bg-[#E2ECE9]/20 p-3 rounded-xl border border-[#2D6A4F]/10 text-justify">
                     {displayVersion.mission}
                   </p>
                 ) : (
@@ -433,7 +454,7 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
                   Our Vision
                 </h3>
                 {displayVersion.vision ? (
-                  <p className="text-xs font-bold text-gray-700 leading-relaxed bg-[#EAE3DB]/40 p-3 rounded-xl border border-[#BFB09C]/25">
+                  <p className="text-xs font-bold text-gray-700 leading-relaxed bg-[#EAE3DB]/40 p-3 rounded-xl border border-[#BFB09C]/25 text-justify">
                     {displayVersion.vision}
                   </p>
                 ) : (
@@ -456,15 +477,19 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
                   </span>
                 </div>
                 <div>
-                  <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest block">Industry</span>
-                  <span className="text-sm font-extrabold text-gray-800 mt-0.5 block truncate" title={displayVersion.industry}>
-                    {displayVersion.industry || "Not Set"}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest block">NIC Code</span>
-                  <span className="text-sm font-extrabold text-gray-800 mt-0.5 block">
-                    {displayVersion.nicCode || "Not Set"}
+                  <div className="flex items-center justify-between">
+                    <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest block">NIC Code</span>
+                    <button
+                      type="button"
+                      onClick={() => setIsIndustryModalOpen(true)}
+                      className="p-0.5 rounded text-[#2D6A4F] hover:bg-emerald-50 transition-colors"
+                      title="View NIC Code & Industry Info"
+                    >
+                      <Info size={13} />
+                    </button>
+                  </div>
+                  <span className="text-sm font-extrabold text-gray-800 mt-0.5 block font-mono">
+                    {displayNicCode}
                   </span>
                 </div>
                 <div>
@@ -513,7 +538,7 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
                       <span className="text-[10px] font-black text-amber-700 bg-amber-100 rounded-full w-5 h-5 flex items-center justify-center flex-shrink-0 border border-amber-200/40">
                         {idx + 1}
                       </span>
-                      <p className="text-xs font-bold text-gray-700 leading-relaxed">{risk}</p>
+                      <p className="text-xs font-bold text-gray-700 leading-relaxed text-justify">{risk}</p>
                     </div>
                   ))}
                 </div>
@@ -604,59 +629,135 @@ export const CharterViewMode: React.FC<CharterViewModeProps> = ({
         )}
       </AnimatePresence>
 
-      {/* Slide-over Version Drawer */}
-      <AnimatePresence>
-        {showVersionDrawer && (
-          <div className="fixed inset-0 z-50 flex justify-end">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowVersionDrawer(false)}
-              className="absolute inset-0 bg-black/35 backdrop-blur-sm"
-            />
-            <motion.div
-              initial={{ x: "100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              transition={{ type: "spring", damping: 28, stiffness: 220 }}
-              className="relative w-full max-w-md h-full bg-[#F5F0E9] border-l border-[#B8A790] shadow-2xl p-6 flex flex-col z-10"
-            >
-              <div className="flex items-center justify-between border-b border-[#B8A790]/35 pb-4 mb-4">
-                <div className="flex items-center gap-2">
-                  <History className="text-[#2D6A4F]" size={20} />
-                  <h3 className="text-base font-black text-[#1B4332]">Version History Log</h3>
+      {/* Industry Info Modal */}
+      {createPortal(
+        <AnimatePresence>
+          {isIndustryModalOpen && (
+            <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setIsIndustryModalOpen(false)}
+                className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+              />
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 10 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 10 }}
+                className="relative bg-white rounded-2xl border border-[#B8A790] shadow-2xl p-6 max-w-md w-full z-10 space-y-4"
+                style={{ boxShadow: "0 20px 50px rgba(0,0,0,0.25)" }}
+              >
+                <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-100 text-[#2D6A4F] flex items-center justify-center">
+                      <Info size={18} />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-black text-[#1B4332]">Industry Information</h3>
+                      <p className="text-[11px] text-gray-500 font-medium">National Industrial Classification Detail</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsIndustryModalOpen(false)}
+                    className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+                  >
+                    <X size={18} />
+                  </button>
                 </div>
-                <button
-                  onClick={() => setShowVersionDrawer(false)}
-                  className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-150 transition-colors"
-                >
-                  <X size={18} />
-                </button>
-              </div>
 
-              <div className="flex-1 overflow-y-auto pr-1">
-                <VersionHistory
-                  versions={state.versions}
-                  activeVersionId={state.activeVersionId}
-                  userRole={userRole}
-                  onViewVersion={(id) => {
-                    onViewVersion(id);
-                    setShowVersionDrawer(false);
-                  }}
-                  onEditVersion={(id) => {
-                    onEditVersion(id);
-                    setShowVersionDrawer(false);
-                  }}
-                  onAcceptVersion={onAcceptVersion}
-                  onMakeActive={onMakeActive}
-                  onDeleteVersion={onDeleteVersion}
-                />
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+                <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-xl p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider">
+                      NIC Code
+                    </span>
+                    <span className="text-xs font-black bg-[#2D6A4F] text-white px-2.5 py-0.5 rounded-full font-mono">
+                      {displayNicCode}
+                    </span>
+                  </div>
+                  <div className="pt-1">
+                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1">
+                      Industry Description
+                    </span>
+                    <p className="text-xs text-gray-800 font-semibold leading-relaxed text-justify">
+                      {resolvedIndustryDesc}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-gray-100 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setIsIndustryModalOpen(false)}
+                    className="px-5 py-2 rounded-xl text-xs font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors"
+                  >
+                    Close
+                  </button>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
+
+      {/* Slide-over Version Drawer Mounted at document.body via Portal */}
+      {createPortal(
+        <AnimatePresence>
+          {showVersionDrawer && (
+            <div className="fixed inset-0 z-[99999] flex justify-end">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setShowVersionDrawer(false)}
+                className="absolute inset-0 bg-black/40 backdrop-blur-sm z-[99998]"
+              />
+              <motion.div
+                initial={{ x: "100%" }}
+                animate={{ x: 0 }}
+                exit={{ x: "100%" }}
+                transition={{ type: "spring", damping: 28, stiffness: 220 }}
+                className="relative w-full max-w-md h-full bg-[#F5F0E9] border-l border-[#B8A790] shadow-2xl p-6 flex flex-col z-[99999]"
+              >
+                <div className="flex items-center justify-between border-b border-[#B8A790]/35 pb-4 mb-4">
+                  <div className="flex items-center gap-2">
+                    <History className="text-[#2D6A4F]" size={20} />
+                    <h3 className="text-base font-black text-[#1B4332]">Version History Log</h3>
+                  </div>
+                  <button
+                    onClick={() => setShowVersionDrawer(false)}
+                    className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-150 transition-colors"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto pr-1">
+                  <VersionHistory
+                    versions={state.versions}
+                    activeVersionId={state.activeVersionId}
+                    userRole={userRole}
+                    onViewVersion={(id) => {
+                      onViewVersion(id);
+                      setShowVersionDrawer(false);
+                    }}
+                    onEditVersion={(id) => {
+                      onEditVersion(id);
+                      setShowVersionDrawer(false);
+                    }}
+                    onAcceptVersion={onAcceptVersion}
+                    onMakeActive={onMakeActive}
+                    onDeleteVersion={onDeleteVersion}
+                  />
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
     </div>
   );
 };
