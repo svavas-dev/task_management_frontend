@@ -12,6 +12,7 @@ import ProgramSetupView from "./ProgramSetupView";
 import StakeholderManagementView from "./StakeholderManagementView";
 import MilestonesAndRubricsView from "./MilestonesAndRubricsView";
 import EvaluationsView from "./Evaluations/EvaluationsView";
+import ReportsAndEvidenceView from "./ReportsEvidence/ReportsAndEvidenceView";
 
 const CoordinatorDashboard = () => {
   const [isPopulatedMode, setIsPopulatedMode] = useState(false);
@@ -61,6 +62,7 @@ const CoordinatorDashboard = () => {
             {activeView === 'stakeholders' && <motion.div key="stakeholders" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="w-full h-full"><StakeholderManagementView /></motion.div>}
             {activeView === 'milestones' && <motion.div key="milestones" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="w-full h-full"><MilestonesAndRubricsView /></motion.div>}
             {activeView === 'evaluations' && <motion.div key="evaluations" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="w-full h-full"><EvaluationsView /></motion.div>}
+            {activeView === 'reports' && <motion.div key="reports" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="w-full h-full"><ReportsAndEvidenceView /></motion.div>}
 
             {activeView === 'overview' && (
               <motion.div key="overview" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} className="space-y-6">
