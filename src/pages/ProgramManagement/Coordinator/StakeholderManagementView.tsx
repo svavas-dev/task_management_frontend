@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Mail, Plus, Shield, Trash2, UserPlus } from 'lucide-react';
+import { Mail, Shield, Trash2, UserPlus } from 'lucide-react';
 
 const STAKEHOLDER_ROLES = [
   'Dean', 'Director', 'HOD', 'Faculty', 'External Mentor', 

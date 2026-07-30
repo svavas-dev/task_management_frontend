@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, Filter, Clock, CheckCircle2, XCircle, FileText, Download, ShieldCheck } from 'lucide-react';
+import { Search, Filter, Clock, CheckCircle2, XCircle, Download, ShieldCheck } from 'lucide-react';
 
 const mockTimeline = [
   { month: 'August 2026', items: [

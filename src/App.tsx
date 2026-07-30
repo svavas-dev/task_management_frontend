@@ -20,6 +20,8 @@ import MentorAdvisorLayout from "@/components/mentorAdvisorLayout";
 import SelectEnterprise from "@/pages/User/Login/SelectEnterprise";
 import EnterpriseLayout from "@/pages/User/Dashboard/EnterpriseLayout";
 import {
+
+
   DashboardSkeleton,
   ProjectsPageSkeleton,
   CalendarPageSkeleton,
@@ -34,82 +36,101 @@ import {
 } from "@/components/skeleton";
 
 // Auth Pages
-const Login = lazy(() => import("@/pages/User/Login/login"));
-const Signup = lazy(() => import("@/pages/User/Signup/signup"));
-const MentorDashboardContent = lazy(() => import("@/pages/Mentor/Dashboard/index"));
-const MentorSettings = lazy(() => import("@/pages/Mentor/Dashboard/Settings/mentorSettings"));
-const MentorNotifications = lazy(() => import("@/pages/Mentor/Dashboard/Notifications/mentorNotifications"));
-const MentorAnalytics = lazy(() => import("@/pages/Mentor/Dashboard/Analytics/mentorAnalytics"));
-const MentorGovernance = lazy(() => import("@/pages/Mentor/Dashboard/Governance/mentorGovernance"));
-const MentorProfilePage = lazy(() => import("@/pages/Mentor/Profile/mentorProfilePage"));
-const MentorAdvisory = lazy(() => import("@/pages/Advisor/mentorAdvisory"));
-const DesignReview = lazy(() => import("@/pages/Advisor/designReview"));
-const MentorDirectives = lazy(() => import("@/pages/Advisor/directives"));
-const TechnicalMentorProfilePage = lazy(() => import("@/pages/Mentor/TechnicalMentor/Profile/technicalMentorProfilePage"));
-const IndustryMentorProfilePage = lazy(() => import("@/pages/Mentor/IndustryMentor/Profile/industryMentorProfilePage"));
-const AdvisorProfilePage = lazy(() => import("@/pages/Advisor/Profile/advisorProfilePage"));
+const lazyWithRetry = (componentImport: () => Promise<any>) =>
+  lazy(async () => {
+    const pageHasAlreadyBeenForceRefreshed = JSON.parse(
+      window.sessionStorage.getItem('page-has-been-force-refreshed') || 'false'
+    );
+    try {
+      const component = await componentImport();
+      window.sessionStorage.setItem('page-has-been-force-refreshed', 'false');
+      return component;
+    } catch (error: any) {
+      if (!pageHasAlreadyBeenForceRefreshed) {
+        window.sessionStorage.setItem('page-has-been-force-refreshed', 'true');
+        return window.location.reload();
+      }
+      throw error;
+    }
+  });
+
+// Auth Pages
+const Login = lazyWithRetry(() => import("@/pages/User/Login/login"));
+const Signup = lazyWithRetry(() => import("@/pages/User/Signup/signup"));
+const MentorDashboardContent = lazyWithRetry(() => import("@/pages/Mentor/Dashboard/index"));
+const MentorSettings = lazyWithRetry(() => import("@/pages/Mentor/Dashboard/Settings/mentorSettings"));
+const MentorNotifications = lazyWithRetry(() => import("@/pages/Mentor/Dashboard/Notifications/mentorNotifications"));
+const MentorAnalytics = lazyWithRetry(() => import("@/pages/Mentor/Dashboard/Analytics/mentorAnalytics"));
+const MentorGovernance = lazyWithRetry(() => import("@/pages/Mentor/Dashboard/Governance/mentorGovernance"));
+const MentorProfilePage = lazyWithRetry(() => import("@/pages/Mentor/Profile/mentorProfilePage"));
+const MentorAdvisory = lazyWithRetry(() => import("@/pages/Advisor/mentorAdvisory"));
+const DesignReview = lazyWithRetry(() => import("@/pages/Advisor/designReview"));
+const MentorDirectives = lazyWithRetry(() => import("@/pages/Advisor/directives"));
+const TechnicalMentorProfilePage = lazyWithRetry(() => import("@/pages/Mentor/TechnicalMentor/Profile/technicalMentorProfilePage"));
+const IndustryMentorProfilePage = lazyWithRetry(() => import("@/pages/Mentor/IndustryMentor/Profile/industryMentorProfilePage"));
+const AdvisorProfilePage = lazyWithRetry(() => import("@/pages/Advisor/Profile/advisorProfilePage"));
 
 // Invite Component
-const AcceptInvite = lazy(() => import("@/components/acceptInvite"));
+const AcceptInvite = lazyWithRetry(() => import("@/components/acceptInvite"));
 
 // Main Pages
-const Dashboard = lazy(() => import("@/pages/User/Dashboard/index"));
-const ProjectDashboard = lazy(() => import("@/Dashboards/ProjectDashboard/projectDashboard"));
-const ProjectCharterPage = lazy(() => import("@/pages/ProjectLeader/ProjectCharter/index"));
-const Tasks = lazy(() => import("@/pages/Tasks/tasks"));
-const TaskDetail = lazy(() => import("@/pages/TaskDetails/taskDetails"));
-const Projects = lazy(() => import("@/pages/User/MyProjects/index"));
-const Profile = lazy(() => import("@/pages/User/Profile/profile"));
-const Settings = lazy(() => import("@/pages/User/Settings/settings"));
-const Help = lazy(() => import("@/pages/User/Help/help"));
-const NotFound = lazy(() => import("@/pages/User/NotFound/notFound"));
-const Unauthorized = lazy(() => import("@/pages/User/Unauthorized/unauthorized"));
-const CalendarPage = lazy(() => import("@/components/Calendar/index"));
-const ProjectLogs = lazy(() => import("@/pages/Logs/projectLogs"));
-const SprintManager = lazy(() => import("@/pages/SprintManager/sprintManager"));
-const NotificationsPage = lazy(() => import("@/pages/User/NotificationsPage/notificationsPage"));
+const Dashboard = lazyWithRetry(() => import("@/pages/User/Dashboard/index"));
+const ProjectDashboard = lazyWithRetry(() => import("@/Dashboards/ProjectDashboard/projectDashboard"));
+const ProjectCharterPage = lazyWithRetry(() => import("@/pages/ProjectLeader/ProjectCharter/index"));
+const Tasks = lazyWithRetry(() => import("@/pages/Tasks/tasks"));
+const TaskDetail = lazyWithRetry(() => import("@/pages/TaskDetails/taskDetails"));
+const Projects = lazyWithRetry(() => import("@/pages/User/MyProjects/index"));
+const Profile = lazyWithRetry(() => import("@/pages/User/Profile/profile"));
+const Settings = lazyWithRetry(() => import("@/pages/User/Settings/settings"));
+const Help = lazyWithRetry(() => import("@/pages/User/Help/help"));
+const NotFound = lazyWithRetry(() => import("@/pages/User/NotFound/notFound"));
+const Unauthorized = lazyWithRetry(() => import("@/pages/User/Unauthorized/unauthorized"));
+const CalendarPage = lazyWithRetry(() => import("@/components/Calendar/index"));
+const ProjectLogs = lazyWithRetry(() => import("@/pages/Logs/projectLogs"));
+const SprintManager = lazyWithRetry(() => import("@/pages/SprintManager/sprintManager"));
+const NotificationsPage = lazyWithRetry(() => import("@/pages/User/NotificationsPage/notificationsPage"));
 
 // Form Builder Pages
-const FormBuilderDashboard = lazy(() => import("@/pages/FormBuilder/pages/dashboard/dashboardPage"));
-const FormBuilderPage = lazy(() => import("@/pages/FormBuilder/pages/builder/formBuilderPage"));
-const FormAnalyticsPage = lazy(() => import("@/pages/FormBuilder/pages/analytics/formAnalyticsPage"));
-const ResponsesPage = lazy(() => import("@/pages/FormBuilder/pages/responses/responsesPage"));
-const FormSettingsPage = lazy(() => import("@/pages/FormBuilder/pages/settings/formSettingsPage"));
-const PublicFormPage = lazy(() => import("@/pages/FormBuilder/pages/public-form/publicFormPage"));
+const FormBuilderDashboard = lazyWithRetry(() => import("@/pages/FormBuilder/pages/dashboard/dashboardPage"));
+const FormBuilderPage = lazyWithRetry(() => import("@/pages/FormBuilder/pages/builder/formBuilderPage"));
+const FormAnalyticsPage = lazyWithRetry(() => import("@/pages/FormBuilder/pages/analytics/formAnalyticsPage"));
+const ResponsesPage = lazyWithRetry(() => import("@/pages/FormBuilder/pages/responses/responsesPage"));
+const FormSettingsPage = lazyWithRetry(() => import("@/pages/FormBuilder/pages/settings/formSettingsPage"));
+const PublicFormPage = lazyWithRetry(() => import("@/pages/FormBuilder/pages/public-form/publicFormPage"));
 
 // Import FormsTab component
-const FormsTab = lazy(() => import("@/pages/ProjectLeader/Dashboard/ResourcesTab/FormsTab/formsTab"));
-const MemberPerformanceDashboard = lazy(() => import("@/pages/ProjectLeader/Dashboard/TeamTab/memberPerformanceDashboard"));
+const FormsTab = lazyWithRetry(() => import("@/pages/ProjectLeader/Dashboard/ResourcesTab/FormsTab/formsTab"));
+const MemberPerformanceDashboard = lazyWithRetry(() => import("@/pages/ProjectLeader/Dashboard/TeamTab/memberPerformanceDashboard"));
 
 // Landing Page
-const LandingPage = lazy(() => import("@/pages/GuestView/LandingPage"));
-const RequestQuote = lazy(() => import("@/pages/GuestView/RequestQuote"));
-const PaymentPage = lazy(() => import("@/pages/GuestView/PaymentPage"));
-const SuperAdminDashboard = lazy(() => import("@/pages/SuperAdmin/SuperAdminDashboard"));
+const LandingPage = lazyWithRetry(() => import("@/pages/GuestView/LandingPage"));
+const RequestQuote = lazyWithRetry(() => import("@/pages/GuestView/RequestQuote"));
+const PaymentPage = lazyWithRetry(() => import("@/pages/GuestView/PaymentPage"));
+const SuperAdminDashboard = lazyWithRetry(() => import("@/pages/SuperAdmin/SuperAdminDashboard"));
 
 // Chatroom Pages
-const MessagesPage = lazy(() => import("@/pages/Chatroom/MessagesPage"));
-const ChatHomeView = lazy(() => import("@/pages/Chatroom/home/homeView"));
-const ChatConversationView = lazy(() => import("@/pages/Chatroom/conversation/conversationView"));
-const ChatMembersPanel = lazy(() => import("@/pages/Chatroom/channel/membersPanel"));
-const ChatModeratorSettings = lazy(() => import("@/pages/Chatroom/channel/moderatorSettings"));
-const ChatNotificationsPage = lazy(() => import("@/pages/Chatroom/notifications/notificationsPage"));
-const ChatPinnedMessagesPage = lazy(() => import("@/pages/Chatroom/messages/pinnedMessagesPage"));
+const MessagesPage = lazyWithRetry(() => import("@/pages/Chatroom/MessagesPage"));
+const ChatHomeView = lazyWithRetry(() => import("@/pages/Chatroom/home/homeView"));
+const ChatConversationView = lazyWithRetry(() => import("@/pages/Chatroom/conversation/conversationView"));
+const ChatMembersPanel = lazyWithRetry(() => import("@/pages/Chatroom/channel/membersPanel"));
+const ChatModeratorSettings = lazyWithRetry(() => import("@/pages/Chatroom/channel/moderatorSettings"));
+const ChatNotificationsPage = lazyWithRetry(() => import("@/pages/Chatroom/notifications/notificationsPage"));
+const ChatPinnedMessagesPage = lazyWithRetry(() => import("@/pages/Chatroom/messages/pinnedMessagesPage"));
 
 // Program Management Pages (Restructured by Role)
-const DeanOverviewDashboard = lazy(() => import("@/pages/ProgramManagement/Dean/overviewDashboard"));
-const OutcomeAssessment = lazy(() => import("@/pages/ProgramManagement/Dean/Outcomes/outcomeAssessment"));
-const OutcomeDetail = lazy(() => import("@/pages/ProgramManagement/Dean/Outcomes/outcomeDetail"));
-const ProgramAchievementsList = lazy(() => import("@/pages/ProgramManagement/Dean/Achievements/achievementsList"));
+const DeanOverviewDashboard = lazyWithRetry(() => import("@/pages/ProgramManagement/Dean/overviewDashboard"));
+const OutcomeAssessment = lazyWithRetry(() => import("@/pages/ProgramManagement/Dean/Outcomes/outcomeAssessment"));
+const OutcomeDetail = lazyWithRetry(() => import("@/pages/ProgramManagement/Dean/Outcomes/outcomeDetail"));
+const ProgramAchievementsList = lazyWithRetry(() => import("@/pages/ProgramManagement/Dean/Achievements/achievementsList"));
 
-const CoordinatorDashboard = lazy(() => import("@/pages/ProgramManagement/Coordinator/coordinatorDashboard"));
-const DocumentCenter = lazy(() => import("@/pages/ProgramManagement/Coordinator/Documents/documentCenter"));
-const ProgramProjectsList = lazy(() => import("@/pages/ProgramManagement/Coordinator/Projects/programProjectsList"));
-const ProgramProjectDetail = lazy(() => import("@/pages/ProgramManagement/Coordinator/Projects/programProjectDetail"));
-const ProgramStudentsList = lazy(() => import("@/pages/ProgramManagement/Coordinator/Students/studentsList"));
+const CoordinatorDashboard = lazyWithRetry(() => import("@/pages/ProgramManagement/Coordinator/coordinatorDashboard"));
+const DocumentCenter = lazyWithRetry(() => import("@/pages/ProgramManagement/Coordinator/Documents/documentCenter"));
+const ProgramProjectsList = lazyWithRetry(() => import("@/pages/ProgramManagement/Coordinator/Projects/programProjectsList"));
+const ProgramProjectDetail = lazyWithRetry(() => import("@/pages/ProgramManagement/Coordinator/Projects/programProjectDetail"));
+const ProgramStudentsList = lazyWithRetry(() => import("@/pages/ProgramManagement/Coordinator/Students/studentsList"));
 
-const FacultyEngagement = lazy(() => import("@/pages/ProgramManagement/Faculty/facultyEngagement"));
-const ModeratorDashboard = lazy(() => import("@/pages/ProgramManagement/Moderator/moderatorDashboard"));
+const FacultyEngagement = lazyWithRetry(() => import("@/pages/ProgramManagement/Faculty/facultyEngagement"));
+const ModeratorDashboard = lazyWithRetry(() => import("@/pages/ProgramManagement/Moderator/moderatorDashboard"));
 
 const ProjectsRouteWrapper: React.FC = () => {
   const activeView = localStorage.getItem("activeView") || "student";
