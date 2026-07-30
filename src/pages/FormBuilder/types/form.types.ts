@@ -19,6 +19,20 @@ export type FieldType =
   | 'file_upload'
   | 'page_break';
 
+export const FIELD_TYPES: { type: FieldType; label: string; icon: string }[] = [
+  { type: 'short_text', label: 'Short Text', icon: 'Type' },
+  { type: 'long_text', label: 'Paragraph', icon: 'AlignLeft' },
+  { type: 'single_select', label: 'Multiple Choice', icon: 'CircleDot' },
+  { type: 'multi_select', label: 'Checkboxes', icon: 'CheckSquare' },
+  { type: 'dropdown', label: 'Dropdown', icon: 'ChevronDown' },
+  { type: 'date', label: 'Date', icon: 'Calendar' },
+  { type: 'time', label: 'Time', icon: 'Clock' },
+  { type: 'number', label: 'Number', icon: 'Hash' },
+  { type: 'rating', label: 'Rating', icon: 'Star' },
+  { type: 'file_upload', label: 'File Upload', icon: 'Upload' },
+  { type: 'page_break', label: 'Page Break', icon: 'SplitSquareHorizontal' },
+];
+
 export interface FieldValidation {
   minLength?: number;
   maxLength?: number;
@@ -42,6 +56,8 @@ export interface FormField {
   validation?: FieldValidation;
   maxRating?: number;
   logic?: FieldLogic[];
+  points?: number;
+  correctAnswer?: any;
 }
 
 export interface FieldLogic {
@@ -77,17 +93,31 @@ export interface ConfirmationLink {
 }
 
 export interface FormSettings {
-  acceptResponses: boolean;
-  showProgressBar: boolean;
-  shuffleQuestions: boolean;
-  confirmationMessage: string;
-  confirmationMedia: ConfirmationMedia[];
-  confirmationLinks: ConfirmationLink[];
-  limitResponses: boolean;
+  acceptResponses?: boolean;
+  showProgressBar?: boolean;
+  shuffleQuestions?: boolean;
+  confirmationMessage?: string;
+  confirmationMedia?: ConfirmationMedia[];
+  confirmationLinks?: ConfirmationLink[];
+  limitResponses?: boolean;
   maxResponses?: number;
   expiresAt?: string | null;
   webhookUrl?: string | null;
   tags?: string[];
+
+  // Extended Google Forms settings
+  isQuiz?: boolean;
+  quizPoints?: number;
+  collectEmail?: 'do_not_collect' | 'verified' | 'responder_input';
+  sendCopyOfResponse?: 'off' | 'when_requested' | 'always';
+  allowResponseEditing?: boolean;
+  limitToOneResponse?: boolean;
+  fileUploadSizeLimit?: '1GB' | '10GB' | '100GB';
+  showLinkToSubmitAnother?: boolean;
+  viewResultsSummary?: boolean;
+  disableAutoSave?: boolean;
+  defaultCollectEmail?: boolean;
+  defaultQuestionsRequired?: boolean;
 }
 
 export type FormStatus = 'draft' | 'published' | 'closed';
@@ -99,10 +129,13 @@ export interface FormData {
   schema: FormSchema;
   status: FormStatus;
   settings: FormSettings | null;
-  version: number;
-  published_at: string | null;
+  version?: number;
+  published_at?: string | null;
   created_at: string;
   updated_at: string;
+  responseCount?: number;
+  updatedLabel?: string;
+  owner?: string;
 }
 
 export interface SubmissionAnswers {
@@ -116,52 +149,32 @@ export interface FormResponseData {
   metadata: {
     userAgent?: string;
     ipAddress?: string;
-    submittedAt: string;
-  } | null;
+    startedAt?: string;
+    completedAt?: string;
+    responderEmail?: string;
+  };
   submitted_at: string;
 }
-
-/* ── Analytics ── */
 
 export interface FieldAnalytics {
   fieldId: string;
   label: string;
   type: FieldType;
-  totalAnswered: number;
+  totalAnswers: number;
+  totalAnswered?: number;
   distribution?: { label: string; count: number }[];
+  responses?: string[];
+  optionCounts?: { [key: string]: number };
   average?: number;
   min?: number;
   max?: number;
-  responses?: string[];
 }
 
 export interface FormAnalytics {
   formId: string;
   totalResponses: number;
-  fieldAnalytics: FieldAnalytics[];
+  completionRate: number;
+  averageTimeSeconds: number;
   responsesOverTime: { date: string; count: number }[];
+  fieldAnalytics: FieldAnalytics[];
 }
-
-/* ── Field type metadata for the builder palette ── */
-
-export interface FieldTypeInfo {
-  type: FieldType;
-  label: string;
-  icon: string;
-  description: string;
-  hasOptions: boolean;
-}
-
-export const FIELD_TYPES: FieldTypeInfo[] = [
-  { type: 'short_text', label: 'Short Text', icon: 'Type', description: 'Single line text input', hasOptions: false },
-  { type: 'long_text', label: 'Long Text', icon: 'AlignLeft', description: 'Multi-line text area', hasOptions: false },
-  { type: 'single_select', label: 'Single Choice', icon: 'CircleDot', description: 'Radio button selection', hasOptions: true },
-  { type: 'multi_select', label: 'Multiple Choice', icon: 'CheckSquare', description: 'Checkbox selection', hasOptions: true },
-  { type: 'dropdown', label: 'Dropdown', icon: 'ChevronDown', description: 'Dropdown select menu', hasOptions: true },
-  { type: 'date', label: 'Date', icon: 'Calendar', description: 'Date picker', hasOptions: false },
-  { type: 'time', label: 'Time', icon: 'Clock', description: 'Time picker', hasOptions: false },
-  { type: 'number', label: 'Number', icon: 'Hash', description: 'Numeric input', hasOptions: false },
-  { type: 'rating', label: 'Rating', icon: 'Star', description: 'Star rating scale', hasOptions: false },
-  { type: 'file_upload', label: 'File Upload', icon: 'Upload', description: 'Upload a file or document', hasOptions: false },
-  { type: 'page_break', label: 'Page Break', icon: 'SplitSquareHorizontal', description: 'Split form into multiple pages', hasOptions: false },
-];

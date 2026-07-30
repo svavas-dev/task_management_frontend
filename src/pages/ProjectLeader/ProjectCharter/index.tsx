@@ -28,10 +28,11 @@ import {
   updatecharterVersion,
   getCharterVersionById,
   acceptCharterVersion,
-  getProjectmeta,
   getallprojectmembers,
+  getProjectmeta,
   submitCharterVersionForReview,
   submitCharterReviewDecision,
+  getNicCodes,
 } from "@/services/pis.service";
 
 const mapKRADbToFrontend = (kra: any): KRA => {
@@ -395,7 +396,29 @@ const ProjectCharter: React.FC = () => {
       const finalNicCode = currentNicCode || projectNicCode || "";
 
       const res = await getCharterVersionById(versionId);
-      const v = res.data.version;
+      const v = res.data?.version || res.data?.data || res.data;
+
+      // If requested version is ACCEPTED, automatically create a new draft version from it
+      if (v && v.status === "ACCEPTED") {
+        try {
+          const createRes = await createNewCharterVersion(v.id);
+          const newVersionId =
+            createRes.data?.data?.id ||
+            createRes.data?.versionId ||
+            createRes.data?.id ||
+            createRes.data?.version?.id;
+
+          if (newVersionId) {
+            toast.success("Created new draft version for editing");
+            await loadCharterData(projectId!, finalProjName, finalIndustry, finalNicCode);
+            navigate(`/projects/${projectId}/charter/edit/${newVersionId}`);
+            return;
+          }
+        } catch (createErr) {
+          console.error("Failed to create draft version from accepted version", createErr);
+        }
+      }
+
       const formatted = formatCharterVersion(v, finalProjName, finalIndustry, finalNicCode);
       setEditingVersion(formatted);
     } catch (err) {
@@ -468,25 +491,63 @@ const ProjectCharter: React.FC = () => {
 
         if (metaData) {
           const nested = metaData.data || metaData;
-          currentProjName = nested.projectName || nested.name || "Project";
+          currentProjName = nested.projectName || nested.projectTitle || nested.name || "Project";
           currentIndustry = nested.industry || nested.sector || "";
-          currentNicCode = nested.nicCode || nested.niccode || "";
-          setProjectName(currentProjName);
-          setProjectIndustry(currentIndustry);
-          setProjectNicCode(currentNicCode);
+          currentNicCode = nested.nicCode || nested.niccode || nested.nic_code || nested.NICCode || "";
         }
 
         const res = await getProjectById(projectId);
-        const { data, role } = res.data;
-        const projectRole = role?.projectRole;
+        const resData = res.data?.data || res.data?.project || res.data || {};
+        const projectRole = res.data?.role?.projectRole || resData.projectRole;
 
-        if (
-          (!metaData || (!metaData.data?.projectName && !metaData.projectName)) &&
-          (data.projectTitle || data.Teamname)
-        ) {
-          currentProjName = data.projectTitle || data.Teamname || "Project";
-          setProjectName(currentProjName);
+        if (!currentProjName || currentProjName === "Project") {
+          currentProjName = resData.projectTitle || resData.Teamname || resData.projectName || "Project";
         }
+
+        if (!currentNicCode) {
+          const projectNic = resData.nicCode || resData.niccode || resData.nic_code || resData.NICCode || resData.nic || "";
+          if (projectNic) {
+            currentNicCode = String(projectNic);
+          }
+        }
+
+        if (!currentIndustry) {
+          const projectIndustryVal = resData.industry || resData.sector || resData.projectPhase || "";
+          if (projectIndustryVal) {
+            currentIndustry = String(projectIndustryVal);
+          }
+        }
+
+        // Cross-reference with getNicCodes() list to resolve missing NIC code or description
+        try {
+          const nicRes = await getNicCodes();
+          const nicList = nicRes.data?.data || nicRes.data || [];
+          if (Array.isArray(nicList) && nicList.length > 0) {
+            if (currentNicCode) {
+              const matched = nicList.find(
+                (item: any) => String(item.code || item.nicCode || "").trim() === String(currentNicCode).trim()
+              );
+              if (matched && matched.description) {
+                if (!currentIndustry) currentIndustry = matched.description;
+              }
+            } else if (currentIndustry) {
+              const matched = nicList.find(
+                (item: any) =>
+                  item.description &&
+                  item.description.toLowerCase().trim() === currentIndustry.toLowerCase().trim()
+              );
+              if (matched && (matched.code || matched.nicCode)) {
+                currentNicCode = String(matched.code || matched.nicCode);
+              }
+            }
+          }
+        } catch (e) {
+          console.error("getNicCodes error in index:", e);
+        }
+
+        setProjectName(currentProjName);
+        setProjectIndustry(currentIndustry);
+        setProjectNicCode(currentNicCode);
 
         const normalizedRole = String(projectRole || "").toLowerCase();
 
@@ -560,10 +621,10 @@ const ProjectCharter: React.FC = () => {
     navigate(`/projects/${projectId}/charter/create`);
   };
 
-  const handleEditDraft = () => {
-    const draftVersion = state.versions.find((v) => v.status === "DRAFT");
-    if (draftVersion) {
-      navigate(`/projects/${projectId}/charter/edit/${draftVersion.id}`);
+  const handleEditDraft = async () => {
+    const currentVersion = viewingVersion || state.versions.find((v) => v.id === state.activeVersionId) || state.versions[0];
+    if (currentVersion) {
+      await handleEditVersion(currentVersion.id);
     }
   };
 
@@ -579,9 +640,25 @@ const ProjectCharter: React.FC = () => {
     }
   };
 
-  const handleEditVersion = (versionId: string) => {
+  const handleEditVersion = async (versionId: string) => {
     const version = state.versions.find((v) => v.id === versionId);
-    if (version?.status === "DRAFT") {
+    if (!version || !projectId) return;
+
+    if (version.status === "ACCEPTED") {
+      try {
+        setIsLoading(true);
+        const res = await createNewCharterVersion(version.id);
+        const newVersionId = res.data.versionId || res.data.id;
+        toast.success("Created new draft version for editing");
+        await loadCharterData(projectId);
+        navigate(`/projects/${projectId}/charter/edit/${newVersionId}`);
+      } catch (err) {
+        console.error("Failed to create new draft from accepted version", err);
+        toast.error("Failed to create new version draft");
+      } finally {
+        setIsLoading(false);
+      }
+    } else {
       navigate(`/projects/${projectId}/charter/edit/${versionId}`);
     }
   };
@@ -714,8 +791,28 @@ const ProjectCharter: React.FC = () => {
         nicCode: data.nicCode || projectNicCode,
       };
 
+      setProjectName(enrichedData.projectName);
+      setProjectIndustry(enrichedData.industry);
+      setProjectNicCode(enrichedData.nicCode);
+
       if (isEditMode && editingVersion) {
-        await updatecharterVersion(editingVersion.id, enrichedData);
+        let targetVersionId = editingVersion.id;
+
+        // If editing an ACCEPTED version, create a new draft version first to prevent 409 Conflict
+        if (editingVersion.status === "ACCEPTED") {
+          const createRes = await createNewCharterVersion(editingVersion.id);
+          const newVersionId =
+            createRes.data?.data?.id ||
+            createRes.data?.versionId ||
+            createRes.data?.id ||
+            createRes.data?.version?.id;
+
+          if (newVersionId) {
+            targetVersionId = newVersionId;
+          }
+        }
+
+        await updatecharterVersion(targetVersionId, enrichedData);
       } else if (!state.activeVersionId) {
         await createProjectCharter(projectId, enrichedData);
       } else if (isCreateMode) {
@@ -731,14 +828,24 @@ const ProjectCharter: React.FC = () => {
 
         if (acceptedVersion) {
           const res = await createNewCharterVersion(acceptedVersion.id);
-          const newVersionId = res.data.versionId;
-          await updatecharterVersion(newVersionId, enrichedData);
+          const newVersionId =
+            res.data?.data?.id ||
+            res.data?.versionId ||
+            res.data?.id ||
+            res.data?.version?.id;
+
+          if (newVersionId) {
+            await updatecharterVersion(newVersionId, enrichedData);
+          } else {
+            await createProjectCharter(projectId, enrichedData);
+          }
         } else {
           await createProjectCharter(projectId, enrichedData);
         }
       }
 
-      await loadCharterData(projectId);
+      await loadCharterData(projectId, enrichedData.projectName, enrichedData.industry, enrichedData.nicCode);
+      toast.success("Charter saved successfully!");
       navigate(`/projects/${projectId}/charter`);
     } catch (err) {
       console.error("Charter submission failed", err);
@@ -747,6 +854,7 @@ const ProjectCharter: React.FC = () => {
         isLoading: false,
         error: "Failed to submit charter",
       }));
+      toast.error("Failed to save charter version.");
     }
   };
 

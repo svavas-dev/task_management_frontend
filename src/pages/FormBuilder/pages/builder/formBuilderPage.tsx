@@ -95,54 +95,78 @@ export default function FormBuilderPage() {
     } else {
       // Local initialization instead of immediately creating backend entry
       const templateType = location.state?.template;
-      let initialTitle = "Untitled Form";
-      let initialFields: FormField[] = [];
+      const initialCustomTitle = location.state?.initialTitle;
+      const initialCustomFields = location.state?.initialFields;
 
-      if (templateType === "contact") {
-        initialTitle = "Contact Form";
-        initialFields = [
-          { id: "field_1", type: "short_text", label: "Name", required: true },
-          {
-            id: "field_2",
-            type: "short_text",
-            label: "Email",
-            required: true,
-            validation: { pattern: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$" },
-          },
-          { id: "field_3", type: "long_text", label: "Message", required: true },
-        ];
-      } else if (templateType === "feedback") {
-        initialTitle = "Customer Feedback";
-        initialFields = [
-          {
-            id: "field_1",
-            type: "rating",
-            label: "How would you rate our service?",
-            required: true,
-            maxRating: 5,
-          },
-          {
-            id: "field_2",
-            type: "long_text",
-            label: "What could we improve?",
-            required: false,
-          },
-        ];
-      } else if (templateType === "registration") {
-        initialTitle = "Event Registration";
-        initialFields = [
-          { id: "field_1", type: "short_text", label: "Full Name", required: true },
-          {
-            id: "field_2",
-            type: "single_select",
-            label: "Will you be attending?",
-            required: true,
-            options: [
-              { id: "opt_1", label: "Yes", value: "yes" },
-              { id: "opt_2", label: "No", value: "no" },
-            ],
-          },
-        ];
+      let initialTitle = initialCustomTitle || "Untitled Form";
+      let initialFields: FormField[] = initialCustomFields || [];
+
+      if (!initialCustomFields && templateType) {
+        if (templateType === "contact") {
+          initialTitle = "Contact Form";
+          initialFields = [
+            { id: "field_1", type: "short_text", label: "Full Name", required: true },
+            { id: "field_2", type: "short_text", label: "Email Address", required: true },
+            { id: "field_3", type: "short_text", label: "Subject", required: false },
+            { id: "field_4", type: "long_text", label: "Message", required: true },
+          ];
+        } else if (templateType === "feedback") {
+          initialTitle = "Customer Feedback Form";
+          initialFields = [
+            { id: "field_1", type: "short_text", label: "Full Name", required: true },
+            { id: "field_2", type: "rating", label: "Overall Rating", required: true, maxRating: 5 },
+            { id: "field_3", type: "single_select", label: "Category", required: true, options: [
+              { id: "opt_1", label: "Bug Report", value: "bug" },
+              { id: "opt_2", label: "Feature Request", value: "feature" },
+              { id: "opt_3", label: "General Feedback", value: "general" }
+            ]},
+            { id: "field_4", type: "long_text", label: "What could we improve?", required: false },
+          ];
+        } else if (templateType === "registration") {
+          initialTitle = "Event Registration Form";
+          initialFields = [
+            { id: "field_1", type: "short_text", label: "Full Name", required: true },
+            { id: "field_2", type: "short_text", label: "Email Address", required: true },
+            { id: "field_3", type: "short_text", label: "Organization / Company", required: false },
+            { id: "field_4", type: "single_select", label: "Will you attend in person?", required: true, options: [
+              { id: "opt_1", label: "Yes, In-person", value: "yes" },
+              { id: "opt_2", label: "Virtual Attendee", value: "virtual" },
+              { id: "opt_3", label: "Can't Attend", value: "no" }
+            ]},
+          ];
+        } else if (templateType === "quiz") {
+          initialTitle = "General Knowledge Quiz";
+          initialFields = [
+            { id: "field_1", type: "short_text", label: "Participant Name", required: true },
+            { id: "field_2", type: "single_select", label: "Q1: What does HTML stand for?", required: true, options: [
+              { id: "opt_1", label: "HyperText Markup Language", value: "a" },
+              { id: "opt_2", label: "HighText Machine Language", value: "b" },
+              { id: "opt_3", label: "Hyperlink Transfer Markup", value: "c" }
+            ]},
+            { id: "field_3", type: "single_select", label: "Q2: Is React a JavaScript library?", required: true, options: [
+              { id: "opt_1", label: "True", value: "true" },
+              { id: "opt_2", label: "False", value: "false" }
+            ]},
+          ];
+        } else if (templateType === "survey") {
+          initialTitle = "Product Survey";
+          initialFields = [
+            { id: "field_1", type: "short_text", label: "Full Name", required: true },
+            { id: "field_2", type: "rating", label: "How satisfied are you with our product?", required: true, maxRating: 5 },
+            { id: "field_3", type: "long_text", label: "What feature do you use most?", required: false },
+          ];
+        } else if (templateType === "order") {
+          initialTitle = "Product Order Form";
+          initialFields = [
+            { id: "field_1", type: "short_text", label: "Customer Name", required: true },
+            { id: "field_2", type: "short_text", label: "Email Address", required: true },
+            { id: "field_3", type: "single_select", label: "Select Product", required: true, options: [
+              { id: "opt_1", label: "Pro Package - $49", value: "pro" },
+              { id: "opt_2", label: "Enterprise Package - $199", value: "enterprise" }
+            ]},
+            { id: "field_4", type: "long_text", label: "Shipping Address", required: true },
+          ];
+        }
       }
 
       setForm(null);
@@ -151,7 +175,7 @@ export default function FormBuilderPage() {
       setFields(initialFields);
       setLoading(false);
     }
-  }, [formId, location.state?.template, navigate]);
+  }, [formId, location.state?.template, location.state?.initialTitle, location.state?.initialFields, navigate]);
 
   /* ── Save handler ── */
   const handleSave = useCallback(async () => {
