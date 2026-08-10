@@ -876,6 +876,18 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
       const response = await registerProject(payload);
       console.log("Project created:", response);
 
+      // Auto-create Form Builder folder for this project
+      try {
+        const folderName = projectTitle.trim();
+        const storedFolders = JSON.parse(localStorage.getItem("form_folders") || "[]");
+        if (!storedFolders.includes(folderName)) {
+          storedFolders.push(folderName);
+          localStorage.setItem("form_folders", JSON.stringify(storedFolders));
+        }
+      } catch (e) {
+        console.error("Failed to auto-create project form folder:", e);
+      }
+
       if (setUserHasProjects) {
         setUserHasProjects(true);
       }

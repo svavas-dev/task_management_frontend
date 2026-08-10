@@ -30,8 +30,13 @@ import {
   Grid,
   ArrowUpDown,
   ArrowRight,
+  FolderPlus,
+  Share2,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import FormFolderModal from "@/pages/FormBuilder/components/FormFolderModal";
+import FormShareModal from "@/pages/FormBuilder/components/FormShareModal";
+import { getMyProjects } from "@/services/pis.service";
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -44,12 +49,32 @@ export default function DashboardPage() {
   const [sortOption, setSortOption] = useState<"modified" | "title">("modified");
   const [ownershipDropdownOpen, setOwnershipDropdownOpen] = useState(false);
 
+  // Folder Management State
+  const [selectedFolder, setSelectedFolder] = useState<string>("All");
+  const [availableFolders, setAvailableFolders] = useState<string[]>([]);
+  const [createFolderModalOpen, setCreateFolderModalOpen] = useState(false);
+  const [newFolderNameInput, setNewFolderNameInput] = useState("");
+  const [folderModalState, setFolderModalState] = useState<{
+    isOpen: boolean;
+    formId: string | null;
+    formTitle: string;
+    currentFolder?: string;
+  }>({
+    isOpen: false,
+    formId: null,
+    formTitle: "",
+  });
+
   // Floating Action Menu State
   const [menuState, setMenuState] = useState<{
     formId: string;
     top: number;
     left: number;
   } | null>(null);
+
+  // Share Modal State
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [selectedFormForShare, setSelectedFormForShare] = useState<FormData | null>(null);
 
   // Modals state
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
@@ -62,9 +87,33 @@ export default function DashboardPage() {
   // Import modal text
   const [importJsonText, setImportJsonText] = useState("");
 
+  const loadFoldersList = async () => {
+    let storedFolders: string[] = [];
+    try {
+      storedFolders = JSON.parse(localStorage.getItem("form_folders") || "[]");
+    } catch (e) {
+      storedFolders = [];
+    }
+
+    let projectFolders: string[] = [];
+    try {
+      const res = await getMyProjects();
+      const rawProjects = res?.data?.data || res?.data || [];
+      if (Array.isArray(rawProjects)) {
+        projectFolders = rawProjects
+          .map((p: any) => p.projectTitle || p.title)
+          .filter(Boolean);
+      }
+    } catch (e) {}
+
+    const combined = Array.from(new Set([...storedFolders, ...projectFolders]));
+    setAvailableFolders(combined);
+  };
+
   useEffect(() => {
-    loadForms();
-  }, []);
+    loadFoldersList();
+    loadForms(selectedFolder);
+  }, [selectedFolder]);
 
   // Keyboard listener (Esc closes all modals and menus)
   useEffect(() => {
@@ -95,10 +144,11 @@ export default function DashboardPage() {
     };
   }, []);
 
-  const loadForms = async () => {
+  const loadForms = async (folderParam?: string) => {
     try {
       setLoading(true);
-      const data = await formApi.getAll();
+      const folderFilter = folderParam && folderParam !== "All" ? folderParam : undefined;
+      const data = await formApi.getAll(folderFilter);
       if (data && Array.isArray(data.forms)) {
         setForms(data.forms);
       } else {
@@ -112,6 +162,49 @@ export default function DashboardPage() {
     }
   };
 
+  const handleCreateNewFolderSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = newFolderNameInput.trim();
+    if (!name) return;
+    if (availableFolders.includes(name)) {
+      toast.error("Folder already exists");
+      return;
+    }
+
+    try {
+      const stored = JSON.parse(localStorage.getItem("form_folders") || "[]");
+      if (!stored.includes(name)) {
+        stored.push(name);
+        localStorage.setItem("form_folders", JSON.stringify(stored));
+      }
+    } catch (e) {}
+
+    setAvailableFolders([...availableFolders, name]);
+    setSelectedFolder(name);
+    setNewFolderNameInput("");
+    setCreateFolderModalOpen(false);
+    toast.success(`Folder "${name}" created!`);
+  };
+
+  const handleMoveFormToFolder = async (folderName: string) => {
+    if (!folderModalState.formId) return;
+    const targetFolder = folderName === "None (No Folder)" ? "" : folderName;
+    try {
+      toast.dismiss();
+      await formApi.update(folderModalState.formId, { folder: targetFolder });
+      if (targetFolder) {
+        toast.success(`Form moved to "${targetFolder}"`);
+      } else {
+        toast.success("Form moved outside of folder");
+      }
+      setFolderModalState({ isOpen: false, formId: null, formTitle: "" });
+      loadForms(selectedFolder);
+    } catch (err) {
+      toast.dismiss();
+      toast.error("Failed to move form");
+    }
+  };
+
   /* ── Menu Open Handler with Smart Positioning ── */
   const handleMenuClick = (e: React.MouseEvent<HTMLButtonElement>, formId: string) => {
     e.stopPropagation();
@@ -120,12 +213,16 @@ export default function DashboardPage() {
       return;
     }
     const rect = e.currentTarget.getBoundingClientRect();
-    const menuHeight = 240;
+    const menuHeight = 310;
     const spaceBelow = window.innerHeight - rect.bottom;
     const openUpward = spaceBelow < menuHeight && rect.top > menuHeight;
 
-    const top = openUpward ? rect.top - menuHeight - 4 : rect.bottom + 4;
-    const left = Math.max(10, rect.right - 180);
+    let top = openUpward ? rect.top - menuHeight - 4 : rect.bottom + 4;
+    top = Math.max(10, Math.min(top, window.innerHeight - menuHeight - 10));
+
+    // Align right edge of menu (192px width) directly with the 3-dots button rect.right
+    let left = rect.right - 192;
+    left = Math.max(10, Math.min(left, window.innerWidth - 202));
 
     setMenuState({
       formId,
@@ -133,6 +230,57 @@ export default function DashboardPage() {
       left,
     });
   };
+
+  // Immediate capture-phase dismissal of open dropdown menus when performing external action or scroll
+  useEffect(() => {
+    const handleCaptureMouseDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest(".form-menu-portal-content")) {
+        return;
+      }
+      if (menuState) {
+        setMenuState(null);
+      }
+    };
+
+    const handleScroll = () => {
+      if (menuState) {
+        setMenuState(null);
+      }
+    };
+
+    document.addEventListener("mousedown", handleCaptureMouseDown, true);
+    window.addEventListener("scroll", handleScroll, true);
+    return () => {
+      document.removeEventListener("mousedown", handleCaptureMouseDown, true);
+      window.removeEventListener("scroll", handleScroll, true);
+    };
+  }, [menuState]);
+
+  // Lock body background interactions when any modal is open
+  useEffect(() => {
+    const isAnyModalOpen =
+      templateModalOpen ||
+      importModalOpen ||
+      deleteModal.isOpen ||
+      createFolderModalOpen ||
+      folderModalState.isOpen;
+
+    if (isAnyModalOpen) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [
+    templateModalOpen,
+    importModalOpen,
+    deleteModal.isOpen,
+    createFolderModalOpen,
+    folderModalState.isOpen,
+  ]);
 
   /* ── Instant Reactive Action Handlers ── */
 
@@ -278,16 +426,16 @@ export default function DashboardPage() {
     }
   };
 
-  const handleDelete = async () => {
-    const targetId = deleteModal.id;
+  const handleDelete = async (id?: string) => {
+    const targetId = typeof id === "string" ? id : deleteModal.id;
     if (!targetId) return;
 
     setForms((prev) => prev.filter((f) => f.id !== targetId));
     setDeleteModal({ isOpen: false, id: null });
-    toast.success("Form deleted");
 
     try {
       await formApi.delete(targetId);
+      toast.success("Form deleted");
     } catch (err) {
       console.warn("Backend deletion sync note:", err);
     }
@@ -613,9 +761,55 @@ export default function DashboardPage() {
          3. RECENT / ALL FORMS SECTION (Card Grid format like Image 2)
          ══════════════════════════════════════════════════════════════ */}
       <div className="bg-white rounded-3xl border border-[#EFEBE4] shadow-sm p-6 space-y-6">
+        {/* ── FOLDER NAVIGATION & SELECTION BAR ── */}
+        <div className="flex items-center justify-between gap-3 overflow-x-auto pb-2 border-b border-stone-100">
+          <div className="flex items-center gap-2 flex-nowrap">
+            <span className="text-xs font-bold text-stone-500 uppercase tracking-wider shrink-0 flex items-center gap-1.5">
+              <Folder className="w-4 h-4 text-amber-500 fill-amber-400" />
+              Folders:
+            </span>
+
+            <button
+              onClick={() => setSelectedFolder("All")}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+                selectedFolder === "All"
+                  ? "bg-[#1F4E38] text-white shadow-xs"
+                  : "bg-stone-100 text-stone-700 hover:bg-stone-200/70"
+              }`}
+            >
+              All Forms
+            </button>
+
+            {availableFolders.map((f) => (
+              <button
+                key={f}
+                onClick={() => setSelectedFolder(f)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${
+                  selectedFolder === f
+                    ? "bg-[#673AB7] text-white shadow-xs"
+                    : "bg-stone-100 text-stone-700 hover:bg-stone-200/70"
+                }`}
+              >
+                <Folder className={`w-3.5 h-3.5 ${selectedFolder === f ? "text-white fill-white/20" : "text-amber-500 fill-amber-400"}`} />
+                <span>{f}</span>
+              </button>
+            ))}
+          </div>
+
+          <button
+            onClick={() => setCreateFolderModalOpen(true)}
+            className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-[#1F4E38] border border-emerald-200 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+          >
+            <FolderPlus className="w-4 h-4" />
+            <span>Create Folder</span>
+          </button>
+        </div>
+
         {/* Controls Bar (Title, Search, Filters, Sort, View Mode) */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-100 pb-4">
-          <h2 className="text-base font-bold text-stone-900">Recent forms</h2>
+          <h2 className="text-base font-bold text-stone-900">
+            {selectedFolder === "All" ? "Recent forms" : `Forms in "${selectedFolder}"`}
+          </h2>
 
           <div className="flex items-center gap-3 flex-wrap">
             {/* Search Input */}
@@ -729,18 +923,18 @@ export default function DashboardPage() {
             </button>
           </div>
         ) : viewMode === "grid" ? (
-          /* ── GRID CARDS VIEW (Matching Image 2) ── */
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+          /* ── GRID CARDS VIEW (1:1 Aspect Ratio Square Cards) ── */
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
             {filteredForms.map((form) => (
               <div
                 key={form.id}
-                className="bg-white rounded-2xl border border-stone-200 shadow-sm hover:shadow-md transition-all group flex flex-col overflow-hidden hover:border-[#1F4E38]/40 cursor-pointer"
+                className="bg-white border border-stone-200 shadow-2xs hover:shadow-md transition-all group flex flex-col hover:border-[#1F4E38]/40 cursor-pointer aspect-square w-full"
                 onClick={() => navigate(formRoutes.edit(form.id))}
               >
-                {/* Form Miniature Thumbnail Header Canvas (Image 2 style) */}
-                <div className="h-44 bg-[#F8FAFC] border-b border-stone-100 p-3 relative flex justify-center items-center overflow-hidden group-hover:bg-[#F1F5F9] transition-colors">
-                  <div className="w-[86%] h-full bg-white rounded-t-md border border-stone-200/90 shadow-2xs p-3 flex flex-col gap-1.5 overflow-hidden text-left">
-                    <div className="h-1.5 w-full bg-[#1F4E38] rounded-t-xs flex-shrink-0" />
+                {/* Form Miniature Thumbnail Header Canvas */}
+                <div className="flex-1 bg-[#F8FAFC] border-b border-stone-100 p-2.5 relative flex justify-center items-center overflow-hidden group-hover:bg-[#F1F5F9] transition-colors min-h-0">
+                  <div className="w-[88%] h-[88%] bg-white border border-stone-200 shadow-2xs p-2 flex flex-col gap-1.5 overflow-hidden text-left">
+                    <div className="h-1.5 w-full bg-[#1F4E38] flex-shrink-0" />
                     <h4 className="text-[11px] font-bold text-stone-800 truncate leading-tight">
                       {form.title || "Untitled Form"}
                     </h4>
@@ -757,24 +951,24 @@ export default function DashboardPage() {
                             {['single_select', 'multi_select', 'dropdown'].includes(f.type) ? (
                               <div className="flex items-center gap-1">
                                 <div className="w-1.5 h-1.5 rounded-full border border-stone-300 bg-stone-100" />
-                                <div className="h-1 w-12 bg-stone-200 rounded-xs" />
+                                <div className="h-1 w-12 bg-stone-200" />
                               </div>
                             ) : (
-                              <div className="h-1.5 w-full bg-stone-50 border border-stone-200 rounded-xs" />
+                              <div className="h-1.5 w-full bg-stone-50 border border-stone-200" />
                             )}
                           </div>
                         ))
                       ) : (
                         <div className="space-y-1.5">
                           <div className="space-y-0.5">
-                            <div className="h-1.5 w-20 bg-stone-200 rounded-xs" />
-                            <div className="h-2 w-full bg-stone-50 border border-stone-200 rounded-xs" />
+                            <div className="h-1.5 w-20 bg-stone-200" />
+                            <div className="h-2 w-full bg-stone-50 border border-stone-200" />
                           </div>
                           <div className="space-y-0.5">
-                            <div className="h-1.5 w-16 bg-stone-200 rounded-xs" />
+                            <div className="h-1.5 w-16 bg-stone-200" />
                             <div className="flex items-center gap-1">
                               <div className="w-1.5 h-1.5 rounded-full border border-stone-300" />
-                              <div className="h-1 w-12 bg-stone-200 rounded-xs" />
+                              <div className="h-1 w-12 bg-stone-200" />
                             </div>
                           </div>
                         </div>
@@ -785,11 +979,11 @@ export default function DashboardPage() {
                   {/* Status Badge Tag */}
                   <div className="absolute bottom-2 right-2 z-10">
                     {form.status === "published" ? (
-                      <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 shadow-2xs">
+                      <span className="px-2 py-0.5 text-[9px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 shadow-2xs">
                         Active
                       </span>
                     ) : (
-                      <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-200 shadow-2xs">
+                      <span className="px-2 py-0.5 text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-200 shadow-2xs">
                         Draft
                       </span>
                     )}
@@ -797,9 +991,9 @@ export default function DashboardPage() {
                 </div>
 
                 {/* Form Bottom Info Bar */}
-                <div className="p-3.5 flex items-center justify-between bg-white">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center flex-shrink-0">
+                <div className="p-3 flex items-center justify-between bg-white shrink-0 border-t border-stone-100">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 bg-purple-100 text-purple-700 flex items-center justify-center flex-shrink-0">
                       <FileText className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
@@ -814,7 +1008,7 @@ export default function DashboardPage() {
 
                   <button
                     onClick={(e) => handleMenuClick(e, form.id)}
-                    className="p-1.5 rounded-lg hover:bg-stone-100 text-stone-400 hover:text-stone-700 transition-colors cursor-pointer"
+                    className="p-1.5 hover:bg-stone-100 text-stone-500 hover:text-stone-800 transition-colors cursor-pointer"
                   >
                     <MoreVertical className="w-4 h-4" />
                   </button>
@@ -840,7 +1034,7 @@ export default function DashboardPage() {
                   <tr key={form.id} className="hover:bg-stone-50/70 transition-colors group">
                     <td className="py-3.5 pl-2">
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center flex-shrink-0">
+                        <div className="w-9 h-9 bg-purple-50 text-purple-600 flex items-center justify-center flex-shrink-0">
                           <FileText className="w-4.5 h-4.5" />
                         </div>
                         <div>
@@ -864,11 +1058,11 @@ export default function DashboardPage() {
                     </td>
                     <td className="py-3.5">
                       {form.status === "published" ? (
-                        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                        <span className="px-2.5 py-1 text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                           Active
                         </span>
                       ) : (
-                        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                        <span className="px-2.5 py-1 text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
                           Draft
                         </span>
                       )}
@@ -876,7 +1070,7 @@ export default function DashboardPage() {
                     <td className="py-3.5 pr-2 text-right">
                       <button
                         onClick={(e) => handleMenuClick(e, form.id)}
-                        className="p-1.5 rounded-lg hover:bg-stone-200/60 text-stone-400 hover:text-stone-700 transition-colors cursor-pointer"
+                        className="p-1.5 hover:bg-stone-200/60 text-stone-400 hover:text-stone-700 transition-colors cursor-pointer"
                       >
                         <MoreVertical className="w-4 h-4" />
                       </button>
@@ -905,7 +1099,7 @@ export default function DashboardPage() {
                 top: `${menuState.top}px`,
                 left: `${menuState.left}px`,
               }}
-              className="w-48 bg-white rounded-2xl border border-stone-200 shadow-2xl z-[99999] py-1.5 text-xs font-semibold text-stone-700 animate-in fade-in zoom-in-95 duration-100"
+              className="form-menu-portal-content w-48 bg-white border border-stone-200 shadow-2xl z-[99999] py-1.5 text-xs font-semibold text-stone-700 animate-in fade-in zoom-in-95 duration-100"
               onClick={(e) => e.stopPropagation()}
             >
               <button
@@ -947,6 +1141,42 @@ export default function DashboardPage() {
               <button
                 onClick={() => {
                   const formId = menuState.formId;
+                  const targetForm = forms.find((f) => f.id === formId);
+                  setMenuState(null);
+                  if (targetForm) {
+                    setSelectedFormForShare(targetForm);
+                    setShareModalOpen(true);
+                  }
+                }}
+                className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2.5 transition-colors cursor-pointer"
+              >
+                <Share2 className="w-3.5 h-3.5 text-stone-500" />
+                <span>Share Form</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  const formId = menuState.formId;
+                  const targetForm = forms.find((f) => f.id === formId);
+                  setMenuState(null);
+                  if (targetForm) {
+                    setFolderModalState({
+                      isOpen: true,
+                      formId,
+                      formTitle: targetForm.title,
+                      currentFolder: targetForm.folder || "My Drive",
+                    });
+                  }
+                }}
+                className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2.5 transition-colors cursor-pointer"
+              >
+                <Folder className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
+                <span>Move to folder</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  const formId = menuState.formId;
                   setMenuState(null);
                   handleDuplicate(formId);
                 }}
@@ -956,17 +1186,23 @@ export default function DashboardPage() {
                 <span>Duplicate</span>
               </button>
 
-              <button
-                onClick={() => {
-                  const formId = menuState.formId;
-                  setMenuState(null);
-                  copyLink(formId);
-                }}
-                className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2.5 transition-colors text-emerald-700 cursor-pointer"
-              >
-                <LinkIcon className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Copy Public Link</span>
-              </button>
+              {(() => {
+                const targetForm = forms.find((f) => f.id === menuState.formId);
+                if (targetForm?.status !== "published") return null;
+                return (
+                  <button
+                    onClick={() => {
+                      const formId = menuState.formId;
+                      setMenuState(null);
+                      copyLink(formId);
+                    }}
+                    className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2.5 transition-colors text-emerald-700 cursor-pointer"
+                  >
+                    <LinkIcon className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Copy Public Link</span>
+                  </button>
+                );
+              })()}
 
               <div className="border-t border-stone-100 my-1" />
 
@@ -1220,7 +1456,7 @@ export default function DashboardPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={handleDelete}
+                  onClick={() => handleDelete()}
                   className="px-5 py-2 rounded-xl text-white font-bold bg-rose-600 hover:bg-rose-700 text-xs shadow-sm cursor-pointer"
                 >
                   Delete Form
@@ -1230,6 +1466,94 @@ export default function DashboardPage() {
           </div>,
           document.body
         )}
+      {/* ══════════════════════════════════════════════════════════════
+         MODAL 4: MOVE TO FOLDER MODAL
+         ══════════════════════════════════════════════════════════════ */}
+      {folderModalState.isOpen && (
+        <FormFolderModal
+          isOpen={folderModalState.isOpen}
+          onClose={() => setFolderModalState({ isOpen: false, formId: null, formTitle: "" })}
+          formTitle={folderModalState.formTitle}
+          currentFolder={folderModalState.currentFolder}
+          onSelectFolder={handleMoveFormToFolder}
+        />
+      )}
+
+      {/* ══════════════════════════════════════════════════════════════
+         MODAL 5: CREATE NEW FOLDER MODAL
+         ══════════════════════════════════════════════════════════════ */}
+      {createFolderModalOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm animate-in fade-in duration-150"
+            onClick={() => setCreateFolderModalOpen(false)}
+          >
+            <div
+              className="bg-white rounded-3xl p-6 w-full max-w-sm border border-stone-200 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150 text-stone-800"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+                <div className="flex items-center gap-2 text-stone-900 font-bold text-sm">
+                  <FolderPlus className="w-5 h-5 text-emerald-600" />
+                  <span>Create New Folder</span>
+                </div>
+                <button
+                  onClick={() => setCreateFolderModalOpen(false)}
+                  className="p-1 hover:bg-stone-100 rounded-lg text-stone-400 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleCreateNewFolderSubmit} className="space-y-4">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-stone-600 block">
+                    Folder Name
+                  </label>
+                  <input
+                    type="text"
+                    value={newFolderNameInput}
+                    onChange={(e) => setNewFolderNameInput(e.target.value)}
+                    placeholder="Enter folder name..."
+                    className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs focus:outline-none focus:border-emerald-500 font-medium"
+                    autoFocus
+                    required
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setCreateFolderModalOpen(false)}
+                    className="px-4 py-2 rounded-xl text-stone-600 font-bold border border-stone-200 text-xs cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 rounded-xl text-white font-bold bg-[#1F4E38] hover:bg-[#163828] text-xs shadow-sm cursor-pointer"
+                  >
+                    Create Folder
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* ══════════════════════════════════════════════════════════════
+         MODAL 6: SHARE FORM MODAL
+         ══════════════════════════════════════════════════════════════ */}
+      {shareModalOpen && selectedFormForShare && (
+        <FormShareModal
+          isOpen={shareModalOpen}
+          onClose={() => setShareModalOpen(false)}
+          formTitle={selectedFormForShare.title}
+          formId={selectedFormForShare.id}
+          isPublished={selectedFormForShare.status === "published"}
+        />
+      )}
     </div>
   );
 }

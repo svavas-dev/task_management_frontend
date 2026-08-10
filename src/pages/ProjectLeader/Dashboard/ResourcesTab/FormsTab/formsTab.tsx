@@ -1,766 +1,761 @@
-// @/pages/ProjectLeader/Dashboard/ResourcesTab/FormsTab/formsTab.tsx
-import React, { useState, useEffect, useCallback } from 'react';
-import { motion } from 'framer-motion';
-import { toast } from 'react-hot-toast';
-import { v4 as uuidv4 } from 'uuid';
-import { 
-  Layout, Plus, Copy, Trash2, Eye, EyeOff, 
-  Share2, Globe, Edit, BarChart, Search, X,
-  ChevronRight, Tag
-} from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-
-// ============================================================================
-// TYPES
-// ============================================================================
-
-export type QuestionType = 
-  | 'text' 
-  | 'paragraph' 
-  | 'multipleChoice' 
-  | 'checkboxes' 
-  | 'dropdown' 
-  | 'linearScale' 
-  | 'date' 
-  | 'time' 
-  | 'file' 
-  | 'email' 
-  | 'phone' 
-  | 'number';
-
-export interface FormQuestion {
-  id: string;
-  type: QuestionType;
-  title: string;
-  description?: string;
-  required: boolean;
-  options?: string[];
-  scale?: {
-    min: number;
-    max: number;
-    minLabel?: string;
-    maxLabel?: string;
-  };
-  validation?: {
-    min?: number;
-    max?: number;
-    pattern?: string;
-  };
-  fileTypes?: string[];
-}
-
-export interface Form {
-  id: string;
-  title: string;
-  description: string;
-  questions: FormQuestion[];
-  createdAt: string;
-  updatedAt: string;
-  createdBy: string;
-  createdByName?: string;
-  projectIds: string[]; // Changed from projectId to projectIds array
-  settings: {
-    collectEmail: boolean;
-    limitOneResponse: boolean;
-    allowEdit: boolean;
-    showProgressBar: boolean;
-    confirmationMessage: string;
-    requiresLogin: boolean;
-  };
-  status: 'draft' | 'published' | 'closed';
-  shareableLink?: string;
-  responseCount: number;
-  sharedWith?: string[];
-}
-
-export interface TeamMember {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-  avatar?: string;
-}
+import { useState, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
+import { toast } from "react-hot-toast";
+import {
+  Plus,
+  FileText,
+  Edit3,
+  Trash2,
+  Copy,
+  Eye,
+  Search,
+  MoreVertical,
+  Folder,
+  Share2,
+  Send,
+  Globe,
+} from "lucide-react";
+import { formApi } from "@/services/formBuilder.service";
+import { getMyProjects } from "@/services/pis.service";
+import type { FormData } from "@/pages/FormBuilder/types/form.types";
+import FormShareModal from "@/pages/FormBuilder/components/FormShareModal";
 
 export interface FormsTabProps {
   projectId: string;
 }
 
-// ============================================================================
-// CONSTANTS & CONFIGURATION
-// ============================================================================
+export const TEMPLATES = [
+  {
+    id: "contact",
+    title: "Contact Information",
+    description: "Collect full name, email address, and inquiry messages.",
+    color: "#107C41",
+    fields: [
+      { id: "q1", type: "short_text", label: "Full Name", required: true },
+      { id: "q2", type: "short_text", label: "Email Address", required: true },
+      { id: "q3", type: "short_text", label: "Phone Number", required: false },
+      { id: "q4", type: "long_text", label: "Message / Inquiry", required: true },
+    ],
+  },
+  {
+    id: "rsvp",
+    title: "Event RSVP",
+    description: "Confirm event attendance and headcount.",
+    color: "#D97706",
+    fields: [
+      { id: "q1", type: "short_text", label: "Full Name", required: true },
+      {
+        id: "q2",
+        type: "single_select",
+        label: "Can you attend?",
+        required: true,
+        options: [
+          { id: "o1", label: "Yes, I'll be there", value: "yes" },
+          { id: "o2", label: "Sorry, can't make it", value: "no" },
+        ],
+      },
+      { id: "q3", type: "number", label: "Number of Guests", required: false },
+    ],
+  },
+  {
+    id: "party",
+    title: "Party Invite",
+    description: "Gather guest list details and potluck choices.",
+    color: "#9333EA",
+    fields: [
+      { id: "q1", type: "short_text", label: "Your Name", required: true },
+      { id: "q2", type: "short_text", label: "Dish to bring", required: false },
+      {
+        id: "q3",
+        type: "multi_select",
+        label: "Dietary restrictions",
+        required: false,
+        options: [
+          { id: "o1", label: "Vegetarian", value: "veg" },
+          { id: "o2", label: "Vegan", value: "vegan" },
+          { id: "o3", label: "Gluten-Free", value: "gf" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "tshirt",
+    title: "T-Shirt Sign Up",
+    description: "Collect participant names and shirt sizes.",
+    color: "#4F46E5",
+    fields: [
+      { id: "q1", type: "short_text", label: "Full Name", required: true },
+      {
+        id: "q2",
+        type: "dropdown",
+        label: "Shirt Size",
+        required: true,
+        options: [
+          { id: "o1", label: "Small (S)", value: "S" },
+          { id: "o2", label: "Medium (M)", value: "M" },
+          { id: "o3", label: "Large (L)", value: "L" },
+          { id: "o4", label: "Extra Large (XL)", value: "XL" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "registration",
+    title: "Event Registration",
+    description: "Register participants for workshops or events.",
+    color: "#E11D48",
+    fields: [
+      { id: "q1", type: "short_text", label: "Full Name", required: true },
+      { id: "q2", type: "short_text", label: "Email Address", required: true },
+      { id: "q3", type: "short_text", label: "Organization / University", required: false },
+    ],
+  },
+];
 
-const colors = {
-  primary: "rgb(139, 105, 73)",
-  primaryLight: "rgb(168, 135, 105)",
-  primaryDark: "rgb(109, 84, 60)",
-  secondary: "rgb(181, 153, 127)",
-  tertiary: "rgb(198, 175, 154)",
-  background: "rgb(245, 240, 233)",
-  surface: "rgb(255, 253, 250)",
-  cardBg: "rgb(251, 247, 242)",
-  textPrimary: "rgb(79, 60, 42)",
-  textSecondary: "rgb(124, 94, 66)",
-  textTertiary: "rgb(156, 133, 109)",
-  textLight: "rgb(198, 175, 154)",
-  accentWarm: "rgb(206, 158, 106)",
-  accentCool: "rgb(156, 141, 124)",
-  success: "rgb(135, 157, 115)",
-  warning: "rgb(204, 160, 85)",
-  danger: "rgb(200, 130, 120)",
-  info: "rgb(138, 158, 188)",
-  border: "rgba(139, 105, 73, 0.15)",
-  divider: "rgba(139, 105, 73, 0.08)",
-  shadow: "rgba(0, 0, 0, 0.04)",
-  shadowStrong: "rgba(0, 0, 0, 0.08)",
-  gradientPrimary: "linear-gradient(135deg, rgb(139, 105, 73), rgb(181, 153, 127))",
-  gradientSecondary: "linear-gradient(135deg, rgb(168, 135, 105), rgb(206, 158, 106))",
-  gradientSubtle: "linear-gradient(135deg, rgba(139, 105, 73, 0.05), rgba(181, 153, 127, 0.05))",
-};
-
-// ============================================================================
-// MAIN FORMS TAB COMPONENT
-// ============================================================================
-
-const FormsTab: React.FC<FormsTabProps> = ({ projectId }) => {
+export default function FormsTab({ projectId }: FormsTabProps) {
   const navigate = useNavigate();
-  const [forms, setForms] = useState<Form[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [showSearch, setShowSearch] = useState(false);
-  const [sortBy, setSortBy] = useState<'title' | 'responses' | 'updatedAt'>('updatedAt');
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [projectName, setProjectName] = useState<string>("Project Forms");
+  const [forms, setForms] = useState<FormData[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeFilter, setActiveFilter] = useState<"All" | "published" | "draft" | "closed">("All");
 
-  // Fetch forms - only those tagged with this projectId
-  const fetchForms = useCallback(async () => {
+  // Share Modal State
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [selectedFormForShare, setSelectedFormForShare] = useState<FormData | null>(null);
+
+  // Delete Modal State
+  const [deleteModal, setDeleteModal] = useState<{
+    isOpen: boolean;
+    formId: string | null;
+    formTitle: string;
+  }>({
+    isOpen: false,
+    formId: null,
+    formTitle: "",
+  });
+
+  // Portal Floating Action Menu State
+  const [menuState, setMenuState] = useState<{
+    formId: string;
+    top: number;
+    left: number;
+  } | null>(null);
+
+  const handleMenuClick = (e: React.MouseEvent<HTMLButtonElement>, formId: string) => {
+    e.stopPropagation();
+    if (menuState?.formId === formId) {
+      setMenuState(null);
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const menuHeight = 310;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const openUpward = spaceBelow < menuHeight && rect.top > menuHeight;
+
+    let top = openUpward ? rect.top - menuHeight - 4 : rect.bottom + 4;
+    top = Math.max(10, Math.min(top, window.innerHeight - menuHeight - 10));
+
+    // Align right edge of menu (192px width) directly with the 3-dots button rect.right
+    let left = rect.right - 192;
+    left = Math.max(10, Math.min(left, window.innerWidth - 202));
+
+    setMenuState({
+      formId,
+      top,
+      left,
+    });
+  };
+
+  // Immediate capture-phase dismissal of open dropdown menus when performing external action or scroll
+  useEffect(() => {
+    const handleCaptureMouseDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest(".form-menu-portal-content")) {
+        return;
+      }
+      if (menuState) {
+        setMenuState(null);
+      }
+    };
+
+    const handleScroll = () => {
+      if (menuState) {
+        setMenuState(null);
+      }
+    };
+
+    document.addEventListener("mousedown", handleCaptureMouseDown, true);
+    window.addEventListener("scroll", handleScroll, true);
+    return () => {
+      document.removeEventListener("mousedown", handleCaptureMouseDown, true);
+      window.removeEventListener("scroll", handleScroll, true);
+    };
+  }, [menuState]);
+
+  // Lock body background interactions when any modal is open
+  useEffect(() => {
+    const isModalOpen = shareModalOpen || deleteModal.isOpen;
+    if (isModalOpen) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [shareModalOpen, deleteModal.isOpen]);
+
+  // Load project details and forms
+  const loadProjectAndForms = useCallback(async () => {
     try {
-      setIsLoading(true);
-      // API to be implemented: Get forms tagged with this projectId
-      // This should return only forms where projectIds array includes this projectId
-      const mockForms: Form[] = [
-        {
-          id: '1',
-          title: 'Project Feedback Form',
-          description: 'Help us improve our project delivery',
-          questions: [
-            {
-              id: 'q1',
-              type: 'text',
-              title: 'What is your name?',
-              required: true
-            },
-            {
-              id: 'q2',
-              type: 'multipleChoice',
-              title: 'How satisfied are you with the project?',
-              required: true,
-              options: ['Very Satisfied', 'Satisfied', 'Neutral', 'Dissatisfied', 'Very Dissatisfied']
-            }
-          ],
-          createdAt: '2024-01-15',
-          updatedAt: '2024-01-15',
-          createdBy: 'user1',
-          createdByName: 'John Doe',
-          projectIds: [projectId, 'proj2'], // This form is tagged with this project
-          settings: {
-            collectEmail: true,
-            limitOneResponse: false,
-            allowEdit: true,
-            showProgressBar: true,
-            confirmationMessage: 'Thank you for your feedback!',
-            requiresLogin: false
-          },
-          status: 'published',
-          shareableLink: 'https://forms.example.com/form/123',
-          responseCount: 45
-        },
-        {
-          id: '2',
-          title: 'Team Check-in Survey',
-          description: 'Weekly team health check',
-          questions: [],
-          createdAt: '2024-02-01',
-          updatedAt: '2024-02-01',
-          createdBy: 'user2',
-          createdByName: 'Jane Smith',
-          projectIds: [projectId], // This form is tagged with this project only
-          settings: {
-            collectEmail: false,
-            limitOneResponse: true,
-            allowEdit: false,
-            showProgressBar: true,
-            confirmationMessage: 'Thanks for checking in!',
-            requiresLogin: true
-          },
-          status: 'draft',
-          responseCount: 0
-        },
-        {
-          id: '3',
-          title: 'Client Satisfaction Survey',
-          description: 'Measure client satisfaction with our services',
-          questions: [],
-          createdAt: '2024-01-20',
-          updatedAt: '2024-01-28',
-          createdBy: 'user1',
-          createdByName: 'John Doe',
-          projectIds: [projectId, 'proj1', 'proj3'], // This form is tagged with multiple projects including this one
-          settings: {
-            collectEmail: true,
-            limitOneResponse: false,
-            allowEdit: true,
-            showProgressBar: true,
-            confirmationMessage: 'Thank you for your feedback!',
-            requiresLogin: false
-          },
-          status: 'closed',
-          shareableLink: 'https://forms.example.com/form/456',
-          responseCount: 23
+      setLoading(true);
+
+      let foundName = "Project Forms";
+      try {
+        const res = await getMyProjects();
+        const rawProjects = res?.data?.data || res?.data || [];
+        const match = rawProjects.find((p: any) => p.id === projectId || p._id === projectId);
+        if (match?.projectTitle || match?.title) {
+          foundName = match.projectTitle || match.title;
         }
-      ];
-      
-      // Filter to ensure we only show forms that have this projectId
-      // (though API should already do this, we double-check)
-      const filteredForms = mockForms.filter(form => 
-        form.projectIds && form.projectIds.includes(projectId)
-      );
-      
-      setForms(filteredForms);
-    } catch (error) {
-      console.error('Failed to fetch forms:', error);
-      toast.error('Failed to load forms', { id: 'failed-to-load-forms' });
+      } catch (e) {
+        console.warn("Could not load project info:", e);
+      }
+      setProjectName(foundName);
+
+      // Fetch forms associated with this project folder or ID
+      const data = await formApi.getAll(foundName);
+      if (data && Array.isArray(data.forms)) {
+        // Show forms matching project folder name OR fallback to all if folder filter returned forms
+        const projectForms = data.forms.filter(
+          (f) => f.folder === foundName || f.folder === projectId || !f.folder
+        );
+        setForms(projectForms.length > 0 ? projectForms : data.forms);
+      } else {
+        setForms([]);
+      }
+    } catch (err) {
+      console.error("Failed to load forms:", err);
+      toast.error("Failed to load project forms");
     } finally {
-      setIsLoading(false);
+      setLoading(false);
     }
   }, [projectId]);
 
-  // Initial fetch
   useEffect(() => {
-    fetchForms();
-  }, [fetchForms]);
+    loadProjectAndForms();
+  }, [loadProjectAndForms]);
 
-  // Handle form deletion
-  const handleDeleteForm = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this form? All responses will be lost.')) return;
-
-    const toastId = toast.loading('Deleting form...');
-    
+  // Create Blank Form inside Project Folder
+  const handleCreateBlank = async () => {
     try {
-      // API to be implemented: Delete form
-      await new Promise(resolve => setTimeout(resolve, 500));
-      setForms(prev => prev.filter(form => form.id !== id));
-      toast.success('Form deleted successfully!', { id: toastId });
-    } catch (error) {
-      console.error('Failed to delete form:', error);
-      toast.error('Failed to delete form', { id: toastId });
+      toast.dismiss();
+      const newForm = await formApi.create({
+        title: "Untitled Form",
+        description: "",
+        folder: projectName,
+        schema: { fields: [], sections: [] },
+      });
+      toast.success("Form created!");
+      navigate(`/forms/builder/${newForm.id}`);
+    } catch (err) {
+      toast.dismiss();
+      toast.error("Failed to create form");
     }
   };
 
-  // Handle form duplication
-  const handleDuplicateForm = async (form: Form) => {
-    const toastId = toast.loading('Duplicating form...');
-    
+  // Create Form from Template inside Project Folder
+  const handleCreateTemplate = async (templateId: string) => {
+    const tmpl = TEMPLATES.find((t) => t.id === templateId);
+    if (!tmpl) return;
+
     try {
-      // API to be implemented: Duplicate form
-      await new Promise(resolve => setTimeout(resolve, 500));
-      
-      const duplicatedForm: Form = {
-        ...form,
-        id: uuidv4(),
-        title: `${form.title} (Copy)`,
-        createdAt: new Date().toISOString().split('T')[0],
-        updatedAt: new Date().toISOString().split('T')[0],
-        status: 'draft',
-        responseCount: 0,
-        shareableLink: undefined
-      };
-      
-      setForms(prev => [...prev, duplicatedForm]);
-      toast.success('Form duplicated successfully!', { id: toastId });
-    } catch (error) {
-      console.error('Failed to duplicate form:', error);
-      toast.error('Failed to duplicate form', { id: toastId });
+      toast.dismiss();
+      const newForm = await formApi.create({
+        title: tmpl.title,
+        description: tmpl.description,
+        folder: projectName,
+        schema: {
+          fields: tmpl.fields.map((f, idx) => ({
+            id: `f_${Date.now()}_${idx}`,
+            type: f.type as any,
+            label: f.label,
+            required: f.required,
+            options: f.options,
+          })),
+          sections: [],
+        },
+      });
+      toast.success(`Created ${tmpl.title}!`);
+      navigate(`/forms/builder/${newForm.id}`);
+    } catch (err) {
+      toast.dismiss();
+      toast.error("Failed to create form from template");
     }
   };
 
-  // Handle form publish
-  const handlePublishForm = async (form: Form) => {
-    const toastId = toast.loading('Publishing form...');
-    
+  // Action handlers
+  const handlePublish = async (form: FormData) => {
     try {
-      // API to be implemented: Publish form
-      await new Promise(resolve => setTimeout(resolve, 500));
-      
-      setForms(prev => prev.map(f => 
-        f.id === form.id 
-          ? { 
-              ...f, 
-              status: 'published', 
-              shareableLink: `https://forms.example.com/form/${form.id}`,
-              updatedAt: new Date().toISOString().split('T')[0]
-            } 
-          : f
-      ));
-      
-      toast.success('Form published successfully!', { id: toastId });
-    } catch (error) {
-      console.error('Failed to publish form:', error);
-      toast.error('Failed to publish form', { id: toastId });
+      toast.dismiss();
+      await formApi.publish(form.id);
+      toast.success("Form published!");
+      loadProjectAndForms();
+    } catch (e) {
+      toast.dismiss();
+      toast.error("Failed to publish form");
     }
   };
 
-  // Handle form close
-  const handleCloseForm = async (form: Form) => {
-    const toastId = toast.loading('Closing form...');
-    
+  const handleDuplicate = async (form: FormData) => {
     try {
-      // API to be implemented: Close form
-      await new Promise(resolve => setTimeout(resolve, 500));
-      
-      setForms(prev => prev.map(f => 
-        f.id === form.id 
-          ? { ...f, status: 'closed', updatedAt: new Date().toISOString().split('T')[0] } 
-          : f
-      ));
-      
-      toast.success('Form closed successfully!', { id: toastId });
-    } catch (error) {
-      console.error('Failed to close form:', error);
-      toast.error('Failed to close form', { id: toastId });
+      toast.dismiss();
+      const duplicated = await formApi.duplicate(form.id);
+      toast.success("Form duplicated!");
+      if (duplicated) {
+        setForms((prev) => [duplicated, ...prev]);
+      }
+      loadProjectAndForms();
+    } catch (e) {
+      toast.dismiss();
+      toast.error("Failed to duplicate form");
     }
   };
 
-  // Filter and sort forms
-  const filteredForms = forms.filter(form =>
-    form.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    form.description.toLowerCase().includes(searchQuery.toLowerCase())
-  );
 
-  const sortedForms = [...filteredForms].sort((a, b) => {
-    if (sortBy === 'title') {
-      return sortOrder === 'asc' 
-        ? a.title.localeCompare(b.title)
-        : b.title.localeCompare(a.title);
+
+  const confirmDeleteForm = async () => {
+    if (!deleteModal.formId) return;
+    const targetId = deleteModal.formId;
+    setForms((prev) => prev.filter((f) => f.id !== targetId));
+    setDeleteModal({ isOpen: false, formId: null, formTitle: "" });
+
+    try {
+      toast.dismiss();
+      await formApi.delete(targetId);
+      toast.success("Form deleted");
+      loadProjectAndForms();
+    } catch (err) {
+      toast.dismiss();
+      toast.error("Failed to delete form");
     }
-    if (sortBy === 'responses') {
-      return sortOrder === 'asc' 
-        ? (a.responseCount || 0) - (b.responseCount || 0)
-        : (b.responseCount || 0) - (a.responseCount || 0);
-    }
-    // default: updatedAt
-    return sortOrder === 'asc'
-      ? new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime()
-      : new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+  };
+
+  const copyLink = (id: string) => {
+    const url = `${window.location.origin}/f/${id}`;
+    navigator.clipboard.writeText(url);
+    toast.dismiss();
+    toast.success("Public form link copied to clipboard");
+  };
+
+  // Filtered forms
+  const filteredForms = forms.filter((f) => {
+    const matchesSearch = f.title.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesFilter = activeFilter === "All" || f.status === activeFilter;
+    return matchesSearch && matchesFilter;
   });
-
-  const toggleSort = (field: 'title' | 'responses' | 'updatedAt') => {
-    if (sortBy === field) {
-      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortBy(field);
-      setSortOrder('desc');
-    }
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch(status) {
-      case 'published':
-        return { bg: 'bg-green-100', text: 'text-green-800', label: 'Published' };
-      case 'draft':
-        return { bg: 'bg-yellow-100', text: 'text-yellow-800', label: 'Draft' };
-      case 'closed':
-        return { bg: 'bg-gray-100', text: 'text-gray-800', label: 'Closed' };
-      default:
-        return { bg: 'bg-gray-100', text: 'text-gray-800', label: status };
-    }
-  };
-
-  if (isLoading) {
-    return (
-      <div className="rounded-2xl p-20 text-center" style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
-          className="w-10 h-10 mx-auto mb-4 rounded-full border-2 border-t-transparent"
-          style={{ borderColor: `${colors.primary}40`, borderTopColor: colors.primary }}
-        />
-        <p className="text-sm" style={{ color: colors.textSecondary }}>Loading forms...</p>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="rounded-2xl overflow-hidden"
-        style={{ 
-          backgroundColor: colors.surface,
-          border: `1px solid ${colors.border}`,
-          boxShadow: `0 8px 30px ${colors.shadow}`
-        }}
-      >
-        <div className="p-6 border-b" style={{ borderColor: colors.divider }}>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div 
-                className="w-10 h-10 rounded-xl flex items-center justify-center"
-                style={{ background: colors.gradientSubtle, border: `1px solid ${colors.border}` }}
-              >
-                <Layout size={20} color={colors.primary} />
-              </div>
-              <div>
-                <h3 className="text-lg font-semibold tracking-tight" style={{ color: colors.textPrimary }}>
-                  Project Forms
-                </h3>
-                <p className="text-xs mt-1" style={{ color: colors.textTertiary }}>
-                  Forms tagged with this project
-                </p>
-              </div>
-            </div>
-            
-            <div className="flex items-center gap-2">
-              <div 
-                className="px-3 py-1.5 rounded-lg text-sm font-medium"
-                style={{ backgroundColor: `${colors.primary}10`, color: colors.primary }}
-              >
-                {forms.length} forms
-              </div>
-
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => setShowSearch(!showSearch)}
-                className="p-2 rounded-lg transition-all"
-                style={{ 
-                  backgroundColor: showSearch ? `${colors.primary}10` : 'transparent',
-                  color: showSearch ? colors.primary : colors.textSecondary,
-                  border: `1px solid ${showSearch ? colors.primary : colors.border}`,
-                }}
-              >
-                <Search size={16} />
-              </motion.button>
-
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => navigate('/forms/create')}
-                className="px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2"
-                style={{ background: colors.gradientPrimary, color: 'white', boxShadow: `0 4px 12px ${colors.primary}30` }}
-                title="Create a new form in Form Builder"
-              >
-                <Plus size={16} />
-                New Form
-              </motion.button>
-            </div>
-          </div>
-
-          {/* Search Bar */}
-          {showSearch && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden mt-4"
-            >
-              <div className="relative">
-                <Search size={16} className="absolute left-3 top-1/2 transform -translate-y-1/2" color={colors.textTertiary} />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search forms by title or description..."
-                  className="w-full pl-9 pr-4 py-2.5 text-sm rounded-lg outline-none transition-all"
-                  style={{ backgroundColor: colors.background, border: `1px solid ${colors.border}`, color: colors.textPrimary }}
-                />
-                {searchQuery && (
-                  <button 
-                    onClick={() => setSearchQuery('')} 
-                    className="absolute right-3 top-1/2 transform -translate-y-1/2"
-                  >
-                    <X size={14} color={colors.textTertiary} />
-                  </button>
-                )}
-              </div>
-            </motion.div>
-          )}
+      {/* ── HEADER & SEARCH BAR ── */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-stone-200 shadow-2xs">
+        <div>
+          <h2 className="text-lg font-bold text-stone-900 flex items-center gap-2">
+            <Folder className="w-5 h-5 text-amber-500 fill-amber-400" />
+            <span>{projectName} Forms</span>
+          </h2>
+          <p className="text-xs text-stone-500 font-medium mt-0.5">
+            Forms created here are stored directly in this project's dedicated folder.
+          </p>
         </div>
 
-        {/* Forms Table */}
-        {forms.length === 0 ? (
-          <div className="py-16 text-center">
-            <div 
-              className="w-20 h-20 rounded-2xl flex items-center justify-center mx-auto mb-4"
-              style={{ background: colors.gradientSubtle, border: `1px solid ${colors.border}` }}
-            >
-              <Layout size={32} color={colors.textTertiary} />
+        <div className="flex items-center gap-3">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-3 text-stone-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search project forms..."
+              className="pl-8 pr-3 py-1.5 rounded-xl border border-stone-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 w-48 md:w-60"
+            />
+          </div>
+
+          <button
+            onClick={handleCreateBlank}
+            className="px-4 py-2 bg-[#1F4E38] hover:bg-[#163828] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <Plus className="w-4 h-4 stroke-[2.5]" />
+            <span>Create Form</span>
+          </button>
+        </div>
+      </div>
+
+      {/* ── QUICK START TEMPLATES CAROUSEL ── */}
+      <div className="bg-[#FAF5EF] border border-[#E8DCD0] rounded-3xl p-5 space-y-3">
+        <h3 className="text-xs font-bold text-stone-700 uppercase tracking-wider">
+          Quick Start Templates
+        </h3>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+          {/* Blank Form */}
+          <div
+            onClick={handleCreateBlank}
+            className="group cursor-pointer space-y-1.5 text-center"
+          >
+            <div className="h-28 rounded-xl bg-white border border-stone-200 hover:border-emerald-600 transition-all shadow-2xs group-hover:shadow-md p-2 flex justify-center items-center">
+              <div className="w-10 h-10 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center group-hover:scale-110 transition-transform">
+                <Plus className="w-5 h-5 stroke-[2.5]" />
+              </div>
             </div>
-            <h3 className="text-lg font-semibold mb-2" style={{ color: colors.textPrimary }}>
-              No Forms Tagged with this Project
-            </h3>
-            <p className="text-sm mb-2" style={{ color: colors.textSecondary }}>
-              Create a new form in the Form Builder and tag it with this project,
-              or tag an existing form from the Form Builder home page.
+            <p className="text-[11px] font-bold text-stone-800 group-hover:text-[#1F4E38]">
+              Blank Form
             </p>
-            <div className="flex items-center justify-center gap-3 mt-6">
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => navigate('/forms')}
-                className="px-5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2"
-                style={{ backgroundColor: colors.background, border: `1px solid ${colors.border}`, color: colors.textSecondary }}
+          </div>
+
+          {TEMPLATES.map((tmpl) => (
+            <div
+              key={tmpl.id}
+              onClick={() => handleCreateTemplate(tmpl.id)}
+              className="group cursor-pointer space-y-1.5 text-center"
+            >
+              <div className="h-28 rounded-xl bg-white border border-stone-200 hover:border-emerald-600 transition-all shadow-2xs group-hover:shadow-md p-2 flex justify-center items-center">
+                <div className="w-[85%] h-full bg-white rounded border border-stone-200 shadow-2xs overflow-hidden flex flex-col text-left">
+                  <div
+                    style={{ backgroundColor: tmpl.color }}
+                    className="h-3 w-full flex-shrink-0"
+                  />
+                  <div className="p-1.5 flex-1 flex flex-col gap-1 overflow-hidden">
+                    <span className="text-[7.5px] font-bold text-stone-800 leading-none truncate">
+                      {tmpl.title}
+                    </span>
+                    <div className="space-y-0.5 mt-0.5">
+                      <div className="h-0.5 w-full bg-stone-300 rounded-full mt-0.5" />
+                      <div className="h-0.5 w-3/4 bg-stone-300 rounded-full mt-0.5" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <p className="text-[11px] font-bold text-stone-800 group-hover:text-[#1F4E38] truncate">
+                {tmpl.title}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ── STATUS FILTER TABS ── */}
+      <div className="flex items-center justify-between border-b border-stone-200 pb-3">
+        <div className="flex items-center gap-2">
+          {(["All", "published", "draft", "closed"] as const).map((status) => (
+            <button
+              key={status}
+              onClick={() => setActiveFilter(status)}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold capitalize transition-all cursor-pointer ${
+                activeFilter === status
+                  ? "bg-[#1F4E38] text-white shadow-2xs"
+                  : "bg-stone-100 text-stone-600 hover:bg-stone-200/70"
+              }`}
+            >
+              {status}
+            </button>
+          ))}
+        </div>
+
+        <span className="text-xs text-stone-500 font-medium">
+          {filteredForms.length} {filteredForms.length === 1 ? "form" : "forms"}
+        </span>
+      </div>
+
+      {/* ── FORMS CARD GRID ── */}
+      {loading ? (
+        <div className="py-12 text-center space-y-2">
+          <div className="w-8 h-8 border-3 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-xs text-stone-500 font-medium">Loading project forms...</p>
+        </div>
+      ) : filteredForms.length === 0 ? (
+        <div className="py-16 text-center bg-white rounded-2xl border border-stone-200 space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-stone-100 text-stone-400 flex items-center justify-center mx-auto">
+            <FileText className="w-6 h-6" />
+          </div>
+          <p className="text-xs font-bold text-stone-800">No forms found in this project</p>
+          <p className="text-xs text-stone-500 max-w-sm mx-auto">
+            Create a new form above or move existing forms into the "{projectName}" folder on the /forms dashboard.
+          </p>
+          <button
+            onClick={handleCreateBlank}
+            className="px-4 py-2 bg-[#1F4E38] text-white text-xs font-bold rounded-xl cursor-pointer inline-flex items-center gap-1.5"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Create Form</span>
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          {filteredForms.map((form) => (
+            <div
+              key={form.id}
+              className="group relative bg-white border border-stone-200 hover:border-emerald-600/50 transition-all shadow-2xs hover:shadow-md flex flex-col aspect-square w-full"
+            >
+              {/* Top Preview Canvas */}
+              <div
+                onClick={() => navigate(`/forms/builder/${form.id}`)}
+                className="flex-1 bg-[#F8FAFC] border-b border-stone-100 p-2.5 flex justify-center items-center relative overflow-hidden cursor-pointer min-h-0"
               >
-                Go to Form Builder
-              </motion.button>
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => navigate('/forms/create')}
-                className="px-5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2"
-                style={{ background: colors.gradientSecondary, color: 'white', boxShadow: `0 4px 12px ${colors.accentWarm}30` }}
+                <div className="w-[88%] h-[88%] bg-white border border-stone-200 shadow-2xs overflow-hidden flex flex-col text-left group-hover:border-emerald-300 transition-colors relative p-2">
+                  <div className="h-2 w-full bg-[#673AB7] mb-1.5 flex-shrink-0" />
+                  <div className="space-y-1.5 mt-0.5 flex-1 overflow-hidden">
+                    {form.schema?.fields && form.schema.fields.length > 0 ? (
+                      form.schema.fields.slice(0, 2).map((f: any, idx: number) => (
+                        <div key={f.id || idx} className="space-y-0.5">
+                          <p className="text-[7.5px] font-semibold text-stone-600 truncate">
+                            {idx + 1}. {f.label || "Question"}
+                          </p>
+                          {["single_select", "multi_select", "dropdown"].includes(f.type) ? (
+                            <div className="flex items-center gap-1">
+                              <div className="w-1.5 h-1.5 rounded-full border border-stone-300 bg-stone-100" />
+                              <div className="h-1 w-12 bg-stone-200" />
+                            </div>
+                          ) : (
+                            <div className="h-0.5 w-full bg-stone-300 mt-0.5" />
+                          )}
+                        </div>
+                      ))
+                    ) : (
+                      <div className="space-y-1.5">
+                        <div className="space-y-0.5">
+                          <div className="h-1.5 w-20 bg-stone-200" />
+                          <div className="h-0.5 w-full bg-stone-300 mt-0.5" />
+                        </div>
+                        <div className="space-y-0.5">
+                          <div className="h-1.5 w-16 bg-stone-200" />
+                          <div className="flex items-center gap-1">
+                            <div className="w-1.5 h-1.5 rounded-full border border-stone-300" />
+                            <div className="h-1 w-12 bg-stone-200" />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Status Badge Tag */}
+                <div className="absolute bottom-2 right-2 z-10">
+                  {form.status === "published" ? (
+                    <span className="px-2 py-0.5 text-[9px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 shadow-2xs">
+                      Active
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-200 shadow-2xs">
+                      Draft
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Form Bottom Info Bar */}
+              <div className="p-3 flex items-center justify-between bg-white shrink-0 border-t border-stone-100">
+                <div
+                  className="flex items-center gap-2.5 min-w-0 cursor-pointer"
+                  onClick={() => navigate(`/forms/builder/${form.id}`)}
+                >
+                  <div className="w-8 h-8 bg-purple-100 text-purple-700 flex items-center justify-center flex-shrink-0">
+                    <FileText className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-xs font-bold text-stone-900 group-hover:text-[#1F4E38] truncate">
+                      {form.title}
+                    </h3>
+                    <p className="text-[10px] text-stone-400 font-medium">
+                      Opened {form.updated_at ? new Date(form.updated_at).toLocaleDateString() : "Recently"}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={(e) => handleMenuClick(e, form.id)}
+                  className="p-1.5 hover:bg-stone-100 text-stone-500 hover:text-stone-800 transition-colors cursor-pointer"
+                >
+                  <MoreVertical className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* ── PORTAL FLOATING ACTIONS MENU ── */}
+      {menuState && (() => {
+        const targetForm = forms.find((f) => f.id === menuState.formId);
+        if (!targetForm) return null;
+        return createPortal(
+          <>
+            <div
+              className="fixed inset-0 z-[99998]"
+              onClick={() => setMenuState(null)}
+            />
+            <div
+              style={{
+                position: "fixed",
+                top: `${menuState.top}px`,
+                left: `${menuState.left}px`,
+              }}
+              className="form-menu-portal-content w-48 bg-white border border-stone-200 shadow-2xl z-[99999] py-1.5 text-xs font-semibold text-stone-700 animate-in fade-in zoom-in-95 duration-100"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                onClick={() => {
+                  setMenuState(null);
+                  navigate(`/forms/builder/${targetForm.id}`);
+                }}
+                className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2.5 transition-colors cursor-pointer"
               >
-                <Plus size={16} />
-                Create New Form
-              </motion.button>
+                <Edit3 className="w-3.5 h-3.5 text-stone-500" />
+                <span>Edit Form</span>
+              </button>
+
+              {targetForm.status !== "published" && (
+                <button
+                  onClick={() => {
+                    setMenuState(null);
+                    handlePublish(targetForm);
+                  }}
+                  className="w-full px-3.5 py-2 text-left hover:bg-emerald-50 text-emerald-700 flex items-center gap-2.5 transition-colors cursor-pointer"
+                >
+                  <Globe className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Publish Form</span>
+                </button>
+              )}
+
+              <button
+                onClick={() => {
+                  setMenuState(null);
+                  window.open(`/forms/${targetForm.id}/public`, "_blank");
+                }}
+                className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2.5 transition-colors cursor-pointer"
+              >
+                <Eye className="w-3.5 h-3.5 text-stone-500" />
+                <span>Preview Form</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setMenuState(null);
+                  navigate(`/forms/${targetForm.id}/responses`);
+                }}
+                className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2.5 transition-colors text-blue-600 cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5 text-blue-600" />
+                <span>View Responses</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setMenuState(null);
+                  setSelectedFormForShare(targetForm);
+                  setShareModalOpen(true);
+                }}
+                className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2.5 transition-colors cursor-pointer"
+              >
+                <Share2 className="w-3.5 h-3.5 text-stone-500" />
+                <span>Share Form</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setMenuState(null);
+                  handleDuplicate(targetForm);
+                }}
+                className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2.5 transition-colors cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5 text-stone-500" />
+                <span>Duplicate</span>
+              </button>
+
+              {targetForm.status === "published" && (
+                <button
+                  onClick={() => {
+                    setMenuState(null);
+                    copyLink(targetForm.id);
+                  }}
+                  className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2.5 transition-colors text-emerald-700 cursor-pointer"
+                >
+                  <Globe className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Copy Public Link</span>
+                </button>
+              )}
+
+              <div className="border-t border-stone-100 my-1" />
+
+              <button
+                onClick={() => {
+                  setMenuState(null);
+                  setDeleteModal({ isOpen: true, formId: targetForm.id, formTitle: targetForm.title });
+                }}
+                className="w-full px-3.5 py-2 text-left hover:bg-rose-50 text-rose-600 flex items-center gap-2.5 transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete Form</span>
+              </button>
+            </div>
+          </>,
+          document.body
+        );
+      })()}
+
+      {/* ── SHARE FORM MODAL ── */}
+      {shareModalOpen && selectedFormForShare && (
+        <FormShareModal
+          isOpen={shareModalOpen}
+          onClose={() => setShareModalOpen(false)}
+          formTitle={selectedFormForShare.title}
+          formId={selectedFormForShare.id}
+          isPublished={selectedFormForShare.status === "published"}
+        />
+      )}
+
+      {/* ── DELETE CONFIRMATION MODAL ── */}
+      {deleteModal.isOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[999999] flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-md animate-in fade-in duration-150"
+            onClick={() => setDeleteModal({ isOpen: false, formId: null, formTitle: "" })}
+          >
+          <div
+            className="bg-white rounded-3xl p-6 w-full max-w-sm border border-stone-200 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150 text-stone-800"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3 text-rose-600 font-bold text-base">
+              <div className="w-9 h-9 rounded-2xl bg-rose-100 flex items-center justify-center">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <span>Delete Form?</span>
+            </div>
+            <p className="text-xs text-stone-600 font-medium leading-relaxed">
+              Are you sure you want to delete <span className="font-bold text-stone-900">"{deleteModal.formTitle}"</span>? All submitted responses will be deleted permanently.
+            </p>
+            <div className="flex justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeleteModal({ isOpen: false, formId: null, formTitle: "" })}
+                className="px-4 py-2 rounded-xl text-stone-600 font-bold border border-stone-200 text-xs cursor-pointer hover:bg-stone-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeleteForm}
+                className="px-5 py-2 rounded-xl text-white font-bold bg-rose-600 hover:bg-rose-700 text-xs shadow-sm cursor-pointer"
+              >
+                Delete Form
+              </button>
             </div>
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr style={{ borderBottom: `1px solid ${colors.divider}` }}>
-                  <th className="text-left py-4 px-6">
-                    <button 
-                      onClick={() => toggleSort('title')} 
-                      className="flex items-center gap-1 text-xs font-medium uppercase tracking-wider"
-                      style={{ color: colors.textSecondary }}
-                    >
-                      Form Title
-                      {sortBy === 'title' && (
-                        <ChevronRight size={14} className={`transition-transform ${sortOrder === 'asc' ? 'rotate-90' : '-rotate-90'}`} />
-                      )}
-                    </button>
-                  </th>
-                  <th className="text-left py-4 px-4">
-                    <span className="text-xs font-medium uppercase tracking-wider" style={{ color: colors.textSecondary }}>
-                      Questions
-                    </span>
-                  </th>
-                  <th className="text-left py-4 px-4">
-                    <button 
-                      onClick={() => toggleSort('responses')} 
-                      className="flex items-center gap-1 text-xs font-medium uppercase tracking-wider"
-                      style={{ color: colors.textSecondary }}
-                    >
-                      Responses
-                      {sortBy === 'responses' && (
-                        <ChevronRight size={14} className={`transition-transform ${sortOrder === 'asc' ? 'rotate-90' : '-rotate-90'}`} />
-                      )}
-                    </button>
-                  </th>
-                  <th className="text-left py-4 px-4">
-                    <button 
-                      onClick={() => toggleSort('updatedAt')} 
-                      className="flex items-center gap-1 text-xs font-medium uppercase tracking-wider"
-                      style={{ color: colors.textSecondary }}
-                    >
-                      Last Updated
-                      {sortBy === 'updatedAt' && (
-                        <ChevronRight size={14} className={`transition-transform ${sortOrder === 'asc' ? 'rotate-90' : '-rotate-90'}`} />
-                      )}
-                    </button>
-                  </th>
-                  <th className="text-left py-4 px-4">
-                    <span className="text-xs font-medium uppercase tracking-wider" style={{ color: colors.textSecondary }}>
-                      Status
-                    </span>
-                  </th>
-                  <th className="text-left py-4 px-4">
-                    <span className="text-xs font-medium uppercase tracking-wider" style={{ color: colors.textSecondary }}>
-                      Actions
-                    </span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {sortedForms.map((form, index) => {
-                  const statusBadge = getStatusBadge(form.status);
-                  return (
-                    <motion.tr
-                      key={form.id}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: index * 0.05 }}
-                      style={{ borderBottom: `1px solid ${colors.divider}` }}
-                      whileHover={{ backgroundColor: colors.cardBg }}
-                    >
-                      <td className="py-4 px-6">
-                        <div className="flex items-center gap-3">
-                          <div 
-                            className="w-8 h-8 rounded-lg flex items-center justify-center"
-                            style={{ background: colors.gradientSubtle, border: `1px solid ${colors.border}` }}
-                          >
-                            <Layout size={16} color={form.status === 'published' ? colors.success : colors.textSecondary} />
-                          </div>
-                          <div>
-                            <p className="text-sm font-medium" style={{ color: colors.textPrimary }}>
-                              {form.title}
-                            </p>
-                            <p className="text-xs mt-1 truncate max-w-md" style={{ color: colors.textTertiary }}>
-                              {form.description}
-                            </p>
-                            {/* Show project tag indicator */}
-                            {form.projectIds && form.projectIds.length > 1 && (
-                              <div className="flex items-center gap-1 mt-1">
-                                <Tag size={10} color={colors.textTertiary} />
-                                <span className="text-[10px]" style={{ color: colors.textTertiary }}>
-                                  Tagged with {form.projectIds.length} projects
-                                </span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-4 px-4">
-                        <span className="text-sm" style={{ color: colors.textSecondary }}>
-                          {form.questions.length}
-                        </span>
-                      </td>
-                      <td className="py-4 px-4">
-                        <span className="text-sm font-medium" style={{ color: form.responseCount > 0 ? colors.success : colors.textSecondary }}>
-                          {form.responseCount || 0}
-                        </span>
-                      </td>
-                      <td className="py-4 px-4">
-                        <span className="text-sm" style={{ color: colors.textSecondary }}>
-                          {form.updatedAt}
-                        </span>
-                      </td>
-                      <td className="py-4 px-4">
-                        <span 
-                          className={`px-2.5 py-1 rounded-md text-xs font-medium ${statusBadge.bg} ${statusBadge.text}`}
-                        >
-                          {statusBadge.label}
-                        </span>
-                      </td>
-                      <td className="py-4 px-4">
-                        <div className="flex items-center gap-2">
-                          {/* Edit button - navigates to form editor */}
-                          <motion.button
-                            whileHover={{ scale: 1.1 }}
-                            whileTap={{ scale: 0.9 }}
-                            onClick={() => navigate(`/forms/edit/${form.id}`)}
-                            className="p-2 rounded-lg transition-all"
-                            style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
-                            title="Edit form in Form Builder"
-                          >
-                            <Edit size={14} color={colors.primary} />
-                          </motion.button>
-
-                          {/* View button - only for published forms */}
-                          {form.status === 'published' && (
-                            <motion.button
-                              whileHover={{ scale: 1.1 }}
-                              whileTap={{ scale: 0.9 }}
-                              onClick={() => window.open(form.shareableLink, '_blank')}
-                              className="p-2 rounded-lg transition-all"
-                              style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
-                              title="View form"
-                            >
-                              <Eye size={14} color={colors.info} />
-                            </motion.button>
-                          )}
-
-                          {/* Responses button - only if has responses */}
-                          {form.responseCount > 0 && (
-                            <motion.button
-                              whileHover={{ scale: 1.1 }}
-                              whileTap={{ scale: 0.9 }}
-                              onClick={() => navigate(`/forms/${form.id}/responses`)}
-                              className="p-2 rounded-lg transition-all"
-                              style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
-                              title="View responses"
-                            >
-                              <BarChart size={14} color={colors.success} />
-                            </motion.button>
-                          )}
-
-                          {/* Share button */}
-                          <motion.button
-                            whileHover={{ scale: 1.1 }}
-                            whileTap={{ scale: 0.9 }}
-                            onClick={() => navigate(`/forms/share/${form.id}`)}
-                            className="p-2 rounded-lg transition-all"
-                            style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
-                            title="Share form"
-                          >
-                            <Share2 size={14} color={colors.info} />
-                          </motion.button>
-
-                          {/* Duplicate button */}
-                          <motion.button
-                            whileHover={{ scale: 1.1 }}
-                            whileTap={{ scale: 0.9 }}
-                            onClick={() => handleDuplicateForm(form)}
-                            className="p-2 rounded-lg transition-all"
-                            style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
-                            title="Duplicate form"
-                          >
-                            <Copy size={14} color={colors.textSecondary} />
-                          </motion.button>
-
-                          {/* Publish/Close buttons */}
-                          {form.status === 'draft' && (
-                            <motion.button
-                              whileHover={{ scale: 1.1 }}
-                              whileTap={{ scale: 0.9 }}
-                              onClick={() => handlePublishForm(form)}
-                              className="p-2 rounded-lg transition-all"
-                              style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
-                              title="Publish form"
-                            >
-                              <Globe size={14} color={colors.success} />
-                            </motion.button>
-                          )}
-                          
-                          {form.status === 'published' && (
-                            <motion.button
-                              whileHover={{ scale: 1.1 }}
-                              whileTap={{ scale: 0.9 }}
-                              onClick={() => handleCloseForm(form)}
-                              className="p-2 rounded-lg transition-all"
-                              style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
-                              title="Close form"
-                            >
-                              <EyeOff size={14} color={colors.warning} />
-                            </motion.button>
-                          )}
-
-                          {/* Delete button */}
-                          <motion.button
-                            whileHover={{ scale: 1.1 }}
-                            whileTap={{ scale: 0.9 }}
-                            onClick={() => handleDeleteForm(form.id)}
-                            className="p-2 rounded-lg transition-all"
-                            style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
-                            title="Delete form"
-                          >
-                            <Trash2 size={14} color={colors.danger} />
-                          </motion.button>
-                        </div>
-                      </td>
-                    </motion.tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </motion.div>
+        </div>,
+        document.body
+      )}
     </div>
   );
-};
-
-export default FormsTab;
+}

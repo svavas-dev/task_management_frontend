@@ -1,9 +1,10 @@
 // @/pages/FormBuilder/components/FormFolderModal.tsx
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Folder, FolderPlus, X, Check } from "lucide-react";
 import toast from "react-hot-toast";
+import { getMyProjects } from "@/services/pis.service";
 
 interface FormFolderModalProps {
   isOpen: boolean;
@@ -17,38 +18,81 @@ export default function FormFolderModal({
   isOpen,
   onClose,
   formTitle,
-  currentFolder = "My Drive",
+  currentFolder = "",
   onSelectFolder,
 }: FormFolderModalProps) {
-  const [folders, setFolders] = useState<string[]>([
-    "My Drive",
-    "Quizzes & Assignments",
-    "Customer Feedback",
-    "Workplace Surveys",
-  ]);
-  const [selectedFolder, setSelectedFolder] = useState<string>(currentFolder);
+  const [folders, setFolders] = useState<string[]>(["None (No Folder)"]);
+  const [selectedFolder, setSelectedFolder] = useState<string>(currentFolder || "None (No Folder)");
   const [newFolderName, setNewFolderName] = useState("");
   const [creatingFolder, setCreatingFolder] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const loadFolders = async () => {
+      let storedFolders: string[] = [];
+      try {
+        storedFolders = JSON.parse(localStorage.getItem("form_folders") || "[]");
+      } catch (e) {
+        storedFolders = [];
+      }
+
+      let projectFolders: string[] = [];
+      try {
+        const res = await getMyProjects();
+        const rawProjects = res?.data?.data || res?.data || [];
+        if (Array.isArray(rawProjects)) {
+          projectFolders = rawProjects
+            .map((p: any) => p.projectTitle || p.title)
+            .filter(Boolean);
+        }
+      } catch (e) {
+        console.warn("Could not fetch project folders:", e);
+      }
+
+      const combined = Array.from(
+        new Set(["None (No Folder)", ...storedFolders, ...projectFolders])
+      );
+      setFolders(combined);
+    };
+
+    loadFolders();
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   const handleCreateFolder = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newFolderName.trim()) return;
-    if (folders.includes(newFolderName.trim())) {
+    const name = newFolderName.trim();
+    if (folders.includes(name)) {
       toast.error("Folder already exists");
       return;
     }
-    setFolders([...folders, newFolderName.trim()]);
-    setSelectedFolder(newFolderName.trim());
+    const updated = [...folders, name];
+    setFolders(updated);
+    try {
+      const stored = JSON.parse(localStorage.getItem("form_folders") || "[]");
+      if (!stored.includes(name)) {
+        stored.push(name);
+        localStorage.setItem("form_folders", JSON.stringify(stored));
+      }
+    } catch (err) {}
+    setSelectedFolder(name);
     setNewFolderName("");
     setCreatingFolder(false);
     toast.success("Folder created");
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
-      <div className="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-stone-200 overflow-hidden text-stone-800">
+    <div
+      className="fixed inset-0 z-[999999] bg-stone-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-stone-200 overflow-hidden text-stone-800"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
         <div className="p-4 border-b border-stone-100 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -134,7 +178,6 @@ export default function FormFolderModal({
             onClick={() => {
               onSelectFolder(selectedFolder);
               onClose();
-              toast.success(`Form moved to ${selectedFolder}`);
             }}
             className="px-4 py-1.5 bg-[#673AB7] hover:bg-[#5E35B1] text-white text-xs font-bold rounded-lg shadow-2xs cursor-pointer"
           >

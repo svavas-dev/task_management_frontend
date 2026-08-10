@@ -25,8 +25,8 @@ interface ApiResponse<T> {
 /* ── Form APIs ── */
 
 export const formApi = {
-  /** Get all forms + dashboard stats */
-  getAll: async (): Promise<{
+  /** Get all forms + dashboard stats (optionally filtered by ?folder=Name) */
+  getAll: async (folder?: string): Promise<{
     forms: FormData[];
     stats: {
       total: number;
@@ -35,9 +35,10 @@ export const formApi = {
       closed: number;
     };
   }> => {
+    const url = folder ? `/forms?folder=${encodeURIComponent(folder)}` : "/forms";
     const { data } = await formBuilderClient.get<
       ApiResponse<{ forms: FormData[]; stats: any }>
-    >("/forms");
+    >(url);
 
     return data.data;
   },
@@ -52,7 +53,7 @@ export const formApi = {
 
   /** Create a new form */
   create: async (
-    body: { title?: string; description?: string; schema?: FormSchema; settings?: FormSettings } = {}
+    body: { title?: string; description?: string; schema?: FormSchema; settings?: FormSettings; folder?: string } = {}
   ): Promise<FormData> => {
     const { data } = await formBuilderClient.post<
       ApiResponse<FormData>
@@ -60,7 +61,7 @@ export const formApi = {
     return data.data;
   },
 
-  /** Update form (title, description, schema, settings) */
+  /** Update form (title, description, schema, settings, folder) */
   update: async (
     id: string,
     body: {
@@ -68,6 +69,7 @@ export const formApi = {
       description?: string;
       schema?: FormSchema;
       settings?: FormSettings;
+      folder?: string | null;
     }
   ): Promise<FormData> => {
     const { data } = await formBuilderClient.put<

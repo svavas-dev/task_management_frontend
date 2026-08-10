@@ -139,6 +139,7 @@ export interface FormData {
   schema: FormSchema;
   status: FormStatus;
   settings: FormSettings | null;
+  folder?: string | null;
   version?: number;
   published_at?: string | null;
   created_at: string;

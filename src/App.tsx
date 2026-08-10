@@ -91,7 +91,7 @@ const SprintManager = lazyWithRetry(() => import("@/pages/SprintManager/sprintMa
 const NotificationsPage = lazyWithRetry(() => import("@/pages/User/NotificationsPage/notificationsPage"));
 
 // Form Builder Pages
-const FormBuilderDashboard = lazyWithRetry(() => import("@/pages/FormBuilder/pages/dashboard/dashboardPage"));
+const FormBuilderDashboardPage = lazyWithRetry(() => import("@/pages/FormBuilder/pages/dashboard/dashboardPage"));
 const FormBuilderPage = lazyWithRetry(() => import("@/pages/FormBuilder/pages/builder/formBuilderPage"));
 const FormAnalyticsPage = lazyWithRetry(() => import("@/pages/FormBuilder/pages/analytics/formAnalyticsPage"));
 const ResponsesPage = lazyWithRetry(() => import("@/pages/FormBuilder/pages/responses/responsesPage"));
@@ -523,6 +523,131 @@ function App() {
                 }
               />
 
+              {/* ── FORM BUILDER PUBLIC RESPONDER ROUTES ── */}
+              <Route path="/f/:id" element={<PublicFormPage />} />
+              <Route path="/forms/:id/public" element={<PublicFormPage />} />
+
+              {/* ── FORM BUILDER PROTECTED ROUTES ── */}
+              <Route
+                path="/forms"
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormBuilderDashboardPage />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route
+                path="/forms/create"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<TableSkeleton />}>
+                      <FormBuilderPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route
+                path="/builder/:id"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<TableSkeleton />}>
+                      <FormBuilderPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route
+                path="/forms/builder/:id"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<TableSkeleton />}>
+                      <FormBuilderPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route
+                path="/forms/edit/:id"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<TableSkeleton />}>
+                      <FormBuilderPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route
+                path="/forms/:id/responses"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<TableSkeleton />}>
+                      <ResponsesPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/forms/responses/:id"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<TableSkeleton />}>
+                      <ResponsesPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route
+                path="/forms/:id/settings"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<TableSkeleton />}>
+                      <FormSettingsPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/forms/settings/:id"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<TableSkeleton />}>
+                      <FormSettingsPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route
+                path="/forms/:id/analytics"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<TableSkeleton />}>
+                      <FormAnalyticsPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/forms/analytics/:id"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<TableSkeleton />}>
+                      <FormAnalyticsPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+
               <Route
                 path={routes.tasks}
                 element={
@@ -684,7 +809,7 @@ function App() {
                   <ProtectedRoute>
                     <Layout>
                       <Suspense fallback={<TableSkeleton />}>
-                        <FormBuilderDashboard />
+                        <FormBuilderDashboardPage />
                       </Suspense>
                     </Layout>
                   </ProtectedRoute>

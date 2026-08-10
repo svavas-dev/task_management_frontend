@@ -24,29 +24,35 @@ interface Collaborator {
   isYou?: boolean;
 }
 
-interface FormShareModalProps {
+export interface FormShareModalProps {
   formTitle: string;
   formId: string;
   isPublished?: boolean;
-  publishModalOpen: boolean;
-  shareModalOpen: boolean;
-  onClosePublishModal: () => void;
-  onCloseShareModal: () => void;
-  onOpenShareModal: () => void;
-  onConfirmPublish: () => void;
+  isOpen?: boolean;
+  onClose?: () => void;
+  publishModalOpen?: boolean;
+  shareModalOpen?: boolean;
+  onClosePublishModal?: () => void;
+  onCloseShareModal?: () => void;
+  onOpenShareModal?: () => void;
+  onConfirmPublish?: () => void;
 }
 
 export default function FormShareModal({
   formTitle,
   formId,
   isPublished = false,
-  publishModalOpen,
+  isOpen,
+  onClose,
+  publishModalOpen = false,
   shareModalOpen,
-  onClosePublishModal,
+  onClosePublishModal = () => {},
   onCloseShareModal,
-  onOpenShareModal,
-  onConfirmPublish,
+  onOpenShareModal = () => {},
+  onConfirmPublish = () => {},
 }: FormShareModalProps) {
+  const isShareOpen = shareModalOpen !== undefined ? shareModalOpen : (isOpen ?? true);
+  const handleCloseShare = onCloseShareModal || onClose || (() => {});
   // State for collaborators list
   const [collaborators, setCollaborators] = useState<Collaborator[]>([
     {
@@ -102,8 +108,14 @@ export default function FormShareModal({
          ══════════════════════════════════════════════════════════════ */}
       {publishModalOpen &&
         createPortal(
-          <div className="fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
-            <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-stone-200 overflow-hidden text-stone-800">
+          <div
+            className="fixed inset-0 z-[999999] bg-stone-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
+            onClick={onClosePublishModal}
+          >
+            <div
+              className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-stone-200 overflow-hidden text-stone-800"
+              onClick={(e) => e.stopPropagation()}
+            >
               {/* Title Header */}
               <div className="p-6 border-b border-stone-100 flex items-center justify-between">
                 <h2 className="text-xl font-medium text-stone-900">Publish form</h2>
@@ -179,10 +191,16 @@ export default function FormShareModal({
       {/* ══════════════════════════════════════════════════════════════
          MODAL 2: "Share 'Form Title'" MODAL (Images 2, 3, 4)
          ══════════════════════════════════════════════════════════════ */}
-      {shareModalOpen &&
+      {isShareOpen &&
         createPortal(
-          <div className="fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
-            <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-stone-200 overflow-hidden text-stone-800">
+          <div
+            className="fixed inset-0 z-[999999] bg-stone-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
+            onClick={handleCloseShare}
+          >
+            <div
+              className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-stone-200 overflow-hidden text-stone-800"
+              onClick={(e) => e.stopPropagation()}
+            >
               {/* Header */}
               <div className="p-6 pb-4 flex items-center justify-between">
                 <h2 className="text-lg font-medium text-stone-900">
@@ -196,7 +214,7 @@ export default function FormShareModal({
                     <Settings className="w-4.5 h-4.5" />
                   </button>
                   <button
-                    onClick={onCloseShareModal}
+                    onClick={handleCloseShare}
                     className="p-1.5 text-stone-400 hover:text-stone-700 rounded-full cursor-pointer"
                   >
                     <X className="w-5 h-5" />
@@ -466,7 +484,7 @@ export default function FormShareModal({
 
                 <button
                   type="button"
-                  onClick={onCloseShareModal}
+                  onClick={handleCloseShare}
                   className="px-6 py-2 bg-[#1A73E8] hover:bg-[#1557B0] text-white text-xs font-bold rounded-full shadow-sm cursor-pointer"
                 >
                   Done
