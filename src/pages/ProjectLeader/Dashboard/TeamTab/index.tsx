@@ -56,6 +56,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
   const [showInviteModal, setShowInviteModal] = useState<boolean>(false);
 
   const navigate = useNavigate();
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   useEffect(() => {
     const fetchTeamMembers = async () => {
@@ -283,7 +284,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
     };
 
     fetchTeamMembers();
-  }, [projectId]);
+  }, [projectId, refreshTrigger]);
 
   // Route-based navigation - opens performance dashboard in a new page
   const handleOpenPerformanceDashboard = useCallback(
@@ -492,6 +493,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
           req.id === requestId ? { ...req, status: "accepted" } : req,
         ),
       );
+      setRefreshTrigger((prev) => prev + 1);
       setShowRequestModal(false);
       setSelectedRequest(null);
     } catch (error) {
@@ -881,6 +883,11 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
         isOpen={showInviteModal}
         onClose={() => setShowInviteModal(false)}
         projectId={projectId}
+        onSuccess={() => {
+          fetchSentInvites();
+          setRefreshTrigger((prev) => prev + 1);
+          setActiveRequestTab("invitations");
+        }}
       />
     </div>
   );

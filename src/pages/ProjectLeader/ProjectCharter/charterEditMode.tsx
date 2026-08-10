@@ -1712,7 +1712,7 @@ export const CharterEditMode: React.FC<CharterEditModeProps> = ({
                             if (helpUrl && helpUrl.trim() !== "") {
                               window.open(helpUrl, "_blank");
                             } else {
-                              window.location.reload();
+                              toast("Please search or select a NIC code from the dropdown list below.", { icon: "ℹ️" });
                             }
                           }}
                           className="text-[10px] font-bold text-[#2D6A4F] hover:text-[#1B4332] underline hover:no-underline transition-all"

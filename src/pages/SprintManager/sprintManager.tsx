@@ -2445,8 +2445,10 @@ const useSprints = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadSprints = useCallback(() => {
     try {
+      setLoading(true);
+      setError(null);
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
         const parsed = JSON.parse(stored) as StoredSprint[];
@@ -2499,6 +2501,10 @@ const useSprints = () => {
       setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    loadSprints();
+  }, [loadSprints]);
 
   const createSprint = useCallback(
     (data: CreateSprintDTO): Sprint => {
@@ -2574,6 +2580,7 @@ const useSprints = () => {
     sprints,
     loading,
     error,
+    loadSprints,
     createSprint,
     updateSprint,
     addTasksToSprint,
@@ -2592,6 +2599,7 @@ const SprintManager: React.FC = () => {
     sprints,
     loading: sprintsLoading,
     error: sprintsError,
+    loadSprints,
     createSprint,
     updateSprint,
     addTasksToSprint,
@@ -2748,7 +2756,7 @@ const SprintManager: React.FC = () => {
           <motion.button
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
-            onClick={() => window.location.reload()}
+            onClick={() => loadSprints()}
             className="px-4 py-2 text-white rounded-lg transition-colors"
             style={{ backgroundColor: colors.primary }}
           >

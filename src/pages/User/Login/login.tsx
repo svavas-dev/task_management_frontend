@@ -11,18 +11,17 @@ import {
   Users,
   Globe,
   Zap,
+  Loader2,
 } from "lucide-react";
 
 import {
   requestOTP,
   verifyOTP,
   googleLogin,
-  linkedinLogin,
 } from "@/services/auth.service";
 import { getMyMemberships, acceptInvitation } from "@/services/program.service";
 import { useAuth } from "@/hooks/useAuth";
 import { GoogleOAuthProvider, GoogleLogin } from "@react-oauth/google";
-import { useLinkedIn } from "react-linkedin-login-oauth2";
 import { useEnterprise } from "@/context/EnterpriseContext";
 
 // Savanna Earthy Palette (from mentorLogin)
@@ -240,62 +239,7 @@ const ModernInput = ({
   );
 };
 
-// Modern button component
-const ModernButton = ({
-  children,
-  onClick,
-  type = "button",
-  disabled,
-  isLoading,
-  variant = "primary",
-  icon: Icon,
-}: {
-  children: React.ReactNode;
-  onClick?: () => void;
-  type?: "button" | "submit";
-  disabled?: boolean;
-  isLoading?: boolean;
-  variant?: "primary" | "secondary";
-  icon?: React.ElementType;
-}) => {
-  const buttonStyles = {
-    primary: {
-      backgroundColor: colors.espresso,
-      color: colors.cream,
-    },
-    secondary: {
-      backgroundColor: colors.weatheredSaddle,
-      color: colors.cream,
-    },
-  };
 
-  const activeStyles = buttonStyles[variant];
-
-  return (
-    <motion.button
-      whileHover={{ scale: 1.02, y: -2 }}
-      whileTap={{ scale: 0.98 }}
-      type={type}
-      onClick={onClick}
-      disabled={disabled || isLoading}
-      className="w-full relative overflow-hidden rounded-xl py-3.5 md:py-4 px-6 font-bold transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed group shadow-xl"
-      style={activeStyles}
-    >
-      <span className="relative z-10 flex items-center justify-center gap-2 text-sm md:text-base uppercase tracking-wider">
-        {isLoading ? (
-          <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-        ) : (
-          <>
-            {children}
-            {Icon && (
-              <Icon className="w-4 h-4 md:w-5 md:h-5 group-hover:translate-x-1 transition-transform" />
-            )}
-          </>
-        )}
-      </span>
-    </motion.button>
-  );
-};
 
 // Stats card component
 const StatCard = ({
@@ -383,37 +327,7 @@ const Login: React.FC = () => {
     otp?: string;
   }>({});
 
-  // LinkedIn OAuth
-  const { linkedInLogin } = useLinkedIn({
-    clientId: import.meta.env.VITE_LINKEDIN_CLIENT_ID || "",
-    redirectUri: `${window.location.origin}/linkedin-callback`,
-    scope: "r_emailaddress r_liteprofile",
-    onSuccess: async (code: string) => {
-      try {
-        setIsLoading(true);
-        const response = await fetch("/api/auth/linkedin/callback", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code }),
-        });
-        const userData = await response.json();
 
-        const result = await linkedinLogin(userData);
-
-        await authContext.login(result.token, result.user);
-
-        // Check for pending invite after login
-        handlePostLoginRedirect(result.token, result.user);
-      } catch (error) {
-        setLoginError("LinkedIn login failed. Please try again.");
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    onError: () => {
-      setLoginError("LinkedIn login failed. Please try again.");
-    },
-  });
 
   const handlePostLoginRedirect = async (
     _token: string,
@@ -885,122 +799,118 @@ const Login: React.FC = () => {
                       Remember me
                     </span>
                   </label>
-                  <Link
-                    to="/forgot-password"
-                    className="text-xs uppercase tracking-wider transition-all hover:underline"
-                    style={{ color: colors.desertSaddle }}
-                  >
-                    Forgot password?
-                  </Link>
                 </motion.div>
               )}
 
               {/* OTP Actions */}
               {otpSent && (
                 <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="flex items-center justify-between"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  className="space-y-3"
                 >
                   <button
-                    type="button"
-                    onClick={() => {
-                      setOtpSent(false);
-                      setOtp("");
-                      setErrors({});
+                    type="submit"
+                    disabled={isLoading || otp.length !== 6}
+                    className="w-full py-3 rounded-xl font-medium text-xs tracking-wider uppercase transition-all shadow-md flex items-center justify-center gap-2"
+                    style={{
+                      backgroundColor: colors.espresso,
+                      color: colors.cream,
+                      opacity:
+                        isLoading || otp.length !== 6 ? 0.7 : 1,
                     }}
-                    className="text-xs uppercase tracking-wider transition-all hover:underline"
-                    style={{ color: colors.weatheredSaddle }}
                   >
-                    ← Use different email
+                    {isLoading ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <>
+                        Verify & Login <ArrowRight className="w-4 h-4" />
+                      </>
+                    )}
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleResendOTP}
-                    disabled={isLoading}
-                    className="text-xs uppercase tracking-wider transition-all hover:underline disabled:opacity-50"
-                    style={{ color: colors.desertSaddle }}
-                  >
-                    Resend code
-                  </button>
+
+                  <div className="flex items-center justify-between text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOtpSent(false);
+                        setOtp("");
+                        setErrors({});
+                      }}
+                      className="hover:underline"
+                      style={{ color: colors.weatheredSaddle }}
+                    >
+                      Change identifier
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleResendOTP}
+                      disabled={isLoading}
+                      className="font-medium hover:underline disabled:opacity-50"
+                      style={{ color: colors.desertSaddle }}
+                    >
+                      Resend code
+                    </button>
+                  </div>
                 </motion.div>
               )}
 
-              <ModernButton
-                type="submit"
-                isLoading={isLoading}
-                icon={ArrowRight}
-                variant="primary"
-              >
-                {otpSent ? "Verify & Sign In" : "Continue"}
-              </ModernButton>
-            </form>
-
-            {/* Social Login */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-              className="mt-6"
-            >
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center">
-                  <div
-                    className="w-full"
-                    style={{
-                      borderTop: `1px solid ${colors.weatheredSaddle}20`,
-                    }}
-                  />
-                </div>
-                <div className="relative flex justify-center">
-                  <span
-                    className="px-3 py-1 rounded-full text-xs uppercase tracking-wider"
-                    style={{
-                      backgroundColor: colors.cream,
-                      color: colors.weatheredSaddle,
-                    }}
-                  >
-                    Or continue with
-                  </span>
-                </div>
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                {/* Google Login */}
-                <div className="flex justify-center">
-                  <GoogleLoginButton
-                    onSuccess={handleGoogleSuccess}
-                    onError={handleGoogleError}
-                  />
-                </div>
-
-                {/* LinkedIn Login */}
+              {/* Submit Button */}
+              {!otpSent && (
                 <motion.button
-                  whileHover={{ scale: 1.02, y: -2 }}
-                  whileTap={{ scale: 0.98 }}
-                  type="button"
-                  onClick={() => linkedInLogin()}
+                  whileHover={{ scale: 1.01 }}
+                  whileTap={{ scale: 0.99 }}
+                  type="submit"
                   disabled={isLoading}
-                  className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl transition-all"
+                  className="w-full py-3.5 rounded-xl font-semibold text-xs tracking-wider uppercase transition-all shadow-md flex items-center justify-center gap-2"
                   style={{
-                    backgroundColor: "white",
-                    border: `1px solid ${colors.weatheredSaddle}30`,
-                    color: colors.espresso,
+                    backgroundColor: colors.espresso,
+                    color: colors.cream,
+                    opacity: isLoading ? 0.8 : 1,
                   }}
                 >
-                  <svg
-                    className="w-4 h-4"
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                  >
-                    <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
-                  </svg>
-                  <span className="text-xs uppercase tracking-wider">
-                    LinkedIn
-                  </span>
+                  {isLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <>
+                      Continue <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
                 </motion.button>
+              )}
+            </form>
+
+            {/* Social Login Options */}
+            <div className="relative my-6">
+              <div className="absolute inset-0 flex items-center">
+                <div
+                  className="w-full border-t"
+                  style={{ borderColor: `${colors.weatheredSaddle}20` }}
+                />
               </div>
-            </motion.div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span
+                  className="px-3"
+                  style={{
+                    backgroundColor: colors.cream,
+                    color: colors.weatheredSaddle,
+                  }}
+                >
+                  Or continue with
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-4 flex justify-center">
+              {/* Google Login */}
+              <div className="flex justify-center w-full">
+                <GoogleLoginButton
+                  onSuccess={handleGoogleSuccess}
+                  onError={handleGoogleError}
+                />
+              </div>
+            </div>
 
             {/* Sign Up Link */}
             <motion.div

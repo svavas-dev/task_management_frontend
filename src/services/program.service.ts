@@ -45,11 +45,28 @@ export const allocatePrograms = async (payload: {
  * Validate invitation.
  */
 export const getInvitationByToken = async (token: string) => {
-  const { data } = await apiClient.get(
-    `/invitations/internal/invitations/${token}`
-  );
-
-  return data;
+  try {
+    const { data } = await apiClient.get(
+      `/invitations/internal/${token}`
+    );
+    return data;
+  } catch (err: any) {
+    if (err?.response?.status === 404) {
+      try {
+        const { data } = await apiClient.get(`/invitations/${token}`);
+        return data;
+      } catch (err2: any) {
+        if (err2?.response?.status === 404) {
+          const { data } = await apiClient.get(
+            `/invitations/internal/invitations/${token}`
+          );
+          return data;
+        }
+        throw err2;
+      }
+    }
+    throw err;
+  }
 };
 
 /* =========================================================
@@ -79,13 +96,26 @@ export const acceptInvitation = async (
   token: string,
   iamUserId: string
 ) => {
-  const { data } = await apiClient.post(
-    "/invitations/internal/invitations/accept",
-    {
-      token,
-      iamUserId,
+  try {
+    const { data } = await apiClient.post(
+      "/invitations/internal/accept",
+      {
+        token,
+        iamUserId,
+      }
+    );
+    return data;
+  } catch (err: any) {
+    if (err?.response?.status === 404) {
+      const { data } = await apiClient.post(
+        "/invitations/internal/invitations/accept",
+        {
+          token,
+          iamUserId,
+        }
+      );
+      return data;
     }
-  );
-
-  return data;
+    throw err;
+  }
 };

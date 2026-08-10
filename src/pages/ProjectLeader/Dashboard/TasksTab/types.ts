@@ -51,6 +51,8 @@ export interface ProjectMember {
   role: string;
   avatar?: string;
   category?: string;
+  username?: string;
+  email?: string;
 }
 
 export interface TaskModalData {

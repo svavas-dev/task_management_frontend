@@ -20,6 +20,7 @@ import CreateProjectModal from "@/pages/User/Dashboard/CreateProjectModal/create
 import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/joinProjectModal";
 import { registerProject } from "@/services/pis.service";
 import { toast } from "react-hot-toast";
+import { useQueryClient } from "@tanstack/react-query";
 
 // Unified Brand Theme (matching user sidebar)
 const colors = {
@@ -81,6 +82,7 @@ const MenuItem = ({ item, isActive }: { item: any; isActive: boolean }) => {
 const MentorAdvisorSidebar: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user, logout } = useAuth();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const userButtonRef = useRef<HTMLDivElement>(null);
@@ -132,9 +134,12 @@ const MentorAdvisorSidebar: React.FC = () => {
     { name: "Logout", icon: LogOut, action: () => { logout(); navigate(routes.landing); }, isSignOut: true },
   ];
 
-  const handleCreateProjectSubmit = async () => {
-    if (!teamName.trim() || !projectTitle.trim() || !projectCategory.trim())
+  const handleCreateProjectSubmit = async (e?: React.FormEvent) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!teamName || !projectTitle) {
+      toast.error("Please fill in required fields");
       return;
+    }
     setIsCreating(true);
     try {
       const res = await registerProject({
@@ -148,7 +153,7 @@ const MentorAdvisorSidebar: React.FC = () => {
         setTeamName("");
         setProjectTitle("");
         setProjectCategory("");
-        window.location.reload();
+        queryClient.invalidateQueries({ queryKey: ["projects"] });
       }
     } catch (err: any) {
       console.error(err);
@@ -303,7 +308,7 @@ const MentorAdvisorSidebar: React.FC = () => {
         setIsJoining={setIsJoining}
         setUserHasProjects={(hasProjects) => {
           if (hasProjects) {
-            window.location.reload();
+            queryClient.invalidateQueries({ queryKey: ["projects"] });
           }
         }}
       />

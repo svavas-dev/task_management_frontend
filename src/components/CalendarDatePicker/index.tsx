@@ -185,7 +185,7 @@ export const CalendarDatePicker: React.FC<CalendarDatePickerProps> = ({
       {createPortal(
         <AnimatePresence>
           {isOpen && (
-            <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
+            <div data-datepicker-portal="true" className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
               {/* Backdrop Blur */}
               <motion.div
                 initial={{ opacity: 0 }}

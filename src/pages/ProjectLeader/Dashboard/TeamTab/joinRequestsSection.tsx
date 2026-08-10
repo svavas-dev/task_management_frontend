@@ -327,7 +327,7 @@ export const JoinRequestsSection: React.FC<JoinRequestsSectionProps> = ({
           <button
             key={tab}
             onClick={() => setActiveRequestTab(tab)}
-            className="flex-1 px-2 py-1.5 rounded-md text-xs font-medium transition-all"
+            className="flex-1 px-2 py-1.5 rounded-md text-xs font-medium transition-all flex items-center justify-center gap-1.5"
             style={{
               backgroundColor:
                 activeRequestTab === tab ? colors.surface : "transparent",
@@ -337,13 +337,21 @@ export const JoinRequestsSection: React.FC<JoinRequestsSectionProps> = ({
                   : colors.textSecondary,
             }}
           >
-            {tab === "requests" ? "Join Requests" : "Invitations"}
+            <span>{tab === "requests" ? "Join Requests" : "Invitations"}</span>
             {tab === "requests" && joinRequests.length > 0 && (
               <span
-                className="ml-1 px-1 rounded-full text-[10px]"
+                className="px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none"
                 style={{ backgroundColor: "#2D6A4F", color: "white" }}
               >
                 {joinRequests.length}
+              </span>
+            )}
+            {tab === "invitations" && invitations.length > 0 && (
+              <span
+                className="px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none"
+                style={{ backgroundColor: "#2D6A4F", color: "white" }}
+              >
+                {invitations.length}
               </span>
             )}
           </button>

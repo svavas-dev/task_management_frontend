@@ -695,25 +695,20 @@ function App() {
                 path={routes.formCreate}
                 element={
                   <ProtectedRoute>
-                    <Layout>
-                      <Suspense fallback={<TableSkeleton />}>
-                        <FormBuilderPage />
-                      </Suspense>
-                    </Layout>
+                    <Suspense fallback={<TableSkeleton />}>
+                      <FormBuilderPage />
+                    </Suspense>
                   </ProtectedRoute>
                 }
               />
-
 
               <Route
                 path={routes.formEdit}
                 element={
                   <ProtectedRoute>
-                    <Layout>
-                      <Suspense fallback={<TableSkeleton />}>
-                        <FormBuilderPage />
-                      </Suspense>
-                    </Layout>
+                    <Suspense fallback={<TableSkeleton />}>
+                      <FormBuilderPage />
+                    </Suspense>
                   </ProtectedRoute>
                 }
               />
@@ -722,11 +717,9 @@ function App() {
                 path={routes.builderNew}
                 element={
                   <ProtectedRoute>
-                    <Layout>
-                      <Suspense fallback={<TableSkeleton />}>
-                        <FormBuilderPage />
-                      </Suspense>
-                    </Layout>
+                    <Suspense fallback={<TableSkeleton />}>
+                      <FormBuilderPage />
+                    </Suspense>
                   </ProtectedRoute>
                 }
               />
@@ -735,11 +728,9 @@ function App() {
                 path={routes.builderEdit}
                 element={
                   <ProtectedRoute>
-                    <Layout>
-                      <Suspense fallback={<TableSkeleton />}>
-                        <FormBuilderPage />
-                      </Suspense>
-                    </Layout>
+                    <Suspense fallback={<TableSkeleton />}>
+                      <FormBuilderPage />
+                    </Suspense>
                   </ProtectedRoute>
                 }
               />
@@ -748,11 +739,9 @@ function App() {
                 path={routes.formAnalytics}
                 element={
                   <ProtectedRoute>
-                    <Layout>
-                      <Suspense fallback={<TableSkeleton />}>
-                        <FormAnalyticsPage />
-                      </Suspense>
-                    </Layout>
+                    <Suspense fallback={<TableSkeleton />}>
+                      <FormAnalyticsPage />
+                    </Suspense>
                   </ProtectedRoute>
                 }
               />
@@ -761,11 +750,9 @@ function App() {
                 path={routes.formResponses}
                 element={
                   <ProtectedRoute>
-                    <Layout>
-                      <Suspense fallback={<TableSkeleton />}>
-                        <ResponsesPage />
-                      </Suspense>
-                    </Layout>
+                    <Suspense fallback={<TableSkeleton />}>
+                      <ResponsesPage />
+                    </Suspense>
                   </ProtectedRoute>
                 }
               />
@@ -774,11 +761,9 @@ function App() {
                 path={routes.formSettings}
                 element={
                   <ProtectedRoute>
-                    <Layout>
-                      <Suspense fallback={<TableSkeleton />}>
-                        <FormSettingsPage />
-                      </Suspense>
-                    </Layout>
+                    <Suspense fallback={<TableSkeleton />}>
+                      <FormSettingsPage />
+                    </Suspense>
                   </ProtectedRoute>
                 }
               />

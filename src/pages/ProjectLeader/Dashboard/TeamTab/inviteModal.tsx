@@ -64,6 +64,7 @@ interface InviteModalProps {
   isOpen: boolean;
   onClose: () => void;
   projectId: string;
+  onSuccess?: () => void;
 }
 
 const mentorRoles = [
@@ -87,6 +88,7 @@ export const InviteModal: React.FC<InviteModalProps> = ({
   isOpen,
   onClose,
   projectId,
+  onSuccess,
 }) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchUser[]>([]);
@@ -321,6 +323,7 @@ export const InviteModal: React.FC<InviteModalProps> = ({
       const response = await sendInvite(payload);
       if (response.status === 201 || response.status === 200) {
         toast.success("Invitation sent successfully!");
+        onSuccess?.();
         handleClose();
       }
     } catch (error) {

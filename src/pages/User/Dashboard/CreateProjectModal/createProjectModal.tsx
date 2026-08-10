@@ -911,7 +911,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
 
   const handleSuccessClose = () => {
     setShowSuccess(false);
-    window.location.reload();
+    handleClose();
   };
 
   const handleOverlayClick = (e: React.MouseEvent<HTMLDivElement>) => {

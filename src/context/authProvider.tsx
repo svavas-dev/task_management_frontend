@@ -221,15 +221,46 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     [refreshRolesAndProjectsInternal]
   );
 
-  // 🔹 Auto-login on mount
+  // 🔹 Auto-login on mount with JWT expiration check & unauthorized event listener
   useEffect(() => {
     isMounted.current = true;
+
+    const handleUnauthorized = () => {
+      if (isMounted.current) {
+        logout();
+      }
+    };
+
+    window.addEventListener("auth:unauthorized", handleUnauthorized);
 
     const checkAuth = async () => {
       const storedToken = localStorage.getItem("accessToken");
       const storedUser = localStorage.getItem("user");
 
       if (storedToken && storedUser) {
+        // Check if JWT token has expired
+        try {
+          const base64Url = storedToken.split(".")[1];
+          if (base64Url) {
+            const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+            const jsonPayload = decodeURIComponent(
+              atob(base64)
+                .split("")
+                .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+                .join("")
+            );
+            const { exp } = JSON.parse(jsonPayload);
+            if (exp && Date.now() >= exp * 1000) {
+              console.warn("JWT token expired. Logging out automatically...");
+              logout();
+              setIsLoading(false);
+              return;
+            }
+          }
+        } catch (e) {
+          // Ignore JWT parse error
+        }
+
         try {
           const parsedUser = JSON.parse(storedUser);
           if (isMounted.current) {
@@ -257,6 +288,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     return () => {
       isMounted.current = false;
+      window.removeEventListener("auth:unauthorized", handleUnauthorized);
 
       if (refreshTimeoutRef.current) {
         clearTimeout(refreshTimeoutRef.current);

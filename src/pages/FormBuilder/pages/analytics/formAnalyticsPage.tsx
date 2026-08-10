@@ -1,3 +1,5 @@
+// @/pages/FormBuilder/pages/analytics/formAnalyticsPage.tsx
+
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
@@ -15,11 +17,10 @@ import {
 } from "chart.js";
 import { Bar, Pie, Line } from "react-chartjs-2";
 import { formApi } from "@/services/formBuilder.service";
-import { formRoutes, routes} from "@/config/routes";
+import { formRoutes, routes } from "@/config/routes";
 import type {
   FormAnalytics,
   FormData,
-  FieldAnalytics,
 } from "@/pages/FormBuilder/types/form.types";
 import { TableSkeleton } from "@/components/skeleton";
 import EmptyState from "@/pages/FormBuilder/components/emptyState";
@@ -29,9 +30,8 @@ import {
   Users,
   MessageSquare,
   TrendingUp,
-  Eye,
-  Settings,
-  Edit3,
+  Clock,
+  RefreshCw,
 } from "lucide-react";
 import toast from "react-hot-toast";
 
@@ -45,22 +45,18 @@ ChartJS.register(
   Title,
   Tooltip,
   Legend,
-  Filler,
+  Filler
 );
 
-/* ──────────────────────────────────────────────
- *  Analytics Page — form response analytics
- * ────────────────────────────────────────────── */
-
 const CHART_COLORS = [
-  "rgba(188, 108, 37, 0.8)",  // Terracotta
-  "rgba(42, 157, 143, 0.8)",   // Sage
-  "rgba(231, 111, 81, 0.8)",    // Clay
-  "rgba(233, 196, 106, 0.8)",   // Sand
-  "rgba(38, 70, 83, 0.8)",     // Earth
-  "rgba(96, 108, 56, 0.8)",    // Olive
-  "rgba(255, 140, 66, 0.8)",   // Sunrise
-  "rgba(139, 115, 85, 0.8)",   // Warm Brown
+  "rgba(31, 78, 56, 0.85)",   // Dark Emerald
+  "rgba(217, 119, 6, 0.85)",   // Amber
+  "rgba(99, 102, 241, 0.85)",  // Indigo
+  "rgba(236, 72, 153, 0.85)",  // Pink
+  "rgba(14, 165, 233, 0.85)",  // Sky
+  "rgba(168, 85, 247, 0.85)",  // Purple
+  "rgba(34, 197, 94, 0.85)",   // Green
+  "rgba(245, 158, 11, 0.85)",  // Gold
 ];
 
 export default function FormAnalyticsPage() {
@@ -72,6 +68,12 @@ export default function FormAnalyticsPage() {
 
   useEffect(() => {
     if (!id) return;
+    loadAnalytics();
+  }, [id]);
+
+  const loadAnalytics = () => {
+    if (!id) return;
+    setLoading(true);
     Promise.all([formApi.getById(id), formApi.getAnalytics(id)])
       .then(([formData, analyticsData]) => {
         setForm(formData);
@@ -79,284 +81,271 @@ export default function FormAnalyticsPage() {
       })
       .catch(() => toast.error("Failed to load analytics"))
       .finally(() => setLoading(false));
-  }, [id]);
+  };
 
-  if (loading) return <div className="p-8"><TableSkeleton /></div>;
-  if (!form || !analytics) return <EmptyState title="Form not found" />;
+  if (loading)
+    return (
+      <div className="fixed inset-0 z-50 bg-[#FAF8F5] p-8 flex items-center justify-center">
+        <TableSkeleton rows={8} />
+      </div>
+    );
+
+  if (!form || !analytics)
+    return (
+      <div className="fixed inset-0 z-50 bg-[#FAF8F5] p-8 flex items-center justify-center">
+        <EmptyState title="Form not found" />
+      </div>
+    );
 
   return (
-    <div className="w-full px-8 py-8 animate-fade-in">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-        <div className="flex items-center gap-3">
+    <div className="fixed inset-0 z-50 flex flex-col w-screen h-screen bg-[#FAF8F5] text-stone-800 font-sans overflow-hidden select-none animate-fade-in">
+      {/* ══════════════════════════════════════════════════════════════
+         1. UNIFIED STUDIO TOP NAVBAR (Full screen, No Platform Header)
+         ══════════════════════════════════════════════════════════════ */}
+      <header className="h-14 bg-white border-b border-stone-200 px-6 flex items-center justify-between shrink-0 z-30 shadow-2xs">
+        {/* Left: Back button & Form Title */}
+        <div className="flex items-center gap-3 min-w-0">
           <button
-            onClick={() => navigate(routes.dashboard)}
-            className="p-2 rounded-lg hover:bg-surface-100 text-surface-400"
+            onClick={() => navigate(routes.formBuilder)}
+            className="p-1.5 rounded-xl hover:bg-stone-100 text-stone-500 hover:text-stone-900 transition-colors cursor-pointer"
+            title="Back to Forms Workspace"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4.5 h-4.5" />
           </button>
-          <div>
-            <h1 className="text-xl font-bold text-surface-900">{form.title}</h1>
-            <p className="text-xs text-surface-400">Analytics & Insights</p>
+          <div className="flex items-center gap-2 min-w-0">
+            <h1 className="text-sm font-extrabold text-stone-900 truncate">
+              {form.title}
+            </h1>
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 whitespace-nowrap">
+              Analytics & Insights
+            </span>
           </div>
         </div>
-        <div className="flex gap-2">
+
+        {/* Center: 4 Studio Navigation Tabs */}
+        <div className="flex items-center gap-1 bg-stone-100/80 p-1 rounded-2xl border border-stone-200/70">
           <button
             onClick={() => navigate(formRoutes.edit(form.id))}
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-surface-600 bg-surface-100 rounded-lg hover:bg-surface-200"
+            className="px-4 py-1.5 rounded-xl text-xs font-bold text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 tracking-wider uppercase transition-all cursor-pointer"
           >
-            <Edit3 className="w-3.5 h-3.5" /> Edit Form
+            Questions
           </button>
           <button
             onClick={() => navigate(formRoutes.responses(form.id))}
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-surface-600 bg-surface-100 rounded-lg hover:bg-surface-200"
+            className="px-4 py-1.5 rounded-xl text-xs font-bold text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 tracking-wider uppercase transition-all cursor-pointer"
           >
-            <Eye className="w-3.5 h-3.5" /> Responses
+            Responses
           </button>
           <button
             onClick={() => navigate(formRoutes.settings(form.id))}
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-surface-600 bg-surface-100 rounded-lg hover:bg-surface-200"
+            className="px-4 py-1.5 rounded-xl text-xs font-bold text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 tracking-wider uppercase transition-all cursor-pointer"
           >
-            <Settings className="w-3.5 h-3.5" /> Settings
+            Settings
+          </button>
+          <button className="px-4 py-1.5 rounded-xl text-xs font-extrabold bg-[#1F4E38] text-white shadow-xs tracking-wider uppercase transition-all">
+            Analytics
           </button>
         </div>
-      </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-        <div className="bg-white rounded-xl border border-surface-200 p-5">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#FF8C42] to-[#E76F51] flex items-center justify-center">
-              <Users className="w-5 h-5 text-white" />
+        {/* Right: Actions */}
+        <div className="flex items-center gap-2.5">
+          <button
+            onClick={loadAnalytics}
+            className="px-3.5 py-1.5 text-xs font-semibold text-stone-700 bg-stone-100 hover:bg-stone-200 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> Refresh
+          </button>
+        </div>
+      </header>
+
+      {/* ══════════════════════════════════════════════════════════════
+         2. ANALYTICS WORKSPACE BODY
+         ══════════════════════════════════════════════════════════════ */}
+      <div className="flex-1 overflow-y-auto p-6 relative">
+        <div className="max-w-5xl mx-auto space-y-6">
+          {/* Summary Metric Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+            <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-xs flex items-center justify-between">
+              <div>
+                <p className="text-2xl font-black text-stone-900">
+                  {analytics.totalResponses}
+                </p>
+                <p className="text-xs font-bold text-stone-400 mt-0.5">Total Responses</p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                <Users className="w-5 h-5" />
+              </div>
             </div>
-            <div>
-              <p className="text-2xl font-bold text-surface-900">
-                {analytics.totalResponses}
-              </p>
-              <p className="text-xs text-surface-500">Total Responses</p>
+
+            <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-xs flex items-center justify-between">
+              <div>
+                <p className="text-2xl font-black text-stone-900">
+                  {form.schema.fields.length}
+                </p>
+                <p className="text-xs font-bold text-stone-400 mt-0.5">Questions Count</p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+                <MessageSquare className="w-5 h-5" />
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-xs flex items-center justify-between">
+              <div>
+                <p className="text-2xl font-black text-stone-900">
+                  {analytics.completionRate || 100}%
+                </p>
+                <p className="text-xs font-bold text-stone-400 mt-0.5">Completion Rate</p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
+                <TrendingUp className="w-5 h-5" />
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-xs flex items-center justify-between">
+              <div>
+                <p className="text-2xl font-black text-stone-900">
+                  {analytics.averageTimeSeconds ? `${analytics.averageTimeSeconds}s` : "N/A"}
+                </p>
+                <p className="text-xs font-bold text-stone-400 mt-0.5">Avg. Fill Time</p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center">
+                <Clock className="w-5 h-5" />
+              </div>
             </div>
           </div>
-        </div>
-        <div className="bg-white rounded-xl border border-surface-200 p-5">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#2A9D8F] to-[#606C38]/80 flex items-center justify-center">
-              <MessageSquare className="w-5 h-5 text-white" />
+
+          {/* Response Volume Trend Chart */}
+          {analytics.responsesOverTime && analytics.responsesOverTime.length > 0 && (
+            <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-xs space-y-4">
+              <h2 className="text-sm font-bold text-stone-900 flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-[#1F4E38]" />
+                <span>Responses Volume Over Time</span>
+              </h2>
+              <div className="h-56 w-full">
+                <Line
+                  data={{
+                    labels: analytics.responsesOverTime.map((d) => d.date),
+                    datasets: [
+                      {
+                        label: "Responses",
+                        data: analytics.responsesOverTime.map((d) => d.count),
+                        borderColor: "#1F4E38",
+                        backgroundColor: "rgba(31, 78, 56, 0.08)",
+                        fill: true,
+                        tension: 0.3,
+                      },
+                    ],
+                  }}
+                  options={{
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                      y: { beginAtZero: true, ticks: { precision: 0 } },
+                    },
+                  }}
+                />
+              </div>
             </div>
-            <div>
-              <p className="text-2xl font-bold text-surface-900">
-                {form.schema.fields.length}
-              </p>
-              <p className="text-xs text-surface-500">Total Questions</p>
-            </div>
-          </div>
-        </div>
-        <div className="bg-white rounded-xl border border-surface-200 p-5">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#993300] to-[#264653] flex items-center justify-center">
-              <TrendingUp className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold text-surface-900">
-                {analytics.responsesOverTime.length > 0
-                  ? analytics.responsesOverTime[
-                      analytics.responsesOverTime.length - 1
-                    ].count
-                  : 0}
-              </p>
-              <p className="text-xs text-surface-500">Latest Day Responses</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Responses Over Time */}
-      {analytics.responsesOverTime.length > 0 && (
-        <div className="bg-white rounded-xl border border-surface-200 p-6 mb-6">
-          <h3 className="text-sm font-semibold text-surface-800 mb-4 flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-[#993300]" /> Responses Over
-            Time
-          </h3>
-          <div className="h-64">
-            <Line
-              data={{
-                labels: analytics.responsesOverTime.map((d) => d.date),
-                datasets: [
-                  {
-                    label: "Responses",
-                    data: analytics.responsesOverTime.map((d) => d.count),
-                    borderColor: "rgba(188, 108, 37, 1)",
-                    backgroundColor: "rgba(188, 108, 37, 0.1)",
-                    fill: true,
-                    tension: 0.4,
-                    pointBackgroundColor: "rgba(188, 108, 37, 1)",
-                    pointRadius: 4,
-                  },
-                ],
-              }}
-              options={{
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: {
-                  y: { beginAtZero: true, ticks: { stepSize: 1 } },
-                  x: { grid: { display: false } },
-                },
-              }}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Per-Question Analytics */}
-      {analytics.totalResponses === 0 ? (
-        <EmptyState
-          title="No responses yet"
-          description="Share your form to start collecting responses"
-        />
-      ) : (
-        <div className="space-y-6">
-          <h3 className="text-sm font-semibold text-surface-800 flex items-center gap-2">
-            <BarChart3 className="w-4 h-4 text-[#993300]" /> Question Breakdown
-          </h3>
-          {analytics.fieldAnalytics.map((fa) => (
-            <FieldAnalyticsCard
-              key={fa.fieldId}
-              analytics={fa}
-              totalResponses={analytics.totalResponses}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* ── Individual field analytics card ── */
-function FieldAnalyticsCard({
-  analytics: fa,
-  totalResponses,
-}: {
-  analytics: FieldAnalytics;
-  totalResponses: number;
-}) {
-  const hasDistribution = fa.distribution && fa.distribution.length > 0;
-  const isChoice = ["single_select", "multi_select", "dropdown"].includes(
-    fa.type,
-  );
-  const isNumeric = ["number", "rating"].includes(fa.type);
-  const isText = ["short_text", "long_text"].includes(fa.type);
-
-  return (
-    <div className="bg-white rounded-xl border border-surface-200 p-6 animate-slide-up">
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h4 className="text-sm font-semibold text-surface-800">{fa.label}</h4>
-          <p className="text-xs text-surface-400 capitalize">
-            {fa.type.replace("_", " ")} · {fa.totalAnswered}/{totalResponses}{" "}
-            answered
-          </p>
-        </div>
-      </div>
-
-      {/* Choice distribution chart */}
-      {isChoice && hasDistribution && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="h-52">
-            <Bar
-              data={{
-                labels: fa.distribution!.map((d) => d.label),
-                datasets: [
-                  {
-                    data: fa.distribution!.map((d) => d.count),
-                    backgroundColor: fa.distribution!.map(
-                      (_, i) => CHART_COLORS[i % CHART_COLORS.length],
-                    ),
-                    borderRadius: 8,
-                    barThickness: 32,
-                  },
-                ],
-              }}
-              options={{
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: {
-                  y: { beginAtZero: true, ticks: { stepSize: 1 } },
-                  x: { grid: { display: false } },
-                },
-              }}
-            />
-          </div>
-          <div className="h-52 flex items-center justify-center">
-            <Pie
-              data={{
-                labels: fa.distribution!.map((d) => d.label),
-                datasets: [
-                  {
-                    data: fa.distribution!.map((d) => d.count),
-                    backgroundColor: fa.distribution!.map(
-                      (_, i) => CHART_COLORS[i % CHART_COLORS.length],
-                    ),
-                  },
-                ],
-              }}
-              options={{
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                  legend: {
-                    position: "right",
-                    labels: { boxWidth: 12, padding: 8, font: { size: 11 } },
-                  },
-                },
-              }}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Numeric stats */}
-      {isNumeric && (
-        <div className="grid grid-cols-3 gap-4">
-          <div className="bg-surface-50 rounded-lg p-3 text-center">
-            <p className="text-xl font-bold text-[#993300]">
-              {fa.average ?? "-"}
-            </p>
-            <p className="text-[11px] text-surface-500">Average</p>
-          </div>
-          <div className="bg-surface-50 rounded-lg p-3 text-center">
-            <p className="text-xl font-bold text-surface-800">
-              {fa.min ?? "-"}
-            </p>
-            <p className="text-[11px] text-surface-500">Min</p>
-          </div>
-          <div className="bg-surface-50 rounded-lg p-3 text-center">
-            <p className="text-xl font-bold text-surface-800">
-              {fa.max ?? "-"}
-            </p>
-            <p className="text-[11px] text-surface-500">Max</p>
-          </div>
-        </div>
-      )}
-
-      {/* Text responses */}
-      {isText && fa.responses && (
-        <div className="max-h-60 overflow-y-auto space-y-2">
-          {fa.responses.slice(0, 20).map((r, i) => (
-            <div
-              key={i}
-              className="px-3 py-2 bg-surface-50 rounded-lg text-sm text-surface-700 border border-surface-100"
-            >
-              {r}
-            </div>
-          ))}
-          {fa.responses.length > 20 && (
-            <p className="text-xs text-surface-400 text-center py-2">
-              +{fa.responses.length - 20} more responses
-            </p>
           )}
+
+          {/* Field Analytics Breakdown Grid */}
+          <div className="space-y-4">
+            <h2 className="text-sm font-bold text-stone-900 flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-[#1F4E38]" />
+              <span>Per-Question Visual Breakdown</span>
+            </h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {analytics.fieldAnalytics?.map((field) => {
+                const isChartable =
+                  ["single_select", "multi_select", "dropdown", "rating"].includes(
+                    field.type
+                  ) && field.distribution;
+
+                return (
+                  <div
+                    key={field.fieldId}
+                    className="bg-white rounded-2xl border border-stone-200 p-5 shadow-xs space-y-3 flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between border-b border-stone-100 pb-2 mb-3">
+                        <h3 className="text-xs font-bold text-stone-900 truncate max-w-[200px]">
+                          {field.label}
+                        </h3>
+                        <span className="text-[10px] font-bold text-stone-400">
+                          {field.totalAnswers} answers
+                        </span>
+                      </div>
+
+                      {isChartable && field.distribution ? (
+                        <div className="h-44 w-full flex items-center justify-center">
+                          {field.type === "rating" ? (
+                            <Bar
+                              data={{
+                                labels: field.distribution.map((d) => d.label),
+                                datasets: [
+                                  {
+                                    data: field.distribution.map((d) => d.count),
+                                    backgroundColor: CHART_COLORS,
+                                    borderRadius: 6,
+                                  },
+                                ],
+                              }}
+                              options={{
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                plugins: { legend: { display: false } },
+                              }}
+                            />
+                          ) : (
+                            <Pie
+                              data={{
+                                labels: field.distribution.map((d) => d.label),
+                                datasets: [
+                                  {
+                                    data: field.distribution.map((d) => d.count),
+                                    backgroundColor: CHART_COLORS,
+                                  },
+                                ],
+                              }}
+                              options={{
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                plugins: {
+                                  legend: {
+                                    position: "right",
+                                    labels: { boxWidth: 10, font: { size: 10 } },
+                                  },
+                                },
+                              }}
+                            />
+                          )}
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                          {field.responses && field.responses.length > 0 ? (
+                            field.responses.slice(0, 5).map((r, i) => (
+                              <div
+                                key={i}
+                                className="p-2 rounded-lg bg-stone-50 text-xs text-stone-800 font-medium truncate"
+                              >
+                                "{r}"
+                              </div>
+                            ))
+                          ) : (
+                            <p className="text-xs italic text-stone-400">No responses recorded</p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }

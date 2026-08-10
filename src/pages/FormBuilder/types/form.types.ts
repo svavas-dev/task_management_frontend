@@ -17,7 +17,9 @@ export type FieldType =
   | 'number'
   | 'rating'
   | 'file_upload'
-  | 'page_break';
+  | 'page_break'
+  | 'image_block'
+  | 'video_block';
 
 export const FIELD_TYPES: { type: FieldType; label: string; icon: string }[] = [
   { type: 'short_text', label: 'Short Text', icon: 'Type' },
@@ -31,6 +33,8 @@ export const FIELD_TYPES: { type: FieldType; label: string; icon: string }[] = [
   { type: 'rating', label: 'Rating', icon: 'Star' },
   { type: 'file_upload', label: 'File Upload', icon: 'Upload' },
   { type: 'page_break', label: 'Page Break', icon: 'SplitSquareHorizontal' },
+  { type: 'image_block', label: 'Image', icon: 'Image' },
+  { type: 'video_block', label: 'Video', icon: 'Video' },
 ];
 
 export interface FieldValidation {
@@ -58,6 +62,8 @@ export interface FormField {
   logic?: FieldLogic[];
   points?: number;
   correctAnswer?: any;
+  mediaUrl?: string;
+  mediaAlignment?: 'left' | 'center' | 'right';
 }
 
 export interface FieldLogic {
@@ -108,15 +114,19 @@ export interface FormSettings {
   // Extended Google Forms settings
   isQuiz?: boolean;
   quizPoints?: number;
+  releaseMarks?: 'immediately' | 'manual';
+  missedQuestions?: boolean;
+  correctAnswers?: boolean;
+  pointValues?: boolean;
   collectEmail?: 'do_not_collect' | 'verified' | 'responder_input';
   sendCopyOfResponse?: 'off' | 'when_requested' | 'always';
   allowResponseEditing?: boolean;
   limitToOneResponse?: boolean;
-  fileUploadSizeLimit?: '1GB' | '10GB' | '100GB';
+  fileUploadSizeLimit?: string;
   showLinkToSubmitAnother?: boolean;
   viewResultsSummary?: boolean;
   disableAutoSave?: boolean;
-  defaultCollectEmail?: boolean;
+  defaultCollectEmail?: string | boolean;
   defaultQuestionsRequired?: boolean;
 }
 

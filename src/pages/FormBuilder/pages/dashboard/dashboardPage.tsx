@@ -377,15 +377,19 @@ export default function DashboardPage() {
           </button>
         </div>
 
-        {/* Template Gallery Cards Carousel/Grid */}
+        {/* Template Gallery Cards Carousel/Grid (Realistic Form Previews like Image 2) */}
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
           {/* Blank Form Card */}
           <div
             onClick={handleCreateBlank}
             className="group cursor-pointer space-y-2 text-center"
           >
-            <div className="h-32 rounded-2xl bg-white border-2 border-dashed border-stone-300 group-hover:border-[#1F4E38] flex items-center justify-center transition-all shadow-sm group-hover:shadow-md">
-              <Plus className="w-10 h-10 text-emerald-700 stroke-[2.5] group-hover:scale-110 transition-transform" />
+            <div className="h-32 rounded-xl bg-[#F8FAFC] border border-stone-200 hover:border-emerald-600 transition-all shadow-xs group-hover:shadow-md p-2 flex justify-center items-center">
+              <div className="w-[82%] h-full bg-white rounded border border-stone-200 shadow-2xs flex items-center justify-center group-hover:border-emerald-300 transition-colors">
+                <div className="w-10 h-10 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Plus className="w-6 h-6 stroke-[2.5]" />
+                </div>
+              </div>
             </div>
             <p className="text-xs font-bold text-stone-900 group-hover:text-[#1F4E38]">Blank form</p>
           </div>
@@ -395,14 +399,20 @@ export default function DashboardPage() {
             onClick={() => handleCreateTemplate("contact")}
             className="group cursor-pointer space-y-2 text-center"
           >
-            <div className="h-32 rounded-2xl bg-emerald-50/80 border border-emerald-100 p-3 flex flex-col justify-between transition-all shadow-sm group-hover:shadow-md hover:border-emerald-300">
-              <div className="h-4 w-full bg-emerald-700/80 rounded-md" />
-              <div className="space-y-1.5">
-                <div className="h-2 w-3/4 bg-emerald-200/80 rounded" />
-                <div className="h-2 w-1/2 bg-emerald-200/60 rounded" />
-              </div>
-              <div className="h-5 w-full bg-white rounded-lg border border-emerald-100 flex items-center px-2">
-                <div className="h-1.5 w-12 bg-emerald-300 rounded" />
+            <div className="h-32 rounded-xl bg-[#F8FAFC] border border-stone-200 hover:border-emerald-600 transition-all shadow-xs group-hover:shadow-md p-2 flex justify-center items-center">
+              <div className="w-[85%] h-full bg-white rounded border border-stone-200 shadow-2xs overflow-hidden flex flex-col text-left">
+                <div className="h-3.5 w-full bg-[#107C41] flex-shrink-0" />
+                <div className="p-1.5 flex-1 flex flex-col gap-1 overflow-hidden">
+                  <span className="text-[8px] font-bold text-stone-800 leading-none truncate">Contact Information</span>
+                  <div className="space-y-0.5 mt-0.5">
+                    <span className="text-[6px] font-semibold text-stone-500 block">Name *</span>
+                    <div className="h-0.5 w-full bg-stone-300 rounded-full mt-0.5" />
+                  </div>
+                  <div className="space-y-0.5">
+                    <span className="text-[6px] font-semibold text-stone-500 block">Email *</span>
+                    <div className="h-0.5 w-full bg-stone-300 rounded-full mt-0.5" />
+                  </div>
+                </div>
               </div>
             </div>
             <p className="text-xs font-bold text-stone-800 group-hover:text-[#1F4E38]">Contact Info</p>
@@ -413,14 +423,23 @@ export default function DashboardPage() {
             onClick={() => handleCreateTemplate("rsvp")}
             className="group cursor-pointer space-y-2 text-center"
           >
-            <div className="h-32 rounded-2xl bg-amber-50/80 border border-amber-100 p-3 flex flex-col justify-between transition-all shadow-sm group-hover:shadow-md hover:border-amber-300">
-              <div className="h-4 w-full bg-amber-700/80 rounded-md" />
-              <div className="space-y-1.5">
-                <div className="h-2 w-3/4 bg-amber-200/80 rounded" />
-                <div className="h-2 w-1/2 bg-amber-200/60 rounded" />
-              </div>
-              <div className="h-5 w-full bg-white rounded-lg border border-amber-100 flex items-center px-2">
-                <div className="h-1.5 w-10 bg-amber-300 rounded" />
+            <div className="h-32 rounded-xl bg-[#F8FAFC] border border-stone-200 hover:border-amber-600 transition-all shadow-xs group-hover:shadow-md p-2 flex justify-center items-center">
+              <div className="w-[85%] h-full bg-white rounded border border-stone-200 shadow-2xs overflow-hidden flex flex-col text-left">
+                <div className="h-4 w-full bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 flex-shrink-0" />
+                <div className="p-1.5 flex-1 flex flex-col gap-1 overflow-hidden">
+                  <span className="text-[8px] font-bold text-stone-800 leading-none truncate">Event RSVP</span>
+                  <span className="text-[6px] font-semibold text-stone-500 mt-0.5 block">Can you attend? *</span>
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-1">
+                      <div className="w-1.5 h-1.5 rounded-full border border-emerald-600 bg-emerald-500 flex-shrink-0" />
+                      <span className="text-[5.5px] text-stone-700">Yes, I'll be there</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <div className="w-1.5 h-1.5 rounded-full border border-stone-300 flex-shrink-0" />
+                      <span className="text-[5.5px] text-stone-700">Sorry, can't make it</span>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
             <p className="text-xs font-bold text-stone-800 group-hover:text-amber-900">RSVP</p>
@@ -431,14 +450,20 @@ export default function DashboardPage() {
             onClick={() => handleCreateTemplate("party")}
             className="group cursor-pointer space-y-2 text-center"
           >
-            <div className="h-32 rounded-2xl bg-purple-50/80 border border-purple-100 p-3 flex flex-col justify-between transition-all shadow-sm group-hover:shadow-md hover:border-purple-300">
-              <div className="h-4 w-full bg-purple-700/80 rounded-md" />
-              <div className="space-y-1.5">
-                <div className="h-2 w-3/4 bg-purple-200/80 rounded" />
-                <div className="h-2 w-1/2 bg-purple-200/60 rounded" />
-              </div>
-              <div className="h-5 w-full bg-white rounded-lg border border-purple-100 flex items-center px-2">
-                <div className="h-1.5 w-14 bg-purple-300 rounded" />
+            <div className="h-32 rounded-xl bg-[#F8FAFC] border border-stone-200 hover:border-purple-600 transition-all shadow-xs group-hover:shadow-md p-2 flex justify-center items-center">
+              <div className="w-[85%] h-full bg-white rounded border border-stone-200 shadow-2xs overflow-hidden flex flex-col text-left">
+                <div className="h-4 w-full bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-700 flex-shrink-0" />
+                <div className="p-1.5 flex-1 flex flex-col gap-1 overflow-hidden">
+                  <span className="text-[8px] font-bold text-stone-800 leading-none truncate">Party Invite</span>
+                  <div className="space-y-0.5 mt-0.5">
+                    <span className="text-[6px] font-semibold text-stone-500 block">Your Name *</span>
+                    <div className="h-0.5 w-full bg-stone-300 rounded-full mt-0.5" />
+                  </div>
+                  <div className="space-y-0.5">
+                    <span className="text-[6px] font-semibold text-stone-500 block">Dish to bring</span>
+                    <div className="h-0.5 w-full bg-stone-300 rounded-full mt-0.5" />
+                  </div>
+                </div>
               </div>
             </div>
             <p className="text-xs font-bold text-stone-800 group-hover:text-purple-900">Party Invite</p>
@@ -449,17 +474,26 @@ export default function DashboardPage() {
             onClick={() => handleCreateTemplate("tshirt")}
             className="group cursor-pointer space-y-2 text-center"
           >
-            <div className="h-32 rounded-2xl bg-sky-50/80 border border-sky-100 p-3 flex flex-col justify-between transition-all shadow-sm group-hover:shadow-md hover:border-sky-300">
-              <div className="h-4 w-full bg-sky-700/80 rounded-md" />
-              <div className="space-y-1.5">
-                <div className="h-2 w-3/4 bg-sky-200/80 rounded" />
-                <div className="h-2 w-1/2 bg-sky-200/60 rounded" />
-              </div>
-              <div className="h-5 w-full bg-white rounded-lg border border-sky-100 flex items-center px-2">
-                <div className="h-1.5 w-12 bg-sky-300 rounded" />
+            <div className="h-32 rounded-xl bg-[#F8FAFC] border border-stone-200 hover:border-indigo-600 transition-all shadow-xs group-hover:shadow-md p-2 flex justify-center items-center">
+              <div className="w-[85%] h-full bg-white rounded border border-stone-200 shadow-2xs overflow-hidden flex flex-col text-left">
+                <div className="h-3.5 w-full bg-[#6B21A8] flex-shrink-0" />
+                <div className="p-1.5 flex-1 flex flex-col gap-1 overflow-hidden">
+                  <span className="text-[8px] font-bold text-stone-800 leading-none truncate">T-Shirt Sign Up</span>
+                  <span className="text-[6px] font-semibold text-stone-500 mt-0.5 block">Shirt Size *</span>
+                  <div className="grid grid-cols-2 gap-0.5">
+                    <div className="flex items-center gap-1">
+                      <div className="w-1.5 h-1.5 rounded-xs border border-stone-300 flex-shrink-0" />
+                      <span className="text-[5.5px] text-stone-700">Small</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <div className="w-1.5 h-1.5 rounded-xs border border-stone-300 flex-shrink-0" />
+                      <span className="text-[5.5px] text-stone-700">Medium</span>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
-            <p className="text-xs font-bold text-stone-800 group-hover:text-sky-900">T-Shirt Sign Up</p>
+            <p className="text-xs font-bold text-stone-800 group-hover:text-indigo-900">T-Shirt Sign Up</p>
           </div>
 
           {/* Event Registration Card */}
@@ -467,17 +501,23 @@ export default function DashboardPage() {
             onClick={() => handleCreateTemplate("registration")}
             className="group cursor-pointer space-y-2 text-center"
           >
-            <div className="h-32 rounded-2xl bg-orange-50/80 border border-orange-100 p-3 flex flex-col justify-between transition-all shadow-sm group-hover:shadow-md hover:border-orange-300">
-              <div className="h-4 w-full bg-orange-700/80 rounded-md" />
-              <div className="space-y-1.5">
-                <div className="h-2 w-3/4 bg-orange-200/80 rounded" />
-                <div className="h-2 w-1/2 bg-orange-200/60 rounded" />
-              </div>
-              <div className="h-5 w-full bg-white rounded-lg border border-orange-100 flex items-center px-2">
-                <div className="h-1.5 w-16 bg-orange-300 rounded" />
+            <div className="h-32 rounded-xl bg-[#F8FAFC] border border-stone-200 hover:border-rose-600 transition-all shadow-xs group-hover:shadow-md p-2 flex justify-center items-center">
+              <div className="w-[85%] h-full bg-white rounded border border-stone-200 shadow-2xs overflow-hidden flex flex-col text-left">
+                <div className="h-4 w-full bg-gradient-to-r from-stone-800 via-rose-900 to-amber-900 flex-shrink-0" />
+                <div className="p-1.5 flex-1 flex flex-col gap-1 overflow-hidden">
+                  <span className="text-[8px] font-bold text-stone-800 leading-none truncate">Event Registration</span>
+                  <div className="space-y-0.5 mt-0.5">
+                    <span className="text-[6px] font-semibold text-stone-500 block">Full Name *</span>
+                    <div className="h-0.5 w-full bg-stone-300 rounded-full mt-0.5" />
+                  </div>
+                  <div className="space-y-0.5">
+                    <span className="text-[6px] font-semibold text-stone-500 block">Email *</span>
+                    <div className="h-0.5 w-full bg-stone-300 rounded-full mt-0.5" />
+                  </div>
+                </div>
               </div>
             </div>
-            <p className="text-xs font-bold text-stone-800 group-hover:text-orange-900">Event Registration</p>
+            <p className="text-xs font-bold text-stone-800 group-hover:text-rose-900">Event Registration</p>
           </div>
         </div>
       </div>
@@ -697,25 +737,59 @@ export default function DashboardPage() {
                 className="bg-white rounded-2xl border border-stone-200 shadow-sm hover:shadow-md transition-all group flex flex-col overflow-hidden hover:border-[#1F4E38]/40 cursor-pointer"
                 onClick={() => navigate(formRoutes.edit(form.id))}
               >
-                {/* Form Miniature Thumbnail Header Canvas */}
-                <div className="h-44 bg-[#FAF5EF] border-b border-stone-100 p-4 relative flex flex-col justify-between overflow-hidden group-hover:bg-[#F5ECE3]/50 transition-colors">
-                  <div className="w-full bg-white rounded-xl shadow-xs border border-stone-200/80 p-3 space-y-2">
-                    <div className="h-2.5 w-2/3 bg-stone-300 rounded" />
-                    <div className="h-2 w-full bg-stone-100 rounded" />
-                    <div className="h-2 w-4/5 bg-stone-100 rounded" />
-                    <div className="flex items-center gap-2 pt-1">
-                      <div className="w-3 h-3 rounded-full border border-stone-300" />
-                      <div className="h-2 w-1/2 bg-stone-200 rounded" />
+                {/* Form Miniature Thumbnail Header Canvas (Image 2 style) */}
+                <div className="h-44 bg-[#F8FAFC] border-b border-stone-100 p-3 relative flex justify-center items-center overflow-hidden group-hover:bg-[#F1F5F9] transition-colors">
+                  <div className="w-[86%] h-full bg-white rounded-t-md border border-stone-200/90 shadow-2xs p-3 flex flex-col gap-1.5 overflow-hidden text-left">
+                    <div className="h-1.5 w-full bg-[#1F4E38] rounded-t-xs flex-shrink-0" />
+                    <h4 className="text-[11px] font-bold text-stone-800 truncate leading-tight">
+                      {form.title || "Untitled Form"}
+                    </h4>
+                    {form.description && (
+                      <p className="text-[8px] text-stone-400 truncate">{form.description}</p>
+                    )}
+                    <div className="space-y-1.5 mt-0.5 flex-1 overflow-hidden">
+                      {form.schema?.fields && form.schema.fields.length > 0 ? (
+                        form.schema.fields.slice(0, 2).map((f, idx) => (
+                          <div key={f.id || idx} className="space-y-0.5">
+                            <p className="text-[7.5px] font-semibold text-stone-600 truncate">
+                              {idx + 1}. {f.label || "Question"}
+                            </p>
+                            {['single_select', 'multi_select', 'dropdown'].includes(f.type) ? (
+                              <div className="flex items-center gap-1">
+                                <div className="w-1.5 h-1.5 rounded-full border border-stone-300 bg-stone-100" />
+                                <div className="h-1 w-12 bg-stone-200 rounded-xs" />
+                              </div>
+                            ) : (
+                              <div className="h-1.5 w-full bg-stone-50 border border-stone-200 rounded-xs" />
+                            )}
+                          </div>
+                        ))
+                      ) : (
+                        <div className="space-y-1.5">
+                          <div className="space-y-0.5">
+                            <div className="h-1.5 w-20 bg-stone-200 rounded-xs" />
+                            <div className="h-2 w-full bg-stone-50 border border-stone-200 rounded-xs" />
+                          </div>
+                          <div className="space-y-0.5">
+                            <div className="h-1.5 w-16 bg-stone-200 rounded-xs" />
+                            <div className="flex items-center gap-1">
+                              <div className="w-1.5 h-1.5 rounded-full border border-stone-300" />
+                              <div className="h-1 w-12 bg-stone-200 rounded-xs" />
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
+
                   {/* Status Badge Tag */}
-                  <div className="self-end">
+                  <div className="absolute bottom-2 right-2 z-10">
                     {form.status === "published" ? (
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                      <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 shadow-2xs">
                         Active
                       </span>
                     ) : (
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                      <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-200 shadow-2xs">
                         Draft
                       </span>
                     )}

@@ -598,21 +598,34 @@ const TasksTab: React.FC<TasksTabProps> = ({
       const response = (await createTask(payload)) as ApiResponse;
 
       if (response.data) {
-        const createdTask = response.data as Record<string, unknown>;
+        const rawCreated = response.data as Record<string, unknown>;
+        const createdTask = (rawCreated.data || rawCreated.task || rawCreated) as Record<string, unknown>;
 
-        const displayAssignee = "Unassigned";
+        const memberMap = new Map(
+          projectMembers.map((m) => [m.id, m.name || m.username || m.email])
+        );
+
+        const assigneeNames = (taskData.assigneeIds || [])
+          .map((id) => memberMap.get(id))
+          .filter(Boolean)
+          .join(", ");
+
+        const displayAssignee = assigneeNames || "Unassigned";
 
         const taskExpectedOutcome: string[] = (() => {
           if (Array.isArray(createdTask.expectedOutcome)) {
             return createdTask.expectedOutcome as string[];
           } else if (typeof createdTask.expectedOutcome === "string") {
             return [createdTask.expectedOutcome];
+          } else if (Array.isArray(taskData.expectedOutcome)) {
+            return taskData.expectedOutcome;
           }
           return [];
         })();
 
-        const taskId = createdTask.id as string;
-        
+        const taskId = (createdTask.id || createdTask._id || `task-${Date.now()}`) as string;
+        const taskTitle = (createdTask.title || createdTask.name || taskData.title) as string;
+
         const selectedTarget = taskTargets.find(
           (t) => t.id === taskData.targetId && t.type === taskData.targetType
         );
@@ -631,7 +644,7 @@ const TasksTab: React.FC<TasksTabProps> = ({
 
         const newTaskItem: Task = {
           id: taskId,
-          title: createdTask.title as string,
+          title: taskTitle,
           description: (createdTask.description ||
             taskData.description) as string,
           expectedOutcome: taskExpectedOutcome,
@@ -653,6 +666,7 @@ const TasksTab: React.FC<TasksTabProps> = ({
         };
 
         setTasks((prev) => [...prev, newTaskItem]);
+        await fetchTasks();
         toast.success("Task created successfully!");
         if (onCloseCreateModal) {
           onCloseCreateModal();

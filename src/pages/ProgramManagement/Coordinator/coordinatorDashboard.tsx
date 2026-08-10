@@ -14,195 +14,287 @@ import MilestonesAndRubricsView from "./MilestonesAndRubricsView";
 import EvaluationsView from "./Evaluations/EvaluationsView";
 import ReportsAndEvidenceView from "./ReportsEvidence/ReportsAndEvidenceView";
 
+import DocumentCenter from "./Documents/documentCenter";
+
 const CoordinatorDashboard = () => {
-  const [isPopulatedMode, setIsPopulatedMode] = useState(false);
-  const [isProgramInitiated, setIsProgramInitiated] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const activeView = searchParams.get('view') || 'overview';
+  const [isPopulatedMode, setIsPopulatedMode] = useState(() => {
+    const saved = localStorage.getItem("coordinator_populated_mode");
+    return saved === "true";
+  });
+
+  const [isProgramInitiated, setIsProgramInitiated] = useState(() => {
+    const savedProgram = localStorage.getItem("coordinator_program_initiated");
+    const savedPopulated = localStorage.getItem("coordinator_populated_mode");
+    return savedProgram === "true" || savedPopulated === "true" || !!searchParams.get("view");
+  });
+
+  const activeView =
+    searchParams.get("view") ||
+    localStorage.getItem("coordinator_active_view") ||
+    "overview";
 
   const setActiveView = (view: string) => {
+    localStorage.setItem("coordinator_active_view", view);
+    setIsProgramInitiated(true);
+    localStorage.setItem("coordinator_program_initiated", "true");
     setSearchParams({ view });
   };
 
   const handleWizardSuccess = () => {
     setIsProgramInitiated(true);
+    localStorage.setItem("coordinator_program_initiated", "true");
   };
 
   const handleToggleDemoMode = () => {
     const newValue = !isPopulatedMode;
     setIsPopulatedMode(newValue);
     setIsProgramInitiated(newValue);
+    localStorage.setItem("coordinator_populated_mode", String(newValue));
+    localStorage.setItem("coordinator_program_initiated", String(newValue));
   };
 
   return (
-    <div className="w-full h-full bg-transparent font-sans text-[#3D342E]">
-
+    <div className="w-full h-screen overflow-hidden bg-transparent font-sans text-[#3D342E]">
       {/* Hidden Demo Toggle */}
-      <div className="fixed bottom-4 right-4 z-50 bg-gray-900 text-white px-4 py-2 rounded-lg shadow-xl flex items-center text-xs font-semibold cursor-pointer hover:bg-black transition-colors" onClick={handleToggleDemoMode}>
+      <div
+        className="fixed bottom-4 right-4 z-50 bg-gray-900 text-white px-4 py-2 rounded-lg shadow-xl flex items-center text-xs font-semibold cursor-pointer hover:bg-black transition-colors"
+        onClick={handleToggleDemoMode}
+      >
         {isPopulatedMode ? "Disable Demo Data" : "Enable Populated Mode"}
       </div>
 
       {!isProgramInitiated ? (
-        <div className="w-full h-full bg-transparent p-4 flex items-start justify-center">
+        <div className="w-full h-full bg-transparent p-4 flex items-start justify-center overflow-y-auto">
           <StakeholderWizard onSuccess={handleWizardSuccess} />
         </div>
       ) : (
         <div className="flex w-full h-full overflow-hidden">
           <CoordinatorSidebar activeView={activeView} setActiveView={setActiveView} />
-          <div className="flex-1 p-4 transition-all duration-500 overflow-y-auto bg-[#F4F1EA]">
+          <div className="flex-1 p-4 md:p-6 transition-all duration-500 overflow-y-auto bg-[#F4F1EA]">
+            <AnimatePresence mode="wait">
+              {activeView === "faculty" && (
+                <motion.div key="faculty" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                  <FacultyDetails onBack={() => setActiveView("overview")} />
+                </motion.div>
+              )}
+              {activeView === "students" && (
+                <motion.div key="students" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                  <StudentDetails onBack={() => setActiveView("overview")} />
+                </motion.div>
+              )}
+              {activeView === "teams" && (
+                <motion.div key="teams" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                  <TeamsDetails onBack={() => setActiveView("overview")} />
+                </motion.div>
+              )}
+              {activeView === "problems" && (
+                <motion.div key="problems" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                  <ProblemDetails onBack={() => setActiveView("overview")} />
+                </motion.div>
+              )}
 
-          <AnimatePresence mode="wait">
-            {activeView === 'faculty' && <motion.div key="faculty" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}><FacultyDetails onBack={() => setActiveView('overview')} /></motion.div>}
-            {activeView === 'students' && <motion.div key="students" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}><StudentDetails onBack={() => setActiveView('overview')} /></motion.div>}
-            {activeView === 'teams' && <motion.div key="teams" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}><TeamsDetails onBack={() => setActiveView('overview')} /></motion.div>}
-            {activeView === 'problems' && <motion.div key="problems" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}><ProblemDetails onBack={() => setActiveView('overview')} /></motion.div>}
-            
-            {activeView === 'program_setup' && <motion.div key="program_setup" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="w-full h-full"><ProgramSetupView /></motion.div>}
-            {activeView === 'stakeholders' && <motion.div key="stakeholders" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="w-full h-full"><StakeholderManagementView /></motion.div>}
-            {activeView === 'milestones' && <motion.div key="milestones" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="w-full h-full"><MilestonesAndRubricsView /></motion.div>}
-            {activeView === 'evaluations' && <motion.div key="evaluations" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="w-full h-full"><EvaluationsView /></motion.div>}
-            {activeView === 'reports' && <motion.div key="reports" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="w-full h-full"><ReportsAndEvidenceView /></motion.div>}
+              {activeView === "program_setup" && (
+                <motion.div key="program_setup" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="w-full h-full">
+                  <ProgramSetupView />
+                </motion.div>
+              )}
+              {activeView === "stakeholders" && (
+                <motion.div key="stakeholders" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="w-full h-full">
+                  <StakeholderManagementView />
+                </motion.div>
+              )}
+              {activeView === "milestones" && (
+                <motion.div key="milestones" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="w-full h-full">
+                  <MilestonesAndRubricsView />
+                </motion.div>
+              )}
+              {activeView === "evaluations" && (
+                <motion.div key="evaluations" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="w-full h-full">
+                  <EvaluationsView />
+                </motion.div>
+              )}
+              {activeView === "reports" && (
+                <motion.div key="reports" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="w-full h-full">
+                  <ReportsAndEvidenceView />
+                </motion.div>
+              )}
+              {activeView === "documents" && (
+                <motion.div key="documents" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="w-full h-full">
+                  <DocumentCenter />
+                </motion.div>
+              )}
 
-            {activeView === 'overview' && (
-              <motion.div key="overview" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} className="space-y-6">
+              {activeView === "overview" && (
+                <motion.div key="overview" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} className="space-y-6">
+                  {/* Top Row: Welcome & Metrics */}
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    {/* Welcome Card */}
+                    <div className="lg:col-span-4 bg-[#FFFDF8] rounded-[24px] p-8 shadow-sm border border-[#E8DFD1] relative overflow-hidden flex flex-col justify-center">
+                      <svg className="absolute -right-8 -bottom-10 w-48 h-48 text-[#C3B39C] opacity-30 pointer-events-none" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M165.7 151.4C140.2 110.8 126.9 69.1 140.5 28.5L144.3 17C144.3 17 99.4 46.1 94.6 112.5L165.7 151.4Z" fill="currentColor"/>
+                        <path d="M85.3 118.9C71.5 86.8 69.6 52 82.2 19L84.2 9C84.2 9 44.4 39.5 48.6 98L85.3 118.9Z" fill="currentColor"/>
+                        <path d="M22.9 144.5C23.1 110 33.7 75.8 57.6 47.9L64.8 39.5C64.8 39.5 15.6 74.3 0 134L22.9 144.5Z" fill="currentColor"/>
+                        <path d="M190.2 101.4C179 66 182.2 27.5 200 0C200 0 148 20 140.6 86.5L190.2 101.4Z" fill="currentColor"/>
+                      </svg>
 
-                {/* Top Row: Welcome & Metrics */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                  
-                  {/* Welcome Card */}
-                  <div className="lg:col-span-4 bg-[#FFFDF8] rounded-[24px] p-8 shadow-sm border border-[#E8DFD1] relative overflow-hidden flex flex-col justify-center">
-                    <svg className="absolute -right-8 -bottom-10 w-48 h-48 text-[#C3B39C] opacity-30 pointer-events-none" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M165.7 151.4C140.2 110.8 126.9 69.1 140.5 28.5L144.3 17C144.3 17 99.4 46.1 94.6 112.5L165.7 151.4Z" fill="currentColor"/>
-                      <path d="M85.3 118.9C71.5 86.8 69.6 52 82.2 19L84.2 9C84.2 9 44.4 39.5 48.6 98L85.3 118.9Z" fill="currentColor"/>
-                      <path d="M22.9 144.5C23.1 110 33.7 75.8 57.6 47.9L64.8 39.5C64.8 39.5 15.6 74.3 0 134L22.9 144.5Z" fill="currentColor"/>
-                      <path d="M190.2 101.4C179 66 182.2 27.5 200 0C200 0 148 20 140.6 86.5L190.2 101.4Z" fill="currentColor"/>
-                    </svg>
-                    
-                    <h2 className="text-3xl font-bold text-[#2A2B2A] mb-1 z-10 relative leading-tight">
-                      Welcome back,<br/>Coordinator
-                    </h2>
-                    <div className="w-10 h-0.5 bg-[#688E75] mt-4 mb-6 z-10 relative"></div>
-                    <p className="text-sm font-semibold text-[#8B7E74] z-10 relative">
-                      Here's what's happening with your <br/>
-                      <span className="text-[#C66344]">PBL Program</span> today.
-                    </p>
+                      <h2 className="text-3xl font-bold text-[#2A2B2A] mb-1 z-10 relative leading-tight">
+                        Welcome back,<br/>Coordinator
+                      </h2>
+                      <div className="w-10 h-0.5 bg-[#688E75] mt-4 mb-6 z-10 relative"></div>
+                      <p className="text-sm font-semibold text-[#8B7E74] z-10 relative">
+                        Here's what's happening with your <br/>
+                        <span className="text-[#C66344]">PBL Program</span> today.
+                      </p>
+                    </div>
+
+                    {/* 4 Metric Cards */}
+                    <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                      {/* Faculty */}
+                      <div
+                        className="bg-white rounded-[24px] p-5 shadow-sm border border-[#E8DFD1] flex flex-col justify-between cursor-pointer hover:shadow-md transition-all min-h-[165px]"
+                        onClick={() => setActiveView("faculty")}
+                      >
+                        <div className="flex items-start justify-between gap-2 mb-3">
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-[11px] font-bold text-[#8B7E74] uppercase tracking-wider leading-tight truncate">
+                              Faculty & Mentors
+                            </h3>
+                            <div className="flex items-baseline gap-1.5 mt-1">
+                              <span className="text-3xl font-black text-[#2A2B2A]">45</span>
+                              <span className="text-[11px] font-semibold text-[#8B7E74]">enrolled</span>
+                            </div>
+                          </div>
+                          <div className="w-10 h-10 rounded-2xl bg-[#688E75] flex items-center justify-center shrink-0 shadow-xs">
+                            <Users className="w-5 h-5 text-white" />
+                          </div>
+                        </div>
+
+                        <div className="space-y-2 mt-auto pt-2 border-t border-[#F5EFE6]">
+                          <div className="flex justify-between items-center text-xs">
+                            <span className="flex items-center font-bold text-[#6E6259]">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[#688E75] mr-1.5" /> Active
+                            </span>
+                            <span className="font-bold text-[#2A2B2A]">38</span>
+                          </div>
+                          <div className="flex justify-between items-center text-xs">
+                            <span className="flex items-center font-bold text-[#6E6259]">
+                              <AlertCircle className="w-3.5 h-3.5 text-[#C66344] mr-1.5" /> Pending
+                            </span>
+                            <span className="font-bold text-[#2A2B2A]">7</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Students */}
+                      <div
+                        className="bg-white rounded-[24px] p-5 shadow-sm border border-[#E8DFD1] flex flex-col justify-between cursor-pointer hover:shadow-md transition-all min-h-[165px]"
+                        onClick={() => setActiveView("students")}
+                      >
+                        <div className="flex items-start justify-between gap-2 mb-3">
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-[11px] font-bold text-[#8B7E74] uppercase tracking-wider leading-tight truncate">
+                              Student Pipeline
+                            </h3>
+                            <div className="flex items-baseline gap-1.5 mt-1">
+                              <span className="text-3xl font-black text-[#2A2B2A]">240</span>
+                              <span className="text-[11px] font-semibold text-[#8B7E74]">uploaded</span>
+                            </div>
+                          </div>
+                          <div className="w-10 h-10 rounded-2xl bg-[#82B198] flex items-center justify-center shrink-0 shadow-xs">
+                            <UsersRound className="w-5 h-5 text-white" />
+                          </div>
+                        </div>
+
+                        <div className="space-y-2 mt-auto pt-2 border-t border-[#F5EFE6]">
+                          <div className="flex justify-between items-center text-xs">
+                            <span className="flex items-center font-bold text-[#6E6259]">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[#688E75] mr-1.5" /> Registered
+                            </span>
+                            <span className="font-bold text-[#2A2B2A]">195</span>
+                          </div>
+                          <div className="flex justify-between items-center text-xs">
+                            <span className="flex items-center font-bold text-[#6E6259]">
+                              <AlertCircle className="w-3.5 h-3.5 text-[#C66344] mr-1.5" /> Pending
+                            </span>
+                            <span className="font-bold text-[#2A2B2A]">45</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Teams */}
+                      <div
+                        className="bg-white rounded-[24px] p-5 shadow-sm border border-[#E8DFD1] flex flex-col justify-between cursor-pointer hover:shadow-md transition-all min-h-[165px]"
+                        onClick={() => setActiveView("teams")}
+                      >
+                        <div className="flex items-start justify-between gap-2 mb-3">
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-[11px] font-bold text-[#8B7E74] uppercase tracking-wider leading-tight truncate">
+                              Teams Formed
+                            </h3>
+                            <div className="flex items-baseline gap-1.5 mt-1">
+                              <span className="text-3xl font-black text-[#2A2B2A]">12</span>
+                              <span className="text-[11px] font-semibold text-[#8B7E74]">active teams</span>
+                            </div>
+                          </div>
+                          <div className="w-10 h-10 rounded-2xl bg-[#C66344] flex items-center justify-center shrink-0 shadow-xs">
+                            <UsersRound className="w-5 h-5 text-white" />
+                          </div>
+                        </div>
+
+                        <div className="space-y-2 mt-auto pt-2 border-t border-[#F5EFE6]">
+                          <div className="w-full bg-[#F0EBE1] rounded-full h-1.5">
+                            <div className="bg-[#C66344] h-1.5 rounded-full" style={{ width: "25%" }}></div>
+                          </div>
+                          <div className="flex justify-between items-center text-[10px] font-bold">
+                            <span className="text-[#6E6259]">Formation Progress</span>
+                            <span className="text-[#2A2B2A]">25%</span>
+                          </div>
+                          <div className="flex justify-between items-center text-[10px] font-bold">
+                            <span className="text-[#6E6259]">Unassigned Students</span>
+                            <span className="text-[#C66344]">180</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Problems */}
+                      <div
+                        className="bg-white rounded-[24px] p-5 shadow-sm border border-[#E8DFD1] flex flex-col justify-between cursor-pointer hover:shadow-md transition-all min-h-[165px]"
+                        onClick={() => setActiveView("problems")}
+                      >
+                        <div className="flex items-start justify-between gap-2 mb-3">
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-[11px] font-bold text-[#8B7E74] uppercase tracking-wider leading-tight truncate">
+                              Problem Repo
+                            </h3>
+                            <div className="flex items-baseline gap-1.5 mt-1">
+                              <span className="text-3xl font-black text-[#2A2B2A]">12</span>
+                              <span className="text-[11px] font-semibold text-[#8B7E74]">statements</span>
+                            </div>
+                          </div>
+                          <div className="w-10 h-10 rounded-2xl bg-[#E4D5BE] flex items-center justify-center shrink-0 shadow-xs">
+                            <BookOpen className="w-5 h-5 text-[#3D342E]" />
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5 mt-auto pt-2 border-t border-[#F5EFE6]">
+                          <div className="flex justify-between items-center text-xs">
+                            <span className="font-bold text-[#6E6259]">Program Based</span>
+                            <span className="font-bold text-[#2A2B2A]">4</span>
+                          </div>
+                          <div className="flex justify-between items-center text-xs">
+                            <span className="font-bold text-[#6E6259]">Sthitih Curated</span>
+                            <span className="font-bold text-[#2A2B2A]">3</span>
+                          </div>
+                          <div className="flex justify-between items-center text-xs">
+                            <span className="font-bold text-[#6E6259]">Student Innov.</span>
+                            <span className="font-bold text-[#2A2B2A]">5</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-
-                  {/* 4 Metric Cards */}
-                  <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-                    {/* Faculty */}
-                    <div className="bg-white rounded-[24px] p-6 shadow-sm border border-[#E8DFD1] flex flex-col justify-between cursor-pointer hover:shadow-md transition-all" onClick={() => setActiveView('faculty')}>
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className="w-10 h-10 rounded-full bg-[#688E75] flex items-center justify-center shrink-0">
-                          <Users className="w-5 h-5 text-white" />
-                        </div>
-                        <div>
-                          <h3 className="text-[11px] font-bold text-[#8B7E74] uppercase tracking-wider">Faculty & Mentors</h3>
-                          <div className="flex items-baseline gap-1">
-                            <span className="text-3xl font-black text-[#2A2B2A]">45</span>
-                            <span className="text-[10px] text-[#8B7E74]">enrolled</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="space-y-2 mt-auto">
-                        <div className="flex justify-between items-center text-xs">
-                          <span className="flex items-center font-bold text-[#6E6259]"><CheckCircle2 className="w-3.5 h-3.5 text-[#688E75] mr-1.5" /> Active</span>
-                          <span className="font-bold text-[#2A2B2A]">38</span>
-                        </div>
-                        <div className="flex justify-between items-center text-xs">
-                          <span className="flex items-center font-bold text-[#6E6259]"><AlertCircle className="w-3.5 h-3.5 text-[#C66344] mr-1.5" /> Pending</span>
-                          <span className="font-bold text-[#2A2B2A]">7</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Students */}
-                    <div className="bg-white rounded-[24px] p-6 shadow-sm border border-[#E8DFD1] flex flex-col justify-between cursor-pointer hover:shadow-md transition-all" onClick={() => setActiveView('students')}>
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className="w-10 h-10 rounded-full bg-[#82B198] flex items-center justify-center shrink-0">
-                          <UsersRound className="w-5 h-5 text-white" />
-                        </div>
-                        <div>
-                          <h3 className="text-[11px] font-bold text-[#8B7E74] uppercase tracking-wider">Student Pipeline</h3>
-                          <div className="flex items-baseline gap-1">
-                            <span className="text-3xl font-black text-[#2A2B2A]">240</span>
-                            <span className="text-[10px] text-[#8B7E74]">uploaded</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="space-y-2 mt-auto">
-                        <div className="flex justify-between items-center text-xs">
-                          <span className="flex items-center font-bold text-[#6E6259]"><CheckCircle2 className="w-3.5 h-3.5 text-[#688E75] mr-1.5" /> Registered</span>
-                          <span className="font-bold text-[#2A2B2A]">195</span>
-                        </div>
-                        <div className="flex justify-between items-center text-xs">
-                          <span className="flex items-center font-bold text-[#6E6259]"><AlertCircle className="w-3.5 h-3.5 text-[#C66344] mr-1.5" /> Pending</span>
-                          <span className="font-bold text-[#2A2B2A]">45</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Teams */}
-                    <div className="bg-white rounded-[24px] p-6 shadow-sm border border-[#E8DFD1] flex flex-col justify-between cursor-pointer hover:shadow-md transition-all" onClick={() => setActiveView('teams')}>
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className="w-10 h-10 rounded-full bg-[#C66344] flex items-center justify-center shrink-0">
-                          <UsersRound className="w-5 h-5 text-white" />
-                        </div>
-                        <div>
-                          <h3 className="text-[11px] font-bold text-[#8B7E74] uppercase tracking-wider">Teams Formed</h3>
-                          <div className="flex items-baseline gap-1">
-                            <span className="text-3xl font-black text-[#2A2B2A]">12</span>
-                            <span className="text-[10px] text-[#8B7E74]">active teams</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="space-y-3 mt-auto">
-                        <div className="w-full bg-[#F0EBE1] rounded-full h-1.5">
-                          <div className="bg-[#C66344] h-1.5 rounded-full" style={{ width: '25%' }}></div>
-                        </div>
-                        <div className="flex justify-between items-center text-[10px] font-bold">
-                          <span className="text-[#6E6259]">Formation Progress</span>
-                          <span className="text-[#2A2B2A]">25%</span>
-                        </div>
-                        <div className="flex justify-between items-center text-[10px] font-bold">
-                          <span className="text-[#6E6259]">Unassigned Students</span>
-                          <span className="text-[#C66344]">180</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Problems */}
-                    <div className="bg-white rounded-[24px] p-6 shadow-sm border border-[#E8DFD1] flex flex-col justify-between cursor-pointer hover:shadow-md transition-all" onClick={() => setActiveView('problems')}>
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className="w-10 h-10 rounded-full bg-[#E4D5BE] flex items-center justify-center shrink-0">
-                          <BookOpen className="w-5 h-5 text-[#3D342E]" />
-                        </div>
-                        <div>
-                          <h3 className="text-[11px] font-bold text-[#8B7E74] uppercase tracking-wider">Problem Repo</h3>
-                          <div className="flex items-baseline gap-1">
-                            <span className="text-3xl font-black text-[#2A2B2A]">12</span>
-                            <span className="text-[10px] text-[#8B7E74]">statements</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="space-y-2 mt-auto">
-                        <div className="flex justify-between items-center text-xs">
-                          <span className="font-bold text-[#6E6259]">Program Based</span>
-                          <span className="font-bold text-[#2A2B2A]">4</span>
-                        </div>
-                        <div className="flex justify-between items-center text-xs">
-                          <span className="font-bold text-[#6E6259]">Sthitih Curated</span>
-                          <span className="font-bold text-[#2A2B2A]">3</span>
-                        </div>
-                        <div className="flex justify-between items-center text-xs">
-                          <span className="font-bold text-[#6E6259]">Student Innov.</span>
-                          <span className="font-bold text-[#2A2B2A]">5</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
 
                 {/* Middle Row: Insights */}
                 <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
@@ -400,23 +492,6 @@ const CoordinatorDashboard = () => {
                   </div>
 
                 </div>
-
-                {/* Bottom Row: Banner */}
-                <div className="flex flex-col sm:flex-row items-center justify-between bg-white rounded-2xl shadow-sm border border-[#E8DFD1] p-4 lg:px-8 mt-2">
-                  <div className="flex items-center gap-4 mb-4 sm:mb-0">
-                    <div className="w-12 h-12 bg-[#FFFDF8] rounded-xl border border-[#F0EBE1] flex items-center justify-center shrink-0">
-                      <Shield className="w-6 h-6 text-[#435C4A]" />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-black text-[#435C4A]">Secure • Structured • Impactful</h3>
-                      <p className="text-[11px] font-semibold text-[#8B7E74]">Driving innovation through collaboration and thoughtful governance.</p>
-                    </div>
-                  </div>
-                  <button onClick={handleToggleDemoMode} className="bg-[#2A2B2A] text-white text-xs font-bold px-5 py-2.5 rounded-lg hover:bg-[#1a1a1a] transition-colors flex items-center whitespace-nowrap">
-                    <Shield className="w-3.5 h-3.5 mr-1.5 opacity-50" /> Disable Demo Data
-                  </button>
-                </div>
-
               </motion.div>
             )}
 

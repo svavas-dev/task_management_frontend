@@ -112,8 +112,17 @@ export default function PublicFormPage() {
         setLoading(false);
       })
       .catch(() => {
-        setErrorMsg("This form is not available or has been closed.");
-        setLoading(false);
+        // Fallback for Preview mode (e.g. draft form or creator preview)
+        formApi
+          .getById(id)
+          .then((data) => {
+            setForm(data);
+            setLoading(false);
+          })
+          .catch(() => {
+            setErrorMsg("This form is not available or has been closed.");
+            setLoading(false);
+          });
       });
   }, [id]);
 

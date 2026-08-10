@@ -1,7 +1,7 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
 import { motion } from "framer-motion";
 import ReactDOM from "react-dom";
-import { X, AlertCircle, RefreshCw, UserPlus, UserMinus, Plus, Trash2, Calendar, Clock, Target, FileText } from "lucide-react";
+import { X, AlertCircle, RefreshCw, UserPlus, UserMinus, Plus, Trash2, Clock, Target, FileText } from "lucide-react";
 import Select from "react-select";
 import makeAnimated from "react-select/animated";
 import { TaskModalData, CSF, ProjectMember, LoadingState, ErrorState } from "@/pages/ProjectLeader/Dashboard/TasksTab/types";
@@ -135,23 +135,54 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
   const [newOutcome, setNewOutcome] = useState("");
   const [selectMenuIsOpen, setSelectMenuIsOpen] = useState(false);
 
-  const [newTask, setNewTask] = useState<TaskModalData>({
-    title: "",
-    description: "",
-    expectedOutcome: [],
-    priority: "medium",
-    assigneeIds: [],
-    startDate: "",
-    deadline: "",
-    projectId: projectId || "",
-    targetId: "",
-    targetType: "",
+  const draftKey = `task_create_draft_${projectId}`;
+
+  const [newTask, setNewTask] = useState<TaskModalData>(() => {
+    try {
+      const saved = sessionStorage.getItem(`task_create_draft_${projectId}`);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return { ...parsed, projectId: projectId || "" };
+      }
+    } catch (e) {
+      console.warn("Failed to load task draft:", e);
+    }
+    return {
+      title: "",
+      description: "",
+      expectedOutcome: [],
+      priority: "medium",
+      assigneeIds: [],
+      startDate: "",
+      deadline: "",
+      projectId: projectId || "",
+      targetId: "",
+      targetType: "",
+    };
   });
 
   const [duration, setDuration] = useState<number>(0);
   const [selectedCsfId, setSelectedCsfId] = useState("");
   const [selectedKraId, setSelectedKraId] = useState("");
   const [selectedSubKraId, setSelectedSubKraId] = useState("");
+
+  // Persist draft form state to sessionStorage
+  useEffect(() => {
+    try {
+      if (
+        newTask.title ||
+        newTask.description ||
+        newTask.startDate ||
+        newTask.deadline ||
+        newTask.assigneeIds.length > 0 ||
+        (newTask.expectedOutcome && newTask.expectedOutcome.length > 0)
+      ) {
+        sessionStorage.setItem(draftKey, JSON.stringify(newTask));
+      }
+    } catch (e) {
+      console.warn("Failed to save task draft:", e);
+    }
+  }, [newTask, draftKey]);
 
   // Synchronize target selections to states when targetId changes
   useEffect(() => {
@@ -181,9 +212,38 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
     }
   }, [newTask.startDate, newTask.deadline]);
 
-  const handleSubmit = () => {
+  const handleClearAll = () => {
+    try {
+      sessionStorage.removeItem(draftKey);
+    } catch (e) {
+      console.warn("Failed to clear task draft:", e);
+    }
+    setNewTask({
+      title: "",
+      description: "",
+      expectedOutcome: [],
+      priority: "medium",
+      assigneeIds: [],
+      startDate: "",
+      deadline: "",
+      projectId: projectId || "",
+      targetId: "",
+      targetType: "",
+    });
+    setNewOutcome("");
+    setSelectedCsfId("");
+    setSelectedKraId("");
+    setSelectedSubKraId("");
+  };
+
+  const handleSubmit = async () => {
     if (!isCreateDisabled()) {
-      handleCreateTask(newTask, duration);
+      await handleCreateTask(newTask, duration);
+      try {
+        sessionStorage.removeItem(draftKey);
+      } catch (e) {
+        console.warn("Failed to remove task draft:", e);
+      }
     }
   };
 
@@ -193,7 +253,11 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
 
   // Handle click outside modal
   const handleClickOutside = useCallback((event: MouseEvent) => {
-    if (modalContentRef.current && !modalContentRef.current.contains(event.target as Node)) {
+    const target = event.target as HTMLElement;
+    if (target?.closest && target.closest('[data-datepicker-portal="true"]')) {
+      return;
+    }
+    if (modalContentRef.current && !modalContentRef.current.contains(target as Node)) {
       if (!loading.creatingTask) {
         setShowTaskModal(false);
       }
@@ -431,17 +495,33 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
                   </h3>
                 </div>
               </div>
-              <button
-                onClick={() => !loading.creatingTask && setShowTaskModal(false)}
-                disabled={loading.creatingTask}
-                className="p-2 rounded-lg transition-colors hover:bg-black/5"
-                style={{ 
-                  backgroundColor: loading.creatingTask ? colors.highlight : 'transparent',
-                  color: colors.textSecondary
-                }}
-              >
-                <X size={20} />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleClearAll}
+                  disabled={loading.creatingTask}
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all border hover:bg-red-50 hover:text-red-600 hover:border-red-200"
+                  style={{
+                    borderColor: colors.border,
+                    color: colors.textSecondary,
+                  }}
+                  title="Clear all filled form details"
+                >
+                  <Trash2 size={13} />
+                  <span>Clear All</span>
+                </button>
+                <button
+                  onClick={() => !loading.creatingTask && setShowTaskModal(false)}
+                  disabled={loading.creatingTask}
+                  className="p-2 rounded-lg transition-colors hover:bg-black/5"
+                  style={{ 
+                    backgroundColor: loading.creatingTask ? colors.highlight : 'transparent',
+                    color: colors.textSecondary
+                  }}
+                >
+                  <X size={20} />
+                </button>
+              </div>
             </div>
           </div>
 
@@ -820,23 +900,16 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
                       <label className="block text-[10px] font-bold uppercase tracking-wider mb-1.5" style={{ color: colors.textSecondary }}>
                         Start Date *
                       </label>
-                      <div className="relative">
-                        <Calendar 
-                          size={14} 
-                          className="absolute left-3 top-1/2 transform -translate-y-1/2" 
-                          style={{ color: colors.textSecondary }}
-                        />
-                        <MaskedDateInput
-                          value={newTask.startDate}
-                          onChange={(val) => handleStartDateChange(val)}
-                          className="w-full pl-9 pr-3 py-2 rounded-xl text-xs transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F] bg-white border"
-                          style={{ 
-                            borderColor: colors.border,
-                            color: colors.textPrimary
-                          }}
-                          disabled={loading.creatingTask}
-                        />
-                      </div>
+                      <MaskedDateInput
+                        value={newTask.startDate}
+                        onChange={(val) => handleStartDateChange(val)}
+                        className="w-full text-xs whitespace-nowrap transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F] bg-white border"
+                        style={{ 
+                          borderColor: colors.border,
+                          color: colors.textPrimary
+                        }}
+                        disabled={loading.creatingTask}
+                      />
                       {newTask.startDate && newTask.deadline && new Date(newTask.startDate) > new Date(newTask.deadline) && (
                         <p className="text-[10px] mt-1" style={{ color: colors.danger }}>
                           Cannot exceed End Date
@@ -849,23 +922,16 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
                       <label className="block text-[10px] font-bold uppercase tracking-wider mb-1.5" style={{ color: colors.textSecondary }}>
                         End Date *
                       </label>
-                      <div className="relative">
-                        <Calendar 
-                          size={14} 
-                          className="absolute left-3 top-1/2 transform -translate-y-1/2" 
-                          style={{ color: colors.textSecondary }}
-                        />
-                        <MaskedDateInput
-                          value={newTask.deadline}
-                          onChange={(val) => handleEndDateChange(val)}
-                          className="w-full pl-9 pr-3 py-2 rounded-xl text-xs transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F] bg-white border"
-                          style={{ 
-                            borderColor: colors.border,
-                            color: colors.textPrimary
-                          }}
-                          disabled={loading.creatingTask}
-                        />
-                      </div>
+                      <MaskedDateInput
+                        value={newTask.deadline}
+                        onChange={(val) => handleEndDateChange(val)}
+                        className="w-full text-xs whitespace-nowrap transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F] bg-white border"
+                        style={{ 
+                          borderColor: colors.border,
+                          color: colors.textPrimary
+                        }}
+                        disabled={loading.creatingTask}
+                      />
                     </div>
                   </div>
 
