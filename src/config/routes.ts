@@ -13,7 +13,6 @@ export const routes = {
 
   // --- Auth Pages ---
   login: "/login",
-  superAdmin: "/super-admin-dashboard",
   register: "/register",
   forgotPassword: "/forgot-password",
   mentorLogin: "/mentor-login",
