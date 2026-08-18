@@ -106,7 +106,6 @@ const MemberPerformanceDashboard = lazyWithRetry(() => import("@/pages/ProjectLe
 const LandingPage = lazyWithRetry(() => import("@/pages/GuestView/LandingPage"));
 const RequestQuote = lazyWithRetry(() => import("@/pages/GuestView/RequestQuote"));
 const PaymentPage = lazyWithRetry(() => import("@/pages/GuestView/PaymentPage"));
-const SuperAdminDashboard = lazyWithRetry(() => import("@/pages/SuperAdmin/SuperAdminDashboard"));
 
 // Chatroom Pages
 const MessagesPage = lazyWithRetry(() => import("@/pages/Chatroom/MessagesPage"));
@@ -1032,11 +1031,6 @@ function App() {
                   </ProtectedRoute>
                 }
               />
-              <Route
-                path={routes.superAdmin}
-                element={<SuperAdminDashboard />}
-              />
-
               <Route
                 path="/home"
                 element={<Navigate to={routes.landing} replace />}
