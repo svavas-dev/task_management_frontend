@@ -527,8 +527,10 @@ const handleSuccessfulRegistration = async (_response: any) => {
     try {
       const response = await registerTeam({
         Firstname: firstName,
+        firstname: firstName,
         middlename: middleName || undefined,
         lastname: lastName,
+        Lastname: lastName,
         email: email,
         username: username,
         password: password,
