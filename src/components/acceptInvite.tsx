@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { getInvitationByToken, getMyMemberships, acceptInvitation } from "@/services/program.service";
+import { getInvitationByToken, getMyMemberships, acceptInvitation, claimQRCodeToken } from "@/services/program.service";
 import { getMyProfile } from "@/services/auth.service";
 import { useAuth } from "@/hooks/useAuth";
 import { useEnterprise } from "@/context/EnterpriseContext";
@@ -99,30 +99,55 @@ function AcceptInvite() {
       console.log("=== ACCEPT INVITE FLOW: checkInviteAndUser ===");
       console.log("1. Fetching invite details for token:", token);
       
-      // 1. Fetch from Program Manager
-      const rawData = await getInvitationByToken(token!);
-      const pmData = rawData.data || rawData; // Extract if wrapped in { success, data }
+      let pmData: any = null;
+      let isInstQr = false;
+
+      if (token && token.startsWith("ey")) {
+        try {
+          const payload = JSON.parse(atob(token.split(".")[1]));
+          if (payload && (payload.type === "institution_qr" || payload.event_id)) {
+            isInstQr = true;
+            pmData = {
+              invitationId: payload.event_id || "inst_qr",
+              email: auth.user?.email || "",
+              role: payload.role || "participant",
+              expiresAt: payload.exp ? new Date(payload.exp * 1000).toISOString() : new Date(Date.now() + 864000000).toISOString(),
+              programId: payload.event_id,
+              name: `Sthitih Institution (${payload.role || "Participant"})`,
+            };
+            console.log("📌 Institution QR Token parsed successfully:", pmData);
+          }
+        } catch (e) {
+          console.warn("Token decoding fallback to backend API:", e);
+        }
+      }
+
+      if (!isInstQr) {
+        // 1. Fetch from Program Manager
+        const rawData = await getInvitationByToken(token!);
+        pmData = rawData.data || rawData; // Extract if wrapped in { success, data }
+      }
       
-      console.log("2. Received invite data from backend:", pmData);
+      console.log("2. Received invite data:", pmData);
       const mappedInviteData: InviteData = {
         valid: true,
         invite: {
-          id: pmData.invitationId,
-          email: pmData.email,
-          role: pmData.role,
+          id: pmData.invitationId || pmData.programId || "inst_qr",
+          email: pmData.email || "",
+          role: pmData.role || "participant",
           category: "",
-          message: `You've been invited as a ${pmData.role}`,
-          expiresAt: pmData.expiresAt,
-          isExternal: true, // Treat as external to trigger right logic if needed
+          message: `You've been invited as a ${pmData.role || "participant"}`,
+          expiresAt: pmData.expiresAt || new Date(Date.now() + 864000000).toISOString(),
+          isExternal: true,
           project: {
             id: pmData.programId || pmData.enterpriseId || "enterprise",
-            title: pmData.name || "Enterprise Access",
+            title: pmData.name || "Sthitih Event Access",
           },
           inviter: {
             id: "",
-            name: "Program Manager",
+            name: "Event Admin",
           },
-          existingUser: true, // Route to login instead of register for now
+          existingUser: true,
         },
       };
 
@@ -161,58 +186,66 @@ function AcceptInvite() {
         throw new Error("User ID not found in auth context");
       }
 
-      console.log("2. Calling acceptInvitation API with token and iamUserId:", iamUserId);
-      await acceptInvitation(token!, iamUserId);
-      console.log("3. Successfully accepted invite");
-
-      // Refresh session post-acceptance
-      if (auth.refreshRolesAndProjects) {
-        console.log("3. Refreshing roles and projects");
-        await auth.refreshRolesAndProjects();
-      } else if (auth.refreshUserProjectsCount) {
-        console.log("3. Refreshing user projects count");
-        await auth.refreshUserProjectsCount();
-      }
-
       const role = inviteData?.invite.role || "";
-      let redirectPath = "/";
+      let redirectPath = "/user-dashboard";
 
-      // 1. Fetch updated memberships from backend
-      try {
-        console.log("4. Fetching updated memberships");
-        const membershipsData = await getMyMemberships();
-        
-        let membershipsArray = [];
-        if (Array.isArray(membershipsData)) {
-          membershipsArray = membershipsData;
-        } else if (membershipsData?.memberships && Array.isArray(membershipsData.memberships)) {
-          membershipsArray = membershipsData.memberships;
-        } else if (membershipsData?.data?.memberships && Array.isArray(membershipsData.data.memberships)) {
-          membershipsArray = membershipsData.data.memberships;
-        } else if (membershipsData?.data && Array.isArray(membershipsData.data)) {
-          membershipsArray = membershipsData.data;
+      if (token && token.startsWith("ey")) {
+        console.log("2. Claiming Institution QR Code token on backend...");
+        const res = await claimQRCodeToken(token).catch(() => null);
+        if (res?.data?.accessToken) {
+          console.log("🔑 Storing updated access token with claimed role:", role);
+          localStorage.setItem("accessToken", res.data.accessToken);
         }
-        
-        console.log("5. Received memberships array:", membershipsArray);
-        
-        // 2. Set them in global context
-        setMemberships(membershipsArray);
 
-        // 3. Determine redirect path
-        if (membershipsArray.length === 1) {
-          console.log("6a. Exactly 1 membership. Setting active and redirecting to /enterprise");
-          setActiveMembership(membershipsArray[0]);
-          redirectPath = "/enterprise";
-        } else if (membershipsArray.length > 1) {
-          console.log("6b. Multiple memberships. Redirecting to /select-enterprise");
-          redirectPath = "/select-enterprise";
+        if (role === "mentor" || isMentorRole(role)) {
+          redirectPath = "/mentor-dashboard";
         } else {
-          console.log("6c. 0 memberships returned. Fallback to /user-dashboard");
           redirectPath = "/user-dashboard";
         }
-      } catch (err) {
-        console.error("Failed to fetch memberships post-accept", err);
-        redirectPath = "/user-dashboard"; // fallback
+      } else {
+        if (token) {
+          console.log("2. Calling acceptInvitation API with token and iamUserId:", iamUserId);
+          await acceptInvitation(token!, iamUserId);
+          console.log("3. Successfully accepted invite");
+        }
+
+        // 1. Fetch updated memberships from backend
+        try {
+          console.log("4. Fetching updated memberships");
+          const membershipsData = await getMyMemberships();
+          
+          let membershipsArray = [];
+          if (Array.isArray(membershipsData)) {
+            membershipsArray = membershipsData;
+          } else if (membershipsData?.memberships && Array.isArray(membershipsData.memberships)) {
+            membershipsArray = membershipsData.memberships;
+          } else if (membershipsData?.data?.memberships && Array.isArray(membershipsData.data.memberships)) {
+            membershipsArray = membershipsData.data.memberships;
+          } else if (membershipsData?.data && Array.isArray(membershipsData.data)) {
+            membershipsArray = membershipsData.data;
+          }
+          
+          console.log("5. Received memberships array:", membershipsArray);
+          
+          // 2. Set them in global context
+          setMemberships(membershipsArray);
+
+          // 3. Determine redirect path
+          if (membershipsArray.length === 1) {
+            console.log("6a. Exactly 1 membership. Setting active and redirecting to /enterprise");
+            setActiveMembership(membershipsArray[0]);
+            redirectPath = "/enterprise";
+          } else if (membershipsArray.length > 1) {
+            console.log("6b. Multiple memberships. Redirecting to /select-enterprise");
+            redirectPath = "/select-enterprise";
+          } else {
+            console.log("6c. 0 memberships returned. Fallback to /user-dashboard");
+            redirectPath = "/user-dashboard";
+          }
+        } catch (err) {
+          console.error("Failed to fetch memberships post-accept", err);
+          redirectPath = "/user-dashboard"; // fallback
+        }
       }
 
       console.log("7. Final redirect path resolved to:", redirectPath);

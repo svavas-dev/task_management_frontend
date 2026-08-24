@@ -1,4 +1,5 @@
 import apiClient from "./program.client";
+import axios from "axios";
 
 /* =========================================================
    ENTERPRISE PROVISIONING
@@ -96,26 +97,44 @@ export const acceptInvitation = async (
   token: string,
   iamUserId: string
 ) => {
-  try {
-    const { data } = await apiClient.post(
-      "/invitations/internal/accept",
-      {
-        token,
-        iamUserId,
-      }
-    );
-    return data;
-  } catch (err: any) {
-    if (err?.response?.status === 404) {
-      const { data } = await apiClient.post(
-        "/invitations/internal/invitations/accept",
-        {
-          token,
-          iamUserId,
-        }
-      );
-      return data;
+  const { data } = await apiClient.post(
+    `/invitations/${token}/accept`,
+    {
+      iamUserId,
     }
-    throw err;
+  );
+
+  return data;
+};
+
+/**
+ * Claim Sthitih Institution QR Token
+ */
+export const claimQRCodeToken = async (token: string) => {
+  const authToken = localStorage.getItem("accessToken");
+  const headers = {
+    "Content-Type": "application/json",
+    ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+  };
+
+  const fallbackUrls = [
+    "http://localhost:5000/api/events/claim-qr-token",
+    "http://localhost:5000/events/claim-qr-token",
+    "http://localhost:9000/api/events/claim-qr-token",
+    "http://localhost:8080/api/events/claim-qr-token",
+    "http://localhost:3000/api/events/claim-qr-token",
+  ];
+
+  for (const url of fallbackUrls) {
+    try {
+      const { data } = await axios.post(url, { token }, { headers });
+      console.log("✅ Successfully claimed QR token via:", url);
+      return data;
+    } catch (_e) {
+      // Continue trying next endpoint
+    }
   }
+
+  console.error("All claimQRCodeToken fallbacks failed.");
+  return null;
 };

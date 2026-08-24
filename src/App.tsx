@@ -130,6 +130,7 @@ const ProgramStudentsList = lazyWithRetry(() => import("@/pages/ProgramManagemen
 
 const FacultyEngagement = lazyWithRetry(() => import("@/pages/ProgramManagement/Faculty/facultyEngagement"));
 const ModeratorDashboard = lazyWithRetry(() => import("@/pages/ProgramManagement/Moderator/moderatorDashboard"));
+const ParticipantDashboard = lazyWithRetry(() => import("@/pages/Participant/ParticipantDashboard"));
 
 const ProjectsRouteWrapper: React.FC = () => {
   const activeView = localStorage.getItem("activeView") || "student";
@@ -235,6 +236,15 @@ function App() {
               />
 
               <Route
+                path="/signup"
+                element={
+                  <PublicOnlyRoute>
+                    <Signup />
+                  </PublicOnlyRoute>
+                }
+              />
+
+              <Route
                 path={routes.mentorLogin}
                 element={<Navigate to={routes.login} replace />}
               />
@@ -245,6 +255,38 @@ function App() {
 
               {/* Invite Route - Public (no auth required initially) */}
               <Route path={routes.acceptInvite} element={<AcceptInvite />} />
+
+              {/* Event Workspace & Participant Routes */}
+              <Route
+                path="/events/:eventId"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <ParticipantDashboard />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/events/:eventId/workspace"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <ParticipantDashboard />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/participant-dashboard"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <ParticipantDashboard />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
 
               {/* Mentor Routes */}
               <Route

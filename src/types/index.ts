@@ -107,6 +107,118 @@ export interface ActivityLogEntry {
   details: ActivityDetails;
 }
 
+export interface ProjectAnalytics {
+  totalTasks: number;
+  completedTasks: number;
+  overdueTasks: number;
+  tasksByCategory: Record<TaskCategory, number>;
+  memberContributions: Array<{
+    userId: string;
+    taskCount: number;
+    completedCount: number;
+  }>;
+}
+
+/* =========================================================
+   EVENT MANAGEMENT INTEGRATED TYPES
+========================================================= */
+
+export interface Event {
+  id: string;
+  client_id: string;
+  name: string;
+  description: string;
+  theme?: string | null;
+  type: string;
+  event_mode: 'online' | 'offline' | 'hybrid';
+  cover_image: string | null;
+  banner_image: string | null;
+  rules: string | null;
+  registration_fields: any | null;
+  evaluation_rubrics: any | null;
+  rounds: any | null;
+  start_date: string;
+  end_date: string;
+  registration_start_date?: string | null;
+  registration_end_date?: string | null;
+  is_configured?: boolean;
+  created_at: string;
+  updated_at: string;
+  budget_limit?: number;
+  max_registrations?: number;
+  dept?: string | null;
+  venue_id?: string | null;
+  coordinator_id?: string | null;
+  guidelines?: any | null;
+  volunteer_roles?: any | null;
+  volunteers?: any | null;
+  status?: string;
+  is_judging_active?: boolean;
+}
+
+export interface Challenge {
+  id: string;
+  event_id: string;
+  title: string;
+  description: string;
+  track: string | null;
+  difficulty: 'easy' | 'medium' | 'hard' | null;
+  submitting_entity: string | null;
+  max_teams: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Team {
+  id: string;
+  event_id: string;
+  challenge_id: string | null;
+  name: string;
+  invite_code: string;
+  submission_url: string | null;
+  submission_pitch: string | null;
+  submission_repo: string | null;
+  logo_url: string | null;
+  bio: string | null;
+  skills: string[] | null;
+  status: 'pending' | 'approved' | 'rejected';
+  availability: any | null;
+  created_at: string;
+  updated_at: string;
+  TeamMembers?: TeamMember[];
+}
+
+export interface TeamMember {
+  id: string;
+  team_id: string;
+  user_id: string;
+  is_leader: boolean;
+  User?: any;
+}
+
+export interface QAThread {
+  id: string;
+  event_id: string;
+  user_id: string;
+  title: string;
+  content: string;
+  category: string;
+  is_resolved: boolean;
+  author?: { display_name: string; email: string };
+  QAReplies?: QAReply[];
+  created_at: string;
+}
+
+export interface QAReply {
+  id: string;
+  thread_id: string;
+  user_id: string;
+  content: string;
+  is_official: boolean;
+  replier?: { display_name: string; role: string };
+  created_at: string;
+}
+
 export interface CreateTaskDto {
   title: string;
   description: string;

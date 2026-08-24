@@ -1,7 +1,7 @@
 // @/pages/User/Dashboard/index.tsx
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { User as UserIcon, X, PenTool, CheckCircle, Clock, Play, Pause, RotateCcw, Plus, Trash2 } from "lucide-react";
+import { User as UserIcon, X, PenTool, CheckCircle, Clock, Play, Pause, RotateCcw, Plus, Trash2, ArrowRight } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { motion } from "framer-motion";
 import { routes, getDashboardRouteByRole } from "@/config/routes";
@@ -15,6 +15,8 @@ import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/index";
 import ProjectDetailsModal from "@/pages/User/Dashboard/projectDetailsModal";
 import { getMyProjects, getUserRoleInProject } from "@/services/pis.service";
 import { getMypersonalTasks, performTaskAction } from "@/services/tms.service";
+import { EventService } from "@/services/event.service";
+import { Event } from "@/types";
 import {
   DashboardProject,
   JoinRequest,
@@ -49,6 +51,7 @@ const Dashboard: React.FC = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
   const [projects, setProjects] = useState<DashboardProject[]>([]);
+  const [myEvents, setMyEvents] = useState<Event[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [selectedProject] = useState<DashboardProject | JoinRequest | null>(null);
   const [selectedProjectType] = useState<"myProject" | "joinRequest">("myProject");
@@ -213,11 +216,14 @@ const Dashboard: React.FC = () => {
     try {
       if (showLoading) setIsLoading(true);
 
-      const [projectsRes, tasksRes, profileRes] = await Promise.all([
+      const [projectsRes, tasksRes, profileRes, eventsRes] = await Promise.all([
         getMyProjects(),
         getMypersonalTasks(),
         getMyProfile().catch(() => null),
+        EventService.getEvents().catch(() => []),
       ]);
+
+      setMyEvents(eventsRes || []);
 
 
 
@@ -584,6 +590,69 @@ const Dashboard: React.FC = () => {
           </motion.div>
         )}
 
+
+        {/* Registered Events & Hackathons Workspace Section */}
+        <div className="mb-8 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl md:text-2xl font-extrabold tracking-tight text-slate-800 flex items-center gap-2">
+                <span>Registered Events & Hackathons</span>
+                <span className="text-xs px-2.5 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                  {myEvents.length} Active
+                </span>
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Click on an event to enter your participant workspace, team matchmaker, and submission portal.
+              </p>
+            </div>
+          </div>
+
+          {myEvents.length === 0 ? (
+            <div className="p-6 text-center rounded-2xl border border-slate-200 bg-white">
+              <p className="text-slate-400 text-sm">No active registered events found for your account.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {myEvents.map((evt) => (
+                <div
+                  key={evt.id}
+                  onClick={() => navigate(`/events/${evt.id}`)}
+                  className="hover:shadow-md cursor-pointer border border-slate-200 bg-white hover:border-emerald-500/50 p-5 rounded-2xl transition-all group flex flex-col justify-between"
+                >
+                  <div className="space-y-3">
+                    <div className="flex justify-between items-start gap-2">
+                      <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        {evt.type || "Hackathon"}
+                      </span>
+                      <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                        {evt.event_mode || "hybrid"}
+                      </span>
+                    </div>
+
+                    <div>
+                      <h3 className="text-base font-extrabold text-slate-800 group-hover:text-emerald-700 transition-colors line-clamp-1">
+                        {evt.name}
+                      </h3>
+                      <p className="text-xs text-slate-500 line-clamp-2 mt-1.5 leading-relaxed">
+                        {evt.description || "Join team formation, track challenges, and submit event deliverables."}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="border-t border-slate-100 pt-3.5 mt-5 flex justify-between items-center text-xs">
+                    <span className="text-slate-400 font-medium">
+                      {evt.start_date ? new Date(evt.start_date).toLocaleDateString() : "Active Event"}
+                    </span>
+                    <span className="text-emerald-700 font-bold flex items-center gap-1 group-hover:translate-x-1 transition-transform">
+                      <span>Event Workspace</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
 
         {/* Projects Section - Compact Horizontal Cards */}
         <div className="mb-8">

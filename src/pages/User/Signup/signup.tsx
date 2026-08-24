@@ -373,8 +373,27 @@ const Register: React.FC = () => {
     terms?: string;
   }>({});
 
-  // Check for pending invite on mount
+  // Check for pending invite or QR code token on mount
   useEffect(() => {
+    const searchParams = new URLSearchParams(location.search);
+    const queryToken = searchParams.get("token");
+    const queryRole = searchParams.get("role");
+
+    if (queryToken) {
+      const inviteData = {
+        token: queryToken,
+        inviteData: {
+          invite: {
+            role: queryRole || "participant",
+            type: "institution_qr",
+          },
+        },
+      };
+      sessionStorage.setItem("pendingInvite", JSON.stringify(inviteData));
+      setPendingInvite(inviteData);
+      return;
+    }
+
     // Check sessionStorage for pending invite
     const storedInvite = sessionStorage.getItem("pendingInvite");
     const stateInvite = location.state;
@@ -525,6 +544,7 @@ const handleSuccessfulRegistration = async (_response: any) => {
     setIsLoading(true);
 
     try {
+      const isInstQrToken = pendingInvite?.token && pendingInvite.token.startsWith("ey");
       const response = await registerTeam({
         Firstname: firstName,
         firstname: firstName,
@@ -534,6 +554,8 @@ const handleSuccessfulRegistration = async (_response: any) => {
         email: email,
         username: username,
         password: password,
+        role: pendingInvite?.inviteData?.invite?.role || "participant",
+        invitationToken: isInstQrToken ? undefined : pendingInvite?.token,
       });
 
       await handleSuccessfulRegistration(response);
