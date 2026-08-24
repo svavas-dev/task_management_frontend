@@ -1,109 +1,171 @@
-import { Hash, Bell, Pin, Users, Search, HelpCircle, Settings, ChevronLeft } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Hash, Bell, Pin, Users, Search, Settings, ChevronLeft, Lock, Megaphone, MessageSquare } from 'lucide-react';
 import { useAppStore } from '@/stores/chatAppStore';
 import { useAuthStore } from '@/stores/chatAuthStore';
 import { useNavigate, useParams } from 'react-router-dom';
+import * as api from '@/services/chat.service';
 
 export default function TopBar() {
-  const { currentGroup, toggleMembersPanel, currentChannel } = useAppStore();
+  const { 
+    currentGroup, 
+    currentChannel, 
+    setCurrentChannel,
+    setCurrentGroup,
+    toggleMembersPanel, 
+    setPinnedDrawerOpen,
+    setNotificationsDrawerOpen,
+    setSearchModalOpen,
+  } = useAppStore();
   const { user } = useAuthStore();
   const navigate = useNavigate();
-  const { channelId } = useParams();
+  const { channelId, groupId, conversationId } = useParams();
+  const [unreadNotifCount, setUnreadNotifCount] = useState(0);
 
-  // Check if user has moderation permissions in the current channel
+  // Sync workspace and channel from route params if missing from Zustand state
+  useEffect(() => {
+    if (channelId && (!currentChannel || currentChannel.id !== channelId)) {
+      api.getChannel(channelId).then(ch => setCurrentChannel(ch)).catch(() => {});
+    }
+  }, [channelId, currentChannel]);
+
+  useEffect(() => {
+    if (groupId && (!currentGroup || currentGroup.id !== groupId)) {
+      api.getGroup(groupId).then(g => setCurrentGroup(g)).catch(() => {});
+    }
+  }, [groupId, currentGroup]);
+
+  useEffect(() => {
+    api.getNotifications().then(list => {
+      setUnreadNotifCount(list.filter((n: any) => !n.is_read).length);
+    }).catch(() => {});
+  }, []);
+
   const canModerate = 
     currentChannel?.role === 'owner' || 
     currentChannel?.role === 'admin' || 
     currentChannel?.role === 'moderator' ||
     currentChannel?.owner_id === user?.id;
 
+  const getGroupIcon = () => {
+    if (currentGroup?.type === 'announcement') return <Megaphone className="w-4 h-4 text-amber-600" />;
+    if (currentGroup?.type === 'private') return <Lock className="w-4 h-4 text-gray-500" />;
+    return <Hash className="w-4 h-4 text-[#993300]" />;
+  };
+
   return (
-    <header className="h-14 flex items-center justify-between px-6 border-b border-white/5 bg-surface-950/40 backdrop-blur-md shrink-0 z-20">
+    <header className="h-14 flex items-center justify-between px-5 border-b border-[#E5E0D8] bg-white/90 backdrop-blur-md shrink-0 z-20 select-none shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
+      {/* Left: Active Channel / DM Header */}
       <div className="flex items-center gap-3 min-w-0">
-        {/* Mobile Back Button */}
-        {channelId && (
-          <button 
-            onClick={() => navigate('/messages')}
-            className="md:hidden p-1 rounded-md text-surface-400 hover:text-white hover:bg-surface-800 transition-all mr-1 animate-fade-in"
-            title="Back to channel list"
-          >
-            <ChevronLeft className="w-6 h-6" />
-          </button>
-        )}
-        {currentChannel && (
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-surface-800 flex items-center justify-center text-surface-400 font-bold text-sm">
+        {/* Back Button for mobile */}
+        <button 
+          onClick={() => navigate('/messages')}
+          className="md:hidden p-1.5 rounded-xl text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+          title="Back to Channels"
+        >
+          <ChevronLeft className="w-5 h-5" />
+        </button>
+
+        {currentChannel ? (
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#993300] to-[#CC4400] flex items-center justify-center text-white font-extrabold text-xs shrink-0 shadow-sm">
                {currentChannel.name.charAt(0).toUpperCase()}
             </div>
-            <div className="flex flex-col">
-               <div className="flex items-center gap-2">
-                  <h1 className="font-black text-sm text-white truncate max-w-[200px]">{currentChannel.name}</h1>
-                  {canModerate && (
-                    <button 
-                      onClick={() => navigate(`/messages/channel/${channelId}/moderator-settings`)}
-                      className="p-1 rounded-md text-surface-500 hover:text-white hover:bg-surface-800 transition-all"
-                      title="Moderator Settings"
-                    >
-                      <Settings className="w-3.5 h-3.5" />
-                    </button>
+            <div className="flex flex-col min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <h1 className="font-bold text-sm text-gray-900 truncate">
+                  {currentChannel.name}
+                </h1>
+                {canModerate && (
+                  <button 
+                    onClick={() => navigate(`/messages/channel/${channelId}/moderator-settings`)}
+                    className="p-1 rounded-lg text-gray-400 hover:text-[#993300] hover:bg-[#993300]/10 transition-colors"
+                    title="Workspace Moderator Settings"
+                  >
+                    <Settings className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              {currentGroup ? (
+                <div className="flex items-center gap-1 text-[11px] text-gray-500 font-medium">
+                  {getGroupIcon()}
+                  <span className="truncate max-w-[200px] text-gray-700 font-semibold">{currentGroup.name}</span>
+                  {currentGroup.description && (
+                    <span className="hidden sm:inline text-gray-400 truncate max-w-[200px] border-l border-gray-200 pl-1.5 ml-0.5">
+                      {currentGroup.description}
+                    </span>
                   )}
-               </div>
-               {currentGroup && (
-                 <div className="flex items-center gap-1.5 mt-0.5">
-                    <Hash className="w-3 h-3 text-surface-500" />
-                    <span className="text-[11px] font-bold text-surface-400 truncate max-w-[150px]">{currentGroup.name}</span>
-                 </div>
-               )}
+                </div>
+              ) : (
+                <span className="text-[10px] text-gray-400 font-medium">Select a channel to chat</span>
+              )}
             </div>
           </div>
-        )}
-        {!currentChannel && (
-          <div className="flex items-center gap-2">
-            <Users className="w-5 h-5 text-surface-400" />
-            <span className="font-bold text-sm text-white">Friends</span>
+        ) : conversationId ? (
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-[#993300]/10 flex items-center justify-center text-[#993300] font-bold shrink-0">
+              <MessageSquare className="w-4 h-4" />
+            </div>
+            <div>
+              <h1 className="font-bold text-sm text-gray-900">Direct Conversation</h1>
+              <p className="text-[10px] text-emerald-600 font-medium flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                End-to-End Encrypted
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 text-gray-700">
+            <Users className="w-5 h-5 text-[#993300]" />
+            <span className="font-bold text-sm text-gray-900">Workspace Hub</span>
           </div>
         )}
       </div>
 
-      <div className="flex items-center gap-4">
-        <div className="flex items-center gap-1">
-          <button 
-            onClick={() => navigate('/messages/notifications')}
-            className="p-2 text-surface-400 hover:text-white transition-colors" 
-            title="Notifications"
-          >
-            <Bell className="w-5 h-5" />
-          </button>
-          <button 
-            onClick={() => navigate('/messages/pinned-messages')}
-            className="p-2 text-surface-400 hover:text-white transition-colors" 
-            title="Pinned Messages"
-          >
-            <Pin className="w-5 h-5" />
-          </button>
-          <button 
-            onClick={toggleMembersPanel}
-            className="p-2 text-surface-400 hover:text-white transition-colors" 
-            title="Member List"
-          >
-            <Users className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="relative group hidden sm:block">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-surface-500" />
-          <input 
-            type="text" 
-            placeholder="Search messages..." 
-            className="h-9 w-48 bg-surface-900/50 border border-white/5 rounded-xl px-9 text-xs text-white focus:w-72 focus:outline-none focus:border-brand-500/50 transition-all"
-          />
-        </div>
-
-        <button 
-          onClick={() => navigate('/help')}
-          className="p-2 text-surface-400 hover:text-white transition-colors" 
-          title="Help"
+      {/* Right: Quick Action Controls */}
+      <div className="flex items-center gap-2 sm:gap-3">
+        {/* Search Messages Trigger */}
+        <button
+          onClick={() => setSearchModalOpen(true)}
+          className="flex items-center gap-2 px-3 py-1.5 bg-[#FAF8F5] border border-[#E5E0D8] hover:border-[#993300]/40 rounded-xl text-xs text-gray-500 hover:text-gray-800 transition-colors shadow-sm"
+          title="Search messages"
         >
-          <HelpCircle className="w-5 h-5" />
+          <Search className="w-3.5 h-3.5 text-gray-400" />
+          <span className="hidden sm:inline">Search...</span>
+          <kbd className="hidden md:inline-block px-1.5 py-0.5 text-[9px] font-mono bg-white border border-gray-200 rounded text-gray-400">
+            Ctrl+K
+          </kbd>
+        </button>
+
+        <div className="h-4 w-px bg-gray-200 mx-0.5" />
+
+        {/* Pinned Messages Drawer Toggle */}
+        <button 
+          onClick={() => setPinnedDrawerOpen(true)}
+          className="p-2 rounded-xl text-gray-500 hover:text-[#993300] hover:bg-[#993300]/10 transition-colors" 
+          title="Pinned Messages"
+        >
+          <Pin className="w-4 h-4" />
+        </button>
+
+        {/* Notifications Drawer Toggle */}
+        <button 
+          onClick={() => setNotificationsDrawerOpen(true)}
+          className="relative p-2 rounded-xl text-gray-500 hover:text-[#993300] hover:bg-[#993300]/10 transition-colors" 
+          title="Notifications"
+        >
+          <Bell className="w-4 h-4" />
+          {unreadNotifCount > 0 && (
+            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#993300] ring-2 ring-white" />
+          )}
+        </button>
+
+        {/* Member List Toggle */}
+        <button 
+          onClick={toggleMembersPanel}
+          className="p-2 rounded-xl text-gray-500 hover:text-[#993300] hover:bg-[#993300]/10 transition-colors" 
+          title="Toggle Member List"
+        >
+          <Users className="w-4 h-4" />
         </button>
       </div>
     </header>

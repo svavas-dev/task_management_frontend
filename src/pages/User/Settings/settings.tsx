@@ -24,8 +24,12 @@ import {
   Smartphone as DeviceIcon,
   Laptop,
   Tablet,
-  X
+  X,
+  ShieldCheck,
+  Scale,
 } from "lucide-react";
+import PrivacyCenter from "./PrivacyCenter";
+import GrievancePortal from "./GrievancePortal";
 
 // Colorful palette matching project member dashboard
 const colors = {
@@ -57,7 +61,7 @@ const colors = {
 };
 
 // Types
-type SettingsTab = 'security' | 'notifications' | 'appearance' | 'language' | 'devices';
+type SettingsTab = 'security' | 'privacy' | 'grievance' | 'notifications' | 'appearance' | 'language' | 'devices';
 
 interface NotificationSetting {
   id: string;
@@ -161,33 +165,6 @@ const NOTIFICATION_SETTINGS: NotificationSetting[] = [
   },
 ];
 
-const DEVICES: Device[] = [
-  {
-    id: '1',
-    name: 'MacBook Pro - Chrome',
-    type: 'laptop',
-    lastActive: 'Just now',
-    location: 'San Francisco, CA',
-    current: true,
-  },
-  {
-    id: '2',
-    name: 'iPhone 14 - Safari',
-    type: 'smartphone',
-    lastActive: '2 hours ago',
-    location: 'San Francisco, CA',
-    current: false,
-  },
-  {
-    id: '3',
-    name: 'iPad Pro - Safari',
-    type: 'tablet',
-    lastActive: '2 days ago',
-    location: 'San Francisco, CA',
-    current: false,
-  },
-];
-
 const LANGUAGES = [
   { code: 'en', name: 'English', native: 'English' },
   { code: 'es', name: 'Spanish', native: 'Español' },
@@ -254,6 +231,9 @@ const Settings: React.FC = () => {
   // Notification State
   const [notificationSettings, setNotificationSettings] = useState<NotificationSetting[]>(NOTIFICATION_SETTINGS);
 
+  // Devices State
+  const [devices] = useState<Device[]>([]);
+
   // Handle notification toggle
   const handleNotificationToggle = (id: string, type: 'email' | 'push' | 'inApp') => {
     setNotificationSettings(prev =>
@@ -293,6 +273,8 @@ const Settings: React.FC = () => {
 
   const tabs = [
     { id: 'security', label: 'Security', icon: Shield },
+    { id: 'privacy', label: 'Privacy & DPDPA', icon: ShieldCheck },
+    { id: 'grievance', label: 'Grievance Redressal', icon: Scale },
     { id: 'notifications', label: 'Notifications', icon: Bell },
     { id: 'appearance', label: 'Appearance', icon: Eye },
     { id: 'language', label: 'Language & Region', icon: Globe },
@@ -611,6 +593,20 @@ const Settings: React.FC = () => {
                   </div>
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* Privacy & DPDPA Compliance Tab */}
+          {activeTab === 'privacy' && (
+            <div className="rounded-xl p-6 bg-white border border-[#E5E7EB] shadow-sm">
+              <PrivacyCenter />
+            </div>
+          )}
+
+          {/* Statutory Grievance Redressal Tab */}
+          {activeTab === 'grievance' && (
+            <div className="rounded-xl p-6 bg-white border border-[#E5E7EB] shadow-sm">
+              <GrievancePortal />
             </div>
           )}
 
@@ -1243,56 +1239,62 @@ const Settings: React.FC = () => {
               </h2>
 
               <div className="space-y-3">
-                {DEVICES.map(device => (
-                  <div 
-                    key={device.id}
-                    className="flex items-center justify-between p-4 rounded-lg"
-                    style={{ backgroundColor: colors.background }}
-                  >
-                    <div className="flex items-center gap-4">
-                      <div 
-                        className="p-3 rounded-lg"
-                        style={{ backgroundColor: `${colors.primary}10` }}
-                      >
-                        {getDeviceIcon(device.type)}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2 mb-1">
-                          <h3 className="text-sm font-semibold" style={{ color: colors.textPrimary }}>
-                            {device.name}
-                          </h3>
-                          {device.current && (
-                            <span 
-                              className="text-[10px] px-1.5 py-0.5 rounded-full"
-                              style={{ 
-                                backgroundColor: `${colors.success}20`,
-                                color: colors.success
-                              }}
-                            >
-                              Current
-                            </span>
-                          )}
+                {devices.length > 0 ? (
+                  devices.map((device: Device) => (
+                    <div 
+                      key={device.id}
+                      className="flex items-center justify-between p-4 rounded-lg"
+                      style={{ backgroundColor: colors.background }}
+                    >
+                      <div className="flex items-center gap-4">
+                        <div 
+                          className="p-3 rounded-lg"
+                          style={{ backgroundColor: `${colors.primary}10` }}
+                        >
+                          {getDeviceIcon(device.type)}
                         </div>
-                        <p className="text-xs" style={{ color: colors.textSecondary }}>
-                          Last active: {device.lastActive} • {device.location}
-                        </p>
+                        <div>
+                          <div className="flex items-center gap-2 mb-1">
+                            <h3 className="text-sm font-semibold" style={{ color: colors.textPrimary }}>
+                              {device.name}
+                            </h3>
+                            {device.current && (
+                              <span 
+                                className="text-[10px] px-1.5 py-0.5 rounded-full"
+                                style={{ 
+                                  backgroundColor: `${colors.success}20`,
+                                  color: colors.success
+                                }}
+                              >
+                                Current
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs" style={{ color: colors.textSecondary }}>
+                            Last active: {device.lastActive} • {device.location}
+                          </p>
+                        </div>
                       </div>
+                      
+                      {!device.current && (
+                        <button 
+                          className="px-3 py-1.5 text-xs rounded-lg"
+                          style={{ 
+                            backgroundColor: `${colors.danger}10`,
+                            color: colors.danger,
+                            border: `1px solid ${colors.danger}30`
+                          }}
+                        >
+                          Remove
+                        </button>
+                      )}
                     </div>
-                    
-                    {!device.current && (
-                      <button 
-                        className="px-3 py-1.5 text-xs rounded-lg"
-                        style={{ 
-                          backgroundColor: `${colors.danger}10`,
-                          color: colors.danger,
-                          border: `1px solid ${colors.danger}30`
-                        }}
-                      >
-                        Remove
-                      </button>
-                    )}
-                  </div>
-                ))}
+                  ))
+                ) : (
+                  <p className="text-xs py-4 text-center" style={{ color: colors.textTertiary }}>
+                    No other active sessions or connected devices.
+                  </p>
+                )}
               </div>
             </div>
           )}

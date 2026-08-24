@@ -2,11 +2,13 @@ import { useState, useEffect } from 'react';
 import { useAppStore } from '@/stores/chatAppStore';
 import * as api from '@/services/chat.service';
 import type { ChatUser as User, Channel } from '@/types/chatroom';
-import { X, Search, UserPlus, Check, Loader2, ShieldOff, Hash, ArrowRight } from 'lucide-react';
+import { X, Search, UserPlus, Check, Loader2, MessageSquare, ArrowRight, Users } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { motion, AnimatePresence } from 'framer-motion';
 
 export default function FriendSearchModal() {
-  const { friendSearchModalOpen, setFriendSearchModalOpen, setCurrentChannel } = useAppStore();
+  const { friendSearchModalOpen, setFriendSearchModalOpen, setCurrentChannel, setCurrentConversationId } = useAppStore();
   const [tab, setTab] = useState<'search' | 'requests'>('search');
   const [searchType, setSearchType] = useState<'people' | 'channels'>('people');
   const [query, setQuery] = useState('');
@@ -15,6 +17,7 @@ export default function FriendSearchModal() {
   const [requests, setRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (friendSearchModalOpen) {
@@ -30,7 +33,7 @@ export default function FriendSearchModal() {
     setLoading(true);
     try {
       const data = await api.getPendingRequests();
-      setRequests(data);
+      setRequests(data || []);
     } catch {
       toast.error('Failed to load requests');
     } finally {
@@ -45,10 +48,10 @@ export default function FriendSearchModal() {
     try {
       if (searchType === 'people') {
         const users = await api.searchUsers(query.trim());
-        setUserResults(users);
+        setUserResults(users || []);
       } else {
         const channels = await api.searchChannels(query.trim());
-        setChannelResults(channels);
+        setChannelResults(channels || []);
       }
     } catch {
       toast.error('Search failed');
@@ -61,7 +64,7 @@ export default function FriendSearchModal() {
     try {
       await api.sendFriendRequest(userId);
       setPendingIds(prev => new Set(prev).add(userId));
-      toast.success('Friend request sent!');
+      toast.success('Connection request sent!');
     } catch (error: any) {
       toast.error(error.response?.data?.error?.message || 'Failed to send request');
     }
@@ -77,184 +80,251 @@ export default function FriendSearchModal() {
     }
   };
 
-  const handleJoinChannel = async (channel: Channel) => {
+  const handleStartDm = async (userId: string) => {
     try {
-      // In this version, search returns public channels. 
-      // If we need to join via invite code, we'd need that.
-      // For now, let's just join by ID if the API supports it or just navigate if already member.
-      setCurrentChannel(channel);
-      setFriendSearchModalOpen(false);
-      toast.success(`Welcome to ${channel.name}`);
+      const conv = await api.getOrCreateDm(userId);
+      if (conv) {
+        setCurrentConversationId(conv.id);
+        setFriendSearchModalOpen(false);
+        navigate(`/messages/dm/${conv.id}`);
+      }
     } catch {
-      toast.error('Failed to join channel');
+      toast.error('Failed to start direct conversation');
     }
+  };
+
+  const handleOpenChannel = (channel: Channel) => {
+    setCurrentChannel(channel);
+    setFriendSearchModalOpen(false);
+    navigate(`/messages/channel/${channel.id}`);
   };
 
   if (!friendSearchModalOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-surface-950/80 backdrop-blur-md animate-fade-in" onClick={() => setFriendSearchModalOpen(false)}>
-      <div className="bg-surface-900 w-full max-w-xl rounded-[32px] border border-white/5 shadow-2xl overflow-hidden animate-slide-up" onClick={(e) => e.stopPropagation()}>
-        {/* Header Tabs */}
-        <div className="px-8 pt-8 pb-4 border-b border-white/5 bg-surface-900/50">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-2xl font-black text-white tracking-tight">Discovery</h2>
-            <button onClick={() => setFriendSearchModalOpen(false)} className="p-2 text-surface-500 hover:text-white transition-colors">
-              <X className="w-6 h-6" />
-            </button>
-          </div>
-          
-          <div className="flex gap-6">
-            <button 
-              onClick={() => setTab('search')}
-              className={`pb-3 text-sm font-black tracking-[0.1em] transition-all border-b-2 uppercase ${tab === 'search' ? 'text-brand-400 border-brand-400' : 'text-surface-500 border-transparent hover:text-surface-300'}`}
-            >
-              Search
-            </button>
-            <button 
-              onClick={() => setTab('requests')}
-              className={`pb-3 text-sm font-black tracking-[0.1em] transition-all border-b-2 uppercase flex items-center gap-2 ${tab === 'requests' ? 'text-brand-400 border-brand-400' : 'text-surface-500 border-transparent hover:text-surface-300'}`}
-            >
-              Requests {requests.length > 0 && <span className="px-1.5 py-0.5 rounded-full bg-brand-500 text-white text-[10px]">{requests.length}</span>}
-            </button>
-          </div>
-        </div>
-
-        <div className="p-8">
-          {tab === 'search' ? (
-            <>
-              {/* Search Sub-Tabs */}
-              <div className="flex gap-2 mb-6 p-1 bg-surface-950/50 rounded-xl w-fit">
-                <button 
-                  onClick={() => { setSearchType('people'); setUserResults([]); }}
-                  className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${searchType === 'people' ? 'bg-surface-800 text-white shadow-lg' : 'text-surface-500 hover:text-surface-300'}`}
-                >
-                  PEOPLE
-                </button>
-                <button 
-                  onClick={() => { setSearchType('channels'); setChannelResults([]); }}
-                  className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${searchType === 'channels' ? 'bg-surface-800 text-white shadow-lg' : 'text-surface-500 hover:text-surface-300'}`}
-                >
-                  CHANNELS
-                </button>
+    <AnimatePresence>
+      <div 
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs select-none"
+        onClick={() => setFriendSearchModalOpen(false)}
+      >
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.95, y: 15 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.95, y: 15 }}
+          className="bg-white border border-gray-200 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl z-50 flex flex-col max-h-[85vh]"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Header Tabs */}
+          <div className="px-6 pt-5 pb-3 border-b border-gray-100 bg-gray-50/70 shrink-0">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-[#993300]/10 flex items-center justify-center text-[#993300]">
+                  <Users className="w-4 h-4" />
+                </div>
+                <h2 className="text-base font-bold text-gray-900">Find People & Workspaces</h2>
               </div>
+              <button 
+                onClick={() => setFriendSearchModalOpen(false)} 
+                className="p-1 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <div className="flex gap-4">
+              <button 
+                onClick={() => setTab('search')}
+                className={`pb-2 text-xs font-bold transition-all border-b-2 uppercase tracking-wider ${
+                  tab === 'search' 
+                    ? 'text-[#993300] border-[#993300]' 
+                    : 'text-gray-400 border-transparent hover:text-gray-600'
+                }`}
+              >
+                Search
+              </button>
+              <button 
+                onClick={() => setTab('requests')}
+                className={`pb-2 text-xs font-bold transition-all border-b-2 uppercase tracking-wider flex items-center gap-1.5 ${
+                  tab === 'requests' 
+                    ? 'text-[#993300] border-[#993300]' 
+                    : 'text-gray-400 border-transparent hover:text-gray-600'
+                }`}
+              >
+                Pending Requests {requests.length > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-[#993300] text-white text-[10px]">
+                    {requests.length}
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
 
-              <form onSubmit={handleSearch} className="relative mb-8">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-surface-500" />
-                <input
-                  type="text"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={searchType === 'people' ? "Search for @username..." : "Find a channel or topic..."}
-                  className="w-full bg-surface-950 border border-white/5 rounded-2xl pl-12 pr-4 py-4 text-white focus:outline-none focus:ring-2 focus:ring-brand-500/50 transition-all placeholder:text-surface-600 font-medium"
-                  autoFocus
-                />
-                {loading && <Loader2 className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-brand-400 animate-spin" />}
-              </form>
+          {/* Body */}
+          <div className="p-6 overflow-y-auto custom-scrollbar flex-1">
+            {tab === 'search' ? (
+              <>
+                {/* Search Mode Toggles */}
+                <div className="flex gap-2 mb-4 p-1 bg-gray-100 rounded-xl w-fit">
+                  <button 
+                    onClick={() => { setSearchType('people'); setUserResults([]); }}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                      searchType === 'people' 
+                        ? 'bg-white text-gray-900 shadow-xs' 
+                        : 'text-gray-500 hover:text-gray-800'
+                    }`}
+                  >
+                    PEOPLE
+                  </button>
+                  <button 
+                    onClick={() => { setSearchType('channels'); setChannelResults([]); }}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                      searchType === 'channels' 
+                        ? 'bg-white text-gray-900 shadow-xs' 
+                        : 'text-gray-500 hover:text-gray-800'
+                    }`}
+                  >
+                    WORKSPACES
+                  </button>
+                </div>
 
-              <div className="space-y-3 max-h-[350px] overflow-y-auto pr-2 custom-scrollbar">
-                {searchType === 'people' ? (
-                  userResults.length === 0 && !loading && query ? (
-                    <div className="text-center py-10 opacity-40">
-                      <p className="text-surface-400">No users found matching "{query}"</p>
-                    </div>
-                  ) : userResults.map((u) => (
-                    <div key={u.id} className="flex items-center justify-between p-4 rounded-2xl bg-surface-950/40 border border-white/5 hover:border-brand-500/30 transition-all group">
-                      <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-full bg-gradient-to-br from-brand-500 to-purple-600 flex items-center justify-center text-white font-black text-lg shadow-xl">
-                          {u.avatar_url ? <img src={u.avatar_url} alt="" className="w-full h-full rounded-full object-cover" /> : u.username.charAt(0).toUpperCase()}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-surface-100">@{u.username}</span>
-                            {u.is_private && <ShieldOff className="w-3.5 h-3.5 text-surface-600" />}
-                          </div>
-                          {!u.is_private && <p className="text-xs text-surface-500 font-medium">{u.display_name}</p>}
-                        </div>
+                {/* Search Form */}
+                <form onSubmit={handleSearch} className="relative mb-5">
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                  <input
+                    type="text"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={searchType === 'people' ? "Search by username or name..." : "Find a workspace by name..."}
+                    className="w-full bg-[#FAF8F5] border border-gray-200 rounded-xl pl-10 pr-10 py-2.5 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#993300] font-medium"
+                    autoFocus
+                  />
+                  {loading && (
+                    <Loader2 className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#993300] animate-spin" />
+                  )}
+                </form>
+
+                {/* Results List */}
+                <div className="space-y-2.5">
+                  {searchType === 'people' ? (
+                    userResults.length === 0 && !loading && query ? (
+                      <div className="text-center py-8 text-gray-400">
+                        <p className="text-xs">No users found matching "{query}"</p>
                       </div>
-
-                      {pendingIds.has(u.id) ? (
-                        <div className="px-4 py-2 rounded-xl bg-emerald-500/10 text-emerald-400 text-xs font-black tracking-widest uppercase">
-                          Requested
-                        </div>
-                      ) : (
-                        <button
-                          onClick={() => sendRequest(u.id)}
-                          className="p-3 rounded-xl bg-brand-500/10 text-brand-400 hover:bg-brand-500 hover:text-white transition-all group-active:scale-95 shadow-lg"
+                    ) : (
+                      userResults.map((u) => (
+                        <div 
+                          key={u.id} 
+                          className="flex items-center justify-between p-3 rounded-2xl bg-white border border-gray-100 hover:border-[#993300]/30 hover:bg-[#FAF8F5] transition-all"
                         >
-                          <UserPlus className="w-5 h-5" />
-                        </button>
-                      )}
-                    </div>
-                  ))
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#993300] to-[#CC4400] flex items-center justify-center text-white font-bold text-xs shadow-xs overflow-hidden">
+                              {u.avatar_url ? <img src={u.avatar_url} alt="" className="w-full h-full object-cover" /> : u.username.charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                              <p className="font-bold text-xs text-gray-900">@{u.username}</p>
+                              <p className="text-[11px] text-gray-400">{u.display_name || 'Active Member'}</p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => handleStartDm(u.id)}
+                              className="px-3 py-1.5 rounded-xl bg-[#993300]/10 hover:bg-[#993300] text-[#993300] hover:text-white transition-colors text-xs font-bold flex items-center gap-1.5"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5" />
+                              Chat
+                            </button>
+                            {pendingIds.has(u.id) ? (
+                              <span className="text-[10px] font-bold text-emerald-600 px-2 py-1 bg-emerald-50 rounded-lg">
+                                Requested
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => sendRequest(u.id)}
+                                className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                                title="Send Friend Request"
+                              >
+                                <UserPlus className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))
+                    )
+                  ) : (
+                    channelResults.length === 0 && !loading && query ? (
+                      <div className="text-center py-8 text-gray-400">
+                        <p className="text-xs">No workspaces found matching "{query}"</p>
+                      </div>
+                    ) : (
+                      channelResults.map((ch) => (
+                        <div 
+                          key={ch.id}
+                          onClick={() => handleOpenChannel(ch)}
+                          className="flex items-center justify-between p-3 rounded-2xl bg-white border border-gray-100 hover:border-[#993300]/30 hover:bg-[#FAF8F5] transition-all cursor-pointer group"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-[#993300]/10 text-[#993300] font-bold text-xs flex items-center justify-center">
+                              {ch.name.charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                              <p className="font-bold text-xs text-gray-900">{ch.name}</p>
+                              <p className="text-[10px] text-gray-400">{ch.description || 'Workspace'}</p>
+                            </div>
+                          </div>
+                          <ArrowRight className="w-4 h-4 text-gray-300 group-hover:text-[#993300] transition-colors" />
+                        </div>
+                      ))
+                    )
+                  )}
+                </div>
+              </>
+            ) : (
+              /* Pending Requests Tab */
+              <div className="space-y-3">
+                {requests.length === 0 ? (
+                  <div className="text-center py-10 text-gray-400">
+                    <p className="text-xs">No pending connection requests</p>
+                  </div>
                 ) : (
-                  channelResults.length === 0 && !loading && query ? (
-                    <div className="text-center py-10 opacity-40">
-                      <p className="text-surface-400">No channels found matching "{query}"</p>
-                    </div>
-                  ) : channelResults.map((ch) => (
+                  requests.map((r) => (
                     <div 
-                      key={ch.id} 
-                      onClick={() => handleJoinChannel(ch)}
-                      className="flex items-center justify-between p-4 rounded-2xl bg-surface-950/40 border border-white/5 hover:border-emerald-500/30 transition-all group cursor-pointer"
+                      key={r.id} 
+                      className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-gray-100 shadow-xs"
                     >
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-2xl bg-surface-800 flex items-center justify-center text-emerald-500 font-black text-lg group-hover:bg-emerald-500 group-hover:text-white transition-all">
-                          {ch.icon_url ? <img src={ch.icon_url} alt="" className="w-full h-full rounded-2xl object-cover" /> : <Hash className="w-6 h-6" />}
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#993300] to-[#CC4400] text-white flex items-center justify-center font-bold text-xs">
+                          {r.sender?.username?.charAt(0).toUpperCase() || 'U'}
                         </div>
                         <div>
-                          <h4 className="font-black text-white uppercase tracking-tight">{ch.name}</h4>
-                          <p className="text-xs text-surface-500 font-medium truncate max-w-[250px]">{ch.description || 'A community of like-minded people'}</p>
+                          <p className="text-xs font-bold text-gray-900">@{r.sender?.username}</p>
+                          <p className="text-[10px] text-gray-400">{r.sender?.display_name || 'Member'}</p>
                         </div>
                       </div>
-                      <button className="p-3 rounded-xl text-surface-500 group-hover:text-emerald-500 transition-all">
-                        <ArrowRight className="w-5 h-5" />
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => respondToRequest(r.id, 'accepted')}
+                          className="p-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition-colors"
+                          title="Accept Request"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => respondToRequest(r.id, 'rejected')}
+                          className="p-2 rounded-xl bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-red-600 transition-colors"
+                          title="Decline"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   ))
                 )}
               </div>
-            </>
-          ) : (
-            <div className="space-y-3 max-h-[450px] overflow-y-auto pr-2 custom-scrollbar">
-              {requests.length === 0 && !loading && (
-                <div className="text-center py-12 opacity-30">
-                  <UserPlus className="w-16 h-16 text-surface-500 mx-auto mb-4" />
-                  <p className="text-surface-400 font-bold uppercase tracking-widest text-xs">No pending requests</p>
-                </div>
-              )}
-
-              {requests.map((r) => (
-                <div key={r.id} className="flex items-center justify-between p-4 rounded-2xl bg-surface-950/40 border border-white/5 animate-slide-up">
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-brand-500 to-purple-600 flex items-center justify-center text-white font-black text-lg shadow-xl">
-                      {r.sender?.username?.charAt(0).toUpperCase() || '?'}
-                    </div>
-                    <div>
-                      <span className="font-black text-surface-100 block tracking-tight">@{r.sender?.username}</span>
-                      <span className="text-[10px] text-surface-500 uppercase font-black tracking-[0.1em]">Incoming Request</span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button 
-                      onClick={() => respondToRequest(r.id, 'rejected')}
-                      className="p-3 rounded-xl text-surface-500 hover:text-red-400 hover:bg-red-500/10 transition-all"
-                    >
-                      <X className="w-5 h-5" />
-                    </button>
-                    <button 
-                      onClick={() => respondToRequest(r.id, 'accepted')}
-                      className="p-3 rounded-xl bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500 hover:text-white transition-all shadow-lg"
-                    >
-                      <Check className="w-5 h-5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        </motion.div>
       </div>
-    </div>
+    </AnimatePresence>
   );
 }

@@ -2,13 +2,10 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAppStore } from '@/stores/chatAppStore';
 import * as api from '@/services/chat.service';
-import toast from 'react-hot-toast';
 import type { Group } from '@/types/chatroom';
-import { CHANNEL_ICONS } from '@/config/navigation';
-import { Plus, MessageSquarePlus, UserPlus } from 'lucide-react';
+import { Plus, Hash, Lock, Megaphone, MessageCircle } from 'lucide-react';
 import { socketService } from '@/utils/chatSocket';
 import JoinThreadModal from '@/pages/Chatroom/conversation/joinThreadModal';
-import { MessageCircle } from 'lucide-react';
 
 export default function GroupList() {
   const [groups, setGroups] = useState<Group[]>([]);
@@ -30,8 +27,7 @@ export default function GroupList() {
       if (group.workspace_id === channelId) {
         setGroups(prev => {
           if (prev.some(g => g.id === group.id)) return prev;
-          const sorted = [...prev, group].sort((a, b) => a.name.localeCompare(b.name));
-          return sorted;
+          return [...prev, group].sort((a, b) => a.name.localeCompare(b.name));
         });
       }
     });
@@ -42,7 +38,7 @@ export default function GroupList() {
     if (!channelId) return;
     try {
       const data = await api.getGroups(channelId); 
-      setGroups(data);
+      setGroups(data || []);
       // Auto-select first group if none selected
       if (data.length > 0 && !groupId) {
         navigate(`/messages/channel/${channelId}/group/${data[0].id}`, { replace: true });
@@ -54,7 +50,7 @@ export default function GroupList() {
     if (!channelId) return;
     try {
       const data = await api.getThreads(channelId);
-      setThreads(data);
+      setThreads(data || []);
     } catch { /* silent */ }
   };
 
@@ -64,84 +60,86 @@ export default function GroupList() {
   };
 
   const getGroupIcon = (type: Group['type']) => {
-    const Icon = CHANNEL_ICONS[type] || MessageSquarePlus;
-    return <Icon className="w-4 h-4" />;
+    switch (type) {
+      case 'announcement':
+        return <Megaphone className="w-3.5 h-3.5 text-amber-600 shrink-0" />;
+      case 'private':
+        return <Lock className="w-3.5 h-3.5 text-gray-400 shrink-0" />;
+      default:
+        return <Hash className="w-3.5 h-3.5 text-gray-400 shrink-0" />;
+    }
   };
 
-  const publicGroups = groups.filter(c => c.type === 'public');
-  const privateGroups = groups.filter(c => c.type === 'private');
   const announcementGroups = groups.filter(c => c.type === 'announcement');
+  const publicGroups = groups.filter(c => c.type === 'public' || !c.type);
+  const privateGroups = groups.filter(c => c.type === 'private');
 
   const renderSection = (title: string, items: Group[]) => {
     if (items.length === 0) return null;
     return (
       <div className="mb-4">
-        <div className="flex items-center justify-between px-3 mb-1">
-          <span className="text-xs font-semibold text-surface-500 uppercase tracking-wider">{title}</span>
+        <div className="flex items-center justify-between px-3 mb-1.5">
+          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{title}</span>
         </div>
-        {items.map((ch) => (
-          <button key={ch.id} onClick={() => selectGroup(ch)} className={`sidebar-item w-full text-sm ${groupId === ch.id ? 'active' : ''}`}>
-            <span className="text-surface-500">{getGroupIcon(ch.type)}</span>
-            <span className="truncate">{ch.name}</span>
-          </button>
-        ))}
+        <div className="space-y-0.5">
+          {items.map((ch) => {
+            const isActive = groupId === ch.id;
+            return (
+              <button
+                key={ch.id}
+                onClick={() => selectGroup(ch)}
+                className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs transition-all text-left ${
+                  isActive
+                    ? 'bg-[#993300]/10 text-[#993300] font-bold shadow-sm'
+                    : 'text-gray-600 hover:text-gray-900 hover:bg-white'
+                }`}
+              >
+                {getGroupIcon(ch.type)}
+                <span className="truncate flex-1">{ch.name}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     );
   };
 
   return (
-    <div className="flex-1 overflow-y-auto py-2">
-      <div className="px-3 mb-6 space-y-1">
-        <button 
-          onClick={() => toast.success('Threads feature coming soon!')}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-surface-400 hover:text-white hover:bg-surface-800 transition-all group"
-        >
-          <div className="p-1.5 rounded-md bg-surface-800 group-hover:bg-brand-500/20 group-hover:text-brand-400 transition-all">
-             <MessageSquarePlus className="w-4 h-4" />
-          </div>
-          <span className="font-medium">Browse Threads</span>
-        </button>
-        <button 
-          onClick={() => navigate('/friends')}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-surface-400 hover:text-white hover:bg-surface-800 transition-all group"
-        >
-          <div className="p-1.5 rounded-md bg-surface-800 group-hover:bg-emerald-500/20 group-hover:text-emerald-400 transition-all">
-             <UserPlus className="w-4 h-4" />
-          </div>
-          <span className="font-medium">Personal Chat</span>
-        </button>
-      </div>
-
-      <div className="px-3 mb-4">
+    <div className="flex-1 overflow-y-auto p-3 custom-scrollbar">
+      {/* Action Header */}
+      <div className="mb-4">
         <button 
           onClick={() => setCreateGroupModalOpen(true)}
-          className="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-xl bg-brand-500/10 border border-brand-500/20 text-brand-400 hover:bg-brand-500 hover:text-white transition-all text-xs font-bold uppercase tracking-widest shadow-lg shadow-brand-500/5"
+          className="w-full flex items-center justify-center gap-2 py-2 px-3.5 rounded-xl bg-white border border-[#E5E0D8] text-[#993300] hover:bg-[#993300] hover:text-white transition-all text-xs font-bold shadow-sm"
         >
           <Plus className="w-4 h-4" />
           Create New Group
         </button>
       </div>
-      
-      {announcementGroups.length > 0 && renderSection('Announcements', announcementGroups)}
-      {renderSection('Public Groups', publicGroups)}
-      {privateGroups.length > 0 && renderSection('Private', privateGroups)}
 
-      {/* Threads Section */}
+      {/* Sections */}
+      {announcementGroups.length > 0 && renderSection('Announcements', announcementGroups)}
+      {renderSection('Public Channels', publicGroups)}
+      {privateGroups.length > 0 && renderSection('Private Channels', privateGroups)}
+
+      {/* Active Threads Section */}
       {threads.length > 0 && (
-        <div className="mt-6 mb-4">
-          <div className="flex items-center justify-between px-3 mb-1">
-            <span className="text-xs font-semibold text-surface-500 uppercase tracking-wider">Active Threads</span>
+        <div className="mt-5 mb-3">
+          <div className="flex items-center justify-between px-3 mb-1.5">
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Active Threads</span>
           </div>
-          {threads.map((t) => (
-            <button 
-              key={t.id} 
-              onClick={() => setSelectedThread(t)} 
-              className="sidebar-item w-full text-sm group/thread"
-            >
-              <span className="text-brand-400/60 group-hover/thread:text-brand-400"><MessageCircle className="w-4 h-4" /></span>
-              <span className="truncate">{t.title || 'Discussion'}</span>
-            </button>
-          ))}
+          <div className="space-y-0.5">
+            {threads.map((t) => (
+              <button 
+                key={t.id} 
+                onClick={() => setSelectedThread(t)} 
+                className="w-full flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs text-gray-600 hover:text-[#993300] hover:bg-white transition-all text-left group"
+              >
+                <MessageCircle className="w-3.5 h-3.5 text-[#993300] shrink-0" />
+                <span className="truncate flex-1">{t.title || 'Discussion Thread'}</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
 

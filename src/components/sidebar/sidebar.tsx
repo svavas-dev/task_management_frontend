@@ -30,6 +30,7 @@ import {
   getMyProjectRequests,
   getReceivedProjectRequests
 } from "@/services/pis.service";
+import { getChannels } from "@/services/chat.service";
 import { useAuth } from "@/hooks/useAuth";
 import CreateProjectModal from "@/pages/User/Dashboard/CreateProjectModal/createProjectModal";
 import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/joinProjectModal";
@@ -59,7 +60,7 @@ const getStoredNotificationStatus = (id: string | number) => {
   return null;
 };
 
-const Sidebar: React.FC<SidebarProps> = ({ variant = "desktop", onCloseDrawer }) => {
+const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(({ variant = "desktop", onCloseDrawer }, ref) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { projectId } = useParams();
@@ -443,7 +444,7 @@ const Sidebar: React.FC<SidebarProps> = ({ variant = "desktop", onCloseDrawer })
       href: routes.projects,
       icon: LayoutGrid,
       hasDropdown: true,
-      activePaths: [routes.projects, "/my-project/"],
+      activePaths: [routes.projects, "/projects/"],
     },
     {
       name: "Messages",
@@ -490,7 +491,7 @@ const Sidebar: React.FC<SidebarProps> = ({ variant = "desktop", onCloseDrawer })
   };
 
   const handleProjectClick = (projectId: string) => {
-    navigate(`/my-project/${projectId}`);
+    navigate(`/projects/${projectId}`);
     setActiveProjectId(projectId);
     setShowProjectsDropdown(false);
   };
@@ -599,6 +600,7 @@ const Sidebar: React.FC<SidebarProps> = ({ variant = "desktop", onCloseDrawer })
       };
 
       await registerProject(payload);
+      getChannels().catch(() => {});
 
       setShowCreateModal(false);
       setTeamName("");
@@ -622,6 +624,7 @@ const Sidebar: React.FC<SidebarProps> = ({ variant = "desktop", onCloseDrawer })
   if (variant === "drawer") {
     return (
       <div
+        ref={ref}
         className="flex flex-col h-full overflow-y-auto"
         style={{
           backgroundColor: colors.background,
@@ -647,7 +650,7 @@ const Sidebar: React.FC<SidebarProps> = ({ variant = "desktop", onCloseDrawer })
               {user?.name || "User"}
             </p>
             <p className="text-xs truncate" style={{ color: colors.textTertiary }}>
-              {user?.email || "user@example.com"}
+              {user?.email || ""}
             </p>
           </div>
           {onCloseDrawer && (
@@ -1006,6 +1009,7 @@ const Sidebar: React.FC<SidebarProps> = ({ variant = "desktop", onCloseDrawer })
   return (
     <>
       <aside
+        ref={ref}
         className="fixed inset-y-0 left-0 z-30 w-20 overflow-visible"
         style={{
           backgroundColor: colors.background,
@@ -1480,7 +1484,7 @@ const Sidebar: React.FC<SidebarProps> = ({ variant = "desktop", onCloseDrawer })
                     className="text-xs truncate"
                     style={{ color: colors.textTertiary }}
                   >
-                    {user?.email || "user@example.com"}
+                    {user?.email || ""}
                   </p>
                 </div>
               </div>
@@ -1564,6 +1568,8 @@ const Sidebar: React.FC<SidebarProps> = ({ variant = "desktop", onCloseDrawer })
       />
     </>
   );
-};
+});
+
+Sidebar.displayName = 'Sidebar';
 
 export default Sidebar;

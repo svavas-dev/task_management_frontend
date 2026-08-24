@@ -2,7 +2,7 @@ import { io, Socket } from 'socket.io-client';
 import type { Message } from '@/types/chatroom';
 import toast from 'react-hot-toast';
 
-const SOCKET_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001';
+const SOCKET_URL = import.meta.env.VITE_CHAT_SOCKET_URL || 'http://localhost:10000';
 
 class SocketService {
   private socket: Socket | null = null;
@@ -148,6 +148,26 @@ class SocketService {
   onReadUpdate(callback: (data: { userId: string; conversationId: string; messageId: string }) => void): () => void {
     this.on('read:updated', callback);
     return () => this.off('read:updated', callback);
+  }
+
+  onReactionAdded(callback: (data: { messageId: string; emoji: string; userId: string; reaction?: any }) => void): () => void {
+    this.on('reaction:added', callback);
+    return () => this.off('reaction:added', callback);
+  }
+
+  onReactionRemoved(callback: (data: { messageId: string; emoji: string; userId: string }) => void): () => void {
+    this.on('reaction:removed', callback);
+    return () => this.off('reaction:removed', callback);
+  }
+
+  onMessagePinned(callback: (data: { messageId: string; pinnedBy: string }) => void): () => void {
+    this.on('message:pinned', callback);
+    return () => this.off('message:pinned', callback);
+  }
+
+  onMessageUnpinned(callback: (data: { messageId: string }) => void): () => void {
+    this.on('message:unpinned', callback);
+    return () => this.off('message:unpinned', callback);
   }
 
   onWorkspaceCreated(callback: (workspace: any) => void): () => void {

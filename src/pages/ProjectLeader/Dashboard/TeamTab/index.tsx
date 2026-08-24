@@ -8,6 +8,8 @@ import {
   respondToProjectRequest,
   getSentProjectInvites,
   getProjectTeamMembers,
+  sendInvite,
+  revokeSentInvite,
 } from "@/services/pis.service";
 import { getAllProjectTasks, getMemberPerformance } from "@/services/tms.service";
 import { colors } from "@/pages/ProjectLeader/Dashboard/TeamTab/tsFiles/constants";
@@ -197,7 +199,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
             return {
               id: memberId,
               name: memberName,
-              email: member.email || `member${index + 1}@example.com`,
+              email: member.email || "",
               role: rawRole,
               roleDisplay: roleDisplay,
               category: member.category || (isMentorOrAdvisor ? "MENTORSHIP_AND_ADVISORY" : "TEAM"),
@@ -436,6 +438,11 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
         };
 
         const rawRole = inv.roleData?.role || inv.role || "Team Member";
+        const category = inv.roleData?.category || (
+          ["Industry Mentor", "Functional Mentor"].some(r => rawRole.toLowerCase().includes(r.toLowerCase()))
+            ? "MENTORSHIP_AND_ADVISORY"
+            : "TEAM"
+        );
         const formattedRole = formatRoleDisplay(rawRole);
 
         return {
@@ -443,6 +450,9 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
           name: fullName,
           email: inviteEmail,
           role: formattedRole,
+          rawRole: rawRole,
+          category: category,
+          username: profile.username,
           invitedAt: inv.createdAt ? inv.createdAt.split("T")[0] : "",
           status: normalizeStatus(inv.status),
           avatarColor: generateAvatarColor(fullName),
@@ -466,6 +476,63 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
   const handleViewRequest = (request: JoinRequest) => {
     setSelectedRequest(request);
     setShowRequestModal(true);
+  };
+
+  // Resend invitation email
+  const handleResendInvite = async (invitation: Invitation) => {
+    try {
+      const payload: any = {
+        projectId,
+        role: invitation.rawRole || invitation.role,
+        category: invitation.category || (
+          ["Industry Mentor", "Functional Mentor"].some(r => (invitation.rawRole || invitation.role).toLowerCase().includes(r.toLowerCase()))
+            ? "MENTORSHIP_AND_ADVISORY"
+            : "TEAM"
+        ),
+      };
+
+      if (invitation.email && invitation.email !== "Not Available") {
+        payload.email = invitation.email;
+      } else if (invitation.username) {
+        payload.username = invitation.username;
+      } else if (invitation.name && !invitation.name.includes(" ")) {
+        payload.username = invitation.name;
+      } else {
+        payload.email = invitation.name;
+      }
+
+      const response = await sendInvite(payload);
+      if (response.status === 200 || response.status === 201) {
+        toast.success(`Invitation resent to ${invitation.name || invitation.email}!`, {
+          id: `resend-${invitation.id}`,
+        });
+        await fetchSentInvites();
+      }
+    } catch (error: any) {
+      console.error("Failed to resend invite:", error);
+      toast.error(handleApiError(error, "Failed to resend invitation"), {
+        id: `resend-err-${invitation.id}`,
+      });
+      throw error;
+    }
+  };
+
+  // Revoke / Cancel sent invitation
+  const handleRevokeInvite = async (invitation: Invitation) => {
+    try {
+      await revokeSentInvite(invitation.id);
+      toast.success(`Invitation for ${invitation.name || invitation.email} revoked`, {
+        id: `revoke-${invitation.id}`,
+      });
+      setInvitations((prev) => prev.filter((i) => i.id !== invitation.id));
+      await fetchSentInvites();
+    } catch (error: any) {
+      console.error("Failed to revoke invite:", error);
+      toast.error(handleApiError(error, "Failed to revoke invitation"), {
+        id: `revoke-err-${invitation.id}`,
+      });
+      throw error;
+    }
   };
 
   // UPDATED: Removed category parameter - now only accepts id and role
@@ -861,6 +928,8 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
             handleViewRequest={handleViewRequest}
             handleRefreshRequests={handleRefreshRequests}
             setShowInviteModal={setShowInviteModal}
+            handleResendInvite={handleResendInvite}
+            handleRevokeInvite={handleRevokeInvite}
           />
         </div>
       </div>

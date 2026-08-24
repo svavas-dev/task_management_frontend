@@ -122,23 +122,7 @@ export const searchUsers = async (query: string) => {
  * GET /teamsprofile/users
  */
 export const getAllUsers = async () => {
-  try {
-    const { data } = await apiClient.get("/iam/teamsprofile/users");
-    if (data && (data.users || Array.isArray(data))) {
-      return data.users || data;
-    }
-  } catch (err) {
-    console.warn("GET /iam/teamsprofile/users failed, falling back to search", err);
-  }
-  
-  try {
-    const { data } = await apiClient.get("/iam/teamsprofile/users/search", {
-      params: { username: "" },
-    });
-    return data.users || [];
-  } catch (err) {
-    console.error("Failed to fetch all users", err);
-    return [];
-  }
+  const { data } = await apiClient.get("/iam/teamsprofile/users");
+  return data.users || data || [];
 };
 

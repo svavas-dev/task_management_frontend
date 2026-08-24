@@ -154,13 +154,25 @@ const mapSubtaskStatus = (status: string): SubTask["status"] => {
   return "PENDING";
 };
 
-const TeamMemberDashboard: React.FC = () => {
-  const { projectId } = useParams<{ projectId: string }>();
+export interface TeamMemberDashboardProps {
+  projectId?: string;
+  isLeaderView?: boolean;
+  onBackToLeaderView?: () => void;
+}
+
+const TeamMemberDashboard: React.FC<TeamMemberDashboardProps> = ({
+  projectId: propProjectId,
+  isLeaderView = false,
+  onBackToLeaderView,
+}) => {
+  const { projectId: urlProjectId } = useParams<{ projectId: string }>();
+  const projectId = propProjectId || urlProjectId;
   const [searchParams, setSearchParams] = useSearchParams();
 
   // ========== State Management ==========
   const [activeTab, setActiveTab] = useState<"tasks" | "documents" | "team">(
     () => {
+      if (isLeaderView) return "tasks";
       const savedTab = localStorage.getItem("teamMemberDashboardActiveTab");
       return (savedTab as "tasks" | "documents" | "team") || "tasks";
     },
@@ -356,8 +368,10 @@ const TeamMemberDashboard: React.FC = () => {
   }, [projectId, activeModal]);
 
   useEffect(() => {
-    localStorage.setItem("teamMemberDashboardActiveTab", activeTab);
-  }, [activeTab]);
+    if (!isLeaderView) {
+      localStorage.setItem("teamMemberDashboardActiveTab", activeTab);
+    }
+  }, [activeTab, isLeaderView]);
 
   useEffect(() => {
     const taskIdFromUrl = searchParams.get("taskId");
@@ -1159,51 +1173,65 @@ const TeamMemberDashboard: React.FC = () => {
       className="min-h-screen"
       style={{ backgroundColor: colors.background }}
     >
-      {/* Tab Switcher - Compact w-fit container */}
-      <motion.div
-        initial={{ y: -10, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ delay: 0.1 }}
-        className="px-4 pt-4 pb-2 flex justify-start"
-      >
-        <div
-          className="flex items-center gap-1 p-1 rounded-xl w-fit overflow-x-auto scrollbar-none"
-          style={{
-            backgroundColor: "#F5F0E9",
-            border: `1px solid rgba(153, 51, 0, 0.15)`,
-          }}
-        >
-          {tabsConfig.map((tab) => (
-            <motion.button
-              key={tab.id}
-              onClick={() =>
-                setActiveTab(tab.id as "tasks" | "documents" | "team")
-              }
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              className={`
-                relative px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2
-                transition-all duration-200 flex-shrink-0
-              `}
-              style={{
-                backgroundColor:
-                  activeTab === tab.id ? "#FFFFFF" : "transparent",
-                color:
-                  activeTab === tab.id ? "#993300" : "rgb(124, 94, 66)",
-                boxShadow:
-                  activeTab === tab.id ? `0 2px 8px rgba(153, 51, 0, 0.08)` : "none",
-                border:
-                  activeTab === tab.id ? `1px solid rgba(153, 51, 0, 0.15)` : "1px solid transparent",
-              }}
-            >
-              <div style={{ color: activeTab === tab.id ? "#993300" : "rgb(124, 94, 66)" }}>
-                {tab.icon}
-              </div>
-              <span>{tab.label}</span>
-            </motion.button>
-          ))}
+      {/* Header Bar: Back to Leader View for Project Leaders */}
+      {isLeaderView && onBackToLeaderView && (
+        <div className="px-4 pt-4 pb-2 flex items-center justify-between">
+          <button
+            onClick={onBackToLeaderView}
+            className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#993300] bg-white border border-[#D1D5DB] rounded-lg hover:bg-[#F9FAFB] shadow-sm transition-colors"
+          >
+            ← Back to Leader Dashboard
+          </button>
         </div>
-      </motion.div>
+      )}
+
+      {/* Tab Switcher - Only shown for regular team members */}
+      {!isLeaderView && (
+        <motion.div
+          initial={{ y: -10, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.1 }}
+          className="px-4 pt-4 pb-2 flex items-center justify-between gap-3 flex-wrap"
+        >
+          <div
+            className="flex items-center gap-1 p-1 rounded-xl w-fit overflow-x-auto scrollbar-none"
+            style={{
+              backgroundColor: "#F5F0E9",
+              border: `1px solid rgba(153, 51, 0, 0.15)`,
+            }}
+          >
+            {tabsConfig.map((tab) => (
+              <motion.button
+                key={tab.id}
+                onClick={() =>
+                  setActiveTab(tab.id as "tasks" | "documents" | "team")
+                }
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                className={`
+                  relative px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2
+                  transition-all duration-200 flex-shrink-0
+                `}
+                style={{
+                  backgroundColor:
+                    activeTab === tab.id ? "#FFFFFF" : "transparent",
+                  color:
+                    activeTab === tab.id ? "#993300" : "rgb(124, 94, 66)",
+                  boxShadow:
+                    activeTab === tab.id ? `0 2px 8px rgba(153, 51, 0, 0.08)` : "none",
+                  border:
+                    activeTab === tab.id ? `1px solid rgba(153, 51, 0, 0.15)` : "1px solid transparent",
+                }}
+              >
+                <div style={{ color: activeTab === tab.id ? "#993300" : "rgb(124, 94, 66)" }}>
+                  {tab.icon}
+                </div>
+                <span>{tab.label}</span>
+              </motion.button>
+            ))}
+          </div>
+        </motion.div>
+      )}
 
       {/* Main Content - Restored original padding/margins */}
       <div className="px-3 pb-4">

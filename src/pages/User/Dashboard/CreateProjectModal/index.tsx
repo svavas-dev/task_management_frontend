@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import ReactDOM from "react-dom";
 import { registerProject } from "@/services/pis.service";
+import { getChannels } from "@/services/chat.service";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "react-hot-toast";
 import { CreateProjectModalProps } from "@/pages/User/Dashboard/types";
@@ -192,6 +193,9 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
 
       const response = await registerProject(payload);
       console.log("Project created successfully:", response);
+
+      // Instantly trigger Chatroom workspace auto-provisioning
+      getChannels().catch(() => {});
 
       // IMPORTANT: Call refreshProjects first to update the projects list
       if (refreshProjects) {

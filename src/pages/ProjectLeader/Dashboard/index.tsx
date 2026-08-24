@@ -21,7 +21,9 @@ import {
   Settings,
   Sprout,
   Plus,
+  CheckSquare,
 } from "lucide-react";
+import ProjectMemberDashboard from "@/pages/ProjectMember/Dashboard/index";
 import { getSprintManagerUrl } from "@/config/routes";
 
 const DashboardIndex: React.FC = () => {
@@ -148,15 +150,18 @@ const DashboardIndex: React.FC = () => {
     }
   }, [projectId, fetchProjectName, checkActiveCharter]);
 
+  const isMyTasksView = searchParams.get("view") === "my-tasks";
+
   useEffect(() => {
     const taskIdFromUrl = searchParams.get("taskId");
-    if (taskIdFromUrl) {
+    if (taskIdFromUrl && !isMyTasksView) {
       setActiveTab("tasks");
       setInitialOpenTaskId(taskIdFromUrl);
     }
-  }, [searchParams]);
+  }, [searchParams, isMyTasksView]);
 
   useEffect(() => {
+    if (isMyTasksView) return;
     const params = new URLSearchParams(searchParams);
     if (activeTab === "overview") {
       params.delete("tab");
@@ -164,7 +169,7 @@ const DashboardIndex: React.FC = () => {
       params.set("tab", activeTab);
     }
     setSearchParams(params, { replace: true });
-  }, [activeTab, setSearchParams, searchParams]);
+  }, [activeTab, setSearchParams, searchParams, isMyTasksView]);
 
   const tabs = [
     { id: "overview", label: "Overview", icon: <Target size={16} /> },
@@ -195,6 +200,22 @@ const DashboardIndex: React.FC = () => {
       setActiveTab("tasks");
     }
     setShowTaskModal(true);
+  };
+
+  const handleMyTasksClick = () => {
+    const params = new URLSearchParams(searchParams);
+    params.set("view", "my-tasks");
+    params.delete("tab");
+    setSearchParams(params, { replace: false });
+  };
+
+  const handleBackToLeaderDashboard = () => {
+    const params = new URLSearchParams(searchParams);
+    params.delete("view");
+    if (activeTab !== "overview") {
+      params.set("tab", activeTab);
+    }
+    setSearchParams(params, { replace: false });
   };
 
   // Handle review task from overview tab - switches to tasks tab and opens the task details modal
@@ -287,6 +308,16 @@ const DashboardIndex: React.FC = () => {
     );
   }
 
+  if (isMyTasksView) {
+    return (
+      <ProjectMemberDashboard
+        projectId={projectId}
+        isLeaderView={true}
+        onBackToLeaderView={handleBackToLeaderDashboard}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen">
       {/* Top Bar with Tabs and Buttons in One Line */}
@@ -330,6 +361,22 @@ const DashboardIndex: React.FC = () => {
 
             {/* Action Buttons */}
             <div className="flex flex-wrap gap-2">
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={handleMyTasksClick}
+                className="px-3.5 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 transition-all"
+                style={{
+                  backgroundColor: "#FFFFFF",
+                  border: `1px solid rgba(153, 51, 0, 0.25)`,
+                  color: "#993300",
+                  boxShadow: `0 2px 8px rgba(153, 51, 0, 0.08)`,
+                }}
+              >
+                <CheckSquare size={14} />
+                My Tasks
+              </motion.button>
+
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
@@ -414,6 +461,22 @@ const DashboardIndex: React.FC = () => {
 
             {/* Desktop Action Buttons */}
             <div className="flex items-center gap-2">
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={handleMyTasksClick}
+                className="px-3 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 transition-all"
+                style={{
+                  backgroundColor: "#FFFFFF",
+                  border: `1px solid rgba(153, 51, 0, 0.25)`,
+                  color: "#993300",
+                  boxShadow: `0 2px 8px rgba(153, 51, 0, 0.08)`,
+                }}
+              >
+                <CheckSquare size={14} />
+                My Tasks
+              </motion.button>
+
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}

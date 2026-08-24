@@ -1,8 +1,8 @@
-// @/components/Header/index.tsx
 import React, { useState, useEffect, useRef } from "react";
-import { motion } from "framer-motion";
+import { createPortal } from "react-dom";
+import { motion, AnimatePresence } from "framer-motion";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { Calendar, Menu, Shield } from "lucide-react";
+import { Calendar, Menu, Shield, Info, X, Copy, Check, FolderGit2 } from "lucide-react";
 import logoImg from "@/assets/Sthitih_Logo.png";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -73,6 +73,20 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
   const { projectId } = useParams<{ projectId: string }>();
   const [projectName, setProjectName] = useState<string>("");
   const [profileName, setProfileName] = useState<string>("");
+  const [showProjectModal, setShowProjectModal] = useState<boolean>(false);
+  const [isCopied, setIsCopied] = useState<boolean>(false);
+
+  // Close modal on Escape key
+  useEffect(() => {
+    if (!showProjectModal) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowProjectModal(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showProjectModal]);
 
   useEffect(() => {
     getMyProfile()
@@ -157,6 +171,55 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
     navigate("/my-calendar");
   };
 
+  const DESKTOP_NAME_LIMIT = 40;
+  const MOBILE_NAME_LIMIT = 24;
+
+  const isDesktopTruncated = Boolean(projectName && projectName.length > DESKTOP_NAME_LIMIT);
+  const isMobileTruncated = Boolean(projectName && projectName.length > MOBILE_NAME_LIMIT);
+
+  const displayDesktopName = isDesktopTruncated
+    ? `${projectName.slice(0, DESKTOP_NAME_LIMIT).trim()}...`
+    : projectName;
+
+  const displayMobileName = isMobileTruncated
+    ? `${projectName.slice(0, MOBILE_NAME_LIMIT).trim()}...`
+    : projectName;
+
+  const renderInfoButton = () => (
+    <div className="relative inline-flex items-center group ml-2 flex-shrink-0">
+      <motion.button
+        type="button"
+        whileHover={{ scale: 1.15 }}
+        whileTap={{ scale: 0.9 }}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setShowProjectModal(true);
+        }}
+        className="p-1 rounded-full text-[#993300] hover:bg-[#993300]/15 transition-colors focus:outline-none focus:ring-2 focus:ring-[#993300]/30 cursor-pointer"
+        aria-label="View full project title"
+      >
+        <Info className="w-4 h-4 text-[#993300]" />
+      </motion.button>
+
+      {/* Single Hover Tooltip */}
+      {!showProjectModal && (
+        <div className="absolute left-1/2 -translate-x-1/2 top-full mt-2 hidden group-hover:block z-50 pointer-events-none">
+          <div
+            className="text-xs font-medium px-3 py-1.5 rounded-lg shadow-xl whitespace-nowrap text-left leading-relaxed animate-in fade-in zoom-in-95 duration-150"
+            style={{
+              backgroundColor: "#2C1810",
+              color: "#FDF6E9",
+              border: "1px solid rgba(153, 51, 0, 0.3)",
+            }}
+          >
+            <span>{projectName}</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <header className="sticky top-0 z-40 h-16">
       <div
@@ -168,7 +231,7 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
       >
         <div className="flex items-center justify-between h-full">
           {/* Left section - Title or Welcome back message */}
-          <div className="flex items-center gap-1 h-full py-2">
+          <div className="flex items-center gap-1 h-full py-2 min-w-0">
             <button 
               onClick={onToggleMobileMenu}
               className="block xl:hidden p-1.5 rounded-lg hover:bg-gray-200/50 transition-colors mr-1"
@@ -179,7 +242,7 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
             </button>
             
             {/* Desktop Left Section Title (>= 1280px) */}
-            <div className="hidden xl:flex flex-col justify-center">
+            <div className="hidden xl:flex flex-col justify-center min-w-0">
               {location.pathname === "/user-dashboard" || location.pathname === "/" ? (
                 <div className="flex flex-col justify-center">
                   <h1
@@ -193,15 +256,23 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
                   </h1>
                 </div>
               ) : projectId ? (
-                <h1
-                  className="text-2xl font-black tracking-tight leading-tight"
-                  style={{
-                    color: colors.textPrimary,
-                    letterSpacing: "-0.015em",
-                  }}
-                >
-                  {projectName || "Loading project..."}
-                </h1>
+                <div className="flex items-center">
+                  <h1
+                    onClick={() => {
+                      if (isDesktopTruncated) setShowProjectModal(true);
+                    }}
+                    className={`text-2xl font-black tracking-tight leading-tight ${
+                      isDesktopTruncated ? "cursor-pointer hover:opacity-85 transition-opacity" : ""
+                    }`}
+                    style={{
+                      color: colors.textPrimary,
+                      letterSpacing: "-0.015em",
+                    }}
+                  >
+                    {projectName ? displayDesktopName : "Loading project..."}
+                  </h1>
+                  {isDesktopTruncated && renderInfoButton()}
+                </div>
               ) : (
                 <h1
                   className="text-2xl font-black tracking-tight leading-tight"
@@ -224,28 +295,36 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
             </div>
 
             {/* Mobile/Tablet Left Section Title (< 1280px) */}
-            <div className="block xl:hidden flex flex-col justify-center">
-              <h1
-                className="text-sm md:text-base font-bold tracking-tight leading-tight"
-                style={{
-                  color: colors.textPrimary,
-                  letterSpacing: "-0.01em",
-                }}
-              >
-                {projectId 
-                  ? (projectName || "Loading project...") 
-                  : (location.pathname === "/user-dashboard" || location.pathname === "/"
-                      ? `Welcome, ${profileName || "Innovator"}`
-                      : (location.pathname.startsWith("/profile")
-                          ? "My Profile"
-                          : location.pathname.startsWith("/settings")
-                          ? "Settings"
-                          : location.pathname.startsWith("/my-calendar")
-                          ? "My Calendar"
-                          : location.pathname.startsWith("/notifications")
-                          ? "Notifications"
-                          : "My Workspace"))}
-              </h1>
+            <div className="block xl:hidden flex flex-col justify-center min-w-0">
+              <div className="flex items-center flex-wrap">
+                <h1
+                  onClick={() => {
+                    if (isMobileTruncated) setShowProjectModal(true);
+                  }}
+                  className={`text-sm md:text-base font-bold tracking-tight leading-tight ${
+                    isMobileTruncated ? "cursor-pointer hover:opacity-85 transition-opacity" : ""
+                  }`}
+                  style={{
+                    color: colors.textPrimary,
+                    letterSpacing: "-0.01em",
+                  }}
+                >
+                  {projectId 
+                    ? (projectName ? displayMobileName : "Loading project...") 
+                    : (location.pathname === "/user-dashboard" || location.pathname === "/"
+                        ? `Welcome, ${profileName || "Innovator"}`
+                        : (location.pathname.startsWith("/profile")
+                            ? "My Profile"
+                            : location.pathname.startsWith("/settings")
+                            ? "Settings"
+                            : location.pathname.startsWith("/my-calendar")
+                            ? "My Calendar"
+                            : location.pathname.startsWith("/notifications")
+                            ? "Notifications"
+                            : "My Workspace"))}
+                </h1>
+                {projectId && isMobileTruncated && renderInfoButton()}
+              </div>
             </div>
           </div>
 
@@ -327,6 +406,99 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
           </div>
         </div>
       </div>
+
+      {/* Full Project Name Modal with Background Blur & Root Portal */}
+      {typeof document !== "undefined" && createPortal(
+        <AnimatePresence>
+          {showProjectModal && (
+            <div 
+              key="project-modal-backdrop"
+              className="fixed inset-0 z-[999999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md select-none animate-in fade-in duration-200"
+              onClick={() => setShowProjectModal(false)}
+            >
+              <motion.div 
+                key="project-modal-dialog"
+                initial={{ scale: 0.92, opacity: 0, y: 12 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.92, opacity: 0, y: 12 }}
+                transition={{ duration: 0.2, ease: "easeOut" }}
+                className="relative w-full max-w-lg bg-[#FAF6F0] rounded-2xl shadow-2xl border border-[rgba(153,51,0,0.2)] p-6 overflow-hidden text-left"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* Ambient Background Glow */}
+                <div className="absolute -top-16 -right-16 w-32 h-32 bg-[#993300]/10 rounded-full blur-2xl pointer-events-none" />
+                <div className="absolute -bottom-16 -left-16 w-32 h-32 bg-[#2D6A4F]/10 rounded-full blur-2xl pointer-events-none" />
+
+                {/* Modal Header */}
+                <div className="flex items-center justify-between pb-4 mb-4 border-b border-[rgba(153,51,0,0.15)]">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 rounded-xl bg-[#993300]/10 text-[#993300]">
+                      <FolderGit2 className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-bold text-[#2C1810]">Project Title</h3>
+                      <p className="text-xs text-[#7C5E42]">Complete official name of the project</p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowProjectModal(false)}
+                    className="p-2 rounded-xl text-[#7C5E42] hover:text-[#2C1810] hover:bg-black/5 transition-colors cursor-pointer"
+                    title="Close modal"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {/* Modal Body / Project Name Box */}
+                <div className="p-4 rounded-xl bg-white border border-[rgba(153,51,0,0.15)] shadow-inner mb-6">
+                  <p className="text-base sm:text-lg font-semibold text-[#1B4332] leading-relaxed break-words select-text">
+                    {projectName}
+                  </p>
+                </div>
+
+                {/* Modal Footer Actions */}
+                <div className="flex items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (projectName) {
+                        navigator.clipboard.writeText(projectName);
+                        setIsCopied(true);
+                        setTimeout(() => setIsCopied(false), 2000);
+                      }
+                    }}
+                    className="px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 border border-[rgba(153,51,0,0.2)] bg-white text-[#993300] hover:bg-[#FAF6F0] transition-colors cursor-pointer"
+                  >
+                    {isCopied ? (
+                      <>
+                        <Check className="w-4 h-4 text-green-600" />
+                        <span className="text-green-700">Copied!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-4 h-4" />
+                        <span>Copy Name</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowProjectModal(false)}
+                    className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-all shadow-md active:scale-95 cursor-pointer"
+                    style={{ background: "linear-gradient(135deg, #993300, #CC4400)" }}
+                  >
+                    Done
+                  </button>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
     </header>
   );
 };

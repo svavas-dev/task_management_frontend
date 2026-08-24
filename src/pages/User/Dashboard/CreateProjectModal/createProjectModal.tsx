@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import ReactDOM from "react-dom";
 import { registerProject, getNicCodes } from "@/services/pis.service";
+import { getChannels } from "@/services/chat.service";
 import { useAuth } from "@/hooks/useAuth";
 import { CreateProjectModalProps } from "@/pages/User/Dashboard/types";
 import SuccessNotification from "@/pages/User/Dashboard/successNotification";
@@ -875,6 +876,9 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
 
       const response = await registerProject(payload);
       console.log("Project created:", response);
+
+      // Instantly trigger Chatroom workspace auto-provisioning
+      getChannels().catch(() => {});
 
       // Auto-create Form Builder folder for this project
       try {

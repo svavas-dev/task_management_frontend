@@ -94,6 +94,9 @@ export interface Invitation {
   name: string;
   email: string;
   role: string;
+  rawRole?: string;
+  category?: string;
+  username?: string;
   invitedAt: string;
   status: InvitationStatus;
   avatarColor: string;

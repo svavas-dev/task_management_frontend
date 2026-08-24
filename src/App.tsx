@@ -787,6 +787,7 @@ function App() {
                     <ChatMembersPanel />
                   </>
                 } />
+                <Route path="dm/:conversationId" element={<ChatConversationView />} />
               </Route>
 
               {/* Project-specific Forms Route */}

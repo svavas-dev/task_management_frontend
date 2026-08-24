@@ -93,26 +93,11 @@ const colors: HeaderColors = {
     "linear-gradient(to right, rgba(251, 247, 242, 0.9), rgba(245, 240, 233, 0.7))",
 };
 
-// Mock notifications
-const notifications: Notification[] = [
-  { id: 1, title: 'Task assigned', description: 'You have been assigned to "Design System" project', time: '10 min ago', read: false, type: 'task' },
-  { id: 2, title: 'Mentor feedback', description: 'Dr. Sarah provided feedback on your latest task submission', time: '1 hour ago', read: false, type: 'feedback' },
-  { id: 3, title: 'Project update', description: 'Savanna Redesign project is 75% complete', time: '2 hours ago', read: true, type: 'progress' },
-  { id: 4, title: 'Meeting reminder', description: 'Weekly team sync in 30 minutes', time: '3 hours ago', read: true, type: 'meeting' },
-  { id: 5, title: 'Document approved', description: 'Project requirements document has been approved', time: '5 hours ago', read: true, type: 'document' },
-];
+// Notifications state
+const notifications: Notification[] = [];
 
-// Mock events - some today, some other days
-const allEvents: CalendarEvent[] = [
-  { time: '10:00 AM', title: 'Team Standup', type: 'meeting' },
-  { time: '2:00 PM', title: 'Client Presentation', type: 'meeting' },
-  { time: '4:30 PM', title: 'Code Review', type: 'feedback' },
-  { time: '11:00 AM', title: 'Design Review', type: 'task' },
-  { time: '3:00 PM', title: 'Sprint Planning', type: 'meeting' },
-  { time: '9:30 AM', title: 'User Testing', type: 'feedback' },
-  { time: '1:00 PM', title: 'Lunch & Learn', type: 'meeting' },
-  { time: '5:00 PM', title: 'Project Deadline', type: 'task' },
-];
+// Calendar events state
+const allEvents: CalendarEvent[] = [];
 
 // Event type colors
 const getEventTypeColors = (colors: HeaderColors): Record<NotificationType, string> => ({

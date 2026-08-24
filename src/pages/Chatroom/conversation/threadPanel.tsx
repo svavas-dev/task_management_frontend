@@ -1,49 +1,49 @@
 import { useEffect, useState, useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useAppStore } from '@/stores/chatAppStore';
 import { useAuthStore } from '@/stores/chatAuthStore';
 import * as api from '@/services/chat.service';
 import { socketService } from '@/utils/chatSocket';
 import type { Message } from '@/types/chatroom';
-import { X, MessageCircle, Loader2, Send, Smile, Paperclip } from 'lucide-react';
-import MessageItem from './messageItem';
+import { X, Send, MessageCircle, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { formatDistanceToNow } from 'date-fns';
 
 export default function ThreadPanel() {
   const { threadPanelOpen, threadMessageId, closeThread } = useAppStore();
-  const { user } = useAuthStore();
+  const user = useAuthStore((s) => s.user);
+  
   const [rootMessage, setRootMessage] = useState<Message | null>(null);
   const [replies, setReplies] = useState<Message[]>([]);
-  const [loading, setLoading] = useState(false);
   const [content, setContent] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [sending, setSending] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (threadPanelOpen && threadMessageId) {
       fetchThreadData();
-    } else {
-      setRootMessage(null);
-      setReplies([]);
     }
   }, [threadPanelOpen, threadMessageId]);
 
-  // Listen for new messages in the thread
   useEffect(() => {
     if (!threadPanelOpen || !threadMessageId) return;
 
-    const setupSocket = async () => {
-      try {
-        const threadConv = await api.getThreadByParentMessage(threadMessageId);
+    let cleanup: any;
+    api.getThreadByParentMessage(threadMessageId)
+      .then(threadConv => {
         const unsub = socketService.onNewMessage((msg) => {
           if (msg.conversation_id === threadConv.id) {
-            setReplies(prev => [...prev, msg]);
+            setReplies(prev => (prev.some(m => m.id === msg.id) ? prev : [...prev, msg]));
+            setTimeout(() => {
+              scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+            }, 60);
           }
         });
-        return unsub;
-      } catch { return () => {}; }
-    };
+        cleanup = unsub;
+      })
+      .catch(() => {});
 
-    let cleanup: any;
-    setupSocket().then(unsub => { cleanup = unsub; });
     return () => { if (cleanup) cleanup(); };
   }, [threadPanelOpen, threadMessageId]);
 
@@ -51,16 +51,13 @@ export default function ThreadPanel() {
     if (!threadMessageId) return;
     setLoading(true);
     try {
-      // Fetch thread conversation details
       const threadConv = await api.getThreadByParentMessage(threadMessageId);
       setRootMessage(threadConv.parentMessage);
-      
-      // Fetch replies (messages in the thread conversation)
       const data = await api.getMessages(threadConv.id);
-      setReplies(data.messages);
-      
-      // Join the thread conversation room
-      socketService.joinConversation(threadConv.id);
+      setReplies(data.messages || []);
+      setTimeout(() => {
+        scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+      }, 80);
     } catch {
       toast.error('Failed to load thread');
       closeThread();
@@ -71,98 +68,159 @@ export default function ThreadPanel() {
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!content.trim() || !threadMessageId) return;
+    if (!content.trim() || !threadMessageId || sending) return;
 
+    setSending(true);
     try {
       const threadConv = await api.getThreadByParentMessage(threadMessageId);
       await api.sendMessage(threadConv.id, { content: content.trim(), type: 'standard' });
       setContent('');
-      // Socket will handle the new message update
     } catch {
       toast.error('Failed to send reply');
+    } finally {
+      setSending(false);
     }
   };
 
   if (!threadPanelOpen) return null;
 
   return (
-    <div className="w-[400px] border-l border-surface-800 bg-surface-950 flex flex-col animate-slide-left z-30">
-      {/* Header */}
-      <div className="h-12 px-4 border-b border-surface-800 flex items-center justify-between bg-surface-950/50 backdrop-blur-md">
-        <div className="flex items-center gap-2 overflow-hidden">
-          <MessageCircle className="w-4 h-4 text-surface-400 flex-shrink-0" />
-          <h2 className="font-bold text-sm text-white truncate">Thread</h2>
-        </div>
-        <button 
+    <AnimatePresence>
+      <div className="fixed inset-0 z-40 overflow-hidden flex justify-end">
+        {/* Backdrop for mobile */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
           onClick={closeThread}
-          className="p-1.5 rounded-lg text-surface-400 hover:text-white hover:bg-surface-800 transition-all"
+          className="fixed inset-0 bg-black/30 backdrop-blur-xs md:hidden"
+        />
+
+        {/* Thread Drawer Container */}
+        <motion.aside
+          initial={{ x: '100%' }}
+          animate={{ x: 0 }}
+          exit={{ x: '100%' }}
+          transition={{ type: 'spring', damping: 25, stiffness: 220 }}
+          className="relative w-full sm:w-[420px] bg-white h-full shadow-2xl flex flex-col z-50 border-l border-[#E5E0D8]"
         >
-          <X className="w-5 h-5" />
-        </button>
-      </div>
-
-      {/* Content */}
-      <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-6" ref={scrollRef}>
-        {loading ? (
-          <div className="flex items-center justify-center py-10">
-            <Loader2 className="w-6 h-6 animate-spin text-brand-500" />
-          </div>
-        ) : (
-          <>
-            {/* Root Message */}
-            {rootMessage && (
-              <div className="pb-4 border-b border-surface-800/50">
-                <p className="text-xs text-surface-500 font-bold uppercase tracking-widest mb-4">Root Message</p>
-                <MessageItem message={rootMessage} isOwn={rootMessage.sender_id === user?.id} />
+          {/* Header */}
+          <div className="h-14 px-5 border-b border-[#E5E0D8] flex items-center justify-between bg-gradient-to-r from-gray-50 to-white shrink-0">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-[#993300]/10 flex items-center justify-center text-[#993300]">
+                <MessageCircle className="w-4 h-4" />
               </div>
-            )}
-
-            {/* Replies */}
-            <div className="space-y-4">
-               <p className="text-[10px] font-black text-surface-600 uppercase tracking-[0.2em]">Replies — {replies.length}</p>
-               {replies.length > 0 ? (
-                 <div className="space-y-1">
-                   {replies.map(reply => (
-                     <MessageItem key={reply.id} message={reply} isOwn={reply.sender_id === user?.id} />
-                   ))}
-                 </div>
-               ) : (
-                 <div className="flex flex-col items-center justify-center py-10 text-center opacity-30">
-                    <MessageCircle className="w-12 h-12 mb-2" />
-                    <p className="text-xs font-medium">No replies yet. Be the first to chime in!</p>
-                 </div>
-               )}
+              <div>
+                <h3 className="font-bold text-gray-900 text-xs">Thread Discussion</h3>
+                <p className="text-[10px] text-gray-400">{replies.length} repl{replies.length === 1 ? 'y' : 'ies'}</p>
+              </div>
             </div>
-          </>
-        )}
-      </div>
-
-      {/* Input */}
-      <div className="p-4 bg-surface-950/80 backdrop-blur-md border-t border-surface-800">
-        <form onSubmit={handleSend} className="relative group">
-          <div className="flex items-center gap-2 bg-surface-900 border border-surface-800 rounded-xl px-3 py-2 focus-within:border-brand-500/50 transition-all">
-            <button type="button" className="p-1.5 text-surface-500 hover:text-brand-400 transition-colors">
-              <Paperclip className="w-5 h-5" />
-            </button>
-            <input 
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="Reply to thread..."
-              className="flex-1 bg-transparent border-none text-sm text-white focus:outline-none placeholder:text-surface-600"
-            />
-            <button type="button" className="p-1.5 text-surface-500 hover:text-amber-400 transition-colors">
-              <Smile className="w-5 h-5" />
-            </button>
-            <button 
-              type="submit"
-              disabled={!content.trim()}
-              className="p-1.5 bg-brand-500 text-white rounded-lg disabled:opacity-50 disabled:bg-surface-800 transition-all"
+            <button
+              onClick={closeThread}
+              className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
             >
-              <Send className="w-4 h-4" />
+              <X className="w-5 h-5" />
             </button>
           </div>
-        </form>
+
+          {/* Body Content */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar" ref={scrollRef}>
+            {loading ? (
+              <div className="h-48 flex flex-col items-center justify-center gap-2 text-gray-400">
+                <Loader2 className="w-6 h-6 text-[#993300] animate-spin" />
+                <span className="text-xs">Loading thread replies...</span>
+              </div>
+            ) : (
+              <>
+                {/* Root Parent Message Card */}
+                {rootMessage && (
+                  <div className="p-3.5 rounded-2xl bg-[#FAF8F5] border border-[#E5E0D8] shadow-xs">
+                    <div className="flex items-center gap-2.5 mb-1.5">
+                      <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#993300] to-[#CC4400] text-white flex items-center justify-center text-xs font-bold shrink-0">
+                        {rootMessage.sender?.username?.charAt(0).toUpperCase() || 'U'}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-gray-900">
+                          {rootMessage.sender?.display_name || rootMessage.sender?.username || 'User'}
+                        </span>
+                        <span className="text-[10px] text-gray-400">
+                          {formatDistanceToNow(new Date(rootMessage.created_at || Date.now()))} ago
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-xs text-gray-800 leading-relaxed break-words whitespace-pre-wrap pl-9">
+                      {rootMessage.content}
+                    </p>
+                  </div>
+                )}
+
+                <div className="relative flex items-center my-2">
+                  <div className="flex-1 h-px bg-gray-200" />
+                  <span className="mx-2 text-[10px] font-bold text-gray-400 uppercase tracking-widest bg-white px-2">
+                    Replies
+                  </span>
+                  <div className="flex-1 h-px bg-gray-200" />
+                </div>
+
+                {/* Reply Messages Stream */}
+                {replies.length === 0 ? (
+                  <div className="py-8 text-center text-gray-400">
+                    <p className="text-xs">No replies yet. Be the first to respond!</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {replies.map((reply) => {
+                      const isOwn = reply.sender_id === user?.id;
+                      const senderName = reply.sender?.display_name || reply.sender?.username || 'User';
+
+                      return (
+                        <div key={reply.id} className="flex gap-2.5 items-start">
+                          <div className="w-7 h-7 rounded-xl bg-gradient-to-br from-[#993300] to-[#CC4400] text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-xs mt-0.5">
+                            {senderName.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="flex-1 min-w-0 bg-white border border-gray-100 rounded-2xl p-2.5 shadow-xs">
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <span className="text-xs font-bold text-gray-900 truncate">
+                                {isOwn ? 'You' : senderName}
+                              </span>
+                              <span className="text-[10px] text-gray-400">
+                                {formatDistanceToNow(new Date(reply.created_at || Date.now()))} ago
+                              </span>
+                            </div>
+                            <p className="text-xs text-gray-800 leading-relaxed break-words whitespace-pre-wrap">
+                              {reply.content}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* Reply Input Form */}
+          <form onSubmit={handleSend} className="p-3 border-t border-[#E5E0D8] bg-white">
+            <div className="flex items-center gap-2 p-1.5 bg-[#FAF8F5] border border-[#E5E0D8] rounded-xl focus-within:border-[#993300]">
+              <input
+                type="text"
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                placeholder="Reply to thread..."
+                className="flex-1 bg-transparent px-2.5 py-1.5 text-xs text-gray-900 placeholder-gray-400 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={!content.trim() || sending}
+                className="p-1.5 rounded-lg bg-[#993300] text-white hover:bg-[#7F2A00] disabled:opacity-30 transition-colors shrink-0"
+              >
+                {sending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+          </form>
+        </motion.aside>
       </div>
-    </div>
+    </AnimatePresence>
   );
 }

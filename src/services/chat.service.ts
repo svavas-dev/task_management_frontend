@@ -224,6 +224,20 @@ export const votePoll = async (pollId: string, optionId: string): Promise<{ vote
 };
 
 // ==============================
+// DIRECT MESSAGE APIs
+// ==============================
+
+export const getOrCreateDm = async (recipientId: string): Promise<any> => {
+  const res = await chatClient.post<ApiResponse<{ conversation: any }>>("/conversations/dm", { recipientId });
+  return res.data.data!.conversation;
+};
+
+export const getDmConversations = async (): Promise<any[]> => {
+  const res = await chatClient.get<ApiResponse<{ conversations: any[] }>>("/conversations/dm");
+  return res.data.data!.conversations;
+};
+
+// ==============================
 // FRIEND APIs
 // ==============================
 

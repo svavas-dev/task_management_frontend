@@ -312,6 +312,24 @@ export const getSentProjectInvites = () => {
   return pisClient.get(`/invites/sent-requests`);
 };
 
+/**
+ * Revoke / Cancel sent project invite
+ * DELETE /api/invites/:inviteId or fallback to respond REJECTED
+ */
+export const revokeSentInvite = async (inviteId: string) => {
+  try {
+    return await pisClient.delete(`/invites/${inviteId}`);
+  } catch (err: any) {
+    if (err?.response?.status === 404 || err?.response?.status === 405) {
+      return await pisClient.post(`/requests/invites/respond`, {
+        inviteId,
+        action: "REJECTED",
+      });
+    }
+    throw err;
+  }
+};
+
 // ============================================================================
 // PROJECT DOCUMENTS APIs
 // ============================================================================

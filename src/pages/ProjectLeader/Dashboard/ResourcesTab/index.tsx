@@ -73,20 +73,10 @@ const ResourcesTab: React.FC<{ projectId: string }> = ({ projectId }) => {
   const [totalProjectBudget] = useState<number>(200000); // Example: $200,000
 
   // Budget Planner State
-  const [budgetPlans, setBudgetPlans] = useState<BudgetPlan[]>([
-    { id: '1', name: 'Q1 Marketing Campaign', category: 'Marketing', allocated: 50000, spent: 32000, remaining: 18000, status: 'on_track', lastUpdated: '2024-02-01' },
-    { id: '2', name: 'Development Team', category: 'Personnel', allocated: 120000, spent: 95000, remaining: 25000, status: 'under_budget', lastUpdated: '2024-02-01' },
-    { id: '3', name: 'Infrastructure', category: 'IT', allocated: 30000, spent: 28000, remaining: 2000, status: 'over_budget', lastUpdated: '2024-02-01' },
-    { id: '4', name: 'Office Supplies', category: 'Operations', allocated: 5000, spent: 4800, remaining: 200, status: 'over_budget', lastUpdated: '2024-02-01' },
-  ]);
+  const [budgetPlans, setBudgetPlans] = useState<BudgetPlan[]>([]);
 
   // Expenses State
-  const [expenses, setExpenses] = useState<Expense[]>([
-    { id: '1', description: 'AWS Monthly Bill', amount: 1200, category: 'Infrastructure', date: '2024-02-01', budgetPlanId: '3', receiptUrl: 'https://example.com/receipt1.pdf', status: 'approved' },
-    { id: '2', description: 'Team Lunch', amount: 350, category: 'Team Building', date: '2024-02-01', budgetPlanId: '4', status: 'pending' },
-    { id: '3', description: 'Software Licenses', amount: 2400, category: 'Software', date: '2024-01-28', budgetPlanId: '1', receiptUrl: 'https://example.com/receipt2.pdf', status: 'approved' },
-    { id: '4', description: 'Office Rent', amount: 5000, category: 'Operations', date: '2024-02-01', budgetPlanId: '4', receiptUrl: 'https://example.com/receipt3.pdf', status: 'approved' },
-  ]);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
 
   const [showNewBudgetModal, setShowNewBudgetModal] = useState(false);
   const [showNewExpenseModal, setShowNewExpenseModal] = useState(false);

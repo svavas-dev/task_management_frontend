@@ -395,10 +395,10 @@ const NotificationsPage: React.FC = () => {
           "Project",
         description:
           "Collaborate with team members, track tasks, and achieve milestones.",
-        owner: { id: "1", name: "Project Owner", email: "owner@example.com" },
+        owner: { id: "", name: "Project Owner", email: "" },
         createdAt: new Date().toISOString(),
-        membersCount: 5,
-        tasksCount: 12,
+        membersCount: 0,
+        tasksCount: 0,
         status: "active",
       };
     } catch {

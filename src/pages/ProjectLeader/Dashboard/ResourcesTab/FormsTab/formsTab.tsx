@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
@@ -207,9 +207,14 @@ export default function FormsTab({ projectId }: FormsTabProps) {
     };
   }, [shareModalOpen, deleteModal.isOpen]);
 
+  // Guard against duplicate simultaneous API calls
+  const isFetchingRef = useRef(false);
+
   // Load project details and forms
   const loadProjectAndForms = useCallback(async () => {
+    if (isFetchingRef.current) return;
     try {
+      isFetchingRef.current = true;
       setLoading(true);
 
       let foundName = "Project Forms";
@@ -238,9 +243,10 @@ export default function FormsTab({ projectId }: FormsTabProps) {
       }
     } catch (err) {
       console.error("Failed to load forms:", err);
-      toast.error("Failed to load project forms");
+      toast.error("Failed to load project forms", { id: "failed-to-load-project-forms" });
     } finally {
       setLoading(false);
+      isFetchingRef.current = false;
     }
   }, [projectId]);
 

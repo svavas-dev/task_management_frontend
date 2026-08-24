@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import { Plus, LogIn } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { getMyProjects, registerProject, getUserRoleInProject } from "@/services/pis.service";
+import { getChannels } from "@/services/chat.service";
 import { DashboardProject } from "@/pages/User/Dashboard/types";
 import CreateProjectModal from "@/pages/User/Dashboard/CreateProjectModal/createProjectModal";
 import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/joinProjectModal";
@@ -92,6 +93,7 @@ const MyProjects: React.FC = () => {
         projectTitle,
         projectCategory,
       });
+      getChannels().catch(() => {});
       setShowCreateModal(false);
       setTeamName("");
       setProjectTitle("");

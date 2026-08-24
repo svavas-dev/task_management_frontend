@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Plus, Trash2 } from 'lucide-react';
+import { X, Plus, Trash2, BarChart2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface Props {
@@ -37,7 +37,7 @@ export default function PollModal({ isOpen, onClose, onSubmit }: Props) {
     e.preventDefault();
     const validOptions = options.filter(o => o.trim() !== '');
     if (!question.trim() || validOptions.length < 2) return;
-    onSubmit({ question, options: validOptions, allow_multiple: allowMultiple });
+    onSubmit({ question: question.trim(), options: validOptions, allow_multiple: allowMultiple });
     setQuestion('');
     setOptions(['', '']);
     onClose();
@@ -45,78 +45,96 @@ export default function PollModal({ isOpen, onClose, onSubmit }: Props) {
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+      <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+        {/* Backdrop */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={onClose}
+          className="fixed inset-0 bg-black/40 backdrop-blur-sm"
+        />
+
+        {/* Modal Window */}
         <motion.div 
           initial={{ opacity: 0, scale: 0.95, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
-          className="bg-surface-900 border border-white/10 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl"
+          className="relative bg-white border border-gray-200 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl z-50 flex flex-col"
         >
-          <div className="px-6 py-4 border-b border-white/5 flex items-center justify-between">
-            <h3 className="text-lg font-bold text-white">Create Poll</h3>
-            <button onClick={onClose} className="p-2 hover:bg-surface-800 rounded-full text-surface-400 transition-colors">
+          {/* Header */}
+          <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/70">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-[#993300]/10 flex items-center justify-center text-[#993300]">
+                <BarChart2 className="w-4 h-4" />
+              </div>
+              <h3 className="text-sm font-bold text-gray-900">Create a Poll</h3>
+            </div>
+            <button onClick={onClose} className="p-1.5 hover:bg-gray-200/60 rounded-xl text-gray-400 hover:text-gray-700 transition-colors">
               <X className="w-5 h-5" />
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="p-6 space-y-6">
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-surface-500 uppercase tracking-widest">Question</label>
+          {/* Form */}
+          <form onSubmit={handleSubmit} className="p-6 space-y-5">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-gray-700">Question</label>
               <input 
                 type="text" 
                 value={question} 
                 onChange={(e) => setQuestion(e.target.value)}
-                placeholder="What's on your mind?"
-                className="w-full bg-surface-800 border border-white/5 rounded-xl px-4 py-3 text-white placeholder-surface-600 focus:outline-none focus:border-brand-500 transition-colors"
+                placeholder="What would you like to ask the team?"
+                className="w-full bg-[#FAF8F5] border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#993300] focus:ring-1 focus:ring-[#993300] transition-colors font-medium"
                 autoFocus
               />
             </div>
 
-            <div className="space-y-3">
-              <label className="text-xs font-bold text-surface-500 uppercase tracking-widest">Options</label>
+            <div className="space-y-2.5">
+              <label className="text-xs font-bold text-gray-700">Poll Options</label>
               {options.map((option, idx) => (
-                <div key={idx} className="flex gap-2">
+                <div key={idx} className="flex gap-2 items-center">
+                  <span className="text-xs font-bold text-gray-400 w-4">{idx + 1}.</span>
                   <input 
                     type="text" 
                     value={option} 
                     onChange={(e) => handleOptionChange(idx, e.target.value)}
                     placeholder={`Option ${idx + 1}`}
-                    className="flex-1 bg-surface-800 border border-white/5 rounded-xl px-4 py-2.5 text-sm text-white placeholder-surface-600 focus:outline-none focus:border-brand-500 transition-colors"
+                    className="flex-1 bg-[#FAF8F5] border border-gray-200 rounded-xl px-3.5 py-2 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#993300] transition-colors"
                   />
                   {options.length > 2 && (
                     <button 
                       type="button" 
                       onClick={() => handleRemoveOption(idx)}
-                      className="p-2.5 text-surface-500 hover:text-red-400 transition-colors"
+                      className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
               ))}
-              {options.length < 10 && (
+              {options.length < 8 && (
                 <button 
                   type="button" 
                   onClick={handleAddOption}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 border border-dashed border-white/10 rounded-xl text-surface-500 hover:text-brand-400 hover:border-brand-500/50 transition-all text-sm font-medium"
+                  className="w-full flex items-center justify-center gap-1.5 py-2 border border-dashed border-gray-300 rounded-xl text-gray-500 hover:text-[#993300] hover:border-[#993300] hover:bg-[#993300]/5 transition-all text-xs font-semibold"
                 >
-                  <Plus className="w-4 h-4" />
+                  <Plus className="w-3.5 h-3.5" />
                   Add Option
                 </button>
               )}
             </div>
 
-            <div className="flex items-center justify-between p-4 bg-surface-800/50 rounded-2xl border border-white/5">
+            <div className="flex items-center justify-between p-3.5 bg-gray-50 rounded-2xl border border-gray-100">
               <div>
-                <p className="text-sm font-bold text-white">Multiple Answers</p>
-                <p className="text-xs text-surface-500">Allow users to select more than one option</p>
+                <p className="text-xs font-bold text-gray-800">Allow Multiple Choices</p>
+                <p className="text-[11px] text-gray-500">Members can vote for multiple options</p>
               </div>
               <button 
                 type="button"
                 onClick={() => setAllowMultiple(!allowMultiple)}
-                className={`w-12 h-6 rounded-full transition-colors relative ${allowMultiple ? 'bg-brand-500' : 'bg-surface-700'}`}
+                className={`w-11 h-6 rounded-full transition-colors relative ${allowMultiple ? 'bg-[#993300]' : 'bg-gray-300'}`}
               >
-                <div className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full transition-transform ${allowMultiple ? 'translate-x-6' : 'translate-x-0'}`} />
+                <div className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full transition-transform ${allowMultiple ? 'translate-x-5' : 'translate-x-0'}`} />
               </button>
             </div>
 
@@ -124,9 +142,9 @@ export default function PollModal({ isOpen, onClose, onSubmit }: Props) {
               <button 
                 type="submit" 
                 disabled={!question.trim() || options.filter(o => o.trim() !== '').length < 2}
-                className="w-full bg-brand-600 hover:bg-brand-500 disabled:opacity-30 text-white font-bold py-4 rounded-2xl shadow-xl shadow-brand-600/20 transition-all transform hover:-translate-y-0.5 active:translate-y-0"
+                className="w-full bg-[#993300] hover:bg-[#7F2A00] disabled:opacity-40 text-white font-bold py-2.5 rounded-xl shadow-sm transition-all text-xs"
               >
-                Create Poll
+                Launch Poll
               </button>
             </div>
           </form>

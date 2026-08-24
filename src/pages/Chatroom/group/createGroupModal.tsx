@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useAppStore } from '@/stores/chatAppStore';
 import * as api from '@/services/chat.service';
-import { X, Loader2, Search, UserPlus, Check } from 'lucide-react';
+import { X, Loader2, Search, Check, Hash, Lock, Megaphone } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { motion, AnimatePresence } from 'framer-motion';
 
 export default function CreateGroupModal() {
   const [name, setName] = useState('');
@@ -24,8 +25,8 @@ export default function CreateGroupModal() {
   const loadMembers = async () => {
     try {
       const data = await api.getChannelMembers(currentChannel!.id);
-      setMembers(data);
-    } catch (err) {
+      setMembers(data || []);
+    } catch {
       toast.error('Failed to load members');
     }
   };
@@ -34,27 +35,32 @@ export default function CreateGroupModal() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || loading) return;
     setLoading(true);
     try {
       const group = await api.createGroup(currentChannel.id, { 
-        name: name.trim(), 
+        name: name.trim().toLowerCase().replace(/\s+/g, '-'), 
         description: desc.trim() || undefined, 
         type,
         memberIds: selectedIds 
       });
       setCurrentGroup(group);
       setCreateGroupModalOpen(false);
-      setName(''); setDesc(''); setType('public'); setSelectedIds([]);
-      toast.success('Group created!');
+      setName('');
+      setDesc('');
+      setType('public');
+      setSelectedIds([]);
+      toast.success('Channel group created!');
     } catch (error: any) {
       toast.error(error.response?.data?.error?.message || 'Failed to create group');
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   };
 
   const filteredMembers = members.filter(m => 
-    m.user.display_name.toLowerCase().includes(search.toLowerCase()) ||
-    m.user.username.toLowerCase().includes(search.toLowerCase())
+    m.user?.display_name?.toLowerCase().includes(search.toLowerCase()) ||
+    m.user?.username?.toLowerCase().includes(search.toLowerCase())
   );
 
   const toggleMember = (id: string) => {
@@ -62,132 +68,167 @@ export default function CreateGroupModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in" onClick={() => setCreateGroupModalOpen(false)}>
-      <div className="glass-card w-full max-w-lg p-6 shadow-2xl animate-slide-up max-h-[90vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between mb-5">
-          <div>
-             <h2 className="text-xl font-bold text-white tracking-tight">Create New Group</h2>
-             <p className="text-xs text-surface-400 mt-1">A group is where your team communicates.</p>
+    <AnimatePresence>
+      <div 
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs select-none"
+        onClick={() => setCreateGroupModalOpen(false)}
+      >
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.95, y: 15 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.95, y: 15 }}
+          className="bg-white border border-gray-200 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl p-6 z-50 max-h-[90vh] flex flex-col"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between mb-5 shrink-0">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-[#993300]/10 flex items-center justify-center text-[#993300]">
+                <Hash className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-gray-900">Create Discussion Channel</h2>
+                <p className="text-[11px] text-gray-400">Inside {currentChannel.name}</p>
+              </div>
+            </div>
+            <button 
+              onClick={() => setCreateGroupModalOpen(false)} 
+              className="p-1 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
-          <button onClick={() => setCreateGroupModalOpen(false)} className="p-2 rounded-full hover:bg-surface-800 text-surface-500 hover:text-white transition-all"><X className="w-5 h-5" /></button>
-        </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5 flex-1 overflow-y-auto pr-1 custom-scrollbar">
-          <div className="space-y-4">
-            <div>
-              <label className="block text-[11px] font-bold text-surface-400 uppercase tracking-widest mb-1.5 ml-1">Group Name</label>
-              <div className="relative group">
-                 <div className="absolute left-3 top-1/2 -translate-y-1/2 text-surface-500 group-focus-within:text-brand-400 transition-colors">#</div>
-                 <input 
-                   value={name} 
-                   onChange={(e) => setName(e.target.value.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''))} 
-                   className="w-full pl-8 pr-4 py-2.5 bg-surface-950/50 border border-white/5 rounded-xl text-sm text-white placeholder-surface-600 focus:outline-none focus:border-brand-500/50 focus:ring-4 focus:ring-brand-500/10 transition-all" 
-                   placeholder="new-group" 
-                   required 
-                   autoFocus 
-                 />
+          <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto space-y-4 custom-scrollbar pr-1">
+            {/* Channel Type Selector */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-gray-700">Channel Type</label>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setType('public')}
+                  className={`p-3 rounded-2xl border text-left transition-all ${
+                    type === 'public'
+                      ? 'border-[#993300] bg-[#993300]/5 text-[#993300] font-bold shadow-xs'
+                      : 'border-gray-200 bg-white hover:bg-gray-50 text-gray-700'
+                  }`}
+                >
+                  <Hash className="w-4 h-4 mb-1" />
+                  <p className="text-xs font-bold">Public</p>
+                  <p className="text-[10px] text-gray-400 font-normal">All members</p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setType('private')}
+                  className={`p-3 rounded-2xl border text-left transition-all ${
+                    type === 'private'
+                      ? 'border-[#993300] bg-[#993300]/5 text-[#993300] font-bold shadow-xs'
+                      : 'border-gray-200 bg-white hover:bg-gray-50 text-gray-700'
+                  }`}
+                >
+                  <Lock className="w-4 h-4 mb-1" />
+                  <p className="text-xs font-bold">Private</p>
+                  <p className="text-[10px] text-gray-400 font-normal">Invited only</p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setType('announcement')}
+                  className={`p-3 rounded-2xl border text-left transition-all ${
+                    type === 'announcement'
+                      ? 'border-[#993300] bg-[#993300]/5 text-[#993300] font-bold shadow-xs'
+                      : 'border-gray-200 bg-white hover:bg-gray-50 text-gray-700'
+                  }`}
+                >
+                  <Megaphone className="w-4 h-4 mb-1" />
+                  <p className="text-xs font-bold">Broadcast</p>
+                  <p className="text-[10px] text-gray-400 font-normal">Admin posts</p>
+                </button>
               </div>
             </div>
 
+            {/* Name Input */}
             <div>
-              <label className="block text-[11px] font-bold text-surface-400 uppercase tracking-widest mb-1.5 ml-1">Description</label>
-              <textarea 
+              <label className="block text-xs font-bold text-gray-700 mb-1">Channel Name</label>
+              <div className="relative flex items-center">
+                <span className="absolute left-3 text-gray-400 text-xs font-bold">#</span>
+                <input 
+                  value={name} 
+                  onChange={(e) => setName(e.target.value)} 
+                  className="w-full bg-[#FAF8F5] border border-gray-200 rounded-xl pl-7 pr-3.5 py-2.5 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#993300] focus:ring-1 focus:ring-[#993300] font-medium" 
+                  placeholder="e.g. backend-updates, announcements" 
+                  required 
+                  autoFocus 
+                />
+              </div>
+            </div>
+
+            {/* Description */}
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">Description (optional)</label>
+              <input 
                 value={desc} 
                 onChange={(e) => setDesc(e.target.value)} 
-                className="w-full px-4 py-2.5 bg-surface-950/50 border border-white/5 rounded-xl text-sm text-white placeholder-surface-600 focus:outline-none focus:border-brand-500/50 focus:ring-4 focus:ring-brand-500/10 transition-all resize-none" 
-                placeholder="What's this group about?" 
-                rows={2}
+                className="w-full bg-[#FAF8F5] border border-gray-200 rounded-xl px-3.5 py-2 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#993300] focus:ring-1 focus:ring-[#993300]" 
+                placeholder="What is discussed in this channel?" 
               />
             </div>
 
-            <div>
-              <label className="block text-[11px] font-bold text-surface-400 uppercase tracking-widest mb-1.5 ml-1">Privacy Level</label>
-              <div className="grid grid-cols-3 gap-3">
-                {(['public', 'private', 'announcement'] as const).map((t) => (
-                  <button 
-                    key={t} 
-                    type="button" 
-                    onClick={() => setType(t)} 
-                    className={`flex flex-col items-center gap-1.5 py-3 px-2 rounded-xl text-xs font-bold capitalize transition-all border ${
-                      type === t 
-                        ? 'bg-brand-500/10 border-brand-500/50 text-brand-400 shadow-lg shadow-brand-500/5' 
-                        : 'bg-surface-800/30 border-white/5 text-surface-500 hover:bg-surface-800 hover:border-white/10'
-                    }`}
-                  >
-                    <span className="capitalize">{t}</span>
-                  </button>
-                ))}
+            {/* Member Selector (for Private Channels) */}
+            {type === 'private' && (
+              <div className="space-y-2 pt-1">
+                <label className="text-xs font-bold text-gray-700">Add Workspace Members</label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Filter members..."
+                    className="w-full pl-8 pr-3 py-1.5 bg-[#FAF8F5] border border-gray-200 rounded-xl text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:border-[#993300]"
+                  />
+                </div>
+                <div className="max-h-36 overflow-y-auto space-y-1 border border-gray-100 rounded-2xl p-1.5 bg-gray-50/50 custom-scrollbar">
+                  {filteredMembers.map((m) => {
+                    const isSelected = selectedIds.includes(m.user_id);
+                    return (
+                      <div
+                        key={m.user_id}
+                        onClick={() => toggleMember(m.user_id)}
+                        className={`flex items-center justify-between p-2 rounded-xl text-xs cursor-pointer transition-colors ${
+                          isSelected ? 'bg-[#993300]/10 text-[#993300] font-bold' : 'hover:bg-white text-gray-700'
+                        }`}
+                      >
+                        <span className="truncate">{m.user?.display_name || m.user?.username}</span>
+                        {isSelected && <Check className="w-3.5 h-3.5 text-[#993300]" />}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-              <p className="text-[10px] text-surface-500 mt-2 ml-1 italic">
-                {type === 'public' && 'Anyone in the channel can view and join.'}
-                {type === 'private' && 'Only invited members can see and join.'}
-                {type === 'announcement' && 'Only moderators can post messages.'}
-              </p>
-            </div>
+            )}
 
-            <div className="pt-2 border-t border-white/5">
-              <label className="block text-[11px] font-bold text-surface-400 uppercase tracking-widest mb-3 ml-1">
-                Add Members <span className="text-surface-600 font-normal ml-1">({selectedIds.length} selected)</span>
-              </label>
-              <div className="relative mb-3">
-                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-surface-600" />
-                 <input 
-                   type="text"
-                   value={search}
-                   onChange={(e) => setSearch(e.target.value)}
-                   placeholder="Search workspace members..."
-                   className="w-full pl-10 pr-4 py-2 bg-surface-950/50 border border-white/5 rounded-xl text-sm text-white placeholder-surface-600 focus:outline-none focus:border-brand-500/50 transition-all"
-                 />
-              </div>
-              <div className="max-h-40 overflow-y-auto space-y-1 pr-1 custom-scrollbar">
-                 {filteredMembers.map(m => (
-                   <button
-                     key={m.user_id}
-                     type="button"
-                     onClick={() => toggleMember(m.user_id)}
-                     className={`w-full flex items-center justify-between p-2 rounded-lg transition-all group ${
-                       selectedIds.includes(m.user_id) ? 'bg-brand-500/10' : 'hover:bg-surface-800/50'
-                     }`}
-                   >
-                     <div className="flex items-center gap-3">
-                       <div className="w-8 h-8 rounded-full bg-surface-700 flex items-center justify-center text-xs font-bold text-white">
-                         {m.user.display_name.charAt(0).toUpperCase()}
-                       </div>
-                       <div className="text-left">
-                         <p className={`text-sm font-medium ${selectedIds.includes(m.user_id) ? 'text-brand-400' : 'text-surface-200'}`}>
-                           {m.user.display_name}
-                         </p>
-                         <p className="text-[10px] text-surface-500">@{m.user.username}</p>
-                       </div>
-                     </div>
-                     <div className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all ${
-                       selectedIds.includes(m.user_id) ? 'bg-brand-500 border-brand-500 text-white' : 'border-white/10 group-hover:border-white/20'
-                     }`}>
-                       {selectedIds.includes(m.user_id) && <Check className="w-3.5 h-3.5" />}
-                     </div>
-                   </button>
-                 ))}
-              </div>
+            {/* Actions */}
+            <div className="flex gap-3 pt-3 shrink-0">
+              <button 
+                type="button" 
+                onClick={() => setCreateGroupModalOpen(false)} 
+                className="flex-1 py-2.5 px-4 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50 transition-colors"
+              >
+                Cancel
+              </button>
+              <button 
+                type="submit" 
+                disabled={loading || !name.trim()} 
+                className="flex-1 py-2.5 px-4 rounded-xl bg-[#993300] hover:bg-[#7F2A00] disabled:opacity-40 text-white text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2"
+              >
+                {loading ? <Loader2 className="w-4 h-4 animate-spin text-white" /> : 'Create Channel'}
+              </button>
             </div>
-          </div>
-
-          <div className="flex gap-3 pt-4 border-t border-white/5 sticky bottom-0 bg-surface-900/10 backdrop-blur-md">
-            <button type="button" onClick={() => setCreateGroupModalOpen(false)} className="px-6 py-2.5 rounded-xl text-sm font-bold text-surface-400 hover:text-white hover:bg-surface-800 transition-all">Cancel</button>
-            <button 
-              type="submit" 
-              disabled={loading || !name.trim()} 
-              className="flex-1 bg-brand-500 hover:bg-brand-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold py-2.5 rounded-xl shadow-lg shadow-brand-500/20 flex items-center justify-center gap-2 transition-all"
-            >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : (
-                <>
-                  <UserPlus className="w-4 h-4" />
-                  Create Group
-                </>
-              )}
-            </button>
-          </div>
-        </form>
+          </form>
+        </motion.div>
       </div>
-    </div>
+    </AnimatePresence>
   );
 }

@@ -1,6 +1,5 @@
-// @/pages/FormBuilder/components/FormShareModal.tsx
-
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useAuth } from "@/hooks/useAuth";
 import { createPortal } from "react-dom";
 import {
   X,
@@ -53,15 +52,23 @@ export default function FormShareModal({
 }: FormShareModalProps) {
   const isShareOpen = shareModalOpen !== undefined ? shareModalOpen : (isOpen ?? true);
   const handleCloseShare = onCloseShareModal || onClose || (() => {});
-  // State for collaborators list
-  const [collaborators, setCollaborators] = useState<Collaborator[]>([
-    {
-      email: "hitanshoswal980@gmail.com",
-      name: "Hitansh oswal (you)",
-      role: "Owner",
-      isYou: true,
-    },
-  ]);
+  const { user } = useAuth();
+
+  // State for collaborators list initialized dynamically from active user
+  const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
+
+  useEffect(() => {
+    if (user?.email) {
+      setCollaborators([
+        {
+          email: user.email,
+          name: `${user.name || "You"} (you)`,
+          role: "Owner",
+          isYou: true,
+        },
+      ]);
+    }
+  }, [user]);
 
   // Input for adding new editor collaborators
   const [newEmail, setNewEmail] = useState("");

@@ -10,17 +10,8 @@ import {
 } from 'date-fns';
 import { TodaysEventsProps, CalendarEvent, NotificationType } from '@/components/Header/types';
 
-// Mock events - some today, some other days
-const allEvents: CalendarEvent[] = [
-  { time: '10:00 AM', title: 'Team Standup', type: 'meeting' },
-  { time: '2:00 PM', title: 'Client Presentation', type: 'meeting' },
-  { time: '4:30 PM', title: 'Code Review', type: 'feedback' },
-  { time: '11:00 AM', title: 'Design Review', type: 'task' },
-  { time: '3:00 PM', title: 'Sprint Planning', type: 'meeting' },
-  { time: '9:30 AM', title: 'User Testing', type: 'feedback' },
-  { time: '1:00 PM', title: 'Lunch & Learn', type: 'meeting' },
-  { time: '5:00 PM', title: 'Project Deadline', type: 'task' },
-];
+// Events state - empty array for real data
+const allEvents: CalendarEvent[] = [];
 
 // Event type colors
 const getEventTypeColors = (colors: TodaysEventsProps['colors']): Record<NotificationType, string> => ({

@@ -20,11 +20,7 @@ chatClient.interceptors.request.use((config) => {
 chatClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error?.response?.status === 401 || error?.response?.status === 403) {
-      localStorage.removeItem("accessToken");
-      localStorage.removeItem("user");
-      window.dispatchEvent(new Event("auth:unauthorized"));
-    }
+    // Return error without destroying the main application session
     return Promise.reject(error);
   }
 );

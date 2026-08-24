@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from "react";
 import { motion } from "framer-motion";
-import { UserPlus, Send, RefreshCw } from "lucide-react";
+import { UserPlus, Send, RefreshCw, RotateCw, XCircle } from "lucide-react";
 import { colors } from "@/pages/ProjectLeader/Dashboard/TeamTab/tsFiles/constants";
 import {
   JoinRequest,
@@ -20,6 +20,8 @@ interface JoinRequestsSectionProps {
   handleViewRequest: (request: JoinRequest) => void;
   handleRefreshRequests: () => Promise<void>;
   setShowInviteModal: (show: boolean) => void;
+  handleResendInvite?: (invitation: Invitation) => Promise<void>;
+  handleRevokeInvite?: (invitation: Invitation) => Promise<void>;
 }
 
 const getRequestStatusColor = (status: JoinRequestStatus): string => {
@@ -60,8 +62,38 @@ export const JoinRequestsSection: React.FC<JoinRequestsSectionProps> = ({
   handleViewRequest,
   handleRefreshRequests,
   setShowInviteModal,
+  handleResendInvite,
+  handleRevokeInvite,
 }) => {
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [resendingId, setResendingId] = useState<string | null>(null);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
+
+  const onResend = async (e: React.MouseEvent, inv: Invitation) => {
+    e.stopPropagation();
+    if (!handleResendInvite || resendingId || revokingId) return;
+    setResendingId(inv.id);
+    try {
+      await handleResendInvite(inv);
+    } catch {
+      // Handled in toast
+    } finally {
+      setResendingId(null);
+    }
+  };
+
+  const onRevoke = async (e: React.MouseEvent, inv: Invitation) => {
+    e.stopPropagation();
+    if (!handleRevokeInvite || resendingId || revokingId) return;
+    setRevokingId(inv.id);
+    try {
+      await handleRevokeInvite(inv);
+    } catch {
+      // Handled in toast
+    } finally {
+      setRevokingId(null);
+    }
+  };
 
   const handleRefresh = useCallback(async () => {
     setIsRefreshing(true);
@@ -231,10 +263,10 @@ export const JoinRequestsSection: React.FC<JoinRequestsSectionProps> = ({
 
     return (
       <div className="space-y-2">
-        {invitations.slice(0, 3).map((invitation) => (
+        {invitations.map((invitation) => (
           <div
             key={invitation.id}
-            className="p-3 rounded-lg"
+            className="p-3 rounded-lg transition-all"
             style={{
               backgroundColor: colors.background,
               border: `1px solid ${colors.border}`,
@@ -275,6 +307,48 @@ export const JoinRequestsSection: React.FC<JoinRequestsSectionProps> = ({
                 >
                   Sent: {new Date(invitation.invitedAt).toLocaleDateString()}
                 </p>
+
+                {invitation.status === "pending" && (
+                  <div
+                    className="mt-2.5 pt-2 flex items-center justify-end gap-2 border-t"
+                    style={{ borderColor: colors.divider }}
+                  >
+                    <button
+                      onClick={(e) => onResend(e, invitation)}
+                      disabled={resendingId === invitation.id || revokingId === invitation.id}
+                      className="px-2 py-1 rounded text-[10px] font-medium flex items-center gap-1 transition-all hover:bg-emerald-50 active:scale-95 disabled:opacity-50"
+                      style={{
+                        color: "#2D6A4F",
+                        border: "1px solid rgba(45, 106, 79, 0.25)",
+                        backgroundColor: "rgba(45, 106, 79, 0.04)",
+                      }}
+                      title="Resend invitation email"
+                    >
+                      <RotateCw
+                        size={10}
+                        className={resendingId === invitation.id ? "animate-spin" : ""}
+                      />
+                      <span>{resendingId === invitation.id ? "Resending..." : "Resend"}</span>
+                    </button>
+
+                    <button
+                      onClick={(e) => onRevoke(e, invitation)}
+                      disabled={resendingId === invitation.id || revokingId === invitation.id}
+                      className="px-2 py-1 rounded text-[10px] font-medium flex items-center gap-1 transition-all hover:bg-red-50 active:scale-95 disabled:opacity-50 text-red-600"
+                      style={{
+                        border: "1px solid rgba(239, 68, 68, 0.25)",
+                        backgroundColor: "rgba(239, 68, 68, 0.04)",
+                      }}
+                      title="Revoke invitation"
+                    >
+                      <XCircle
+                        size={10}
+                        className={revokingId === invitation.id ? "animate-spin" : ""}
+                      />
+                      <span>{revokingId === invitation.id ? "Revoking..." : "Revoke"}</span>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>

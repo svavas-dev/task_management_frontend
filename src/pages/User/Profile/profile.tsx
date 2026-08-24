@@ -81,18 +81,18 @@ export default function ProfilePage() {
   });
 
   const [profileData, setProfileData] = useState<ProfileFormData>({
-    Firstname: "Hitansh",
-    middlename: "Bharat",
-    lastname: "Oswal",
-    username: "hitansh01",
-    country: "India",
-    pincode: "400001",
+    Firstname: "",
+    middlename: "",
+    lastname: "",
+    username: "",
+    country: "",
+    pincode: "",
     gender: "MALE",
     institute: "",
     course: "",
     yearofpassing: new Date().getFullYear(),
     about: "",
-    skills: "React, TypeScript, Node.js, Python, UI/UX Design",
+    skills: "",
     links: {
       portfolio: "",
       linkedin: "",
@@ -188,10 +188,10 @@ export default function ProfilePage() {
       }
 
       setProfileData({
-        Firstname: data.Firstname || "Hitansh",
-        middlename: data.middlename || "Bharat",
-        lastname: data.lastname || "Oswal",
-        username: data.username || "hitansh01",
+        Firstname: data.Firstname || "",
+        middlename: data.middlename || "",
+        lastname: data.lastname || "",
+        username: data.username || "",
         country: data.country || "",
         pincode: data.pincode || "",
         gender: data.gender || "MALE",
@@ -201,7 +201,7 @@ export default function ProfilePage() {
         about: data.about || "",
         skills: Array.isArray(data.skills)
           ? data.skills.join(", ")
-          : data.skills || "React, TypeScript, Node.js, Python, UI/UX Design",
+          : data.skills || "",
         links: {
           portfolio: data.links?.portfolio || "",
           linkedin: data.links?.linkedin || "",
@@ -210,8 +210,8 @@ export default function ProfilePage() {
           resume: data.links?.resume || "",
         },
         profilePhoto: data.profilePhoto || "",
-        avatarType: "upload",
-        avatarAnimal: "lion",
+        avatarType: data.avatarType || "upload",
+        avatarAnimal: data.avatarAnimal || "lion",
       });
 
       if (data.profilePhoto) {
@@ -221,8 +221,9 @@ export default function ProfilePage() {
       if (data.links?.resume) {
         setResumeName(data.links.resume.split("/").pop() || "Resume.pdf");
       }
-    } catch (err) {
-      setError("Failed to load profile.");
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || "Failed to fetch your profile";
+      setError(msg);
       console.error(err);
     } finally {
       setLoading(false);
@@ -544,10 +545,10 @@ export default function ProfilePage() {
 
                   {/* Name & Handle */}
                   <h2 className="text-xl font-bold text-stone-900 tracking-tight">
-                    {fullName || "Hitansh Bharat Oswal"}
+                    {fullName || "User Profile"}
                   </h2>
                   <p className="text-xs text-stone-500 font-medium mt-0.5">
-                    @{profileData.username || "hitansh01"}
+                    {profileData.username ? `@${profileData.username}` : "@username"}
                   </p>
 
                   {/* Active Badge */}
@@ -569,7 +570,7 @@ export default function ProfilePage() {
                         <div className="min-w-0">
                           <p className="text-[10px] uppercase font-bold text-stone-400">Email</p>
                           <p className="font-semibold text-stone-800 truncate">
-                            {profileData.username ? `${profileData.username}@gmail.com` : "hitansh01@gmail.com"}
+                            {profileData.username ? `${profileData.username}` : "Not set"}
                           </p>
                         </div>
                       </div>

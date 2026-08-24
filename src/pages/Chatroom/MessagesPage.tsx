@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Outlet, useLocation, useParams } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/stores/chatAuthStore';
 import { useAppStore } from '@/stores/chatAppStore';
 import * as api from '@/services/chat.service';
@@ -11,32 +11,23 @@ import JoinChannelModal from '@/pages/Chatroom/channel/joinChannelModal';
 import CreateGroupModal from '@/pages/Chatroom/group/createGroupModal';
 import FriendSearchModal from '@/pages/Chatroom/friend/friendSearchModal';
 import ThreadPanel from '@/pages/Chatroom/conversation/threadPanel';
+import PinnedDrawer from '@/components/Chatroom/drawers/PinnedDrawer';
+import NotificationsDrawer from '@/components/Chatroom/drawers/NotificationsDrawer';
+import SearchModal from '@/components/Chatroom/modals/SearchModal';
+import MediaViewerModal from '@/components/Chatroom/modals/MediaViewerModal';
 import MentorInvitationModal from '@/pages/Chatroom/channel/mentorInvitationModal';
 import { Loader2 } from 'lucide-react';
 
-/**
- * MessagesPage — Top-level wrapper for the entire Chatroom feature.
- * 
- * This component:
- * 1. Initializes the chatroom auth (connects socket with task manager's token)
- * 2. Renders the chatroom's own layout (sidebar + topbar + content area)
- * 3. Renders global chatroom modals
- * 
- * It lives inside the task manager's <Layout> so the main sidebar is still visible.
- */
 export default function MessagesPage() {
   const checkAuth = useAuthStore((s) => s.checkAuth);
   const { user, isLoading } = useAuthStore();
   const { addTypingUser, removeTypingUser } = useAppStore();
   const location = useLocation();
-  const { channelId } = useParams();
 
   const isSettings = 
     location.pathname.includes('/moderator-settings') ||
     location.pathname === '/messages/notifications' ||
     location.pathname === '/messages/pinned-messages';
-
-  const theme = user?.theme_preference || 'dark';
 
   const [invitationNotification, setInvitationNotification] = useState<any | null>(null);
 
@@ -45,7 +36,7 @@ export default function MessagesPage() {
     checkAuth();
   }, [checkAuth]);
 
-  // Check for pending mentor/advisor integration prompts on mount and periodically
+  // Check for pending mentor/advisor integration prompts
   useEffect(() => {
     if (!user) return;
 
@@ -64,7 +55,7 @@ export default function MessagesPage() {
     };
 
     checkInvitations();
-    const interval = setInterval(checkInvitations, 15000);
+    const interval = setInterval(checkInvitations, 20000);
     return () => clearInterval(interval);
   }, [user]);
 
@@ -84,30 +75,43 @@ export default function MessagesPage() {
 
   if (isLoading) {
     return (
-      <div className="h-screen w-screen flex items-center justify-center bg-surface-950">
-        <Loader2 className="w-8 h-8 text-brand-500 animate-spin" />
+      <div className="h-screen w-screen flex items-center justify-center bg-[#F9FAFB]">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="w-8 h-8 text-[#993300] animate-spin" />
+          <span className="text-xs font-semibold text-gray-500">Connecting to Chatroom...</span>
+        </div>
       </div>
     );
   }
 
+  const isHomeHub = location.pathname === '/messages' || location.pathname === '/messages/';
+  const showSidebar = !isSettings && !isHomeHub;
+  const showTopBar = !isSettings && !isHomeHub;
+
   return (
-    <div className={`chatroom-wrapper h-screen w-screen flex overflow-hidden theme-${theme} bg-surface-950 text-white`}>
-      {!isSettings && (
-        <div className={`${channelId ? 'hidden md:flex' : 'flex'} h-full shrink-0`}>
+    <div className="chatroom-wrapper h-screen w-screen flex overflow-hidden bg-[#F9FAFB] text-gray-900 font-sans">
+      {showSidebar && (
+        <div className="h-full shrink-0 flex">
           <ChatSidebar />
         </div>
       )}
-      <div className={`flex-1 flex flex-col min-w-0 ${!channelId && !isSettings ? 'hidden md:flex' : 'flex'}`}>
-        {!isSettings && <TopBar />}
-        <div className="flex-1 flex min-h-0 relative">
+      <div className="flex-1 flex flex-col min-w-0 bg-white">
+        {showTopBar && <TopBar />}
+        <div className="flex-1 flex min-h-0 relative bg-white">
           <Outlet />
         </div>
       </div>
+
+      {/* Global Modals & Drawers */}
       <CreateChannelModal />
       <JoinChannelModal />
       <CreateGroupModal />
       <FriendSearchModal />
       <ThreadPanel />
+      <PinnedDrawer />
+      <NotificationsDrawer />
+      <SearchModal />
+      <MediaViewerModal />
       <MentorInvitationModal 
         notification={invitationNotification} 
         onClose={() => setInvitationNotification(null)} 
