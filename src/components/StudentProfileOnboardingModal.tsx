@@ -101,35 +101,35 @@ export const StudentProfileOnboardingModal: React.FC<StudentProfileOnboardingMod
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm overflow-y-auto">
       <motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
-        className="w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden flex flex-col my-8"
+        className="w-full max-w-3xl bg-[#FDFBF7] rounded-3xl shadow-2xl border border-[#E8DFD1] overflow-hidden flex flex-col my-8"
       >
         {/* Banner Header */}
-        <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-700 p-6 text-white relative">
+        <div className="bg-gradient-to-r from-[#2D5A27] via-[#1B4332] to-[#3B2F2F] p-6 text-white relative">
           <div className="flex justify-between items-start">
             <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-xs font-bold backdrop-blur-md">
-                <Sparkles className="w-3.5 h-3.5" /> Participant Setup
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-bold backdrop-blur-md border border-white/20">
+                <Sparkles className="w-3.5 h-3.5 text-amber-200" /> Participant Setup
               </div>
-              <h2 className="text-2xl font-black tracking-tight">Complete Your Student Profile</h2>
-              <p className="text-xs text-emerald-100 max-w-lg">
+              <h2 className="text-2xl font-black tracking-tight text-white">Complete Your Student Profile</h2>
+              <p className="text-xs text-amber-100/90 max-w-lg">
                 This single step powers team matchmaking, grants project visibility to recruiters & convenors, and aligns you with event challenges.
               </p>
             </div>
-            <div className="text-right text-xs text-emerald-200 font-bold">
+            <div className="text-right text-xs text-amber-200 font-bold bg-white/10 px-2.5 py-1 rounded-xl border border-white/10">
               Step {step} of 3
             </div>
           </div>
 
           {/* Step Indicator Bar */}
           <div className="flex items-center gap-2 mt-5">
-            <div className={`h-1.5 flex-1 rounded-full transition-all ${step >= 1 ? 'bg-white' : 'bg-white/30'}`} />
-            <div className={`h-1.5 flex-1 rounded-full transition-all ${step >= 2 ? 'bg-white' : 'bg-white/30'}`} />
-            <div className={`h-1.5 flex-1 rounded-full transition-all ${step >= 3 ? 'bg-white' : 'bg-white/30'}`} />
+            <div className={`h-1.5 flex-1 rounded-full transition-all ${step >= 1 ? 'bg-amber-300' : 'bg-white/20'}`} />
+            <div className={`h-1.5 flex-1 rounded-full transition-all ${step >= 2 ? 'bg-amber-300' : 'bg-white/20'}`} />
+            <div className={`h-1.5 flex-1 rounded-full transition-all ${step >= 3 ? 'bg-amber-300' : 'bg-white/20'}`} />
           </div>
         </div>
 

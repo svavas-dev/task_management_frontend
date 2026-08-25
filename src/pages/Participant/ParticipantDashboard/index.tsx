@@ -9,7 +9,7 @@ import Layout from '@/components/layout';
 import { toast, Toaster } from 'react-hot-toast';
 import { 
   Users, Layers, MessageSquare, CheckCircle, 
-  Send, HelpCircle, Code, AlertTriangle, Settings, Plus, X, ArrowRight, ShieldAlert, UserCheck
+  Send, HelpCircle, Code, Settings, Plus, X, ArrowRight, ShieldAlert, UserCheck
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 
@@ -535,7 +535,7 @@ const ParticipantDashboard: React.FC = () => {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all shrink-0 ${activeTab === tab.id ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-slate-500 hover:text-slate-800'}`}
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all shrink-0 ${activeTab === tab.id ? 'bg-[#FAF6F0] text-[#2D5A27] border border-[#E8DFD1]' : 'text-[#6C5F56] hover:text-[#2C2523]'}`}
               >
                 <Icon className="w-4 h-4" />
                 <span>{tab.label}</span>
@@ -545,39 +545,60 @@ const ParticipantDashboard: React.FC = () => {
         </div>
 
         {activeTab === 'team' && selectedEvent && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <motion.div 
-              initial={{ opacity: 0, x: -10 }}
-              animate={{ opacity: 1, x: 0 }}
-              className="lg:col-span-1 space-y-6"
-            >
-              {team ? (
-                <>
-                  <div className="p-6 rounded-xl space-y-6 border border-slate-200 bg-white shadow-sm">
+          <div className="space-y-6">
+            {/* Top Student Profile Notice Banner */}
+            {(!studentProfile || !studentProfile.is_profile_complete) && (
+              <div className="p-6 rounded-2xl bg-[#FDFBF7] border border-[#E8DFD1] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FAF6F0] text-xs font-bold text-[#2D5A27] border border-[#E8DFD1]">
+                    <UserCheck className="w-3.5 h-3.5 text-[#2D5A27]" /> Student Profile Setup Required
+                  </div>
+                  <h3 className="text-lg font-bold text-[#2C2523]">Complete Your Participant Profile</h3>
+                  <p className="text-xs text-[#6C5F56]">
+                    Fill out your student registration details, technical & domain skill chips, and project experience to gain visibility and align with hackathon challenges.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowProfileModal(true)}
+                  className="px-5 py-2.5 rounded-xl bg-[#2D5A27] hover:bg-[#1F401B] text-white text-xs font-bold shadow-sm transition-colors shrink-0"
+                >
+                  Complete Setup Form
+                </button>
+              </div>
+            )}
+
+            {team ? (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <motion.div 
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  className="lg:col-span-1 space-y-6"
+                >
+                  <div className="p-6 rounded-2xl space-y-6 border border-[#E8DFD1] bg-[#FDFBF7] shadow-sm">
                     <div>
-                      <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">TEAM NAME</h3>
-                      <h2 className="text-2xl font-black text-slate-800">{team.name}</h2>
+                      <h3 className="text-xs font-bold text-[#6C5F56] uppercase tracking-widest mb-1">TEAM NAME</h3>
+                      <h2 className="text-2xl font-black text-[#2C2523]">{team.name}</h2>
                       <div className="flex items-center gap-2 mt-2">
-                        <span className="text-xs text-slate-500">Invite Code:</span>
-                        <code className="text-xs font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                        <span className="text-xs text-[#6C5F56]">Invite Code:</span>
+                        <code className="text-xs font-mono font-bold text-[#2D5A27] bg-[#FAF6F0] px-2.5 py-1 rounded-lg border border-[#E8DFD1]">
                           {team.invite_code}
                         </code>
                       </div>
                     </div>
 
-                    <div className="border-t border-slate-100 pt-4 space-y-3">
-                      <h4 className="text-xs font-bold text-slate-400 uppercase">Team Members</h4>
+                    <div className="border-t border-[#E8DFD1] pt-4 space-y-3">
+                      <h4 className="text-xs font-bold text-[#6C5F56] uppercase">Team Members</h4>
                       <div className="space-y-2">
                         {teamMembers.map((m, idx) => (
-                          <div key={idx} className="flex justify-between items-center bg-slate-50 p-2.5 rounded-lg text-xs border border-slate-200">
+                          <div key={idx} className="flex justify-between items-center bg-[#FAF6F0] p-3 rounded-xl text-xs border border-[#E8DFD1]">
                             <div>
-                              <span className="font-bold text-slate-800 block">{m.User?.display_name || m.User?.name || 'Member'}</span>
-                              <span className="text-slate-400 text-[10px]">{m.User?.email}</span>
+                              <span className="font-bold text-[#2C2523] block">{m.User?.display_name || m.User?.name || 'Member'}</span>
+                              <span className="text-[#6C5F56] text-[10px]">{m.User?.email}</span>
                             </div>
                             {m.is_leader ? (
-                              <span className="text-[9px] uppercase font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">Leader</span>
+                              <span className="text-[9px] uppercase font-bold text-amber-800 bg-amber-100/60 px-2 py-0.5 rounded-full border border-amber-200">Leader</span>
                             ) : (
-                              <span className="text-slate-500">Member</span>
+                              <span className="text-[#6C5F56]">Member</span>
                             )}
                           </div>
                         ))}
@@ -585,13 +606,13 @@ const ParticipantDashboard: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Team Rules & Constraints Validation Banner */}
+                  {/* Team Rules Verification */}
                   {selectedEvent.registration_fields && (
-                    <div className={`p-5 rounded-2xl border ${constraintResult.passed ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'} space-y-2`}>
+                    <div className={`p-5 rounded-2xl border ${constraintResult.passed ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-800'} space-y-2`}>
                       <div className="flex items-center justify-between">
                         <span className="font-extrabold text-[10px] uppercase tracking-wider flex items-center gap-1.5">
                           <ShieldAlert className="w-4 h-4" />
-                          <span>Team Formation Verification</span>
+                          <span>Team Verification</span>
                         </span>
                         <span className={`px-2 py-0.5 rounded text-[8px] font-black uppercase ${
                           constraintResult.passed ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
@@ -600,7 +621,7 @@ const ParticipantDashboard: React.FC = () => {
                         </span>
                       </div>
 
-                      {!constraintResult.passed ? (
+                      {!constraintResult.passed && (
                         <div className="space-y-1.5 text-xs text-slate-700 pt-1.5 border-t border-rose-200">
                           <p className="font-bold text-[9px] text-rose-900 uppercase">Failing Constraints:</p>
                           <ul className="list-disc pl-4 space-y-1 text-slate-600 font-medium text-[10px]">
@@ -609,169 +630,83 @@ const ParticipantDashboard: React.FC = () => {
                             ))}
                           </ul>
                         </div>
-                      ) : (
-                        <p className="text-[11px] text-slate-600 font-medium pt-1">
-                          🟢 All team formation rules are successfully met!
-                        </p>
                       )}
                     </div>
                   )}
 
-                  {/* Team Settings Form (Leader view) */}
+                  {/* Team Settings (Leader view) */}
                   {teamMembers.find(m => m.user_id === user?.id)?.is_leader && (
-                    <div className="p-6 rounded-xl space-y-6 border border-slate-200 bg-white shadow-sm">
-                      <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                        <Settings className="w-5 h-5 text-amber-700" />
+                    <div className="p-6 rounded-2xl space-y-5 border border-[#E8DFD1] bg-[#FDFBF7] shadow-sm">
+                      <h3 className="text-base font-bold text-[#2C2523] flex items-center gap-2">
+                        <Settings className="w-4 h-4 text-[#2D5A27]" />
                         <span>Team Branding & Settings</span>
                       </h3>
 
                       <form onSubmit={handleSaveTeamProfile} className="space-y-4">
                         <div>
-                          <label className="block text-xs font-semibold text-slate-500 mb-2 uppercase">Team Logo URL</label>
+                          <label className="block text-xs font-semibold text-[#6C5F56] mb-1 uppercase">Team Logo URL</label>
                           <input
                             type="url"
                             value={teamLogoUrl}
                             onChange={(e) => setTeamLogoUrl(e.target.value)}
                             placeholder="https://..."
-                            className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200"
+                            className="w-full px-3 py-2 text-sm rounded-xl border border-[#E8DFD1] bg-white"
                           />
                         </div>
 
                         <div>
-                          <label className="block text-xs font-semibold text-slate-500 mb-2 uppercase">Judging Availability Slot</label>
-                          <input
-                            type="text"
-                            value={teamAvailability}
-                            onChange={(e) => setTeamAvailability(e.target.value)}
-                            placeholder="e.g. Table 14 (2 PM - 4 PM)"
-                            className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-500 mb-2 uppercase">Team Bio</label>
+                          <label className="block text-xs font-semibold text-[#6C5F56] mb-1 uppercase">Team Bio</label>
                           <textarea
                             value={teamBio}
                             onChange={(e) => setTeamBio(e.target.value)}
                             placeholder="Brief description of your team..."
                             rows={3}
-                            className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200"
+                            className="w-full px-3 py-2 text-sm rounded-xl border border-[#E8DFD1] bg-white"
                           />
                         </div>
 
                         <div>
-                          <label className="block text-xs font-semibold text-slate-500 mb-2 uppercase">Team Skills & Competencies</label>
+                          <label className="block text-xs font-semibold text-[#6C5F56] mb-1 uppercase">Team Skills & Competencies</label>
                           <div className="flex gap-2">
                             <input
                               type="text"
                               value={newTeamSkill}
                               onChange={(e) => setNewTeamSkill(e.target.value)}
                               placeholder="e.g. Docker"
-                              className="flex-1 px-3 py-2 text-sm rounded-lg border border-slate-200"
+                              className="flex-1 px-3 py-2 text-sm rounded-xl border border-[#E8DFD1] bg-white"
                             />
-                            <button type="button" onClick={handleAddTeamSkill} className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-xs font-bold rounded-lg">Add</button>
+                            <button type="button" onClick={handleAddTeamSkill} className="px-3.5 py-2 bg-[#F4EFE6] hover:bg-[#E8DFD1] text-[#2C2523] text-xs font-bold rounded-xl border border-[#E8DFD1]">Add</button>
                           </div>
                           <div className="flex gap-1.5 flex-wrap mt-2">
                             {teamSkills.map(s => (
-                              <span key={s} className="bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full text-[10px] font-bold text-emerald-800 flex items-center gap-1">
-                                {s} <button type="button" onClick={() => handleRemoveTeamSkill(s)} className="hover:text-red-500 font-extrabold text-[9px] ml-0.5">×</button>
+                              <span key={s} className="bg-[#FAF6F0] border border-[#E8DFD1] px-2.5 py-1 rounded-full text-[10px] font-bold text-[#2D5A27] flex items-center gap-1">
+                                {s} <button type="button" onClick={() => handleRemoveTeamSkill(s)} className="hover:text-red-600 font-extrabold text-[10px] ml-0.5">×</button>
                               </span>
                             ))}
                           </div>
                         </div>
 
-                        <button type="submit" className="w-full py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg shadow-sm">
+                        <button type="submit" className="w-full py-2.5 bg-[#2D5A27] hover:bg-[#1F401B] text-white text-xs font-bold rounded-xl shadow-sm transition-colors">
                           Save Team Settings
                         </button>
                       </form>
-
-                      {mergeSourceCode && (
-                        <p className="text-xs text-slate-400">Target merge team code: {mergeSourceCode}</p>
-                      )}
                     </div>
                   )}
-                </>
-              ) : (
-                <div className="p-6 rounded-xl space-y-6 border border-slate-200 bg-white shadow-sm">
-                  <h3 className="text-lg font-bold text-slate-800">Create or Join a Team</h3>
-                  
-                  <form onSubmit={handleCreateTeam} className="space-y-4">
-                    <label className="block text-xs font-semibold text-slate-500 uppercase">1. Team Name</label>
-                    <input
-                      type="text"
-                      value={newTeamName}
-                      onChange={(e) => setNewTeamName(e.target.value)}
-                      placeholder="e.g. CyberKnights"
-                      className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200"
-                      required
-                    />
+                </motion.div>
 
-                    {/* Problem Statement Selector */}
-                    {publishedPS.length > 0 && (
-                      <div className="space-y-2">
-                        <label className="block text-xs font-semibold text-slate-500 uppercase">2. Select Problem Statement</label>
-                        <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                          {publishedPS.map((ps) => (
-                            <div
-                              key={ps.id}
-                              onClick={() => setSelectedPSId(ps.id)}
-                              className={`p-3 rounded-xl border text-xs cursor-pointer transition-all ${
-                                selectedPSId === ps.id
-                                  ? 'bg-emerald-50 border-emerald-500 text-emerald-950 font-medium'
-                                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-300'
-                              }`}
-                            >
-                              <div className="flex justify-between items-start gap-2">
-                                <span className="font-extrabold text-emerald-800">{ps.psId || ps.title}</span>
-                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-white text-slate-500 border border-slate-200">{ps.submittingDept || 'Institutional Challenge'}</span>
-                              </div>
-                              <p className="text-slate-500 text-[11px] line-clamp-1 mt-1">{ps.description}</p>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    <button type="submit" className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold rounded-lg shadow-sm flex items-center justify-center gap-1.5">
-                      <span>Create Team & Lock Challenge</span>
-                    </button>
-                  </form>
-
-                  <form onSubmit={handleJoinTeam} className="space-y-3 border-t border-slate-100 pt-6">
-                    <label className="block text-xs font-semibold text-slate-500 uppercase">Join Team via Invite Code</label>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={inviteCodeToJoin}
-                        onChange={(e) => setInviteCodeToJoin(e.target.value.toUpperCase())}
-                        placeholder="ZXY123"
-                        className="flex-1 px-3 py-2 text-sm rounded-lg border border-slate-200 font-mono uppercase"
-                        required
-                      />
-                      <button type="submit" className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold rounded-lg shadow-sm">
-                        Join
-                      </button>
-                    </div>
-                  </form>
-                </div>
-              )}
-            </motion.div>
-
-            <motion.div 
-              initial={{ opacity: 0, x: 10 }}
-              animate={{ opacity: 1, x: 0 }}
-              className="lg:col-span-2 space-y-6"
-            >
-              {team ? (
-                <>
-                  <div className="p-6 rounded-xl space-y-4 border border-slate-200 bg-white shadow-sm">
-                    <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                      <Layers className="w-5 h-5 text-emerald-700" />
+                <motion.div 
+                  initial={{ opacity: 0, x: 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  className="lg:col-span-2 space-y-6"
+                >
+                  <div className="p-6 rounded-2xl space-y-4 border border-[#E8DFD1] bg-[#FDFBF7] shadow-sm">
+                    <h3 className="text-base font-bold text-[#2C2523] flex items-center gap-2">
+                      <Layers className="w-5 h-5 text-[#2D5A27]" />
                       <span>Select Target Challenge</span>
                     </h3>
                     
                     {eventChallenges.length === 0 ? (
-                      <p className="text-slate-400 text-xs">No challenges uploaded for this hackathon yet.</p>
+                      <p className="text-[#6C5F56] text-xs">No challenges uploaded for this hackathon yet.</p>
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[35vh] overflow-y-auto pr-2">
                         {eventChallenges.map(c => {
@@ -780,13 +715,13 @@ const ParticipantDashboard: React.FC = () => {
                             <div 
                               key={c.id} 
                               onClick={() => handleSelectChallenge(c.id)}
-                              className={`p-4 rounded-xl border cursor-pointer hover:border-emerald-500/40 transition-all ${isSelected ? 'bg-emerald-50 border-emerald-300 text-slate-800' : 'bg-white border-slate-200 text-slate-800'}`}
+                              className={`p-4 rounded-xl border cursor-pointer hover:border-[#2D5A27] transition-all ${isSelected ? 'bg-[#FAF6F0] border-[#2D5A27] text-[#2C2523]' : 'bg-white border-[#E8DFD1] text-[#2C2523]'}`}
                             >
                               <div className="flex justify-between items-center mb-2">
                                 <h4 className="font-bold text-sm line-clamp-1">{c.title}</h4>
-                                {isSelected && <CheckCircle className="w-4 h-4 text-emerald-700 shrink-0" />}
+                                {isSelected && <CheckCircle className="w-4 h-4 text-[#2D5A27] shrink-0" />}
                               </div>
-                              <p className="text-slate-500 text-xs line-clamp-2 leading-relaxed">{c.description}</p>
+                              <p className="text-[#6C5F56] text-xs line-clamp-2 leading-relaxed">{c.description}</p>
                             </div>
                           );
                         })}
@@ -794,61 +729,169 @@ const ParticipantDashboard: React.FC = () => {
                     )}
                   </div>
 
-                  <div className="p-6 rounded-xl space-y-6 border border-slate-200 bg-white shadow-sm">
-                    <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                      <Code className="w-5 h-5 text-emerald-700" />
+                  <div className="p-6 rounded-2xl space-y-6 border border-[#E8DFD1] bg-[#FDFBF7] shadow-sm">
+                    <h3 className="text-base font-bold text-[#2C2523] flex items-center gap-2">
+                      <Code className="w-5 h-5 text-[#2D5A27]" />
                       <span>Hackathon Project Submission</span>
                     </h3>
 
-                    <form onSubmit={handleProjectSubmit} className="space-y-4 max-w-xl">
+                    <form onSubmit={handleProjectSubmit} className="space-y-4">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-500 mb-2 uppercase">Working Prototype URL (Demo Link)</label>
+                        <label className="block text-xs font-semibold text-[#6C5F56] mb-1 uppercase">Working Prototype URL (Demo Link)</label>
                         <input
                           type="url"
                           value={subUrl}
                           onChange={(e) => setSubUrl(e.target.value)}
                           placeholder="https://myproject.vercel.app"
-                          className="w-full px-4 py-2 text-sm rounded-lg border border-slate-200"
+                          className="w-full px-4 py-2 text-sm rounded-xl border border-[#E8DFD1] bg-white"
                           required
                         />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                          <label className="block text-xs font-semibold text-slate-500 mb-2 uppercase">GitHub Repository URL</label>
+                          <label className="block text-xs font-semibold text-[#6C5F56] mb-1 uppercase">GitHub Repository URL</label>
                           <input
                             type="url"
                             value={subRepo}
                             onChange={(e) => setSubRepo(e.target.value)}
                             placeholder="https://github.com/myteam/repo"
-                            className="w-full px-4 py-2 text-sm rounded-lg border border-slate-200"
+                            className="w-full px-4 py-2 text-sm rounded-xl border border-[#E8DFD1] bg-white"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-slate-500 mb-2 uppercase">Presentation Pitch Deck Link</label>
+                          <label className="block text-xs font-semibold text-[#6C5F56] mb-1 uppercase">Presentation Pitch Deck Link</label>
                           <input
                             type="url"
                             value={subPitch}
                             onChange={(e) => setSubPitch(e.target.value)}
-                            placeholder="https://docs.google.com/presentation/d/..."
-                            className="w-full px-4 py-2 text-sm rounded-lg border border-slate-200"
+                            placeholder="https://docs.google.com/presentation/..."
+                            className="w-full px-4 py-2 text-sm rounded-xl border border-[#E8DFD1] bg-white"
                           />
                         </div>
                       </div>
 
-                      <button type="submit" className="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold rounded-lg shadow-sm">
+                      <button type="submit" className="px-6 py-2.5 bg-[#2D5A27] hover:bg-[#1F401B] text-white text-xs font-bold rounded-xl shadow-sm transition-colors">
                         Submit Deliverables
                       </button>
                     </form>
                   </div>
-                </>
-              ) : (
-                <div className="text-center py-20 rounded-xl border border-slate-200 bg-white">
-                  <AlertTriangle className="w-8 h-8 text-amber-500 mx-auto mb-2" />
-                  <p className="text-slate-400">Please create or join a team on the left to select challenges and submit deliverables.</p>
+                </motion.div>
+              </div>
+            ) : (
+              /* NO TEAM DETECTED — FULL-WIDTH TEAM FORMATION & MATCHMAKER HUB */
+              <div className="space-y-8">
+                <div className="p-6 rounded-2xl bg-[#FDFBF7] border border-[#E8DFD1] shadow-sm text-[#2C2523] space-y-2">
+                  <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-md bg-[#2D5A27] text-white tracking-wider">
+                    Individual Registration Active
+                  </span>
+                  <h2 className="text-xl font-black text-[#2C2523]">You are not currently in a team for {selectedEvent.name}</h2>
+                  <p className="text-xs text-[#6C5F56]">
+                    You can either create a new team and select an institution problem statement, join an existing team via invite code, or connect with free-agent students below.
+                  </p>
                 </div>
-              )}
-            </motion.div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                  {/* Option A: Create a Team */}
+                  <div className="p-6 rounded-2xl bg-[#FDFBF7] border border-[#E8DFD1] shadow-sm space-y-5">
+                    <h3 className="text-lg font-extrabold text-[#2C2523] flex items-center gap-2">
+                      <Plus className="w-5 h-5 text-[#2D5A27]" />
+                      <span>Option A: Create a New Team</span>
+                    </h3>
+
+                    <form onSubmit={handleCreateTeam} className="space-y-4">
+                      <div>
+                        <label className="block text-xs font-bold text-[#6C5F56] uppercase mb-1">1. Team Name</label>
+                        <input
+                          type="text"
+                          value={newTeamName}
+                          onChange={(e) => setNewTeamName(e.target.value)}
+                          placeholder="e.g. CyberKnights"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-[#E8DFD1] text-sm bg-white focus:ring-2 focus:ring-[#2D5A27] focus:outline-none"
+                          required
+                        />
+                      </div>
+
+                      {/* Problem Statement Selector */}
+                      {publishedPS.length > 0 && (
+                        <div className="space-y-2">
+                          <label className="block text-xs font-bold text-[#6C5F56] uppercase">2. Select Institution Problem Statement</label>
+                          <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                            {publishedPS.map((ps) => (
+                              <div
+                                key={ps.id}
+                                onClick={() => setSelectedPSId(ps.id)}
+                                className={`p-3.5 rounded-xl border text-xs cursor-pointer transition-all ${
+                                  selectedPSId === ps.id
+                                    ? 'bg-[#FAF6F0] border-[#2D5A27] text-[#2C2523] font-medium shadow-sm'
+                                    : 'bg-white border-[#E8DFD1] text-[#6C5F56] hover:border-amber-300'
+                                }`}
+                              >
+                                <div className="flex justify-between items-start gap-2">
+                                  <span className="font-extrabold text-[#2D5A27]">{ps.psId || ps.title}</span>
+                                  <span className="text-[9px] px-2 py-0.5 rounded bg-[#F4EFE6] text-[#4A3B32] border border-[#E8DFD1] font-bold">
+                                    {ps.submittingDept || 'Institutional Challenge'}
+                                  </span>
+                                </div>
+                                <p className="text-[#6C5F56] text-[11px] line-clamp-2 mt-1 leading-relaxed">{ps.description}</p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <button type="submit" className="w-full py-3 bg-[#2D5A27] hover:bg-[#1F401B] text-white text-xs font-bold rounded-xl shadow-sm flex items-center justify-center gap-1.5 transition-colors">
+                        <span>Create Team & Lock Problem Statement</span>
+                      </button>
+                    </form>
+                  </div>
+
+                  {/* Option B: Join a Team via Invite Code & Teammates Quick Access */}
+                  <div className="p-6 rounded-2xl bg-[#FDFBF7] border border-[#E8DFD1] shadow-sm space-y-6 flex flex-col justify-between">
+                    <div className="space-y-4">
+                      <h3 className="text-lg font-extrabold text-[#2C2523] flex items-center gap-2">
+                        <Users className="w-5 h-5 text-[#2D5A27]" />
+                        <span>Option B: Join an Active Team</span>
+                      </h3>
+                      <p className="text-xs text-[#6C5F56]">
+                        Have a team invite code from a classmate or teammate? Enter it below to join their workspace immediately.
+                      </p>
+
+                      <form onSubmit={handleJoinTeam} className="space-y-3 pt-2">
+                        <label className="block text-xs font-bold text-[#6C5F56] uppercase">Invite Code</label>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={inviteCodeToJoin}
+                            onChange={(e) => setInviteCodeToJoin(e.target.value.toUpperCase())}
+                            placeholder="e.g. ZXY123"
+                            className="flex-1 px-3.5 py-2.5 rounded-xl border border-[#E8DFD1] text-sm font-mono uppercase bg-white focus:ring-2 focus:ring-[#2D5A27] focus:outline-none"
+                            required
+                          />
+                          <button type="submit" className="px-5 py-2.5 bg-[#2D5A27] hover:bg-[#1F401B] text-white text-xs font-bold rounded-xl shadow-sm transition-colors">
+                            Join Team
+                          </button>
+                        </div>
+                      </form>
+                    </div>
+
+                    <div className="p-5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD1] space-y-2">
+                      <h4 className="font-bold text-xs text-[#2C2523] uppercase">Looking for Free-Agent Teammates?</h4>
+                      <p className="text-[11px] text-[#6C5F56]">
+                        Explore students registered for {selectedEvent.name} who have not yet joined a team. View their technical skills, programming languages, and domain expertise.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('matchmaker')}
+                        className="mt-2 px-4 py-2 rounded-lg bg-[#F4EFE6] hover:bg-[#E8DFD1] text-[#2C2523] text-xs font-bold transition-colors border border-[#E8DFD1]"
+                      >
+                        Browse Free-Agents Directory ({freeAgents.length}) →
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
