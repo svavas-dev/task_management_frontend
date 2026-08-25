@@ -143,18 +143,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       return { isMentorOrAdvisor: hasMentorOrAdvisor, isNormalUser: hasNormal };
 
     } catch (error: any) {
-      console.error("Failed to fetch projects and roles:", error);
+      console.error("Failed to fetch PIS projects and roles (gracefully proceeding):", error);
       
-      if (error?.response?.status === 401) {
-        logout();
-        return { isMentorOrAdvisor: false, isNormalUser: true };
-      }
-
       if (isMounted.current) {
         setIsMentorOrAdvisor(false);
         setIsNormalUser(true);
         setMentorDashboardPath("/mentor-dashboard");
-        setUserProjectsCount(null);
+        setUserProjectsCount(0);
       }
 
       return { isMentorOrAdvisor: false, isNormalUser: true };
@@ -238,7 +233,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       const storedUser = localStorage.getItem("user");
 
       if (storedToken && storedUser) {
-        // Check if JWT token has expired
+        // Check if JWT token has expired (log debug warning, rely on IAM service 401 interceptor for actual auth session invalidation)
         try {
           const base64Url = storedToken.split(".")[1];
           if (base64Url) {
@@ -251,10 +246,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             );
             const { exp } = JSON.parse(jsonPayload);
             if (exp && Date.now() >= exp * 1000) {
-              console.warn("JWT token expired. Logging out automatically...");
-              logout();
-              setIsLoading(false);
-              return;
+              console.info("ℹ️ [AUTH-PROVIDER] JWT token exp timestamp passed. IAM client will refresh/re-verify on active endpoints.");
             }
           }
         } catch (e) {
