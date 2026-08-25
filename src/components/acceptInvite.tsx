@@ -192,7 +192,7 @@ function AcceptInvite() {
       if (token && token.startsWith("ey")) {
         console.log("2. Claiming Institution QR Code token on backend...");
         const res = await claimQRCodeToken(token).catch(() => null);
-        const claimedEventId = res?.data?.membership?.eventId || inviteData?.programId || inviteData?.eventId;
+        const claimedEventId = res?.data?.membership?.eventId || (inviteData as any)?.programId || (inviteData as any)?.eventId;
         
         if (res?.data?.accessToken) {
           console.log("🔑 Storing updated access token with claimed role:", role);
