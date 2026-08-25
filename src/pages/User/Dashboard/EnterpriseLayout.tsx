@@ -29,6 +29,12 @@ const EnterpriseLayout: React.FC = () => {
 
   const role = activeMembership.role.toLowerCase().trim();
 
+  // If the active membership is an Event Participant/Mentor or has an eventId, redirect to /user-dashboard
+  if (role === "participant" || role === "student" || (activeMembership as any).eventId) {
+    console.log("👉 Event participant/membership detected in EnterpriseLayout. Redirecting to /user-dashboard");
+    return <Navigate to="/user-dashboard" replace />;
+  }
+
   // Render the appropriate dashboard based on the selected role
   switch (role) {
     case "moderator":
@@ -37,10 +43,9 @@ const EnterpriseLayout: React.FC = () => {
     case "coordinator":
       return <CoordinatorDashboard />; 
     case "faculty":
-      // Replace with FacultyDashboard when it exists
       return <div className="p-8">Faculty Dashboard coming soon...</div>;
     default:
-      return <div className="p-8">Dashboard for role {role} coming soon...</div>;
+      return <Navigate to="/user-dashboard" replace />;
   }
 };
 

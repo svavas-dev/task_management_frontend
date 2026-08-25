@@ -385,20 +385,26 @@ const Login: React.FC = () => {
     // Delay navigation by 1 tick to allow React context state to flush. 
     // Otherwise, EnterpriseLayout might mount with the old empty array state and instantly redirect back out.
     setTimeout(() => {
-      if (finalMemberships.length === 0) {
-        console.log("5a. 0 memberships. B2C user routing to /user-dashboard");
-        // User is a normal B2C user
+      const isEnterpriseRole = (r?: string) => {
+        if (!r) return false;
+        const normalized = r.toLowerCase().trim();
+        return ["moderator", "program_manager", "coordinator", "faculty", "enterprise_admin", "client_admin"].includes(normalized);
+      };
+
+      const firstMem = finalMemberships[0];
+      const isEnterprise = firstMem && isEnterpriseRole(firstMem.role) && !firstMem.eventId;
+
+      if (isEnterprise && finalMemberships.length === 1) {
+        console.log("5b. 1 enterprise membership. Setting active and routing to /enterprise");
+        setActiveMembership(firstMem);
+        navigate("/enterprise", { replace: true });
+      } else if (isEnterprise && finalMemberships.length > 1) {
+        console.log("5c. Multiple enterprise memberships. Routing to /select-enterprise");
+        navigate("/select-enterprise", { replace: true });
+      } else {
+        console.log("5a. Event participant / B2C user routing to /user-dashboard");
         localStorage.setItem("activeView", "student");
         navigate("/user-dashboard", { replace: true });
-      } else if (finalMemberships.length === 1) {
-        console.log("5b. 1 membership. Setting active and routing to /enterprise");
-        // Automatically select the single membership
-        setActiveMembership(finalMemberships[0]);
-        navigate("/enterprise", { replace: true });
-      } else {
-        console.log("5c. Multiple memberships. Routing to /select-enterprise");
-        // Multiple memberships -> show enterprise selector
-        navigate("/select-enterprise", { replace: true });
       }
     }, 10);
   };
