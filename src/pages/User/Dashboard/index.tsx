@@ -481,7 +481,7 @@ const Dashboard: React.FC = () => {
     return <LoadingState />;
   }
 
-  if (!userHasProjects) {
+  if (!userHasProjects && myEvents.length === 0) {
     return (
       <EmptyState
         setShowJoinModal={setShowJoinModal}
