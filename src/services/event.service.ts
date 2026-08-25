@@ -22,21 +22,31 @@ export class EventService {
   // Events
   static async getEvents() {
     try {
-      const memRes = await eventApiClient.get("/events/my-memberships").catch(() => null);
+      console.log("📡 [EVENT-SERVICE-START] Fetching registered events for user...");
+      const memRes = await eventApiClient.get("/events/my-memberships").catch((err) => {
+        console.warn("⚠️ [EVENT-SERVICE-MEMBERSHIPS-FAILED] GET /events/my-memberships error:", err?.response?.data || err.message);
+        return null;
+      });
       const memberships = memRes?.data?.memberships || memRes?.data || [];
+      console.log("📥 [EVENT-SERVICE-MEMBERSHIPS-RECEIVED] Raw memberships:", memberships);
 
-      const eventsRes = await eventApiClient.get("/events").catch(() => null);
+      const eventsRes = await eventApiClient.get("/events").catch((err) => {
+        console.warn("⚠️ [EVENT-SERVICE-ALL-EVENTS-FAILED] GET /events error:", err?.response?.data || err.message);
+        return null;
+      });
       const allEvents: any[] = eventsRes?.data?.data || eventsRes?.data || [];
+      console.log("📥 [EVENT-SERVICE-ALL-EVENTS-RECEIVED] Total events on system:", allEvents.length);
 
       if (Array.isArray(memberships) && memberships.length > 0) {
         const memberEventIds = new Set(memberships.map((m: any) => m.eventId || m.event_id));
         const matchedEvents = allEvents.filter((e: any) => memberEventIds.has(e.id));
         
         if (matchedEvents.length > 0) {
+          console.log(`✅ [EVENT-SERVICE-MATCHED] Found ${matchedEvents.length} matched event(s):`, matchedEvents);
           return matchedEvents;
         }
 
-        return memberships.map((m: any) => ({
+        const fallbackEvts = memberships.map((m: any) => ({
           id: m.eventId || m.event_id,
           name: m.eventName || m.event_name || 'Hackathon / Event',
           description: `Active role: ${m.role || 'participant'}`,
@@ -44,11 +54,14 @@ export class EventService {
           event_mode: 'hybrid',
           start_date: new Date().toISOString()
         }));
+        console.log(`✅ [EVENT-SERVICE-FALLBACK] Returning ${fallbackEvts.length} fallback membership event(s):`, fallbackEvts);
+        return fallbackEvts;
       }
 
+      console.log(`ℹ️ [EVENT-SERVICE-NO-MEMBERSHIPS] No specific memberships found. Returning all ${allEvents.length} public events.`);
       return allEvents;
-    } catch (err) {
-      console.warn("Failed to fetch events from backend:", err);
+    } catch (err: any) {
+      console.error("❌ [EVENT-SERVICE-FATAL-ERROR] Failed to fetch events from backend:", err);
       return [];
     }
   }

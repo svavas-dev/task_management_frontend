@@ -215,14 +215,22 @@ const Dashboard: React.FC = () => {
   const fetchDashboardData = useCallback(async (showLoading = true) => {
     try {
       if (showLoading) setIsLoading(true);
+      console.log("📋 [USER-DASHBOARD] Mounting dashboard & initiating fetchDashboardData...");
 
       const [projectsRes, tasksRes, profileRes, eventsRes] = await Promise.all([
         getMyProjects(),
         getMypersonalTasks(),
         getMyProfile().catch(() => null),
-        EventService.getEvents().catch(() => []),
+        EventService.getEvents().then((evts) => {
+          console.log(`✅ [USER-DASHBOARD-EVENTS-RECEIVED] EventService returned ${evts?.length || 0} event(s):`, evts);
+          return evts;
+        }).catch((err) => {
+          console.error("❌ [USER-DASHBOARD-EVENTS-FAILED] EventService error:", err);
+          return [];
+        }),
       ]);
 
+      console.log(`🎨 [USER-DASHBOARD-SET-EVENTS] Updating myEvents state with ${eventsRes?.length || 0} registered event(s).`);
       setMyEvents(eventsRes || []);
 
 
