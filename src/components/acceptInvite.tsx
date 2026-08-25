@@ -192,15 +192,22 @@ function AcceptInvite() {
       if (token && token.startsWith("ey")) {
         console.log("2. Claiming Institution QR Code token on backend...");
         const res = await claimQRCodeToken(token).catch(() => null);
+        const claimedEventId = res?.data?.membership?.eventId || inviteData?.programId || inviteData?.eventId;
+        
         if (res?.data?.accessToken) {
           console.log("🔑 Storing updated access token with claimed role:", role);
           localStorage.setItem("accessToken", res.data.accessToken);
         }
 
         if (role === "mentor" || isMentorRole(role)) {
-          redirectPath = "/mentor-dashboard";
+          redirectPath = claimedEventId ? `/events/${claimedEventId}` : "/mentor-dashboard";
+          console.log(`🎯 [ACCEPT-INVITE-MENTOR] Resolved mentor event path: ${redirectPath}`);
+        } else if (claimedEventId) {
+          redirectPath = `/events/${claimedEventId}`;
+          console.log(`🎯 [ACCEPT-INVITE-PARTICIPANT] Directly entering Event Participant Workspace: ${redirectPath}`);
         } else {
           redirectPath = "/user-dashboard";
+          console.log("ℹ️ [ACCEPT-INVITE-FALLBACK] No specific eventId resolved. Fallback to /user-dashboard");
         }
       } else {
         if (token) {
