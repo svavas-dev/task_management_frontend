@@ -1,7 +1,9 @@
 import axios from "axios";
 
+const rawIamUrl = import.meta.env.VITE_IAM_API_URL || import.meta.env.VITE_API_BASE_URL;
+
 const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL, // gateway URL
+  baseURL: rawIamUrl, // IAM Server URL
   withCredentials: true,
   headers: {
     "Content-Type": "application/json",

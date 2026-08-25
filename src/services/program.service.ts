@@ -117,19 +117,12 @@ export const claimQRCodeToken = async (token: string) => {
     ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
   };
 
-  const rawBase = import.meta.env.VITE_EVENT_API_BASE_URL || import.meta.env.VITE_API_BASE_URL;
-  if (!rawBase) {
-    throw new Error("[ENV-MISSING] Missing environment variable VITE_EVENT_API_BASE_URL or VITE_API_BASE_URL! Please set your API URL in .env file.");
-  }
-
-  const cleanBase = rawBase.replace(/\/+$/, "");
-  const targetUrl = cleanBase.endsWith("/api")
-    ? `${cleanBase}/events/claim-qr-token`
-    : `${cleanBase}/api/events/claim-qr-token`;
+  const gatewayUrl = (import.meta.env.VITE_API_BASE_URL || 'https://api.sthitih.com').replace(/\/+$/, '');
+  const targetUrl = `${gatewayUrl}/events-api/events/claim-qr-token`;
 
   try {
     const { data } = await axios.post(targetUrl, { token }, { headers });
-    console.log("✅ Successfully claimed QR token via:", targetUrl);
+    console.log("✅ Successfully claimed QR token via Gateway:", targetUrl);
     return data;
   } catch (err: any) {
     console.error("❌ claimQRCodeToken error:", err?.response?.data?.message || err.message);
