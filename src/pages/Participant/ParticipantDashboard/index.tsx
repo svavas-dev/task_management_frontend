@@ -2,12 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate, useParams } from 'react-router-dom';
 import { EventService } from '@/services/event.service';
+import { StudentProfileService } from '@/services/studentProfile.service';
+import { StudentProfileOnboardingModal } from '@/components/StudentProfileOnboardingModal';
 import { Event, Challenge, Team, QAThread } from '@/types';
 import Layout from '@/components/layout';
 import { toast, Toaster } from 'react-hot-toast';
 import { 
   Users, Layers, MessageSquare, CheckCircle, 
-  Send, HelpCircle, Code, AlertTriangle, Settings, Plus, X, ArrowRight, ShieldAlert
+  Send, HelpCircle, Code, AlertTriangle, Settings, Plus, X, ArrowRight, ShieldAlert, UserCheck
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 
@@ -16,6 +18,14 @@ const ParticipantDashboard: React.FC = () => {
   const user: any = auth.user;
   const navigate = useNavigate();
   const { eventId } = useParams<{ eventId?: string }>();
+
+  // Student Profile Onboarding State
+  const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
+  const [studentProfile, setStudentProfile] = useState<any>(null);
+  const [publishedPS, setPublishedPS] = useState<any[]>([]);
+  const [selectedPSId, setSelectedPSId] = useState<string>('');
+  const [freeAgents, setFreeAgents] = useState<any[]>([]);
+  const [matchmakerSubTab, setMatchmakerSubTab] = useState<'teams' | 'free_agents'>('free_agents');
   
   const [activeTab, setActiveTab] = useState<'team' | 'matchmaker' | 'qa' | 'settings'>('team');
   const [events, setEvents] = useState<Event[]>([]);
@@ -60,8 +70,21 @@ const ParticipantDashboard: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
 
   useEffect(() => {
+    checkStudentProfile();
     fetchRegisteredEvents();
   }, [eventId]);
+
+  const checkStudentProfile = async () => {
+    try {
+      const prof = await StudentProfileService.getProfile();
+      setStudentProfile(prof);
+      if (!prof || !prof.is_profile_complete) {
+        setShowProfileModal(true);
+      }
+    } catch (err) {
+      console.warn("Could not check student profile status:", err);
+    }
+  };
 
   const fetchRegisteredEvents = async () => {
     try {
@@ -106,6 +129,16 @@ const ParticipantDashboard: React.FC = () => {
       const matcher = await EventService.getMatchmakerList(event.id);
       setMatchmakerList(matcher || []);
 
+      // Fetch published Problem Statements & Free Agents
+      const psList = await StudentProfileService.getProblemStatements(event.id);
+      setPublishedPS(psList || []);
+      if (psList && psList.length > 0) {
+        setSelectedPSId(psList[0].id);
+      }
+
+      const agentList = await StudentProfileService.getFreeAgents(event.id);
+      setFreeAgents(agentList || []);
+
       const liveTeam = await EventService.getMyTeam(event.id);
       if (liveTeam) {
         setTeam(liveTeam);
@@ -136,12 +169,17 @@ const ParticipantDashboard: React.FC = () => {
     }
 
     try {
-      const newTeam = await EventService.createTeam(selectedEvent.id, newTeamName);
-      toast.success('Team created successfully!');
+      const newTeam = await StudentProfileService.createTeamWithPS(selectedEvent.id, {
+        name: newTeamName,
+        problem_statement_id: selectedPSId || undefined
+      });
+      toast.success('Team created and linked to Problem Statement!');
       setTeam(newTeam);
-      setTeamMembers([{ id: 'm1', user_id: user?.id, is_leader: true, User: user }]);
+      setTeamMembers([{ id: 'm1', iam_user_id: user?.id, is_leader: true, User: user }]);
       setNewTeamName('');
+      if (selectedEvent) handleSelectEvent(selectedEvent);
     } catch (err) {
+      console.error(err);
       toast.error('Failed to create team');
     }
   };
@@ -657,21 +695,46 @@ const ParticipantDashboard: React.FC = () => {
                 <div className="p-6 rounded-xl space-y-6 border border-slate-200 bg-white shadow-sm">
                   <h3 className="text-lg font-bold text-slate-800">Create or Join a Team</h3>
                   
-                  <form onSubmit={handleCreateTeam} className="space-y-3">
-                    <label className="block text-xs font-semibold text-slate-500 uppercase">Create Team</label>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={newTeamName}
-                        onChange={(e) => setNewTeamName(e.target.value)}
-                        placeholder="Team Name"
-                        className="flex-1 px-3 py-2 text-sm rounded-lg border border-slate-200"
-                        required
-                      />
-                      <button type="submit" className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold rounded-lg shadow-sm">
-                        Create
-                      </button>
-                    </div>
+                  <form onSubmit={handleCreateTeam} className="space-y-4">
+                    <label className="block text-xs font-semibold text-slate-500 uppercase">1. Team Name</label>
+                    <input
+                      type="text"
+                      value={newTeamName}
+                      onChange={(e) => setNewTeamName(e.target.value)}
+                      placeholder="e.g. CyberKnights"
+                      className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200"
+                      required
+                    />
+
+                    {/* Problem Statement Selector */}
+                    {publishedPS.length > 0 && (
+                      <div className="space-y-2">
+                        <label className="block text-xs font-semibold text-slate-500 uppercase">2. Select Problem Statement</label>
+                        <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                          {publishedPS.map((ps) => (
+                            <div
+                              key={ps.id}
+                              onClick={() => setSelectedPSId(ps.id)}
+                              className={`p-3 rounded-xl border text-xs cursor-pointer transition-all ${
+                                selectedPSId === ps.id
+                                  ? 'bg-emerald-50 border-emerald-500 text-emerald-950 font-medium'
+                                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-300'
+                              }`}
+                            >
+                              <div className="flex justify-between items-start gap-2">
+                                <span className="font-extrabold text-emerald-800">{ps.psId || ps.title}</span>
+                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-white text-slate-500 border border-slate-200">{ps.submittingDept || 'Institutional Challenge'}</span>
+                              </div>
+                              <p className="text-slate-500 text-[11px] line-clamp-1 mt-1">{ps.description}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <button type="submit" className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold rounded-lg shadow-sm flex items-center justify-center gap-1.5">
+                      <span>Create Team & Lock Challenge</span>
+                    </button>
                   </form>
 
                   <form onSubmit={handleJoinTeam} className="space-y-3 border-t border-slate-100 pt-6">
@@ -790,31 +853,124 @@ const ParticipantDashboard: React.FC = () => {
         )}
 
         {activeTab === 'matchmaker' && selectedEvent && (
-          <div className="p-6 rounded-xl border border-slate-200 bg-white shadow-sm space-y-4">
-            <div className="flex justify-between items-center">
-              <h3 className="text-lg font-bold text-slate-800">Teammate Matchmaker (Registered solo participants)</h3>
-              <button
-                onClick={handleToggleMatching}
-                className={`px-3 py-1 rounded text-xs font-bold ${isMatchingVisible ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}
-              >
-                Matchmaker: {isMatchingVisible ? 'Visible' : 'Hidden'}
-              </button>
+          <div className="p-6 rounded-xl border border-slate-200 bg-white shadow-sm space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+              <div>
+                <h3 className="text-lg font-extrabold text-slate-800 flex items-center gap-2">
+                  <Layers className="w-5 h-5 text-emerald-600" />
+                  <span>Teammate Matchmaker & Collaboration Directory</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Browse unassigned registered students looking for teams or explore active teams seeking new members.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-xl">
+                <button
+                  type="button"
+                  onClick={handleToggleMatching}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${isMatchingVisible ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}`}
+                >
+                  {isMatchingVisible ? 'Visible' : 'Hidden'}
+                </button>
+                <button
+                  onClick={() => setMatchmakerSubTab('free_agents')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                    matchmakerSubTab === 'free_agents' ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Free-Agent Students ({freeAgents.length})
+                </button>
+                <button
+                  onClick={() => setMatchmakerSubTab('teams')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                    matchmakerSubTab === 'teams' ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Solo Registrations ({matchmakerList.length})
+                </button>
+              </div>
             </div>
 
-            {matchmakerList.length === 0 ? (
-              <p className="text-slate-400 text-sm">Everyone in this event is currently teamed up, or no registerees yet.</p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {matchmakerList.map((m, idx) => (
-                  <div key={idx} className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-4 hover:border-emerald-300 transition-all">
-                    <div>
-                      <h4 className="font-bold text-slate-800 text-sm">{m.display_name || m.name}</h4>
-                      <p className="text-xs text-slate-500">{m.email}</p>
+            {matchmakerSubTab === 'free_agents' && (
+              freeAgents.length === 0 ? (
+                <div className="p-8 text-center rounded-2xl bg-slate-50 border border-slate-200">
+                  <p className="text-slate-500 text-sm">No unassigned free-agent students currently available for this event.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {freeAgents.map((agent) => (
+                    <div key={agent.id} className="p-5 rounded-2xl bg-white border border-slate-200 space-y-4 hover:border-emerald-400 hover:shadow-md transition-all flex flex-col justify-between">
+                      <div className="space-y-3">
+                        <div className="flex justify-between items-start">
+                          <div>
+                            <h4 className="font-extrabold text-slate-800 text-sm">{agent.display_name || agent.username}</h4>
+                            <p className="text-xs text-slate-500">{agent.department || 'Student'} • {agent.program_year || agent.academic_year || 'Participant'}</p>
+                          </div>
+                          <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            {agent.availability_status || 'Active'}
+                          </span>
+                        </div>
+
+                        {agent.college_institution && (
+                          <p className="text-xs text-slate-600 font-medium">🏫 {agent.college_institution}</p>
+                        )}
+
+                        {Array.isArray(agent.technical_skills) && agent.technical_skills.length > 0 && (
+                          <div className="space-y-1">
+                            <span className="text-[10px] font-bold text-slate-400 uppercase">Skills</span>
+                            <div className="flex flex-wrap gap-1">
+                              {agent.technical_skills.map((s: string) => (
+                                <span key={s} className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
+                                  {s}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {Array.isArray(agent.domain_expertise) && agent.domain_expertise.length > 0 && (
+                          <div className="space-y-1">
+                            <span className="text-[10px] font-bold text-slate-400 uppercase">Domain</span>
+                            <div className="flex flex-wrap gap-1">
+                              {agent.domain_expertise.map((d: string) => (
+                                <span key={d} className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                                  {d}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        onClick={() => toast.success(`Invite sent to ${agent.display_name || agent.username}!`)}
+                        className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-colors shadow-sm flex items-center justify-center gap-1.5 mt-2"
+                      >
+                        <UserCheck className="w-4 h-4" /> Invite to Team
+                      </button>
                     </div>
-                    {m.bio && <p className="text-xs text-slate-500 italic line-clamp-2 leading-relaxed">{m.bio}</p>}
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )
+            )}
+
+            {matchmakerSubTab === 'teams' && (
+              matchmakerList.length === 0 ? (
+                <p className="text-slate-400 text-sm">No solo registrees found.</p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {matchmakerList.map((m, idx) => (
+                    <div key={idx} className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-4 hover:border-emerald-300 transition-all">
+                      <div>
+                        <h4 className="font-bold text-slate-800 text-sm">{m.display_name || m.name}</h4>
+                        <p className="text-xs text-slate-500">{m.email}</p>
+                      </div>
+                      {m.bio && <p className="text-xs text-slate-500 italic line-clamp-2 leading-relaxed">{m.bio}</p>}
+                    </div>
+                  ))}
+                </div>
+              )
             )}
           </div>
         )}
@@ -1090,6 +1246,17 @@ const ParticipantDashboard: React.FC = () => {
           </motion.div>
         )}
       </div>
+
+      {/* Student Profile Onboarding Modal */}
+      <StudentProfileOnboardingModal
+        isOpen={showProfileModal}
+        initialProfile={studentProfile}
+        onComplete={(updated) => {
+          setStudentProfile(updated);
+          setShowProfileModal(false);
+          if (selectedEvent) handleSelectEvent(selectedEvent);
+        }}
+      />
     </Layout>
   );
 };
