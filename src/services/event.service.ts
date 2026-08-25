@@ -1,6 +1,10 @@
 import axios from "axios";
 
-const EVENT_API_BASE_URL = import.meta.env.VITE_EVENT_API_BASE_URL || "http://localhost:5000/api";
+const rawEventBase = import.meta.env.VITE_EVENT_API_BASE_URL || import.meta.env.VITE_API_BASE_URL;
+if (!rawEventBase) {
+  console.warn("[ENV-WARNING] VITE_EVENT_API_BASE_URL / VITE_API_BASE_URL not defined in .env. Defaulting to relative API endpoint.");
+}
+const EVENT_API_BASE_URL = rawEventBase ? (rawEventBase.replace(/\/+$/, '') + (rawEventBase.endsWith('/api') ? '' : '/api')) : '/api';
 
 const eventApiClient = axios.create({
   baseURL: EVENT_API_BASE_URL,

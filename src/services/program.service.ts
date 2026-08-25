@@ -117,24 +117,22 @@ export const claimQRCodeToken = async (token: string) => {
     ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
   };
 
-  const fallbackUrls = [
-    "http://localhost:5000/api/events/claim-qr-token",
-    "http://localhost:5000/events/claim-qr-token",
-    "http://localhost:9000/api/events/claim-qr-token",
-    "http://localhost:8080/api/events/claim-qr-token",
-    "http://localhost:3000/api/events/claim-qr-token",
-  ];
-
-  for (const url of fallbackUrls) {
-    try {
-      const { data } = await axios.post(url, { token }, { headers });
-      console.log("✅ Successfully claimed QR token via:", url);
-      return data;
-    } catch (_e) {
-      // Continue trying next endpoint
-    }
+  const rawBase = import.meta.env.VITE_EVENT_API_BASE_URL || import.meta.env.VITE_API_BASE_URL;
+  if (!rawBase) {
+    throw new Error("[ENV-MISSING] Missing environment variable VITE_EVENT_API_BASE_URL or VITE_API_BASE_URL! Please set your API URL in .env file.");
   }
 
-  console.error("All claimQRCodeToken fallbacks failed.");
-  return null;
+  const cleanBase = rawBase.replace(/\/+$/, "");
+  const targetUrl = cleanBase.endsWith("/api")
+    ? `${cleanBase}/events/claim-qr-token`
+    : `${cleanBase}/api/events/claim-qr-token`;
+
+  try {
+    const { data } = await axios.post(targetUrl, { token }, { headers });
+    console.log("✅ Successfully claimed QR token via:", targetUrl);
+    return data;
+  } catch (err: any) {
+    console.error("❌ claimQRCodeToken error:", err?.response?.data?.message || err.message);
+    throw err;
+  }
 };
