@@ -101,7 +101,11 @@ export class EventService {
   static async getMyTeam(eventId: string) {
     try {
       const res = await eventApiClient.get(`/teams/event/${eventId}/my`);
-      return res.data?.data || res.data;
+      const payload = res.data?.data;
+      if (payload && (payload.id || payload.name)) {
+        return payload;
+      }
+      return null;
     } catch (err) {
       return null;
     }

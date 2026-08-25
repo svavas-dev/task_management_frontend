@@ -140,7 +140,7 @@ const ParticipantDashboard: React.FC = () => {
       setFreeAgents(agentList || []);
 
       const liveTeam = await EventService.getMyTeam(event.id);
-      if (liveTeam) {
+      if (liveTeam && (liveTeam.id || liveTeam.name)) {
         setTeam(liveTeam);
         setTeamMembers(liveTeam.TeamMembers || []);
         setTeamBio(liveTeam.bio || '');
