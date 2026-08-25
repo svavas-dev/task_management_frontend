@@ -21,9 +21,7 @@ formBuilderClient.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error?.response?.status === 401 || error?.response?.status === 403) {
-      localStorage.removeItem("accessToken");
-      localStorage.removeItem("user");
-      window.dispatchEvent(new Event("auth:unauthorized"));
+      console.warn(`⚠️ [FORM-BUILDER-CLIENT] 401/403 response for ${error.config?.url}. Suppressing global logout to allow multi-service co-existence.`);
     }
     return Promise.reject(error);
   }
