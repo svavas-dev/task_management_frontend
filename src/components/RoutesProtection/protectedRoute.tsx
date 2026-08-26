@@ -16,6 +16,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   const location = useLocation();
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [singleProjectId, setSingleProjectId] = useState<string | null>(null);
+  const [singleEventId, setSingleEventId] = useState<string | null>(null);
   const [isCheckingProject, setIsCheckingProject] = useState(false);
 
   // Refresh projects count when component mounts
@@ -25,16 +26,9 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     }
   }, [auth, auth.isAuthenticated, auth.refreshUserProjectsCount]);
 
-  // If user has exactly one project and is trying to access dashboard, get the project ID and redirect
+  // If user has exactly one workspace and is trying to access dashboard, redirect
   useEffect(() => {
     const checkAndRedirect = async () => {
-      // Only run this effect if:
-      // 1. User is authenticated
-      // 2. Auth is done loading
-      // 3. We have the projects count
-      // 4. User has exactly one project
-      // 5. Current path is the dashboard
-      // 6. We're not already redirecting or checking
       const isMentorOrAdvisor = !!auth.isMentorOrAdvisor;
       if (
         auth.isAuthenticated && 
@@ -61,19 +55,22 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
           if (totalCount === 1) {
             if (projects.length === 1 && projects[0]?.id) {
               setSingleProjectId(projects[0].id);
+              setSingleEventId(null);
               setIsRedirecting(true);
             } else if (events.length === 1 && events[0]?.id) {
-              // Redirect to single event workspace
+              setSingleEventId(events[0].id);
+              setSingleProjectId(null);
               setIsRedirecting(true);
-              window.location.href = `/events/${events[0].id}`;
             } else {
               setIsRedirecting(false);
               setSingleProjectId(null);
+              setSingleEventId(null);
             }
           } else {
             // Total items >= 2 or 0: Stay on User Dashboard
             setIsRedirecting(false);
             setSingleProjectId(null);
+            setSingleEventId(null);
           }
         } catch (error) {
           console.error("Failed to fetch workspaces for redirect:", error);
@@ -156,9 +153,13 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     return <Navigate to={routes.moderatorDashboard} replace />;
   }
 
-  // If we have a single project ID and we're on the dashboard, redirect to project dashboard
+  // If we have a single project ID or event ID and we're on the dashboard, redirect
   if (isRedirecting && singleProjectId && location.pathname === routes.dashboard) {
     return <Navigate to={getProjectDetailUrl(singleProjectId)} replace />;
+  }
+
+  if (isRedirecting && singleEventId && location.pathname === routes.dashboard) {
+    return <Navigate to={`/events/${singleEventId}`} replace />;
   }
 
   return <>{children}</>;

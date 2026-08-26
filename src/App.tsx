@@ -474,6 +474,19 @@ function App() {
               />
 
               <Route
+                path="/events/:eventId"
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<DashboardSkeleton />}>
+                        <ParticipantDashboard />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route
                 path="/projects/:projectId"
                 element={
                   <ProtectedRoute>
