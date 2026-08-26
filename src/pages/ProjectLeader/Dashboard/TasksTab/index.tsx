@@ -52,6 +52,7 @@ import {
 } from "@/pages/ProjectLeader/Dashboard/TasksTab/types";
 
 interface TasksTabProps {
+  projectId?: string;
   onOpenCreateModal?: () => void;
   showTaskModal?: boolean;
   onCloseCreateModal?: () => void;
@@ -60,13 +61,15 @@ interface TasksTabProps {
 }
 
 const TasksTab: React.FC<TasksTabProps> = ({
+  projectId: propProjectId,
   showTaskModal: externalShowTaskModal,
   onCloseCreateModal,
   initialOpenTaskId,
   onInitialTaskOpened,
 }) => {
-  // Get project ID from route params
-  const { projectId } = useParams<{ projectId: string }>();
+  // Get project ID from route params or props
+  const { projectId: routeProjectId } = useParams<{ projectId: string }>();
+  const projectId = propProjectId || routeProjectId;
 
   // Harmonious color palette matching the rest of the app
   const colors = {
