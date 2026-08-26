@@ -8,6 +8,7 @@ interface StudentProfileOnboardingModalProps {
   isOpen: boolean;
   initialProfile?: any;
   onComplete: (updatedProfile: any) => void;
+  onClose?: () => void;
 }
 
 const SKILL_OPTIONS = {
@@ -21,7 +22,8 @@ const SKILL_OPTIONS = {
 export const StudentProfileOnboardingModal: React.FC<StudentProfileOnboardingModalProps> = ({
   isOpen,
   initialProfile,
-  onComplete
+  onComplete,
+  onClose
 }) => {
   const [step, setStep] = useState<number>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -47,6 +49,23 @@ export const StudentProfileOnboardingModal: React.FC<StudentProfileOnboardingMod
   const [researchInterests, setResearchInterests] = useState(initialProfile?.research_interests?.join(', ') || '');
   const [availabilityStatus, setAvailabilityStatus] = useState(initialProfile?.availability_status || 'Full-time Active');
   const [consentGiven, setConsentGiven] = useState(true);
+
+  // Scroll freeze & Escape key listener
+  React.useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape' && onClose) {
+          onClose();
+        }
+      };
+      window.addEventListener('keydown', handleKeyDown);
+      return () => {
+        document.body.style.overflow = 'unset';
+        window.removeEventListener('keydown', handleKeyDown);
+      };
+    }
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -101,16 +120,34 @@ export const StudentProfileOnboardingModal: React.FC<StudentProfileOnboardingMod
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm overflow-y-auto">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget && onClose) {
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm overflow-y-auto"
+    >
       <motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
-        className="w-full max-w-3xl bg-[#FDFBF7] rounded-3xl shadow-2xl border border-[#E8DFD1] overflow-hidden flex flex-col my-8"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-3xl bg-[#FDFBF7] rounded-3xl shadow-2xl border border-[#E8DFD1] overflow-hidden flex flex-col my-8 relative"
       >
         {/* Banner Header */}
         <div className="bg-gradient-to-r from-[#2D5A27] via-[#1B4332] to-[#3B2F2F] p-6 text-white relative">
-          <div className="flex justify-between items-start">
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="absolute top-4 right-4 text-white/80 hover:text-white bg-white/10 hover:bg-white/20 p-1.5 rounded-full transition-all"
+              title="Close (Esc)"
+            >
+              ✕
+            </button>
+          )}
+          <div className="flex justify-between items-start pr-8">
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-bold backdrop-blur-md border border-white/20">
                 <Sparkles className="w-3.5 h-3.5 text-amber-200" /> Participant Setup

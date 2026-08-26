@@ -149,9 +149,11 @@ export interface EmptyStateProps {
 
 export interface ProjectsSectionProps {
   projects: DashboardProject[];
+  events?: any[];
   navigate: (path: string) => void;
   setShowCreateModal: (show: boolean) => void;
   onProjectClick: (project: DashboardProject) => void;
+  onEventClick?: (event: any) => void;
 }
 
 export interface InvitationsSectionProps {

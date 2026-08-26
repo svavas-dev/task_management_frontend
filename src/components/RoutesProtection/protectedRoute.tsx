@@ -5,6 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { routes, getProjectDetailUrl } from "@/config/routes";
 import LoadingSpinner from "@/components/loadingSpinner";
 import { getMyProjects } from "@/services/pis.service";
+import { EventService } from "@/services/event.service";
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -39,7 +40,6 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
         auth.isAuthenticated && 
         !auth.isLoading && 
         !isMentorOrAdvisor &&
-        auth.userProjectsCount === 1 && 
         location.pathname === routes.dashboard &&
         !isRedirecting &&
         !isCheckingProject
@@ -47,20 +47,36 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
         setIsCheckingProject(true);
         
         try {
-          // Fetch the projects to get the first project's ID
-          const response = await getMyProjects();
-          const projects = response.data.data || [];
+          // Fetch both projects and registered events
+          const [projectsRes, eventsRes] = await Promise.all([
+            getMyProjects().catch(() => ({ data: { data: [] } })),
+            EventService.getEvents().catch(() => [])
+          ]);
           
-          if (projects.length === 1 && projects[0]?.id) {
-            setSingleProjectId(projects[0].id);
-            setIsRedirecting(true);
+          const projects = projectsRes.data?.data || projectsRes.data || [];
+          const events = Array.isArray(eventsRes) ? eventsRes : [];
+          
+          const totalCount = projects.length + events.length;
+          
+          if (totalCount === 1) {
+            if (projects.length === 1 && projects[0]?.id) {
+              setSingleProjectId(projects[0].id);
+              setIsRedirecting(true);
+            } else if (events.length === 1 && events[0]?.id) {
+              // Redirect to single event workspace
+              setIsRedirecting(true);
+              window.location.href = `/events/${events[0].id}`;
+            } else {
+              setIsRedirecting(false);
+              setSingleProjectId(null);
+            }
           } else {
-            // If something went wrong, just show the dashboard
+            // Total items >= 2 or 0: Stay on User Dashboard
             setIsRedirecting(false);
             setSingleProjectId(null);
           }
         } catch (error) {
-          console.error("Failed to fetch projects for redirect:", error);
+          console.error("Failed to fetch workspaces for redirect:", error);
           setIsRedirecting(false);
           setSingleProjectId(null);
         } finally {
@@ -70,7 +86,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     };
 
     checkAndRedirect();
-  }, [auth.isAuthenticated, auth.isLoading, auth.userProjectsCount, auth.isMentorOrAdvisor, location.pathname, isRedirecting, isCheckingProject]);
+  }, [auth.isAuthenticated, auth.isLoading, auth.isMentorOrAdvisor, location.pathname, isRedirecting, isCheckingProject]);
 
   // Show loading spinner while checking authentication or loading projects count or checking for redirect
   if (

@@ -738,6 +738,15 @@ function App() {
               />
 
               <Route
+                path={routes.workspaces}
+                element={
+                  <ProtectedRoute>
+                    <ProjectsRouteWrapper />
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route
                 path={routes.profile}
                 element={
                   <ProtectedRoute>

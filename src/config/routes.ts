@@ -43,6 +43,7 @@ export const routes = {
   projectDashboard: "/projects/:projectId",
   taskCreate: "/tasks/create",
   projects: "/my-projects",
+  workspaces: "/my-workspaces",
   projectDetail: "/projects/:id",
   projectCreate: "/projects/create",
   team: "/team",

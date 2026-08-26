@@ -4,7 +4,6 @@ import { motion } from "framer-motion";
 import { FolderPlus, ChevronRight, ArrowRight } from "lucide-react";
 import { ProjectsSectionProps } from "@/pages/User/Dashboard/types";
 import ProjectCard from "@/pages/User/MyProjects/projectCard";
-import { routes } from "@/config/routes";
 import { getProjectProgress } from "@/services/tms.service";
 import { getallprojectmembers } from "@/services/pis.service";
 import { getUserRoleInProject } from "@/services/pis.service";
@@ -50,9 +49,11 @@ interface Member {
 
 const ProjectsSection: React.FC<ProjectsSectionProps> = ({
   projects,
+  events = [],
   navigate,
   setShowCreateModal,
   onProjectClick,
+  onEventClick,
 }) => {
   const [projectProgress, setProjectProgress] = useState<
     Record<string, number>
@@ -65,8 +66,7 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
     Record<string, { progress: boolean; members: boolean; role: boolean }>
   >({});
 
-
-  const currentUserId = localStorage.getItem("userId") || "current-user";
+  const totalItemsCount = projects.length + events.length;
 
   useEffect(() => {
     const fetchProjectData = async () => {
@@ -99,8 +99,11 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
             ...prev,
             [project.id]: { ...prev[project.id], members: true },
           }));
-          const members = await getallprojectmembers(project.id);
-          setProjectMembers((prev) => ({ ...prev, [project.id]: members }));
+          const membersRes = await getallprojectmembers(project.id);
+          setProjectMembers((prev) => ({
+            ...prev,
+            [project.id]: membersRes.data || [],
+          }));
         } catch (error) {
           console.error(
             `Failed to fetch members for project ${project.id}:`,
@@ -120,11 +123,13 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
             [project.id]: { ...prev[project.id], role: true },
           }));
           const roleRes = await getUserRoleInProject(project.id);
-          const role = roleRes.role;
-          setUserRole((prev) => ({ ...prev, [project.id]: role }));
+          setUserRole((prev) => ({
+            ...prev,
+            [project.id]: roleRes.role || "Member",
+          }));
         } catch (error) {
           console.error(
-            `Failed to fetch user role for project ${project.id}:`,
+            `Failed to fetch role for project ${project.id}:`,
             error,
           );
           setUserRole((prev) => ({ ...prev, [project.id]: "Member" }));
@@ -140,11 +145,9 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
     if (projects.length > 0) {
       fetchProjectData();
     }
-  }, [projects, currentUserId]);
+  }, [projects]);
 
-  const displayProjects = projects;
-
-  if (displayProjects.length === 0) {
+  if (totalItemsCount === 0) {
     return (
       <div className="relative">
         <motion.button
@@ -194,8 +197,8 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
       className="space-y-5"
     >
@@ -219,14 +222,14 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
             Here's what you're building
           </h2>
           <p className="text-xs mt-0.5" style={{ color: colors.textSecondary }}>
-            {projects.length} project{projects.length !== 1 ? "s" : ""} active in your pipeline
+            {totalItemsCount} active workspace{totalItemsCount !== 1 ? "s" : ""} in your pipeline
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           <motion.button
             whileHover={{ x: 2 }}
-            onClick={() => navigate(routes.projects)}
+            onClick={() => navigate("/my-workspaces")}
             className="flex items-center gap-1 px-3 py-1.5 rounded-xl transition-all text-xs font-bold shadow-sm"
             style={{
               backgroundColor: colors.surface,
@@ -234,7 +237,7 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
               color: colors.textPrimary,
             }}
           >
-            View All
+            View All Workspaces
             <ChevronRight
               className="w-3.5 h-3.5"
               style={{ color: colors.primary }}
@@ -243,12 +246,40 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
         </div>
       </div>
 
-      {/* Project Slider - Scrollbar-free */}
+      {/* Unified Slider - Scrollbar-free */}
       <div 
         className="flex flex-row overflow-x-auto gap-5 pt-4 pb-4 px-2 -mt-4 -mx-2 snap-x select-none carousel-no-scrollbar"
         style={{ msOverflowStyle: "none", scrollbarWidth: "none" }}
       >
-        {displayProjects.map((project, index) => {
+        {/* Render Events first */}
+        {events.map((evt, index) => (
+          <div 
+            key={`event-${evt.id || index}`} 
+            className="w-[300px] md:w-[340px] snap-start flex-shrink-0"
+          >
+            <ProjectCard
+              project={{
+                id: evt.id,
+                projectTitle: evt.name || evt.title || "Hackathon Event",
+                Teamname: evt.code ? `Code: ${evt.code}` : "Event Participant",
+                projectCategory: evt.mode ? `Mode: ${evt.mode}` : "Hackathon",
+                memberCount: 1,
+                progress: 100,
+                status: evt.status || "Active",
+              }}
+              index={index}
+              progress={100}
+              members={[]}
+              role="PARTICIPANT"
+              itemType="event"
+              onClick={() => onEventClick ? onEventClick(evt) : navigate(`/events/${evt.id}`)}
+            />
+          </div>
+        ))}
+
+        {/* Render Projects next */}
+        {projects.map((project, index) => {
+          const cardIndex = events.length + index;
           const progress = projectProgress[project.id] ?? project.progress ?? 0;
           const members = projectMembers[project.id] || [];
           const role = userRole[project.id] || "Member";
@@ -258,15 +289,16 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
 
           return (
             <div 
-              key={project.id || index} 
+              key={`proj-${project.id || index}`} 
               className="w-[300px] md:w-[340px] snap-start flex-shrink-0"
             >
               <ProjectCard
                 project={project}
-                index={index}
+                index={cardIndex}
                 progress={progress}
                 members={members}
                 role={role}
+                itemType="project"
                 isLoadingProgress={isLoadingProgress}
                 isLoadingMembers={isLoadingMembers}
                 isLoadingRole={isLoadingRole}
@@ -281,7 +313,7 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: displayProjects.length * 0.05 }}
+            transition={{ delay: totalItemsCount * 0.05 }}
             whileHover={{ y: -4, scale: 1.01 }}
             onClick={() => setShowCreateModal(true)}
             className="relative cursor-pointer h-full"

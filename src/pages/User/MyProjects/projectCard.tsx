@@ -15,6 +15,7 @@ interface ProjectCardProps {
   progress: number;
   members: Member[];
   role: string;
+  itemType?: "project" | "event";
   isLoadingProgress?: boolean;
   isLoadingMembers?: boolean;
   isLoadingRole?: boolean;
@@ -58,6 +59,7 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
   progress,
   members,
   role,
+  itemType = "project",
   isLoadingProgress,
   isLoadingMembers,
   isLoadingRole,
@@ -90,10 +92,10 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
               className="font-black text-lg sm:text-xl truncate group-hover:translate-x-0.5 transition-transform" 
               style={{ color: roleTheme.textPrimary }}
             >
-              {project.projectTitle || "Untitled Project"}
+              {project.projectTitle || "Untitled Workspace"}
             </h3>
             <p className="text-xs font-extrabold mt-1 truncate" style={{ color: roleTheme.textSecondary }}>
-              {String(project.Teamname || project.teamName || "Unassigned Team")}
+              {String(project.Teamname || project.teamName || "Workspace")}
             </p>
           </div>
 
@@ -114,7 +116,7 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
         {/* Progress & Status Section */}
         <div className="mb-5 space-y-2">
           <div className="flex justify-between text-xs font-bold">
-            <span style={{ color: roleTheme.textSecondary }}>Project Progress</span>
+            <span style={{ color: roleTheme.textSecondary }}>Progress & Completion</span>
             <span className="font-black" style={{ color: roleTheme.textPrimary }}>{isLoadingProgress ? "..." : `${Math.round(progress)}%`}</span>
           </div>
           <div className="w-full rounded-full h-3 bg-gray-200/60 shadow-inner overflow-hidden relative">
@@ -130,47 +132,55 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
 
         {/* Details 2-Column Grid */}
         <div className="grid grid-cols-2 gap-4 text-xs uppercase font-bold tracking-tight mb-5">
-          {/* Column 1: Category Info */}
+          {/* Column 1: Category / Mode Info */}
           <div className="p-3 rounded-xl bg-white border border-gray-100/80 shadow-sm flex flex-col justify-center">
-            <p className="text-[10px] text-gray-400 font-extrabold mb-1">NIC Code</p>
+            <p className="text-[10px] text-gray-400 font-extrabold mb-1">{itemType === "event" ? "Event Mode" : "Category / Code"}</p>
             <div className="flex items-center gap-1.5">
               <span className="text-xs text-gray-700 font-black truncate">
-                {project.projectCategory || "General"}
+                {project.projectCategory || (itemType === "event" ? "Hackathon" : "General")}
               </span>
             </div>
           </div>
 
-          {/* Column 2: Collaborators */}
+          {/* Column 2: Collaborators / Details */}
           <div className="p-3 rounded-xl bg-white border border-gray-100/80 shadow-sm flex flex-col justify-center">
-            <p className="text-[10px] text-gray-400 font-extrabold mb-1">Team Members</p>
+            <p className="text-[10px] text-gray-400 font-extrabold mb-1">{itemType === "event" ? "Event Status" : "Team Members"}</p>
             <div className="flex items-center gap-1.5">
-              <div className="flex -space-x-1.5 overflow-hidden">
-                {isLoadingMembers ? (
-                  <div className="w-6 h-6 rounded-full bg-gray-200 animate-pulse" />
-                ) : (
-                  displayMembers.map((member, i) => (
-                    <div
-                      key={member.id || i}
-                      className="w-6 h-6 rounded-full border flex items-center justify-center text-[9px] font-black text-white"
-                      style={{
-                        backgroundColor: getAvatarColor(member.name, i),
-                        borderColor: "#FFF"
-                      }}
-                      title={member.name}
-                    >
-                      {getInitials(member.name)}
-                    </div>
-                  ))
-                )}
-                {members.length > 3 && (
-                  <div className="w-6 h-6 rounded-full border bg-gray-50 flex items-center justify-center text-[8px] font-bold text-gray-500" style={{ borderColor: "#FFF" }}>
-                    +{members.length - 3}
+              {itemType === "event" ? (
+                <span className="text-xs text-emerald-700 font-black uppercase">
+                  {String(project.status || "Active")}
+                </span>
+              ) : (
+                <>
+                  <div className="flex -space-x-1.5 overflow-hidden">
+                    {isLoadingMembers ? (
+                      <div className="w-6 h-6 rounded-full bg-gray-200 animate-pulse" />
+                    ) : (
+                      displayMembers.map((member, i) => (
+                        <div
+                          key={member.id || i}
+                          className="w-6 h-6 rounded-full border flex items-center justify-center text-[9px] font-black text-white"
+                          style={{
+                            backgroundColor: getAvatarColor(member.name, i),
+                            borderColor: "#FFF"
+                          }}
+                          title={member.name}
+                        >
+                          {getInitials(member.name)}
+                        </div>
+                      ))
+                    )}
+                    {members.length > 3 && (
+                      <div className="w-6 h-6 rounded-full border bg-gray-50 flex items-center justify-center text-[8px] font-bold text-gray-500" style={{ borderColor: "#FFF" }}>
+                        +{members.length - 3}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-              <span className="text-xs text-gray-500 font-black">
-                {isLoadingMembers ? "..." : `${members.length}`}
-              </span>
+                  <span className="text-xs text-gray-500 font-black">
+                    {isLoadingMembers ? "..." : `${members.length}`}
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -181,14 +191,22 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
         className="flex items-center justify-between pt-3" 
         style={{ borderTop: `1px solid ${roleTheme.border}` }}
       >
-        <div />
+        <span
+          className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide shadow-sm"
+          style={{
+            backgroundColor: itemType === "event" ? "#2D6A4F" : "#785340",
+            color: "#FFFFFF"
+          }}
+        >
+          {itemType === "event" ? "Event" : "Project"}
+        </span>
 
         <motion.div
           whileHover={{ x: 2 }}
           className="text-sm font-black flex items-center gap-1 transition-transform"
           style={{ color: roleTheme.btnColor }}
         >
-          {isTeamMember ? "View Project" : "Details"}
+          {itemType === "event" ? "Event Workspace" : (isTeamMember ? "View Project" : "Details")}
           <ChevronRight className="w-3.5 h-3.5" />
         </motion.div>
       </div>
