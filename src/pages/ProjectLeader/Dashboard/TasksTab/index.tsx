@@ -11,6 +11,7 @@ import {
   User,
   Clock,
   RefreshCw,
+  Plus,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 
@@ -1404,6 +1405,14 @@ const TasksTab: React.FC<TasksTabProps> = ({
             >
               <RefreshCw size={12} className={loading.tasks ? "animate-spin" : ""} />
               <span className="text-xs font-bold hidden sm:inline">Refresh</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setInternalShowTaskModal(true)}
+              className="px-4 py-2 bg-[#1B4332] hover:bg-[#123124] text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-md hover:scale-[1.02] active:scale-[0.98]"
+            >
+              <Plus size={14} className="stroke-[3]" />
+              <span>+ Create Task</span>
             </button>
           </div>
         </div>
