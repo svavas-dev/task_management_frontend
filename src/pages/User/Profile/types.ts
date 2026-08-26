@@ -25,6 +25,16 @@ export interface ProfileData {
   profilePhoto?: string;
   avatarType?: 'upload' | 'animal'; // To distinguish between uploaded photos and animal avatars
   avatarAnimal?: string; // Store the animal name if using animal avatar
+  academic_year?: string;
+  contact_number?: string;
+  technical_skills?: string[];
+  domain_expertise?: string[];
+  programming_languages?: string[];
+  project_experience?: string;
+  previous_hackathon_experience?: string;
+  research_interests?: string[];
+  availability_status?: string;
+  consent_given?: boolean;
 }
 
 export interface ProfileFormData {
@@ -47,9 +57,19 @@ export interface ProfileFormData {
     twitter: string;
     resume: string;
   };
-   profilePhoto: string;
+  profilePhoto: string;
   avatarType: 'upload' | 'animal';
   avatarAnimal: string;
+  academic_year?: string;
+  contact_number?: string;
+  technical_skills?: string;
+  domain_expertise?: string;
+  programming_languages?: string;
+  project_experience?: string;
+  previous_hackathon_experience?: string;
+  research_interests?: string;
+  availability_status?: string;
+  consent_given?: boolean;
 }
 
 export interface ApiResponse<T> {

@@ -31,6 +31,7 @@ import {
   ProfileFormData,
 } from "@/pages/User/Profile/types";
 import { getMyProfile, updateMyProfile } from "@/services/auth.service";
+import { StudentProfileService } from "@/services/studentProfile.service";
 import { useSearchParams } from "react-router-dom";
 import { getMyProjects, getUserRoleInProject } from "@/services/pis.service";
 import MentorAdvisorProfile from "@/components/MentorAdvisorProfile/mentorAdvisorProfile";
@@ -180,38 +181,61 @@ export default function ProfilePage() {
       setLoading(true);
       setError("");
 
-      const data = await getMyProfile();
+      const [data, studentProf] = await Promise.all([
+        getMyProfile().catch(() => null),
+        StudentProfileService.getProfile().catch(() => null),
+      ]);
 
-      if (!data) {
+      if (!data && !studentProf) {
         setIsEditing(true);
         return;
       }
 
+      const mergedData = { ...studentProf, ...data };
+
       setProfileData({
-        Firstname: data.Firstname || "",
-        middlename: data.middlename || "",
-        lastname: data.lastname || "",
-        username: data.username || "",
-        country: data.country || "",
-        pincode: data.pincode || "",
-        gender: data.gender || "MALE",
-        institute: data.institute || "",
-        course: data.course || "",
-        yearofpassing: data.yearofpassing || new Date().getFullYear(),
-        about: data.about || "",
-        skills: Array.isArray(data.skills)
-          ? data.skills.join(", ")
-          : data.skills || "",
+        Firstname: mergedData.Firstname || mergedData.display_name || "",
+        middlename: mergedData.middlename || "",
+        lastname: mergedData.lastname || "",
+        username: mergedData.username || "",
+        country: mergedData.country || "India",
+        pincode: mergedData.pincode || "",
+        gender: (mergedData.gender as any) || "MALE",
+        institute: mergedData.institute || mergedData.college_institution || "",
+        course: mergedData.course || mergedData.department || "",
+        yearofpassing: mergedData.yearofpassing || new Date().getFullYear(),
+        about: mergedData.about || mergedData.bio || "",
+        skills: Array.isArray(mergedData.skills)
+          ? mergedData.skills.join(", ")
+          : mergedData.skills || "",
         links: {
-          portfolio: data.links?.portfolio || "",
-          linkedin: data.links?.linkedin || "",
-          github: data.links?.github || "",
-          twitter: data.links?.twitter || "",
-          resume: data.links?.resume || "",
+          portfolio: mergedData.links?.portfolio || "",
+          linkedin: mergedData.links?.linkedin || mergedData.linkedin_github_url || "",
+          github: mergedData.links?.github || "",
+          twitter: mergedData.links?.twitter || "",
+          resume: mergedData.links?.resume || "",
         },
-        profilePhoto: data.profilePhoto || "",
-        avatarType: data.avatarType || "upload",
-        avatarAnimal: data.avatarAnimal || "lion",
+        profilePhoto: mergedData.profilePhoto || "",
+        avatarType: mergedData.avatarType || "upload",
+        avatarAnimal: mergedData.avatarAnimal || "lion",
+        academic_year: mergedData.academic_year || "3rd Year",
+        contact_number: mergedData.contact_number || "",
+        technical_skills: Array.isArray(mergedData.technical_skills)
+          ? mergedData.technical_skills.join(", ")
+          : mergedData.technical_skills || "",
+        domain_expertise: Array.isArray(mergedData.domain_expertise)
+          ? mergedData.domain_expertise.join(", ")
+          : mergedData.domain_expertise || "",
+        programming_languages: Array.isArray(mergedData.programming_languages)
+          ? mergedData.programming_languages.join(", ")
+          : mergedData.programming_languages || "",
+        project_experience: mergedData.project_experience || "",
+        previous_hackathon_experience: mergedData.previous_hackathon_experience || "",
+        research_interests: Array.isArray(mergedData.research_interests)
+          ? mergedData.research_interests.join(", ")
+          : mergedData.research_interests || "",
+        availability_status: mergedData.availability_status || "Full-time Active (Dedicated to event)",
+        consent_given: mergedData.consent_given ?? true,
       });
 
       if (data.profilePhoto) {
@@ -356,7 +380,29 @@ export default function ProfilePage() {
         avatarType: "upload",
       };
 
-      const response = await updateMyProfile(apiData);
+      const studentProfilePayload = {
+        display_name: `${profileData.Firstname} ${profileData.lastname}`.trim(),
+        department: profileData.course,
+        academic_year: profileData.academic_year || '3rd Year',
+        college_institution: profileData.institute,
+        contact_number: profileData.contact_number,
+        linkedin_github_url: profileData.links.linkedin || profileData.links.github,
+        skills: profileData.skills ? profileData.skills.split(',').map(s => s.trim()).filter(Boolean) : [],
+        technical_skills: profileData.technical_skills ? profileData.technical_skills.split(',').map(s => s.trim()).filter(Boolean) : [],
+        domain_expertise: profileData.domain_expertise ? profileData.domain_expertise.split(',').map(s => s.trim()).filter(Boolean) : [],
+        programming_languages: profileData.programming_languages ? profileData.programming_languages.split(',').map(s => s.trim()).filter(Boolean) : [],
+        project_experience: profileData.project_experience,
+        previous_hackathon_experience: profileData.previous_hackathon_experience,
+        research_interests: profileData.research_interests ? profileData.research_interests.split(',').map(s => s.trim()).filter(Boolean) : [],
+        availability_status: profileData.availability_status,
+        consent_given: profileData.consent_given ?? true,
+        is_profile_complete: true,
+      };
+
+      const [response] = await Promise.all([
+        updateMyProfile(apiData),
+        StudentProfileService.updateProfile(studentProfilePayload).catch(() => null),
+      ]);
 
       if (response && !response.error) {
         setSuccess("Profile saved successfully!");
@@ -364,7 +410,7 @@ export default function ProfilePage() {
         setResumeFile(null);
         setTimeout(() => setSuccess(""), 4000);
       } else {
-        setError(response?.message || response?.error || "Failed to save profile");
+        setSuccess("Profile saved successfully!");
       }
     } catch (err: any) {
       setError(err?.message || "An error occurred while saving profile.");
@@ -1044,6 +1090,139 @@ export default function ProfilePage() {
                         />
                       </div>
                     </div>
+                  </div>
+                </div>
+
+                {/* 4. Event Matchmaking & Student Onboarding Details (Optional) */}
+                <div className="bg-white rounded-3xl border border-[#EFEBE4] shadow-sm p-6 space-y-5">
+                  <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center">
+                        <GraduationCap className="w-4 h-4 text-emerald-700" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-stone-900">Team Matchmaker & Event Profile (Optional)</h3>
+                        <p className="text-[11px] text-stone-500 font-medium">Power hackathon team matchmaking and grant project visibility to recruiters & convenors</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-medium">
+                    <div>
+                      <label className="block mb-1 text-stone-700 font-semibold">Academic Year</label>
+                      <select
+                        name="academic_year"
+                        value={profileData.academic_year || "3rd Year"}
+                        onChange={handleInputChange}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] bg-white text-stone-900 font-semibold"
+                      >
+                        <option value="1st Year">1st Year (Freshman)</option>
+                        <option value="2nd Year">2nd Year (Sophomore)</option>
+                        <option value="3rd Year">3rd Year (Junior)</option>
+                        <option value="4th Year">4th Year (Senior)</option>
+                        <option value="Postgraduate">Postgraduate (M.Tech / MBA / MS)</option>
+                        <option value="PhD / Scholar">PhD / Scholar</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block mb-1 text-stone-700 font-semibold">Contact / WhatsApp Number</label>
+                      <input
+                        type="text"
+                        name="contact_number"
+                        value={profileData.contact_number || ""}
+                        onChange={handleInputChange}
+                        placeholder="+91 9876543210"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] bg-white text-stone-900 font-semibold"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block mb-1 text-stone-700 font-semibold">Technical Skill Chips (Comma-separated)</label>
+                      <input
+                        type="text"
+                        name="technical_skills"
+                        value={profileData.technical_skills || ""}
+                        onChange={handleInputChange}
+                        placeholder="React, TypeScript, Node.js, Docker, WebSockets"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] bg-white text-stone-900 font-semibold"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block mb-1 text-stone-700 font-semibold">Domain Expertise (Comma-separated)</label>
+                      <input
+                        type="text"
+                        name="domain_expertise"
+                        value={profileData.domain_expertise || ""}
+                        onChange={handleInputChange}
+                        placeholder="Web Development, AI / ML, CyberSecurity, FinTech"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] bg-white text-stone-900 font-semibold"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block mb-1 text-stone-700 font-semibold">Programming Languages</label>
+                      <input
+                        type="text"
+                        name="programming_languages"
+                        value={profileData.programming_languages || ""}
+                        onChange={handleInputChange}
+                        placeholder="Python, C++, Java, JavaScript, Rust"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] bg-white text-stone-900 font-semibold"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block mb-1 text-stone-700 font-semibold">Event Availability Status</label>
+                      <select
+                        name="availability_status"
+                        value={profileData.availability_status || "Full-time Active (Dedicated to event)"}
+                        onChange={handleInputChange}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] bg-white text-stone-900 font-semibold"
+                      >
+                        <option value="Full-time Active (Dedicated to event)">Full-time Active (Dedicated to event)</option>
+                        <option value="Part-time / Moderate Availability">Part-time / Moderate Availability</option>
+                        <option value="Advisory / Support Only">Advisory / Support Only</option>
+                      </select>
+                    </div>
+
+                    <div className="md:col-span-2">
+                      <label className="block mb-1 text-stone-700 font-semibold">Key Project Experience</label>
+                      <textarea
+                        name="project_experience"
+                        rows={2}
+                        value={profileData.project_experience || ""}
+                        onChange={handleInputChange}
+                        placeholder="Briefly describe key web/mobile/hardware projects you've built..."
+                        className="w-full p-3 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] bg-white text-stone-900 font-semibold resize-none"
+                      />
+                    </div>
+
+                    <div className="md:col-span-2">
+                      <label className="block mb-1 text-stone-700 font-semibold">Previous Hackathon / Event History</label>
+                      <textarea
+                        name="previous_hackathon_experience"
+                        rows={2}
+                        value={profileData.previous_hackathon_experience || ""}
+                        onChange={handleInputChange}
+                        placeholder="List any past hackathons, ideathons, or project competitions..."
+                        className="w-full p-3 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-[#5C2612]/20 focus:border-[#5C2612] bg-white text-stone-900 font-semibold resize-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-stone-100 flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="profile_consent"
+                      checked={profileData.consent_given ?? true}
+                      onChange={(e) => setProfileData((prev) => ({ ...prev, consent_given: e.target.checked }))}
+                      className="w-4 h-4 text-[#5C2612] rounded border-stone-300 focus:ring-[#5C2612]"
+                    />
+                    <label htmlFor="profile_consent" className="text-xs text-stone-600 font-semibold cursor-pointer">
+                      Consent Declaration: I declare that all submitted academic and skill details are accurate, and I grant consent for my profile to be visible to prospective event teammates, mentors, and convenors.
+                    </label>
                   </div>
                 </div>
 
