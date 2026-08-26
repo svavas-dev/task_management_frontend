@@ -20,6 +20,7 @@ import {
   FileText,
   Target,
   ShieldCheck,
+  Briefcase,
   type LucideIcon,
 } from 'lucide-react';
 import { routes } from '@/config/routes';
@@ -53,6 +54,12 @@ export const NAVIGATION: NavSection[] = [
         icon: LayoutDashboard,
         description: 'View all forms and stats',
         roles: ['project_leader', 'project_co_leader', 'project_member', 'industry_mentor'],
+      },
+      {
+        label: 'Job Feed',
+        path: '/job-feed',
+        icon: Briefcase,
+        description: 'Explore college event and project vacancies',
       },
       {
         label: 'Tasks',

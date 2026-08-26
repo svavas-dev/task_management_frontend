@@ -42,4 +42,19 @@ export const StudentProfileService = {
     const res = await eventApiClient.post(`/${eventId}/teams/create-with-ps`, payload);
     return res.data?.data;
   },
+
+  createJobPost: async (payload: any) => {
+    const res = await eventApiClient.post("/job-posts/create", payload);
+    return res.data?.data;
+  },
+
+  getJobPosts: async (params?: any) => {
+    const res = await eventApiClient.get("/job-posts/all", { params });
+    return res.data?.data || [];
+  },
+
+  applyToJobPost: async (postId: string, note?: string) => {
+    const res = await eventApiClient.post(`/job-posts/${postId}/apply`, { note });
+    return res.data?.data;
+  },
 };

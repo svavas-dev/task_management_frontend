@@ -2,7 +2,7 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Calendar, MapPin } from "lucide-react";
 import {
   getInitials,
   getAvatarColor,
@@ -113,22 +113,45 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
           </div>
         </div>
 
-        {/* Progress & Status Section */}
-        <div className="mb-5 space-y-2">
-          <div className="flex justify-between text-xs font-bold">
-            <span style={{ color: roleTheme.textSecondary }}>Progress & Completion</span>
-            <span className="font-black" style={{ color: roleTheme.textPrimary }}>{isLoadingProgress ? "..." : `${Math.round(progress)}%`}</span>
+        {/* Event Details Box (No Progress Bar for Events) OR Project Progress Bar */}
+        {itemType === "event" ? (
+          <div className="mb-5 space-y-2 p-3 rounded-2xl bg-white/70 border border-white/60 shadow-sm">
+            <div className="flex items-center justify-between text-xs font-black">
+              <span className="flex items-center gap-1.5 text-gray-500">
+                <Calendar className="w-3.5 h-3.5 text-emerald-700" /> Event Schedule
+              </span>
+              <span className="font-black text-emerald-900">
+                {(project as any).start_date || (project as any).startDate
+                  ? `${new Date((project as any).start_date || (project as any).startDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+                  : "Active Hackathon"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-xs font-black pt-1.5 border-t border-gray-200/50">
+              <span className="flex items-center gap-1.5 text-gray-500">
+                <MapPin className="w-3.5 h-3.5 text-emerald-700" /> Mode & Access
+              </span>
+              <span className="font-black text-gray-800 capitalize">
+                {(project as any).event_mode || (project as any).mode || project.projectCategory || "Online / Offline"}
+              </span>
+            </div>
           </div>
-          <div className="w-full rounded-full h-3 bg-gray-200/60 shadow-inner overflow-hidden relative">
-            <motion.div 
-              initial={{ width: 0 }}
-              animate={{ width: `${isLoadingProgress ? 0 : progress}%` }}
-              transition={{ duration: 0.8 }}
-              className="h-3 rounded-full" 
-              style={{ background: roleTheme.color }}
-            />
+        ) : (
+          <div className="mb-5 space-y-2">
+            <div className="flex justify-between text-xs font-bold">
+              <span style={{ color: roleTheme.textSecondary }}>Progress & Completion</span>
+              <span className="font-black" style={{ color: roleTheme.textPrimary }}>{isLoadingProgress ? "..." : `${Math.round(progress)}%`}</span>
+            </div>
+            <div className="w-full rounded-full h-3 bg-gray-200/60 shadow-inner overflow-hidden relative">
+              <motion.div 
+                initial={{ width: 0 }}
+                animate={{ width: `${isLoadingProgress ? 0 : progress}%` }}
+                transition={{ duration: 0.8 }}
+                className="h-3 rounded-full" 
+                style={{ background: roleTheme.color }}
+              />
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Details 2-Column Grid */}
         <div className="grid grid-cols-2 gap-4 text-xs uppercase font-bold tracking-tight mb-5">

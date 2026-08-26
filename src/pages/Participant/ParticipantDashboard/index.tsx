@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate, useParams } from 'react-router-dom';
 import { EventService } from '@/services/event.service';
@@ -9,7 +9,8 @@ import Layout from '@/components/layout';
 import { toast, Toaster } from 'react-hot-toast';
 import { 
   Users, Layers, MessageSquare, CheckCircle, 
-  Send, HelpCircle, Code, Settings, Plus, X, ArrowRight, ShieldAlert, UserCheck
+  Send, HelpCircle, Code, Settings, Plus, X, ArrowRight, ShieldAlert, UserCheck,
+  Copy, Search
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 
@@ -26,6 +27,7 @@ const ParticipantDashboard: React.FC = () => {
   const [selectedPSId, setSelectedPSId] = useState<string>('');
   const [freeAgents, setFreeAgents] = useState<any[]>([]);
   const [matchmakerSubTab, setMatchmakerSubTab] = useState<'teams' | 'free_agents'>('free_agents');
+  const [matchmakerSearch, setMatchmakerSearch] = useState<string>('');
   
   const [activeTab, setActiveTab] = useState<'team' | 'matchmaker' | 'qa' | 'settings'>('team');
   const [events, setEvents] = useState<Event[]>([]);
@@ -37,12 +39,92 @@ const ParticipantDashboard: React.FC = () => {
   const [matchmakerList, setMatchmakerList] = useState<any[]>([]);
   const [threads, setThreads] = useState<QAThread[]>([]);
   const [selectedThread, setSelectedThread] = useState<QAThread | null>(null);
+  const [qaCategoryFilter, setQaCategoryFilter] = useState<string>('All');
+  const [qaSearchQuery, setQaSearchQuery] = useState<string>('');
 
   const [newTeamName, setNewTeamName] = useState('');
-  const [inviteCodeToJoin, setInviteCodeToJoin] = useState('');
   const [subUrl, setSubUrl] = useState('');
   const [subRepo, setSubRepo] = useState('');
   const [subPitch, setSubPitch] = useState('');
+
+  const handleSelectEvent = async (event: Event) => {
+    setSelectedEvent(event);
+    
+    setTeam(null);
+    setTeamMembers([]);
+    setEventChallenges([]);
+    setMatchmakerList([]);
+    setThreads([]);
+    setSelectedThread(null);
+
+    try {
+      const challenges = await EventService.getChallenges(event.id);
+      setEventChallenges(challenges || []);
+
+      const ths = await EventService.getThreads(event.id);
+      setThreads(ths || []);
+
+      const matcher = await EventService.getMatchmakerList(event.id);
+      setMatchmakerList(matcher || []);
+
+      // Fetch published Problem Statements & Free Agents
+      const psList = await StudentProfileService.getProblemStatements(event.id);
+      setPublishedPS(psList || []);
+      if (psList && psList.length > 0) {
+        setSelectedPSId(psList[0].id);
+      }
+
+      const agentList = await StudentProfileService.getFreeAgents(event.id);
+      setFreeAgents(agentList || []);
+
+      const liveTeam = await EventService.getMyTeam(event.id);
+      if (liveTeam && (liveTeam.id || liveTeam.name)) {
+        setTeam(liveTeam);
+        setTeamMembers(liveTeam.TeamMembers || []);
+        setTeamBio(liveTeam.bio || '');
+        setTeamSkills(liveTeam.skills || []);
+        setTeamLogoUrl(liveTeam.logo_url || '');
+        setTeamAvailability(liveTeam.availability || '');
+        setSubUrl(liveTeam.submission_url || '');
+        setSubRepo(liveTeam.submission_repo || '');
+        setSubPitch(liveTeam.submission_pitch || '');
+      } else {
+        setTeam(null);
+        setTeamMembers([]);
+        setTeamBio('');
+        setTeamSkills([]);
+        setTeamLogoUrl('');
+        setTeamAvailability('');
+        setSubUrl('');
+        setSubRepo('');
+        setSubPitch('');
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const filteredFreeAgents = useMemo(() => {
+    if (!matchmakerSearch.trim()) return freeAgents;
+    const query = matchmakerSearch.toLowerCase();
+    return freeAgents.filter((agent) => {
+      const nameMatch = (agent.display_name || agent.username || '').toLowerCase().includes(query);
+      const deptMatch = (agent.department || '').toLowerCase().includes(query);
+      const instMatch = (agent.college_institution || '').toLowerCase().includes(query);
+      const skillsMatch = Array.isArray(agent.technical_skills) && agent.technical_skills.some((s: string) => s.toLowerCase().includes(query));
+      return nameMatch || deptMatch || instMatch || skillsMatch;
+    });
+  }, [freeAgents, matchmakerSearch]);
+
+  const filteredThreads = useMemo(() => {
+    return threads.filter((th) => {
+      const matchesCategory = qaCategoryFilter === 'All' || (th.category || '').toLowerCase() === qaCategoryFilter.toLowerCase();
+      const matchesSearch = !qaSearchQuery.trim() || 
+        (th.title || '').toLowerCase().includes(qaSearchQuery.toLowerCase()) || 
+        (th.content || '').toLowerCase().includes(qaSearchQuery.toLowerCase());
+      return matchesCategory && matchesSearch;
+    });
+  }, [threads, qaCategoryFilter, qaSearchQuery]);
   
   const [newThreadTitle, setNewThreadTitle] = useState('');
   const [newThreadContent, setNewThreadContent] = useState('');
@@ -68,6 +150,13 @@ const ParticipantDashboard: React.FC = () => {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+
+  // Vacancy Posting State (Team Leader)
+  const [roleTitle, setRoleTitle] = useState('');
+  const [roleSkills, setRoleSkills] = useState('');
+  const [roleEligibility, setRoleEligibility] = useState('');
+  const [rolePreference, setRolePreference] = useState('');
+  const [isPublishingVacancy, setIsPublishingVacancy] = useState(false);
 
   useEffect(() => {
     checkStudentProfile();
@@ -109,57 +198,6 @@ const ParticipantDashboard: React.FC = () => {
     }
   };
 
-  const handleSelectEvent = async (event: Event) => {
-    setSelectedEvent(event);
-    
-    setTeam(null);
-    setTeamMembers([]);
-    setEventChallenges([]);
-    setMatchmakerList([]);
-    setThreads([]);
-    setSelectedThread(null);
-
-    try {
-      const challenges = await EventService.getChallenges(event.id);
-      setEventChallenges(challenges || []);
-
-      const ths = await EventService.getThreads(event.id);
-      setThreads(ths || []);
-
-      const matcher = await EventService.getMatchmakerList(event.id);
-      setMatchmakerList(matcher || []);
-
-      // Fetch published Problem Statements & Free Agents
-      const psList = await StudentProfileService.getProblemStatements(event.id);
-      setPublishedPS(psList || []);
-      if (psList && psList.length > 0) {
-        setSelectedPSId(psList[0].id);
-      }
-
-      const agentList = await StudentProfileService.getFreeAgents(event.id);
-      setFreeAgents(agentList || []);
-
-      const liveTeam = await EventService.getMyTeam(event.id);
-      if (liveTeam && (liveTeam.id || liveTeam.name)) {
-        setTeam(liveTeam);
-        setTeamMembers(liveTeam.TeamMembers || []);
-        setTeamBio(liveTeam.bio || '');
-        setTeamSkills(liveTeam.skills || []);
-        setTeamLogoUrl(liveTeam.logo_url || '');
-        setTeamAvailability(liveTeam.availability || '');
-      } else {
-        setTeam(null);
-        setTeamMembers([]);
-        setTeamBio('');
-        setTeamSkills([]);
-        setTeamLogoUrl('');
-        setTeamAvailability('');
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
   const handleCreateTeam = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedEvent) return;
@@ -181,23 +219,6 @@ const ParticipantDashboard: React.FC = () => {
     } catch (err) {
       console.error(err);
       toast.error('Failed to create team');
-    }
-  };
-
-  const handleJoinTeam = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inviteCodeToJoin.trim()) {
-      toast.error('Invite code is required');
-      return;
-    }
-    try {
-      const res = await EventService.joinTeam(inviteCodeToJoin);
-      toast.success('Successfully joined team!');
-      setTeam(res.team);
-      setInviteCodeToJoin('');
-      if (selectedEvent) handleSelectEvent(selectedEvent);
-    } catch (err) {
-      toast.error('Invalid invite code');
     }
   };
 
@@ -323,6 +344,38 @@ const ParticipantDashboard: React.FC = () => {
     }
   };
 
+  const handlePublishVacancy = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedEvent || !team) return;
+    if (!roleTitle.trim()) {
+      toast.error('Role title is required for publishing a vacancy');
+      return;
+    }
+
+    setIsPublishingVacancy(true);
+    try {
+      const skillsArray = roleSkills.split(',').map(s => s.trim()).filter(Boolean);
+      await StudentProfileService.createJobPost({
+        event_id: selectedEvent.id,
+        team_id: team.id,
+        post_type: 'event',
+        role_title: roleTitle.trim(),
+        required_skills: skillsArray,
+        eligibility: roleEligibility.trim(),
+        preference: rolePreference.trim(),
+      });
+      toast.success(`Role vacancy "${roleTitle}" published live to College Job Feed!`);
+      setRoleTitle('');
+      setRoleSkills('');
+      setRoleEligibility('');
+      setRolePreference('');
+    } catch (err) {
+      toast.error('Failed to publish vacancy post.');
+    } finally {
+      setIsPublishingVacancy(false);
+    }
+  };
+
   const checkTeamConstraints = () => {
     if (!selectedEvent || !team) return { passed: true, errors: [] as string[] };
     const fields = selectedEvent.registration_fields;
@@ -365,7 +418,23 @@ const ParticipantDashboard: React.FC = () => {
 
   const handleSaveProfileSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    toast.success('Profile settings saved successfully!');
+    try {
+      const payload = {
+        display_name: user?.name || user?.email,
+        bio,
+        department,
+        academic_year: academicYear,
+        gender,
+        skills,
+        technical_skills: skills,
+        is_profile_complete: true
+      };
+      await StudentProfileService.updateProfile(payload);
+      toast.success('Profile settings updated successfully!');
+      checkStudentProfile();
+    } catch (err) {
+      toast.error('Failed to update profile details');
+    }
   };
 
   const handleChangePassword = (e: React.FormEvent) => {
@@ -474,56 +543,36 @@ const ParticipantDashboard: React.FC = () => {
   return (
     <Layout>
       <Toaster position="top-right" />
-      <div className="max-w-7xl mx-auto px-4 py-8 space-y-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-200 pb-6 gap-4">
-          <div>
-            <h1 className="text-3xl font-extrabold text-slate-800">Participant Workspace</h1>
-            <p className="text-sm text-slate-500">Assemble your team, select challenge tracks, ask mentors, and upload milestone links.</p>
-          </div>
-          
-          {events.length > 0 && selectedEvent && (
-            <div className="flex items-center gap-2">
-              <label className="text-xs font-bold text-slate-500 uppercase">Active Event:</label>
-              <select
-                value={selectedEvent.id}
-                onChange={(e) => {
-                  const ev = events.find(x => x.id === e.target.value);
-                  if (ev) handleSelectEvent(ev);
-                }}
-                className="p-2 rounded-lg bg-white text-sm border border-slate-200 text-slate-700 font-medium"
-              >
-                {events.map(ev => (
-                  <option key={ev.id} value={ev.id}>{ev.name}</option>
-                ))}
-              </select>
-            </div>
-          )}
-        </div>
-
-        {/* Top Banner: Event Support Channels */}
+      <div className="max-w-7xl mx-auto px-4 py-4 space-y-6">
+        {/* Top Banner: Event Workspace Info */}
         {selectedEvent && (
-          <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <span className="p-1.5 rounded-lg bg-emerald-700 text-white">
-                  <Code className="w-4 h-4" />
+          <div className="p-4 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="p-2 rounded-xl bg-[#2D5A27] text-white shadow-sm">
+                  <Code className="w-5 h-5" />
                 </span>
                 <div>
-                  <h3 className="font-extrabold text-sm text-slate-800 uppercase">{selectedEvent.name} — Workspace</h3>
-                  <p className="text-[10px] text-slate-400">Event Mode: {selectedEvent.event_mode || 'hybrid'}</p>
+                  <h2 className="font-black text-base text-[#2C2523] uppercase tracking-wide">
+                    {selectedEvent.name} — WORKSPACE
+                  </h2>
+                  <p className="text-xs text-[#6C5F56] font-bold">
+                    Event Mode: <span className="capitalize font-black text-[#2D5A27]">{selectedEvent.event_mode || 'hybrid'}</span>
+                  </p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
-                <span className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-xl">
-                  ✉️ Support: <strong>helpdesk@sthitih.edu</strong>
+              <div className="flex items-center gap-3 text-xs font-extrabold">
+                <span className="text-xs text-[#6C5F56] bg-[#FAF6F0] border border-[#E8DFD1] px-3 py-1.5 rounded-xl font-bold">
+                  ✉️ Support: <strong className="text-[#2C2523]">helpdesk@sthitih.edu</strong>
                 </span>
               </div>
             </div>
           </div>
         )}
 
-        <div className="flex gap-2 border-b border-slate-200 pb-4 overflow-x-auto">
+        {/* Top Tab Switcher (Redesigned & Positioned at Top) */}
+        <div className="flex items-center gap-2 bg-[#F4EFE6] p-1.5 rounded-2xl border border-[#E8DFD1] overflow-x-auto shadow-sm">
           {[
             { id: 'team', label: 'My Team & Submissions', icon: Users },
             { id: 'matchmaker', label: 'Teammate Matchmaker', icon: Layers },
@@ -531,11 +580,16 @@ const ParticipantDashboard: React.FC = () => {
             { id: 'settings', label: 'Profile & Settings', icon: Settings }
           ].map(tab => {
             const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all shrink-0 ${activeTab === tab.id ? 'bg-[#FAF6F0] text-[#2D5A27] border border-[#E8DFD1]' : 'text-[#6C5F56] hover:text-[#2C2523]'}`}
+                className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black transition-all shrink-0 ${
+                  isActive 
+                    ? 'bg-[#2D5A27] text-white shadow-md' 
+                    : 'bg-transparent text-[#6C5F56] hover:text-[#2C2523] hover:bg-white/60'
+                }`}
               >
                 <Icon className="w-4 h-4" />
                 <span>{tab.label}</span>
@@ -583,6 +637,17 @@ const ParticipantDashboard: React.FC = () => {
                         <code className="text-xs font-mono font-bold text-[#2D5A27] bg-[#FAF6F0] px-2.5 py-1 rounded-lg border border-[#E8DFD1]">
                           {team.invite_code}
                         </code>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(team.invite_code || '');
+                            toast.success('Team invite code copied to clipboard!');
+                          }}
+                          className="p-1 rounded-lg hover:bg-[#FAF6F0] text-[#2D5A27] transition-colors border border-[#E8DFD1]"
+                          title="Copy Invite Code"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </div>
 
@@ -634,8 +699,83 @@ const ParticipantDashboard: React.FC = () => {
                     </div>
                   )}
 
+                  {/* Team Leader Options: Create Role Vacancy & Publish to Job Feed */}
+                  {teamMembers.find(m => m.user_id === user?.id || m.iam_user_id === user?.id)?.is_leader && (
+                    <div className="p-6 rounded-2xl space-y-5 border border-[#E8DFD1] bg-[#FDFBF7] shadow-sm">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-base font-black text-[#2C2523] flex items-center gap-2">
+                          <Plus className="w-4 h-4 text-[#2D5A27]" />
+                          <span>Publish Role Vacancy to Job Feed</span>
+                        </h3>
+                        <span className="text-[10px] font-bold text-[#2D5A27] bg-[#FAF6F0] px-2 py-0.5 rounded-full border border-[#E8DFD1]">
+                          Leader Action
+                        </span>
+                      </div>
+
+                      <p className="text-xs text-[#6C5F56]">
+                        Create role requirements for your team and publish the post to your college Job Feed so interested students can apply.
+                      </p>
+
+                      <form onSubmit={handlePublishVacancy} className="space-y-3">
+                        <div>
+                          <label className="block text-xs font-bold text-[#6C5F56] uppercase mb-1">Role Title</label>
+                          <input
+                            type="text"
+                            value={roleTitle}
+                            onChange={(e) => setRoleTitle(e.target.value)}
+                            placeholder="e.g. Full-Stack React Developer"
+                            className="w-full px-3 py-2 text-xs rounded-xl border border-[#E8DFD1] bg-white text-[#2C2523]"
+                            required
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-[#6C5F56] uppercase mb-1">Required Skills (Comma-separated)</label>
+                          <input
+                            type="text"
+                            value={roleSkills}
+                            onChange={(e) => setRoleSkills(e.target.value)}
+                            placeholder="e.g. React, TypeScript, Node.js, Docker"
+                            className="w-full px-3 py-2 text-xs rounded-xl border border-[#E8DFD1] bg-white text-[#2C2523]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-[#6C5F56] uppercase mb-1">Eligibility Criteria</label>
+                          <input
+                            type="text"
+                            value={roleEligibility}
+                            onChange={(e) => setRoleEligibility(e.target.value)}
+                            placeholder="e.g. Open to 3rd & 4th Year CSE Students"
+                            className="w-full px-3 py-2 text-xs rounded-xl border border-[#E8DFD1] bg-white text-[#2C2523]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-[#6C5F56] uppercase mb-1">Preferences & Notes</label>
+                          <input
+                            type="text"
+                            value={rolePreference}
+                            onChange={(e) => setRolePreference(e.target.value)}
+                            placeholder="e.g. Prior hackathon experience preffered"
+                            className="w-full px-3 py-2 text-xs rounded-xl border border-[#E8DFD1] bg-white text-[#2C2523]"
+                          />
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={isPublishingVacancy}
+                          className="w-full py-2.5 bg-[#2D5A27] hover:bg-[#1F401B] text-white text-xs font-bold rounded-xl shadow-sm transition-colors flex items-center justify-center gap-1.5"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          <span>{isPublishingVacancy ? 'Publishing...' : 'Publish Post to College Job Feed'}</span>
+                        </button>
+                      </form>
+                    </div>
+                  )}
+
                   {/* Team Settings (Leader view) */}
-                  {teamMembers.find(m => m.user_id === user?.id)?.is_leader && (
+                  {teamMembers.find(m => m.user_id === user?.id || m.iam_user_id === user?.id)?.is_leader && (
                     <div className="p-6 rounded-2xl space-y-5 border border-[#E8DFD1] bg-[#FDFBF7] shadow-sm">
                       <h3 className="text-base font-bold text-[#2C2523] flex items-center gap-2">
                         <Settings className="w-4 h-4 text-[#2D5A27]" />
@@ -730,10 +870,21 @@ const ParticipantDashboard: React.FC = () => {
                   </div>
 
                   <div className="p-6 rounded-2xl space-y-6 border border-[#E8DFD1] bg-[#FDFBF7] shadow-sm">
-                    <h3 className="text-base font-bold text-[#2C2523] flex items-center gap-2">
-                      <Code className="w-5 h-5 text-[#2D5A27]" />
-                      <span>Hackathon Project Submission</span>
-                    </h3>
+                    <div className="flex items-center justify-between pb-3 border-b border-[#E8DFD1]">
+                      <h3 className="text-base font-bold text-[#2C2523] flex items-center gap-2">
+                        <Code className="w-5 h-5 text-[#2D5A27]" />
+                        <span>Hackathon Project Submission</span>
+                      </h3>
+                      {(team.submission_url || subUrl) ? (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-300">
+                          <CheckCircle className="w-3.5 h-3.5" /> Deliverables Logged
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800 border border-amber-300">
+                          Pending Submission
+                        </span>
+                      )}
+                    </div>
 
                     <form onSubmit={handleProjectSubmit} className="space-y-4">
                       <div>
@@ -779,7 +930,7 @@ const ParticipantDashboard: React.FC = () => {
                 </motion.div>
               </div>
             ) : (
-              /* NO TEAM DETECTED — FULL-WIDTH TEAM FORMATION & MATCHMAKER HUB */
+              /* NO TEAM DETECTED — FULL-WIDTH TEAM FORMATION & JOB FEED LINK HUB */
               <div className="space-y-8">
                 <div className="p-6 rounded-2xl bg-[#FDFBF7] border border-[#E8DFD1] shadow-sm text-[#2C2523] space-y-2">
                   <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-md bg-[#2D5A27] text-white tracking-wider">
@@ -787,105 +938,116 @@ const ParticipantDashboard: React.FC = () => {
                   </span>
                   <h2 className="text-xl font-black text-[#2C2523]">You are not currently in a team for {selectedEvent.name}</h2>
                   <p className="text-xs text-[#6C5F56]">
-                    You can either create a new team and select an institution problem statement, join an existing team via invite code, or connect with free-agent students below.
+                    To participate, you can either create your own team, define role vacancies & post them to the Job Feed, or browse open team vacancies on the college Job Feed.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                  {/* Option A: Create a Team */}
-                  <div className="p-6 rounded-2xl bg-[#FDFBF7] border border-[#E8DFD1] shadow-sm space-y-5">
-                    <h3 className="text-lg font-extrabold text-[#2C2523] flex items-center gap-2">
-                      <Plus className="w-5 h-5 text-[#2D5A27]" />
-                      <span>Option A: Create a New Team</span>
-                    </h3>
-
-                    <form onSubmit={handleCreateTeam} className="space-y-4">
-                      <div>
-                        <label className="block text-xs font-bold text-[#6C5F56] uppercase mb-1">1. Team Name</label>
-                        <input
-                          type="text"
-                          value={newTeamName}
-                          onChange={(e) => setNewTeamName(e.target.value)}
-                          placeholder="e.g. CyberKnights"
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-[#E8DFD1] text-sm bg-white focus:ring-2 focus:ring-[#2D5A27] focus:outline-none"
-                          required
-                        />
+                  {/* Button / Action 1: Create a Team */}
+                  <div className="p-6 rounded-2xl bg-[#FDFBF7] border border-[#E8DFD1] shadow-sm space-y-5 flex flex-col justify-between">
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-lg font-extrabold text-[#2C2523] flex items-center gap-2">
+                          <Plus className="w-5 h-5 text-[#2D5A27]" />
+                          <span>1. Create a Team</span>
+                        </h3>
+                        <span className="text-[10px] font-bold text-[#2D5A27] bg-[#FAF6F0] px-2.5 py-1 rounded-full border border-[#E8DFD1]">
+                          Team Leader Role
+                        </span>
                       </div>
+                      <p className="text-xs text-[#6C5F56]">
+                        Form a new team, lock an institutional problem statement, and get instant options to define team roles and publish vacancy posts to the Job Feed.
+                      </p>
 
-                      {/* Problem Statement Selector */}
-                      {publishedPS.length > 0 && (
-                        <div className="space-y-2">
-                          <label className="block text-xs font-bold text-[#6C5F56] uppercase">2. Select Institution Problem Statement</label>
-                          <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                            {publishedPS.map((ps) => (
-                              <div
-                                key={ps.id}
-                                onClick={() => setSelectedPSId(ps.id)}
-                                className={`p-3.5 rounded-xl border text-xs cursor-pointer transition-all ${
-                                  selectedPSId === ps.id
-                                    ? 'bg-[#FAF6F0] border-[#2D5A27] text-[#2C2523] font-medium shadow-sm'
-                                    : 'bg-white border-[#E8DFD1] text-[#6C5F56] hover:border-amber-300'
-                                }`}
-                              >
-                                <div className="flex justify-between items-start gap-2">
-                                  <span className="font-extrabold text-[#2D5A27]">{ps.psId || ps.title}</span>
-                                  <span className="text-[9px] px-2 py-0.5 rounded bg-[#F4EFE6] text-[#4A3B32] border border-[#E8DFD1] font-bold">
-                                    {ps.submittingDept || 'Institutional Challenge'}
-                                  </span>
-                                </div>
-                                <p className="text-[#6C5F56] text-[11px] line-clamp-2 mt-1 leading-relaxed">{ps.description}</p>
-                              </div>
-                            ))}
-                          </div>
+                      <form onSubmit={handleCreateTeam} className="space-y-4 pt-2">
+                        <div>
+                          <label className="block text-xs font-bold text-[#6C5F56] uppercase mb-1">Team Name</label>
+                          <input
+                            type="text"
+                            value={newTeamName}
+                            onChange={(e) => setNewTeamName(e.target.value)}
+                            placeholder="e.g. CyberKnights"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-[#E8DFD1] text-sm bg-white focus:ring-2 focus:ring-[#2D5A27] focus:outline-none"
+                            required
+                          />
                         </div>
-                      )}
 
-                      <button type="submit" className="w-full py-3 bg-[#2D5A27] hover:bg-[#1F401B] text-white text-xs font-bold rounded-xl shadow-sm flex items-center justify-center gap-1.5 transition-colors">
-                        <span>Create Team & Lock Problem Statement</span>
-                      </button>
-                    </form>
+                        {/* Problem Statement Selector */}
+                        {publishedPS.length > 0 && (
+                          <div className="space-y-2">
+                            <label className="block text-xs font-bold text-[#6C5F56] uppercase">Select Institution Problem Statement</label>
+                            <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                              {publishedPS.map((ps) => (
+                                <div
+                                  key={ps.id}
+                                  onClick={() => setSelectedPSId(ps.id)}
+                                  className={`p-3.5 rounded-xl border text-xs cursor-pointer transition-all ${
+                                    selectedPSId === ps.id
+                                      ? 'bg-[#FAF6F0] border-[#2D5A27] text-[#2C2523] font-medium shadow-sm'
+                                      : 'bg-white border-[#E8DFD1] text-[#6C5F56] hover:border-amber-300'
+                                  }`}
+                                >
+                                  <div className="flex justify-between items-start gap-2">
+                                    <span className="font-extrabold text-[#2D5A27]">{ps.psId || ps.title}</span>
+                                    <span className="text-[9px] px-2 py-0.5 rounded bg-[#F4EFE6] text-[#4A3B32] border border-[#E8DFD1] font-bold">
+                                      {ps.submittingDept || 'Institutional Challenge'}
+                                    </span>
+                                  </div>
+                                  <p className="text-[#6C5F56] text-[11px] line-clamp-2 mt-1 leading-relaxed">{ps.description}</p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        <button type="submit" className="w-full py-3 bg-[#2D5A27] hover:bg-[#1F401B] text-white text-xs font-bold rounded-xl shadow-sm flex items-center justify-center gap-1.5 transition-colors">
+                          <span>Create Team & Unlock Role Vacancy Creator</span>
+                        </button>
+                      </form>
+                    </div>
                   </div>
 
-                  {/* Option B: Join a Team via Invite Code & Teammates Quick Access */}
+                  {/* Button / Action 2: Join a Team (Takes user to Job Feed) */}
                   <div className="p-6 rounded-2xl bg-[#FDFBF7] border border-[#E8DFD1] shadow-sm space-y-6 flex flex-col justify-between">
                     <div className="space-y-4">
                       <h3 className="text-lg font-extrabold text-[#2C2523] flex items-center gap-2">
                         <Users className="w-5 h-5 text-[#2D5A27]" />
-                        <span>Option B: Join an Active Team</span>
+                        <span>2. Join a Team</span>
                       </h3>
-                      <p className="text-xs text-[#6C5F56]">
-                        Have a team invite code from a classmate or teammate? Enter it below to join their workspace immediately.
+                      <p className="text-xs text-[#6C5F56] leading-relaxed">
+                        Looking for an active team in this hackathon? Explore open role vacancies posted by team leaders across your college on the Job Feed.
                       </p>
 
-                      <form onSubmit={handleJoinTeam} className="space-y-3 pt-2">
-                        <label className="block text-xs font-bold text-[#6C5F56] uppercase">Invite Code</label>
-                        <div className="flex gap-2">
-                          <input
-                            type="text"
-                            value={inviteCodeToJoin}
-                            onChange={(e) => setInviteCodeToJoin(e.target.value.toUpperCase())}
-                            placeholder="e.g. ZXY123"
-                            className="flex-1 px-3.5 py-2.5 rounded-xl border border-[#E8DFD1] text-sm font-mono uppercase bg-white focus:ring-2 focus:ring-[#2D5A27] focus:outline-none"
-                            required
-                          />
-                          <button type="submit" className="px-5 py-2.5 bg-[#2D5A27] hover:bg-[#1F401B] text-white text-xs font-bold rounded-xl shadow-sm transition-colors">
-                            Join Team
-                          </button>
+                      <div className="p-5 rounded-2xl bg-white border border-[#E8DFD1] space-y-3 shadow-sm">
+                        <div className="flex items-center gap-2 text-xs font-bold text-[#2C2523]">
+                          <Search className="w-4 h-4 text-[#2D5A27]" />
+                          <span>College Job & Vacancy Feed</span>
                         </div>
-                      </form>
+                        <p className="text-[11px] text-[#6C5F56]">
+                          Find hackathon teams searching for Frontend Developers, AI Specialists, UI/UX Designers, and Hardware leads.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => navigate('/job-feed?section=event')}
+                          className="w-full py-3 bg-[#2D5A27] hover:bg-[#1F401B] text-white text-xs font-black rounded-xl shadow-md transition-colors flex items-center justify-center gap-2"
+                        >
+                          <span>Explore College Job Feed</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="p-5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD1] space-y-2">
-                      <h4 className="font-bold text-xs text-[#2C2523] uppercase">Looking for Free-Agent Teammates?</h4>
+                    <div className="p-4 rounded-xl bg-[#FAF6F0] border border-[#E8DFD1] space-y-2">
+                      <h4 className="font-bold text-xs text-[#2C2523] uppercase">Prefer Matchmaker Search?</h4>
                       <p className="text-[11px] text-[#6C5F56]">
-                        Explore students registered for {selectedEvent.name} who have not yet joined a team. View their technical skills, programming languages, and domain expertise.
+                        Connect directly with free-agent students registered for {selectedEvent.name}.
                       </p>
                       <button
                         type="button"
                         onClick={() => setActiveTab('matchmaker')}
-                        className="mt-2 px-4 py-2 rounded-lg bg-[#F4EFE6] hover:bg-[#E8DFD1] text-[#2C2523] text-xs font-bold transition-colors border border-[#E8DFD1]"
+                        className="text-xs font-bold text-[#2D5A27] hover:underline"
                       >
-                        Browse Free-Agents Directory ({freeAgents.length}) →
+                        Open Teammate Matchmaker →
                       </button>
                     </div>
                   </div>
@@ -895,39 +1057,42 @@ const ParticipantDashboard: React.FC = () => {
           </div>
         )}
 
+        {/* TAB 2: TEAMMATE MATCHMAKER */}
         {activeTab === 'matchmaker' && selectedEvent && (
-          <div className="p-6 rounded-xl border border-slate-200 bg-white shadow-sm space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+          <div className="p-6 rounded-2xl border border-[#E8DFD1] bg-[#FDFBF7] shadow-sm space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E8DFD1] pb-4">
               <div>
-                <h3 className="text-lg font-extrabold text-slate-800 flex items-center gap-2">
-                  <Layers className="w-5 h-5 text-emerald-600" />
+                <h3 className="text-lg font-extrabold text-[#2C2523] flex items-center gap-2">
+                  <Layers className="w-5 h-5 text-[#2D5A27]" />
                   <span>Teammate Matchmaker & Collaboration Directory</span>
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-[#6C5F56] mt-0.5">
                   Browse unassigned registered students looking for teams or explore active teams seeking new members.
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-xl">
+              <div className="flex flex-wrap items-center gap-2 bg-[#F4EFE6] p-1.5 rounded-xl border border-[#E8DFD1]">
                 <button
                   type="button"
                   onClick={handleToggleMatching}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${isMatchingVisible ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}`}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                    isMatchingVisible ? 'bg-[#2D5A27] text-white shadow-sm' : 'bg-[#E8DFD1] text-[#6C5F56]'
+                  }`}
                 >
-                  {isMatchingVisible ? 'Visible' : 'Hidden'}
+                  {isMatchingVisible ? 'Profile Visible' : 'Profile Hidden'}
                 </button>
                 <button
                   onClick={() => setMatchmakerSubTab('free_agents')}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                    matchmakerSubTab === 'free_agents' ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-black transition-all ${
+                    matchmakerSubTab === 'free_agents' ? 'bg-[#2D5A27] text-white shadow-sm' : 'text-[#6C5F56] hover:text-[#2C2523]'
                   }`}
                 >
-                  Free-Agent Students ({freeAgents.length})
+                  Free-Agents ({freeAgents.length})
                 </button>
                 <button
                   onClick={() => setMatchmakerSubTab('teams')}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                    matchmakerSubTab === 'teams' ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-black transition-all ${
+                    matchmakerSubTab === 'teams' ? 'bg-[#2D5A27] text-white shadow-sm' : 'text-[#6C5F56] hover:text-[#2C2523]'
                   }`}
                 >
                   Solo Registrations ({matchmakerList.length})
@@ -935,36 +1100,48 @@ const ParticipantDashboard: React.FC = () => {
               </div>
             </div>
 
+            {/* Real-time Search Input */}
+            <div className="relative max-w-md">
+              <Search className="w-4 h-4 absolute left-3.5 top-3 text-[#6C5F56]" />
+              <input
+                type="text"
+                value={matchmakerSearch}
+                onChange={(e) => setMatchmakerSearch(e.target.value)}
+                placeholder="Search by student name, skill (e.g. React), department..."
+                className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-[#E8DFD1] bg-white text-[#2C2523] focus:outline-none focus:ring-2 focus:ring-[#2D5A27]"
+              />
+            </div>
+
             {matchmakerSubTab === 'free_agents' && (
-              freeAgents.length === 0 ? (
-                <div className="p-8 text-center rounded-2xl bg-slate-50 border border-slate-200">
-                  <p className="text-slate-500 text-sm">No unassigned free-agent students currently available for this event.</p>
+              filteredFreeAgents.length === 0 ? (
+                <div className="p-8 text-center rounded-2xl bg-[#FAF6F0] border border-[#E8DFD1]">
+                  <p className="text-[#6C5F56] text-xs font-bold">No free-agent students matching your search criteria.</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {freeAgents.map((agent) => (
-                    <div key={agent.id} className="p-5 rounded-2xl bg-white border border-slate-200 space-y-4 hover:border-emerald-400 hover:shadow-md transition-all flex flex-col justify-between">
+                  {filteredFreeAgents.map((agent) => (
+                    <div key={agent.id} className="p-5 rounded-2xl bg-white border border-[#E8DFD1] space-y-4 hover:border-[#2D5A27] hover:shadow-md transition-all flex flex-col justify-between">
                       <div className="space-y-3">
                         <div className="flex justify-between items-start">
                           <div>
-                            <h4 className="font-extrabold text-slate-800 text-sm">{agent.display_name || agent.username}</h4>
-                            <p className="text-xs text-slate-500">{agent.department || 'Student'} • {agent.program_year || agent.academic_year || 'Participant'}</p>
+                            <h4 className="font-extrabold text-[#2C2523] text-sm">{agent.display_name || agent.username}</h4>
+                            <p className="text-xs text-[#6C5F56]">{agent.department || 'Student'} • {agent.program_year || agent.academic_year || 'Participant'}</p>
                           </div>
-                          <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-[#2D5A27] border border-emerald-200">
                             {agent.availability_status || 'Active'}
                           </span>
                         </div>
 
                         {agent.college_institution && (
-                          <p className="text-xs text-slate-600 font-medium">🏫 {agent.college_institution}</p>
+                          <p className="text-xs text-[#6C5F56] font-bold">🏫 {agent.college_institution}</p>
                         )}
 
                         {Array.isArray(agent.technical_skills) && agent.technical_skills.length > 0 && (
                           <div className="space-y-1">
-                            <span className="text-[10px] font-bold text-slate-400 uppercase">Skills</span>
+                            <span className="text-[10px] font-bold text-[#6C5F56] uppercase">Technical Skills</span>
                             <div className="flex flex-wrap gap-1">
                               {agent.technical_skills.map((s: string) => (
-                                <span key={s} className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
+                                <span key={s} className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#FAF6F0] text-[#2D5A27] border border-[#E8DFD1]">
                                   {s}
                                 </span>
                               ))}
@@ -974,10 +1151,10 @@ const ParticipantDashboard: React.FC = () => {
 
                         {Array.isArray(agent.domain_expertise) && agent.domain_expertise.length > 0 && (
                           <div className="space-y-1">
-                            <span className="text-[10px] font-bold text-slate-400 uppercase">Domain</span>
+                            <span className="text-[10px] font-bold text-[#6C5F56] uppercase">Domain Focus</span>
                             <div className="flex flex-wrap gap-1">
                               {agent.domain_expertise.map((d: string) => (
-                                <span key={d} className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                                <span key={d} className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F4EFE6] text-[#4A3B32] border border-[#E8DFD1]">
                                   {d}
                                 </span>
                               ))}
@@ -987,8 +1164,15 @@ const ParticipantDashboard: React.FC = () => {
                       </div>
 
                       <button
-                        onClick={() => toast.success(`Invite sent to ${agent.display_name || agent.username}!`)}
-                        className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-colors shadow-sm flex items-center justify-center gap-1.5 mt-2"
+                        onClick={() => {
+                          if (team?.invite_code) {
+                            navigator.clipboard.writeText(team.invite_code);
+                            toast.success(`Invitation code copied! Share code ${team.invite_code} with ${agent.display_name || agent.username}`);
+                          } else {
+                            toast.success(`Invite request logged for ${agent.display_name || agent.username}!`);
+                          }
+                        }}
+                        className="w-full py-2 bg-[#2D5A27] hover:bg-[#1F401B] text-white text-xs font-bold rounded-xl transition-colors shadow-sm flex items-center justify-center gap-1.5 mt-2"
                       >
                         <UserCheck className="w-4 h-4" /> Invite to Team
                       </button>
@@ -1000,16 +1184,18 @@ const ParticipantDashboard: React.FC = () => {
 
             {matchmakerSubTab === 'teams' && (
               matchmakerList.length === 0 ? (
-                <p className="text-slate-400 text-sm">No solo registrees found.</p>
+                <div className="p-8 text-center rounded-2xl bg-[#FAF6F0] border border-[#E8DFD1]">
+                  <p className="text-[#6C5F56] text-xs font-bold">No solo registrees logged yet.</p>
+                </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {matchmakerList.map((m, idx) => (
-                    <div key={idx} className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-4 hover:border-emerald-300 transition-all">
+                    <div key={idx} className="p-5 rounded-2xl bg-white border border-[#E8DFD1] space-y-4 hover:border-[#2D5A27] transition-all">
                       <div>
-                        <h4 className="font-bold text-slate-800 text-sm">{m.display_name || m.name}</h4>
-                        <p className="text-xs text-slate-500">{m.email}</p>
+                        <h4 className="font-bold text-[#2C2523] text-sm">{m.display_name || m.name}</h4>
+                        <p className="text-xs text-[#6C5F56]">{m.email}</p>
                       </div>
-                      {m.bio && <p className="text-xs text-slate-500 italic line-clamp-2 leading-relaxed">{m.bio}</p>}
+                      {m.bio && <p className="text-xs text-[#6C5F56] italic line-clamp-2 leading-relaxed">{m.bio}</p>}
                     </div>
                   ))}
                 </div>
@@ -1018,20 +1204,21 @@ const ParticipantDashboard: React.FC = () => {
           </div>
         )}
 
+        {/* TAB 3: FORUMS & Q&A */}
         {activeTab === 'qa' && selectedEvent && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-1 p-6 rounded-xl space-y-6 border border-slate-200 bg-white shadow-sm">
-              <h3 className="text-lg font-bold text-slate-800">Discussion Forum</h3>
+            <div className="lg:col-span-1 p-6 rounded-2xl space-y-6 border border-[#E8DFD1] bg-[#FDFBF7] shadow-sm">
+              <h3 className="text-base font-extrabold text-[#2C2523] uppercase">Discussion Board</h3>
               
-              <form onSubmit={handleCreateThread} className="space-y-4 border-b border-slate-100 pb-6">
-                <h4 className="text-xs font-bold text-emerald-700 uppercase">Post New Question</h4>
+              <form onSubmit={handleCreateThread} className="space-y-4 border-b border-[#E8DFD1] pb-6">
+                <h4 className="text-xs font-bold text-[#2D5A27] uppercase">Post New Question</h4>
                 <div>
                   <input
                     type="text"
                     value={newThreadTitle}
                     onChange={(e) => setNewThreadTitle(e.target.value)}
-                    placeholder="Thread Title"
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200"
+                    placeholder="Question Title (5+ chars)"
+                    className="w-full px-3.5 py-2 text-xs rounded-xl border border-[#E8DFD1] bg-white text-[#2C2523]"
                     required
                   />
                 </div>
@@ -1039,8 +1226,8 @@ const ParticipantDashboard: React.FC = () => {
                   <textarea
                     value={newThreadContent}
                     onChange={(e) => setNewThreadContent(e.target.value)}
-                    placeholder="Provide details..."
-                    className="w-full p-2 text-xs rounded-lg border border-slate-200 h-20 resize-none"
+                    placeholder="Explain issue or details..."
+                    className="w-full p-3 text-xs rounded-xl border border-[#E8DFD1] bg-white text-[#2C2523] h-20 resize-none"
                     required
                   />
                 </div>
@@ -1048,79 +1235,128 @@ const ParticipantDashboard: React.FC = () => {
                   <select
                     value={newThreadCat}
                     onChange={(e) => setNewThreadCat(e.target.value)}
-                    className="p-1.5 text-xs rounded border border-slate-200 bg-white text-slate-800"
+                    className="p-2 text-xs rounded-xl border border-[#E8DFD1] bg-white text-[#2C2523] font-bold"
                   >
                     <option value="General">General</option>
                     <option value="Technical">Technical</option>
                     <option value="Logistics">Logistics</option>
                   </select>
-                  <button type="submit" className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg flex items-center gap-1 shadow-sm">
-                    <span>Post</span>
-                    <Send className="w-3 h-3" />
+                  <button type="submit" className="px-4 py-2 bg-[#2D5A27] hover:bg-[#1F401B] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-sm transition-colors">
+                    <span>Post Question</span>
+                    <Send className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </form>
 
-              <div className="space-y-3 max-h-[45vh] overflow-y-auto pr-2">
-                {threads.map(th => (
-                  <div 
-                    key={th.id}
-                    onClick={() => setSelectedThread(th)}
-                    className={`p-3 rounded-lg border cursor-pointer transition-all ${selectedThread?.id === th.id ? 'bg-emerald-50 border-emerald-300' : 'bg-slate-50 border-slate-200'}`}
-                  >
-                    <div className="flex justify-between items-start gap-2 mb-1">
-                      <h4 className="font-bold text-slate-800 text-xs line-clamp-1">{th.title}</h4>
-                      {th.is_resolved && <span className="text-[8px] bg-emerald-100 text-emerald-800 px-1 rounded uppercase font-bold">Resolved</span>}
-                    </div>
-                    <div className="flex justify-between text-[10px] text-slate-400">
-                      <span>Cat: {th.category}</span>
-                      <span>{new Date(th.created_at).toLocaleDateString()}</span>
-                    </div>
-                  </div>
-                ))}
+              {/* Category Filter Pills & Search */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                  {['All', 'General', 'Technical', 'Logistics'].map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setQaCategoryFilter(cat)}
+                      className={`px-3 py-1 rounded-lg text-[11px] font-black transition-all shrink-0 ${
+                        qaCategoryFilter === cat
+                          ? 'bg-[#2D5A27] text-white shadow-sm'
+                          : 'bg-white text-[#6C5F56] border border-[#E8DFD1] hover:bg-[#FAF6F0]'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#6C5F56]" />
+                  <input
+                    type="text"
+                    value={qaSearchQuery}
+                    onChange={(e) => setQaSearchQuery(e.target.value)}
+                    placeholder="Filter threads..."
+                    className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#E8DFD1] bg-white text-[#2C2523]"
+                  />
+                </div>
+
+                <div className="space-y-2.5 max-h-[40vh] overflow-y-auto pr-1 pt-1">
+                  {filteredThreads.length === 0 ? (
+                    <p className="text-xs text-[#6C5F56] italic">No threads found in this category.</p>
+                  ) : (
+                    filteredThreads.map(th => (
+                      <div 
+                        key={th.id}
+                        onClick={() => setSelectedThread(th)}
+                        className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
+                          selectedThread?.id === th.id 
+                            ? 'bg-[#FAF6F0] border-[#2D5A27] text-[#2C2523] shadow-sm' 
+                            : 'bg-white border-[#E8DFD1] text-[#6C5F56] hover:border-amber-300'
+                        }`}
+                      >
+                        <div className="flex justify-between items-start gap-2 mb-1">
+                          <h4 className="font-black text-[#2C2523] text-xs line-clamp-1">{th.title}</h4>
+                          {th.is_resolved && <span className="text-[8px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded uppercase font-bold">Resolved</span>}
+                        </div>
+                        <div className="flex justify-between text-[10px] text-[#6C5F56] font-bold">
+                          <span className="uppercase text-[#2D5A27]">{th.category}</span>
+                          <span>{new Date(th.created_at).toLocaleDateString()}</span>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
             </div>
 
-            <div className="lg:col-span-2 p-6 rounded-xl flex flex-col justify-between min-h-[50vh] border border-slate-200 bg-white shadow-sm">
+            <div className="lg:col-span-2 p-6 rounded-2xl flex flex-col justify-between min-h-[50vh] border border-[#E8DFD1] bg-[#FDFBF7] shadow-sm">
               {selectedThread ? (
                 <>
                   <div className="space-y-6">
-                    <div className="border-b border-slate-100 pb-4">
-                      <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded uppercase border border-emerald-200">
+                    <div className="border-b border-[#E8DFD1] pb-4">
+                      <span className="text-[10px] font-black text-[#2D5A27] bg-[#FAF6F0] px-2.5 py-1 rounded-lg uppercase border border-[#E8DFD1]">
                         {selectedThread.category}
                       </span>
-                      <h2 className="text-xl font-bold text-slate-800 mt-2 mb-1">{selectedThread.title}</h2>
-                      <p className="text-xs text-slate-400">Posted by {selectedThread.author?.display_name || 'Participant'}</p>
-                      <p className="text-sm text-slate-600 mt-4 bg-slate-50 p-3 rounded-lg border border-slate-200 leading-relaxed">{selectedThread.content}</p>
+                      <h2 className="text-xl font-black text-[#2C2523] mt-3 mb-1">{selectedThread.title}</h2>
+                      <p className="text-xs text-[#6C5F56] font-bold">Posted by {selectedThread.author?.display_name || 'Participant'}</p>
+                      <p className="text-xs text-[#2C2523] mt-4 bg-white p-4 rounded-xl border border-[#E8DFD1] leading-relaxed shadow-sm">
+                        {selectedThread.content}
+                      </p>
                     </div>
 
                     <div className="space-y-4 max-h-[30vh] overflow-y-auto pr-2">
+                      <h4 className="text-xs font-bold text-[#6C5F56] uppercase">Responses ({selectedThread.QAReplies?.length || 0})</h4>
                       {selectedThread.QAReplies && selectedThread.QAReplies.map(rep => (
                         <div 
                           key={rep.id} 
-                          className={`p-3 rounded-lg border ${rep.is_official ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200'}`}
+                          className={`p-4 rounded-xl border ${rep.is_official ? 'bg-emerald-50/80 border-emerald-200' : 'bg-white border-[#E8DFD1]'}`}
                         >
-                          <div className="flex justify-between text-xs mb-1.5">
-                            <span className="font-bold text-slate-800">{rep.replier?.display_name}</span>
-                            <span className="text-[10px] text-slate-400">{new Date(rep.created_at).toLocaleDateString()}</span>
+                          <div className="flex justify-between items-center text-xs mb-1.5">
+                            <span className="font-bold text-[#2C2523] flex items-center gap-1.5">
+                              {rep.replier?.display_name}
+                              {rep.is_official && (
+                                <span className="text-[9px] px-2 py-0.5 rounded-full bg-emerald-700 text-white font-bold uppercase">
+                                  Official Response
+                                </span>
+                              )}
+                            </span>
+                            <span className="text-[10px] text-[#6C5F56]">{new Date(rep.created_at).toLocaleDateString()}</span>
                           </div>
-                          <p className="text-xs text-slate-600 leading-relaxed">{rep.content}</p>
+                          <p className="text-xs text-[#6C5F56] leading-relaxed">{rep.content}</p>
                         </div>
                       ))}
                     </div>
                   </div>
 
-                  <form onSubmit={handleCreateReply} className="border-t border-slate-100 pt-4 mt-6">
+                  <form onSubmit={handleCreateReply} className="border-t border-[#E8DFD1] pt-4 mt-6">
                     <div className="flex gap-2">
                       <input
                         type="text"
                         value={newReplyContent}
                         onChange={(e) => setNewReplyContent(e.target.value)}
                         placeholder="Write a response..."
-                        className="flex-1 px-4 py-2 text-xs rounded-lg border border-slate-200"
+                        className="flex-1 px-4 py-2.5 text-xs rounded-xl border border-[#E8DFD1] bg-white text-[#2C2523]"
                         required
                       />
-                      <button type="submit" className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg flex items-center gap-1 shadow-sm">
+                      <button type="submit" className="px-5 py-2.5 bg-[#2D5A27] hover:bg-[#1F401B] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-sm transition-colors">
                         <span>Reply</span>
                         <Send className="w-3.5 h-3.5" />
                       </button>
@@ -1128,42 +1364,43 @@ const ParticipantDashboard: React.FC = () => {
                   </form>
                 </>
               ) : (
-                <div className="text-center py-20 my-auto">
-                  <HelpCircle className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-                  <p className="text-slate-400">Select a thread on the left to view the discussion or post a reply.</p>
+                <div className="text-center py-20 my-auto space-y-2">
+                  <HelpCircle className="w-10 h-10 text-[#6C5F56]/40 mx-auto" />
+                  <p className="text-[#6C5F56] text-xs font-bold">Select a thread from the left panel to view the discussion or post a reply.</p>
                 </div>
               )}
             </div>
           </div>
         )}
 
+        {/* TAB 4: PROFILE & SETTINGS */}
         {activeTab === 'settings' && (
           <motion.div 
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             className="grid grid-cols-1 lg:grid-cols-3 gap-8"
           >
-            <div className="lg:col-span-2 p-6 rounded-xl space-y-6 border border-slate-200 bg-white shadow-sm">
-              <h3 className="text-lg font-bold text-slate-800">Profile Customization</h3>
+            <div className="lg:col-span-2 p-6 rounded-2xl space-y-6 border border-[#E8DFD1] bg-[#FDFBF7] shadow-sm">
+              <h3 className="text-base font-extrabold text-[#2C2523] uppercase">Profile Customization</h3>
               
               <form onSubmit={handleSaveProfileSettings} className="space-y-6">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 uppercase mb-2">Short Bio</label>
+                  <label className="block text-xs font-semibold text-[#6C5F56] uppercase mb-2">Short Bio</label>
                   <textarea
                     value={bio}
                     onChange={(e) => setBio(e.target.value)}
                     placeholder="Briefly describe your background or project goals..."
-                    className="w-full p-3 text-sm rounded-lg border border-slate-200 h-28 resize-none"
+                    className="w-full p-3 text-sm rounded-xl border border-[#E8DFD1] bg-white text-[#2C2523] h-28 resize-none"
                   />
                 </div>
 
-                <div className="border-t border-slate-100 pt-4">
-                  <label className="block text-xs font-semibold text-slate-500 uppercase mb-2">Skills & Technologies</label>
+                <div className="border-t border-[#E8DFD1] pt-4">
+                  <label className="block text-xs font-semibold text-[#6C5F56] uppercase mb-2">Skills & Technologies</label>
                   <div className="flex flex-wrap gap-2 mb-3 min-h-[36px]">
                     {skills.map(s => (
-                      <span key={s} className="flex items-center gap-1 text-xs font-bold bg-emerald-50 border border-emerald-200 text-emerald-800 px-2.5 py-1 rounded-full">
+                      <span key={s} className="flex items-center gap-1 text-xs font-bold bg-[#FAF6F0] border border-[#E8DFD1] text-[#2D5A27] px-3 py-1 rounded-full">
                         <span>{s}</span>
-                        <button type="button" onClick={() => handleRemoveSkill(s)} className="hover:text-red-500">
+                        <button type="button" onClick={() => handleRemoveSkill(s)} className="hover:text-red-600 ml-1">
                           <X className="w-3.5 h-3.5" />
                         </button>
                       </span>
@@ -1176,25 +1413,25 @@ const ParticipantDashboard: React.FC = () => {
                       value={newSkill}
                       onChange={(e) => setNewSkill(e.target.value)}
                       placeholder="e.g. Next.js"
-                      className="flex-1 px-3 py-1.5 text-xs rounded-lg border border-slate-200"
+                      className="flex-1 px-3 py-2 text-xs rounded-xl border border-[#E8DFD1] bg-white text-[#2C2523]"
                     />
-                    <button type="button" onClick={handleAddSkill} className="px-3 py-1.5 bg-emerald-700 text-white text-xs font-bold rounded-lg flex items-center gap-1">
+                    <button type="button" onClick={handleAddSkill} className="px-4 py-2 bg-[#2D5A27] text-white text-xs font-bold rounded-xl flex items-center gap-1 shadow-sm">
                       <Plus className="w-3.5 h-3.5" />
                       <span>Add Tag</span>
                     </button>
                   </div>
                 </div>
 
-                <div className="border-t border-slate-100 pt-4 space-y-4">
-                  <label className="block text-xs font-semibold text-slate-500 uppercase">Demographic & Department Info</label>
+                <div className="border-t border-[#E8DFD1] pt-4 space-y-4">
+                  <label className="block text-xs font-semibold text-[#6C5F56] uppercase">Demographic & Department Info</label>
                   
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Gender</label>
+                      <label className="block text-[10px] font-bold text-[#6C5F56] uppercase mb-1">Gender</label>
                       <select
                         value={gender}
                         onChange={(e) => setGender(e.target.value)}
-                        className="w-full p-2 text-xs rounded-lg bg-white border border-slate-200"
+                        className="w-full p-2.5 text-xs rounded-xl bg-white border border-[#E8DFD1] text-[#2C2523]"
                       >
                         <option value="Male">Male</option>
                         <option value="Female">Female</option>
@@ -1203,75 +1440,75 @@ const ParticipantDashboard: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Department</label>
+                      <label className="block text-[10px] font-bold text-[#6C5F56] uppercase mb-1">Department</label>
                       <input
                         type="text"
                         value={department}
                         onChange={(e) => setDepartment(e.target.value)}
-                        className="w-full p-2 text-xs rounded-lg bg-white border border-slate-200"
+                        className="w-full p-2.5 text-xs rounded-xl bg-white border border-[#E8DFD1] text-[#2C2523]"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Academic Year</label>
+                      <label className="block text-[10px] font-bold text-[#6C5F56] uppercase mb-1">Academic Year</label>
                       <input
                         type="text"
                         value={academicYear}
                         onChange={(e) => setAcademicYear(e.target.value)}
-                        className="w-full p-2 text-xs rounded-lg bg-white border border-slate-200"
+                        className="w-full p-2.5 text-xs rounded-xl bg-white border border-[#E8DFD1] text-[#2C2523]"
                       />
                     </div>
                   </div>
                 </div>
 
-                <button type="submit" className="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg shadow-sm">
+                <button type="submit" className="px-6 py-2.5 bg-[#2D5A27] hover:bg-[#1F401B] text-white text-xs font-bold rounded-xl shadow-sm transition-colors">
                   Save Profile Details
                 </button>
               </form>
             </div>
 
             <div className="lg:col-span-1 space-y-6">
-              <div className="p-6 rounded-xl space-y-4 border border-slate-200 bg-white shadow-sm">
-                <h3 className="text-md font-bold text-slate-800">Security & Credentials</h3>
+              <div className="p-6 rounded-2xl space-y-4 border border-[#E8DFD1] bg-[#FDFBF7] shadow-sm">
+                <h3 className="text-md font-extrabold text-[#2C2523] uppercase">Security & Credentials</h3>
                 
                 <form onSubmit={handleChangePassword} className="space-y-4">
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-500 uppercase mb-1">Current Password</label>
+                    <label className="block text-[10px] font-semibold text-[#6C5F56] uppercase mb-1">Current Password</label>
                     <input
                       type="password"
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-[#E8DFD1] bg-white text-[#2C2523]"
                       required
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-500 uppercase mb-1">New Password (6+ chars)</label>
+                    <label className="block text-[10px] font-semibold text-[#6C5F56] uppercase mb-1">New Password (6+ chars)</label>
                     <input
                       type="password"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-[#E8DFD1] bg-white text-[#2C2523]"
                       required
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-500 uppercase mb-1">Confirm New Password</label>
+                    <label className="block text-[10px] font-semibold text-[#6C5F56] uppercase mb-1">Confirm New Password</label>
                     <input
                       type="password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-[#E8DFD1] bg-white text-[#2C2523]"
                       required
                     />
                   </div>
 
                   <button
                     type="submit"
-                    className="w-full py-2 bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold rounded-lg shadow-sm"
+                    className="w-full py-2.5 bg-[#785340] hover:bg-[#5C3F30] text-white text-xs font-bold rounded-xl shadow-sm transition-colors"
                   >
                     Update Password
                   </button>
@@ -1294,6 +1531,7 @@ const ParticipantDashboard: React.FC = () => {
       <StudentProfileOnboardingModal
         isOpen={showProfileModal}
         initialProfile={studentProfile}
+        isMandatory={true}
         onComplete={(updated) => {
           setStudentProfile(updated);
           setShowProfileModal(false);

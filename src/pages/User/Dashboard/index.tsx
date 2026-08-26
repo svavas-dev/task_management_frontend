@@ -16,6 +16,8 @@ import ProjectDetailsModal from "@/pages/User/Dashboard/projectDetailsModal";
 import { getMyProjects, getUserRoleInProject } from "@/services/pis.service";
 import { getMypersonalTasks, performTaskAction } from "@/services/tms.service";
 import { EventService } from "@/services/event.service";
+import { StudentProfileService } from "@/services/studentProfile.service";
+import { StudentProfileOnboardingModal } from "@/components/StudentProfileOnboardingModal";
 import { Event } from "@/types";
 import {
   DashboardProject,
@@ -60,6 +62,8 @@ const Dashboard: React.FC = () => {
   // Profile completion status
   const [isProfileComplete, setIsProfileComplete] = useState<boolean>(true);
   const [showProfileBanner, setShowProfileBanner] = useState<boolean>(true);
+  const [studentProfile, setStudentProfile] = useState<any>(null);
+  const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
   const [isMentorProfileComplete, setIsMentorProfileComplete] = useState<boolean>(true);
   const [showMentorProfileBanner, setShowMentorProfileBanner] = useState<boolean>(true);
   const [isMentorOrAdvisor, setIsMentorOrAdvisor] = useState<boolean>(false);
@@ -229,17 +233,19 @@ const Dashboard: React.FC = () => {
 
 
       // ============ PROFILE CHECK ============
-      const isComplete = !!(
-        profileRes &&
-        profileRes.Firstname &&
-        profileRes.lastname &&
-        profileRes.username &&
-        profileRes.country &&
-        profileRes.institute &&
-        profileRes.course
-      );
-      setIsProfileComplete(isComplete);
-      localStorage.setItem("profileCompleteStatus", isComplete ? "complete" : "incomplete");
+      try {
+        const studentProf = await StudentProfileService.getProfile();
+        setStudentProfile(studentProf);
+        if (!studentProf || !studentProf.is_profile_complete) {
+          setIsProfileComplete(false);
+          setShowProfileModal(true);
+        } else {
+          setIsProfileComplete(true);
+        }
+      } catch (err) {
+        setIsProfileComplete(false);
+        setShowProfileModal(true);
+      }
 
       // if (!isComplete) {
       //   const lastAlert = localStorage.getItem("lastProfileAlertToastTime");
@@ -897,6 +903,18 @@ const Dashboard: React.FC = () => {
         isJoining={isJoining}
         setIsJoining={setIsJoining}
         setUserHasProjects={setUserHasProjects}
+      />
+
+      {/* Mandatory Non-Optional Student Profile Completion Modal */}
+      <StudentProfileOnboardingModal
+        isOpen={showProfileModal}
+        initialProfile={studentProfile}
+        isMandatory={true}
+        onComplete={(updatedProfile) => {
+          setStudentProfile(updatedProfile);
+          setIsProfileComplete(true);
+          setShowProfileModal(false);
+        }}
       />
     </div>
   );

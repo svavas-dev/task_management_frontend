@@ -9,6 +9,7 @@ interface StudentProfileOnboardingModalProps {
   initialProfile?: any;
   onComplete: (updatedProfile: any) => void;
   onClose?: () => void;
+  isMandatory?: boolean;
 }
 
 const SKILL_OPTIONS = {
@@ -23,10 +24,12 @@ export const StudentProfileOnboardingModal: React.FC<StudentProfileOnboardingMod
   isOpen,
   initialProfile,
   onComplete,
-  onClose
+  onClose,
+  isMandatory = false
 }) => {
   const [step, setStep] = useState<number>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const isMandatoryMode = isMandatory || (!initialProfile || !initialProfile.is_profile_complete);
 
   // Form State
   const [displayName, setDisplayName] = useState(initialProfile?.display_name || '');
@@ -48,14 +51,14 @@ export const StudentProfileOnboardingModal: React.FC<StudentProfileOnboardingMod
   const [previousHackathonExperience, setPreviousHackathonExperience] = useState(initialProfile?.previous_hackathon_experience || '');
   const [researchInterests, setResearchInterests] = useState(initialProfile?.research_interests?.join(', ') || '');
   const [availabilityStatus, setAvailabilityStatus] = useState(initialProfile?.availability_status || 'Full-time Active');
-  const [consentGiven, setConsentGiven] = useState(true);
+  const [consentGiven, setConsentGiven] = useState(initialProfile?.consent_given ?? true);
 
   // Scroll freeze & Escape key listener
   React.useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
       const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape' && onClose) {
+        if (e.key === 'Escape' && onClose && !isMandatoryMode) {
           onClose();
         }
       };
@@ -65,7 +68,7 @@ export const StudentProfileOnboardingModal: React.FC<StudentProfileOnboardingMod
         window.removeEventListener('keydown', handleKeyDown);
       };
     }
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, isMandatoryMode]);
 
   if (!isOpen) return null;
 
@@ -79,8 +82,8 @@ export const StudentProfileOnboardingModal: React.FC<StudentProfileOnboardingMod
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!consentGiven) {
-      toast.error("Please accept the consent declaration to complete your setup.");
+    if (!displayName.trim()) {
+      toast.error("Please enter your display name");
       return;
     }
 
@@ -122,7 +125,7 @@ export const StudentProfileOnboardingModal: React.FC<StudentProfileOnboardingMod
   return (
     <div
       onClick={(e) => {
-        if (e.target === e.currentTarget && onClose) {
+        if (e.target === e.currentTarget && onClose && !isMandatoryMode) {
           onClose();
         }
       }}
@@ -137,7 +140,7 @@ export const StudentProfileOnboardingModal: React.FC<StudentProfileOnboardingMod
       >
         {/* Banner Header */}
         <div className="bg-gradient-to-r from-[#2D5A27] via-[#1B4332] to-[#3B2F2F] p-6 text-white relative">
-          {onClose && (
+          {onClose && !isMandatoryMode && (
             <button
               type="button"
               onClick={onClose}

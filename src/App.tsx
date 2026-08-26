@@ -131,6 +131,7 @@ const ProgramStudentsList = lazyWithRetry(() => import("@/pages/ProgramManagemen
 const FacultyEngagement = lazyWithRetry(() => import("@/pages/ProgramManagement/Faculty/facultyEngagement"));
 const ModeratorDashboard = lazyWithRetry(() => import("@/pages/ProgramManagement/Moderator/moderatorDashboard"));
 const ParticipantDashboard = lazyWithRetry(() => import("@/pages/Participant/ParticipantDashboard"));
+const JobFeed = lazyWithRetry(() => import("@/pages/JobFeed/index"));
 
 const ProjectsRouteWrapper: React.FC = () => {
   const activeView = localStorage.getItem("activeView") || "student";
@@ -456,6 +457,27 @@ function App() {
                         <Dashboard />
                       </Suspense>
                     </Layout>
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route
+                path="/job-feed"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <JobFeed />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/user-dashboard/job-feed"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <JobFeed />
+                    </Suspense>
                   </ProtectedRoute>
                 }
               />
