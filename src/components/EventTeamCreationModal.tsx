@@ -22,6 +22,7 @@ export interface EventTeamCreationModalProps {
   eventId: string;
   eventName: string;
   currentUser: any;
+  isInline?: boolean;
   eventGovernancePolicy?: {
     min_team_size?: number;
     max_team_size?: number;
@@ -38,6 +39,7 @@ export const EventTeamCreationModal: React.FC<EventTeamCreationModalProps> = ({
   eventId,
   eventName,
   currentUser,
+  isInline = false,
   eventGovernancePolicy,
   onTeamCreated,
 }) => {
@@ -208,15 +210,13 @@ export const EventTeamCreationModal: React.FC<EventTeamCreationModalProps> = ({
 
   if (!isOpen) return null;
 
-  return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm overflow-y-auto">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.96 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.96 }}
-          className="relative w-full max-w-3xl bg-white rounded-3xl border border-[#EFEBE4] shadow-2xl overflow-hidden my-8"
-        >
+  const content = (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.98 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.98 }}
+      className={`relative w-full ${isInline ? 'max-w-5xl mx-auto my-4' : 'max-w-3xl my-8'} bg-white rounded-3xl border border-[#EFEBE4] shadow-2xl overflow-hidden`}
+    >
           {/* Header Banner Styled Like Charter Form */}
           <div className="px-6 py-5 bg-gradient-to-r from-[#1B4332] via-[#2D6A4F] to-[#1B4332] text-white flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -567,7 +567,21 @@ export const EventTeamCreationModal: React.FC<EventTeamCreationModalProps> = ({
             )}
           </div>
         </motion.div>
-      </div>
+  );
+
+  return (
+    <>
+      <AnimatePresence>
+        {isInline ? (
+          <div className="p-4 md:p-6 bg-[#FAF8F5] min-h-[82vh] flex items-center justify-center">
+            {content}
+          </div>
+        ) : (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm overflow-y-auto">
+            {content}
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* RULE VIOLATION ALERT MODAL (POPUP NOT TOAST) */}
       <RuleViolationAlertModal
@@ -575,6 +589,6 @@ export const EventTeamCreationModal: React.FC<EventTeamCreationModalProps> = ({
         onClose={() => setShowViolationModal(false)}
         violations={violationList}
       />
-    </AnimatePresence>
+    </>
   );
 };

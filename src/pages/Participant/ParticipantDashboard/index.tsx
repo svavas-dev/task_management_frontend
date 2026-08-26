@@ -9,7 +9,7 @@ import Layout from '@/components/layout';
 import { toast, Toaster } from 'react-hot-toast';
 import { 
   Users, Layers, MessageSquare, 
-  Send, HelpCircle, Code, Settings, Plus, X, ArrowRight, UserCheck,
+  Send, HelpCircle, Code, Plus, X, ArrowRight, UserCheck,
   Search, ShieldCheck, Target, Award, Calendar, FileText, CheckSquare,
   Folder, PlayCircle, Activity, History
 } from 'lucide-react';
@@ -21,17 +21,18 @@ const ParticipantDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { eventId } = useParams<{ eventId?: string }>();
 
-  // Team Creation Modal State
-  const [showTeamCreationModal, setShowTeamCreationModal] = useState<boolean>(false);
+  // Loading & Charter Creation States
+  const [isInitializing, setIsInitializing] = useState<boolean>(true);
+  const [isCreatingTeam, setIsCreatingTeam] = useState<boolean>(false);
 
   // Student Profile State
-  const [studentProfile, setStudentProfile] = useState<any>(null);
+  const [_studentProfile, setStudentProfile] = useState<any>(null);
   const [freeAgents, setFreeAgents] = useState<any[]>([]);
   const [matchmakerSubTab, setMatchmakerSubTab] = useState<'teams' | 'free_agents'>('free_agents');
   const [matchmakerSearch, setMatchmakerSearch] = useState<string>('');
   
-  const [activeTab, setActiveTab] = useState<'team' | 'matchmaker' | 'qa' | 'settings'>('team');
-  const [events, setEvents] = useState<Event[]>([]);
+  const [activeTab, _setActiveTab] = useState<'team' | 'matchmaker' | 'qa' | 'settings'>('team');
+  const [_events, setEvents] = useState<Event[]>([]);
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
 
   const [team, setTeam] = useState<Team | null>(null);
@@ -107,19 +108,19 @@ const ParticipantDashboard: React.FC = () => {
     setSelectedThread(null);
 
     try {
-      const challenges = await EventService.getChallenges(event.id);
+      const [challenges, ths, matcher, agentList, liveTeam] = await Promise.all([
+        EventService.getChallenges(event.id).catch(() => []),
+        EventService.getThreads(event.id).catch(() => []),
+        EventService.getMatchmakerList(event.id).catch(() => []),
+        StudentProfileService.getFreeAgents(event.id).catch(() => []),
+        EventService.getMyTeam(event.id).catch(() => null),
+      ]);
+
       setEventChallenges(challenges || []);
-
-      const ths = await EventService.getThreads(event.id);
       setThreads(ths || []);
-
-      const matcher = await EventService.getMatchmakerList(event.id);
       setMatchmakerList(matcher || []);
-
-      const agentList = await StudentProfileService.getFreeAgents(event.id);
       setFreeAgents(agentList || []);
 
-      const liveTeam = await EventService.getMyTeam(event.id);
       if (liveTeam && (liveTeam.id || liveTeam.name)) {
         setTeam(liveTeam);
         setTeamMembers(liveTeam.TeamMembers || []);
@@ -185,8 +186,20 @@ const ParticipantDashboard: React.FC = () => {
   const [isPublishingVacancy, setIsPublishingVacancy] = useState(false);
 
   useEffect(() => {
-    checkStudentProfile();
-    fetchRegisteredEvents();
+    let isMounted = true;
+    const init = async () => {
+      setIsInitializing(true);
+      try {
+        await checkStudentProfile();
+        await fetchRegisteredEvents();
+      } finally {
+        if (isMounted) setIsInitializing(false);
+      }
+    };
+    init();
+    return () => {
+      isMounted = false;
+    };
   }, [eventId]);
 
   const checkStudentProfile = async () => {
@@ -205,14 +218,14 @@ const ParticipantDashboard: React.FC = () => {
       if (eventId && data) {
         const found = data.find((e: Event) => e.id === eventId);
         if (found) {
-          handleSelectEvent(found);
+          await handleSelectEvent(found);
         } else if (data.length > 0) {
-          handleSelectEvent(data[0]);
+          await handleSelectEvent(data[0]);
         } else {
           setSelectedEvent(null);
         }
       } else if (data && data.length > 0) {
-        handleSelectEvent(data[0]);
+        await handleSelectEvent(data[0]);
       } else {
         setSelectedEvent(null);
       }
@@ -412,87 +425,83 @@ const ParticipantDashboard: React.FC = () => {
     toast.success(`Matchmaker visibility set to ${!isMatchingVisible ? 'Visible' : 'Hidden'}`);
   };
 
-  if (!selectedEvent) {
+  if (isInitializing) {
     return (
       <Layout>
         <Toaster position="top-right" />
-        <div className="max-w-7xl mx-auto px-4 py-8 space-y-8 min-h-[80vh]">
-          <div className="p-8 rounded-2xl border border-slate-200 bg-white shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-2">
-              <span className="text-xs px-2.5 py-1 rounded-full font-bold bg-emerald-50 border border-emerald-200 text-emerald-800 uppercase tracking-wider">
-                Participant Workspace
-              </span>
-              <h1 className="text-3xl font-black text-slate-800">
-                Welcome back, <span className="text-emerald-700">{user?.name || user?.email}</span>
-              </h1>
-              <p className="text-sm text-slate-500">
-                Explore your registered events, join teammate matchmaker boards, and manage hackathon submissions.
-              </p>
-            </div>
-            <button
-              onClick={() => navigate('/user-dashboard')}
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors self-start md:self-auto"
-            >
-              Back to Main Dashboard
-            </button>
-          </div>
-
-          <div className="space-y-4">
-            <h2 className="text-xl font-black text-slate-800 flex items-center gap-2">
-              <span>Your Events & Hackathons</span>
-            </h2>
-            {events.length === 0 ? (
-              <div className="p-12 text-center rounded-2xl border border-slate-200 bg-white">
-                <p className="text-slate-400 text-sm">No active events logged yet.</p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {events.map((evt) => (
-                  <div
-                    key={evt.id}
-                    onClick={() => handleSelectEvent(evt)}
-                    className="hover:shadow-md cursor-pointer border border-slate-200 bg-white hover:border-emerald-500/40 p-6 rounded-2xl transition-all group flex flex-col justify-between"
-                  >
-                    <div className="space-y-4">
-                      <div className="flex justify-between items-start gap-2">
-                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          {evt.type}
-                        </span>
-                        <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
-                          {evt.event_mode || 'offline'}
-                        </span>
-                      </div>
-
-                      <div>
-                        <h3 className="text-base font-extrabold text-slate-800 group-hover:text-emerald-700 transition-colors line-clamp-1">
-                          {evt.name}
-                        </h3>
-                        <p className="text-xs text-slate-500 line-clamp-2 mt-2 leading-relaxed">
-                          {evt.description}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="border-t border-slate-100 pt-4 mt-6 flex justify-between items-center text-xs">
-                      <span className="text-slate-400 font-medium">
-                        {new Date(evt.start_date).toLocaleDateString()}
-                      </span>
-                      <span className="text-emerald-700 font-bold flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-                        <span>Enter Workspace</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+        <div className="min-h-[82vh] flex items-center justify-center p-6 bg-[#FAF8F5]">
+          <div className="flex flex-col items-center gap-3 text-stone-600">
+            <div className="w-10 h-10 border-4 border-[#1B4332] border-t-transparent rounded-full animate-spin" />
+            <span className="text-xs font-bold uppercase tracking-wider">Loading Event Workspace...</span>
           </div>
         </div>
       </Layout>
     );
   }
 
-  // IF NO TEAM YET — DISPLAY EXACT TWO-SIDED HERO INITIAL LANDING VIEW MATCHING IMAGE 2
+  if (!selectedEvent) {
+    return (
+      <Layout>
+        <Toaster position="top-right" />
+        <div className="min-h-[82vh] flex items-center justify-center p-6 bg-[#FAF8F5]">
+          <div className="p-8 rounded-3xl bg-white border border-[#E8DFD1] shadow-lg text-center max-w-md space-y-4">
+            <h2 className="text-xl font-black text-stone-900">No Event Found</h2>
+            <p className="text-xs text-stone-600">You are not registered for any active event workspace.</p>
+            <button
+              onClick={() => navigate('/user-dashboard')}
+              className="px-5 py-2.5 rounded-xl bg-[#1B4332] text-white text-xs font-bold shadow-sm"
+            >
+              Back to Dashboard
+            </button>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
+
+  if (isCreatingTeam && selectedEvent) {
+    return (
+      <Layout>
+        <Toaster position="top-right" />
+        <div className="max-w-7xl mx-auto px-4 py-6 space-y-4 bg-[#FAF8F5] min-h-[85vh]">
+          <div className="flex items-center justify-between pb-2">
+            <button
+              type="button"
+              onClick={() => setIsCreatingTeam(false)}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-[#E8DFD1] text-stone-800 text-xs font-bold shadow-sm hover:bg-stone-50 transition-all"
+            >
+              <ArrowRight className="w-4 h-4 rotate-180" />
+              <span>← Back to Event Overview</span>
+            </button>
+            <span className="text-xs font-mono font-bold text-stone-500">
+              Event: {selectedEvent.name}
+            </span>
+          </div>
+
+          <EventTeamCreationModal
+            isOpen={true}
+            isInline={true}
+            onClose={() => setIsCreatingTeam(false)}
+            eventId={selectedEvent.id}
+            eventName={selectedEvent.name}
+            currentUser={user}
+            eventGovernancePolicy={{
+              min_team_size: (selectedEvent as any).min_team_size || 2,
+              max_team_size: (selectedEvent as any).max_team_size || 6,
+              require_female_member: (selectedEvent as any).require_female_member ?? true,
+              min_female_count: (selectedEvent as any).min_female_count || 1,
+            }}
+            onTeamCreated={(newTeam) => {
+              setTeam(newTeam);
+              setIsCreatingTeam(false);
+              handleSelectEvent(selectedEvent);
+            }}
+          />
+        </div>
+      </Layout>
+    );
+  }
+
   if (!team && selectedEvent) {
     return (
       <Layout>
@@ -500,7 +509,6 @@ const ParticipantDashboard: React.FC = () => {
         <div className="min-h-[82vh] flex items-center justify-center p-4 md:p-6 bg-[#FAF8F5]">
           <div className="w-full max-w-6xl rounded-[32px] bg-[#C4B8A5] p-8 md:p-12 text-[#1B4332] shadow-2xl border border-[#B5A894] relative overflow-hidden">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-              {/* LEFT COLUMN: Headline, Description & Two Action Buttons */}
               <div className="lg:col-span-7 space-y-6">
                 <div className="space-y-3">
                   <span className="text-[10px] font-black tracking-widest uppercase bg-[#1B4332]/10 text-[#1B4332] px-3 py-1 rounded-full border border-[#1B4332]/20 inline-block">
@@ -514,11 +522,10 @@ const ParticipantDashboard: React.FC = () => {
                   </p>
                 </div>
 
-                {/* Actions matching Image 2 button style */}
                 <div className="pt-2 flex flex-wrap gap-4 items-center">
                   <button
                     type="button"
-                    onClick={() => setShowTeamCreationModal(true)}
+                    onClick={() => setIsCreatingTeam(true)}
                     className="px-7 py-3.5 rounded-2xl bg-[#1B4332] hover:bg-[#123124] text-white font-extrabold text-xs shadow-lg transition-all flex items-center gap-2.5 hover:scale-[1.02] active:scale-[0.98]"
                   >
                     <Plus className="w-4 h-4 stroke-[3]" />
@@ -536,7 +543,6 @@ const ParticipantDashboard: React.FC = () => {
                 </div>
               </div>
 
-              {/* RIGHT COLUMN: KEY FOCUS AREAS (Matches Image 2 Right Side Icon List) */}
               <div className="lg:col-span-5 border-t lg:border-t-0 lg:border-l border-[#1B4332]/15 pt-8 lg:pt-0 lg:pl-10 space-y-6">
                 <div className="space-y-1">
                   <span className="text-[10px] font-black tracking-widest uppercase text-[#1B4332]/70">
@@ -545,7 +551,6 @@ const ParticipantDashboard: React.FC = () => {
                 </div>
 
                 <div className="space-y-5 text-xs font-semibold">
-                  {/* Item 1: Aim & Vision */}
                   <div className="flex items-start gap-3.5 group">
                     <div className="w-9 h-9 rounded-xl bg-[#1B4332]/10 border border-[#1B4332]/20 text-[#1B4332] flex items-center justify-center shrink-0 mt-0.5">
                       <Target className="w-4 h-4 text-[#1B4332]" />
@@ -558,7 +563,6 @@ const ParticipantDashboard: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Item 2: Problem Statements */}
                   <div className="flex items-start gap-3.5 group">
                     <div className="w-9 h-9 rounded-xl bg-[#1B4332]/10 border border-[#1B4332]/20 text-[#1B4332] flex items-center justify-center shrink-0 mt-0.5">
                       <Award className="w-4 h-4 text-[#1B4332]" />
@@ -571,7 +575,6 @@ const ParticipantDashboard: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Item 3: Team Structure */}
                   <div className="flex items-start gap-3.5 group">
                     <div className="w-9 h-9 rounded-xl bg-[#1B4332]/10 border border-[#1B4332]/20 text-[#1B4332] flex items-center justify-center shrink-0 mt-0.5">
                       <Users className="w-4 h-4 text-[#1B4332]" />
@@ -584,7 +587,6 @@ const ParticipantDashboard: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Item 4: Milestones */}
                   <div className="flex items-start gap-3.5 group">
                     <div className="w-9 h-9 rounded-xl bg-[#1B4332]/10 border border-[#1B4332]/20 text-[#1B4332] flex items-center justify-center shrink-0 mt-0.5">
                       <Calendar className="w-4 h-4 text-[#1B4332]" />
@@ -601,114 +603,18 @@ const ParticipantDashboard: React.FC = () => {
             </div>
           </div>
         </div>
-
-        {/* TEAM CREATION MODAL */}
-        <EventTeamCreationModal
-          isOpen={showTeamCreationModal}
-          onClose={() => setShowTeamCreationModal(false)}
-          eventId={selectedEvent.id}
-          eventName={selectedEvent.name}
-          currentUser={user}
-          eventGovernancePolicy={{
-            min_team_size: (selectedEvent as any).min_team_size || 2,
-            max_team_size: (selectedEvent as any).max_team_size || 6,
-            require_female_member: (selectedEvent as any).require_female_member ?? true,
-            min_female_count: (selectedEvent as any).min_female_count || 1,
-          }}
-          onTeamCreated={(newTeam) => {
-            setTeam(newTeam);
-            setTeamMembers([{ id: 'm1', iam_user_id: user?.id, is_leader: true, User: user }]);
-            if (selectedEvent) handleSelectEvent(selectedEvent);
-          }}
-        />
       </Layout>
     );
   }
+
+  if (!team) return null;
 
   return (
     <Layout>
       <Toaster position="top-right" />
       <div className="max-w-7xl mx-auto px-4 py-4 space-y-6">
-        {/* Top Banner: Event Workspace Info */}
-        {selectedEvent && (
-          <div className="p-4 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span className="p-2 rounded-xl bg-[#2D5A27] text-white shadow-sm">
-                  <Code className="w-5 h-5" />
-                </span>
-                <div>
-                  <h2 className="font-black text-base text-[#2C2523] uppercase tracking-wide">
-                    {selectedEvent.name} — WORKSPACE
-                  </h2>
-                  <p className="text-xs text-[#6C5F56] font-bold">
-                    Event Mode: <span className="capitalize font-black text-[#2D5A27]">{selectedEvent.event_mode || 'hybrid'}</span>
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3 text-xs font-extrabold">
-                <span className="text-xs text-[#6C5F56] bg-[#FAF6F0] border border-[#E8DFD1] px-3 py-1.5 rounded-xl font-bold">
-                  ✉️ Support: <strong className="text-[#2C2523]">helpdesk@sthitih.edu</strong>
-                </span>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Top Tab Switcher (Redesigned & Positioned at Top) */}
-        <div className="flex items-center gap-2 bg-[#F4EFE6] p-1.5 rounded-2xl border border-[#E8DFD1] overflow-x-auto shadow-sm">
-          {[
-            { id: 'team', label: 'My Team & Submissions', icon: Users },
-            { id: 'matchmaker', label: 'Teammate Matchmaker', icon: Layers },
-            { id: 'qa', label: 'Forums & Q&A', icon: MessageSquare },
-            { id: 'settings', label: 'Profile & Settings', icon: Settings }
-          ].map(tab => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black transition-all shrink-0 ${
-                  isActive 
-                    ? 'bg-[#2D5A27] text-white shadow-md' 
-                    : 'bg-transparent text-[#6C5F56] hover:text-[#2C2523] hover:bg-white/60'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {activeTab === 'team' && selectedEvent && (
-          <div className="space-y-6">
-            {/* Top Student Profile Notice Banner */}
-            {(!studentProfile || !studentProfile.is_profile_complete) && (
-              <div className="p-6 rounded-2xl bg-[#FDFBF7] border border-[#E8DFD1] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FAF6F0] text-xs font-bold text-[#2D5A27] border border-[#E8DFD1]">
-                    <UserCheck className="w-3.5 h-3.5 text-[#2D5A27]" /> Student Profile Setup Required
-                  </div>
-                  <h3 className="text-lg font-bold text-[#2C2523]">Complete Your Participant Profile</h3>
-                  <p className="text-xs text-[#6C5F56]">
-                    Fill out your student registration details, technical & domain skill chips, and project experience to gain visibility and align with hackathon challenges.
-                  </p>
-                </div>
-                <button
-                  onClick={() => navigate('/user-dashboard/profile')}
-                  className="px-5 py-2.5 rounded-xl bg-[#2D5A27] hover:bg-[#1F401B] text-white text-xs font-bold shadow-sm transition-colors shrink-0"
-                >
-                  Edit Profile Page
-                </button>
-              </div>
-            )}
-
-            {team ? (
-              <div className="space-y-6">
-                {/* WORKSPACE SUB-NAVBAR FOR 13 HACKATHON WORKSPACE FEATURES */}
+        <div className="space-y-6">
+            {/* WORKSPACE SUB-NAVBAR FOR 13 HACKATHON WORKSPACE FEATURES */}
                 <div className="flex items-center gap-2 bg-white p-2 rounded-2xl border border-[#E8DFD1] shadow-sm overflow-x-auto">
                   {[
                     { id: 'overview', label: '1. Overview, PS & Mentor', icon: FileText },
@@ -1318,31 +1224,8 @@ const ParticipantDashboard: React.FC = () => {
                   </div>
                 )}
               </div>
-            ) : null}
-          </div>
-        )}
 
-        {/* TEAM CREATION MODAL */}
-        {selectedEvent && (
-          <EventTeamCreationModal
-            isOpen={showTeamCreationModal}
-            onClose={() => setShowTeamCreationModal(false)}
-            eventId={selectedEvent.id}
-            eventName={selectedEvent.name}
-            currentUser={user}
-            eventGovernancePolicy={{
-              min_team_size: (selectedEvent as any).min_team_size || 2,
-              max_team_size: (selectedEvent as any).max_team_size || 6,
-              require_female_member: (selectedEvent as any).require_female_member ?? true,
-              min_female_count: (selectedEvent as any).min_female_count || 1,
-            }}
-            onTeamCreated={(newTeam) => {
-              setTeam(newTeam);
-              setTeamMembers([{ id: 'm1', iam_user_id: user?.id, is_leader: true, User: user }]);
-              if (selectedEvent) handleSelectEvent(selectedEvent);
-            }}
-          />
-        )}
+
 
         {/* TAB 2: TEAMMATE MATCHMAKER */}
         {activeTab === 'matchmaker' && selectedEvent && (

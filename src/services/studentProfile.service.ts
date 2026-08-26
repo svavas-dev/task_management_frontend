@@ -22,12 +22,7 @@ export const StudentProfileService = {
     try {
       const res = await eventApiClient.get("/participant/profile");
       return res.data?.data;
-    } catch (err: any) {
-      if (err?.response?.status === 404) {
-        // Fallback to /profile endpoint
-        const fallbackRes = await eventApiClient.get("/profile").catch(() => null);
-        return fallbackRes?.data?.data || null;
-      }
+    } catch {
       return null;
     }
   },
