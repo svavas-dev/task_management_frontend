@@ -215,7 +215,7 @@ export const EventTeamCreationModal: React.FC<EventTeamCreationModalProps> = ({
       initial={{ opacity: 0, scale: 0.98 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.98 }}
-      className={`relative w-full ${isInline ? 'max-w-5xl mx-auto my-4' : 'max-w-3xl my-8'} bg-white rounded-3xl border border-[#EFEBE4] shadow-2xl overflow-hidden`}
+      className={`relative w-full ${isInline ? 'my-2' : 'max-w-3xl my-8'} bg-white rounded-3xl border border-[#EFEBE4] shadow-xl overflow-hidden`}
     >
           {/* Header Banner Styled Like Charter Form */}
           <div className="px-6 py-5 bg-gradient-to-r from-[#1B4332] via-[#2D6A4F] to-[#1B4332] text-white flex items-center justify-between">

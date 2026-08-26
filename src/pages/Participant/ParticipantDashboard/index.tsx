@@ -8,7 +8,7 @@ import { Event, Challenge, Team, QAThread } from '@/types';
 import Layout from '@/components/layout';
 import { toast, Toaster } from 'react-hot-toast';
 import { 
-  Users, Layers, MessageSquare, 
+  Users, Layers, MessageSquare, Check,
   Send, HelpCircle, Code, Plus, X, ArrowRight, UserCheck,
   Search, ShieldCheck, Target, Award, Calendar, FileText, CheckSquare,
   Folder, PlayCircle, Activity, History
@@ -51,27 +51,26 @@ const ParticipantDashboard: React.FC = () => {
   // 13 HACKATHON WORKSPACE FEATURES STATE
   const [workspaceSubTab, setWorkspaceSubTab] = useState<'overview' | 'plan_tasks' | 'prototype_docs' | 'updates_feedback'>('overview');
 
-  // Tasks & Milestones
+  // Tasks & Role-Based Dashboard State
+  const [taskFilterStatus, setTaskFilterStatus] = useState<string>('all');
+  const [taskViewMode, setTaskViewMode] = useState<'board' | 'list' | 'table'>('board');
+  const [memberTaskView, setMemberTaskView] = useState<'my' | 'all'>('my');
+  const [showTaskCreateModal, setShowTaskCreateModal] = useState<boolean>(false);
+  const [selectedTaskForModal, setSelectedTaskForModal] = useState<any | null>(null);
+  const [taskModalType, setTaskModalType] = useState<'detail' | 'submit' | 'blocker' | null>(null);
+  const [taskSubmitUrl, setTaskSubmitUrl] = useState<string>('');
+  const [taskSubmitNotes, setTaskSubmitNotes] = useState<string>('');
+  const [newTaskPriority, setNewTaskPriority] = useState<'High' | 'Medium' | 'Low'>('Medium');
+  const [newTaskMilestone, setNewTaskMilestone] = useState<string>('Phase 1');
+
   const [taskList, setTaskList] = useState<any[]>([
-    { id: 't1', title: 'System Architecture & Database Schema', status: 'completed', assignee: 'Team Leader', priority: 'High' },
-    { id: 't2', title: 'API Integration & Auth Layer', status: 'in_progress', assignee: 'Lead Dev', priority: 'High' },
-    { id: 't3', title: 'UI/UX Prototype & Component Design', status: 'in_progress', assignee: 'UI/UX Lead', priority: 'Medium' },
-    { id: 't4', title: 'Final Pitch Deck & Video Demo', status: 'to_do', assignee: 'All Members', priority: 'Low' },
+    { id: 't1', title: 'System Architecture & Database Schema', status: 'completed', assignee: 'Team Leader', priority: 'High', milestone: 'Phase 1', subtasks: [{ id: 'st1', title: 'ER Diagram', done: true }, { id: 'st2', title: 'Migrations Script', done: true }] },
+    { id: 't3', title: 'UI/UX Prototype & Component Design', status: 'in_progress', assignee: 'UI/UX Lead', priority: 'Medium', milestone: 'Phase 2', subtasks: [{ id: 'st3', title: 'Figma Mockups', done: true }, { id: 'st4', title: 'Responsive Testing', done: false }] },
+    { id: 't2', title: 'API Integration & Auth Layer', status: 'under_review', assignee: 'Lead Dev', priority: 'High', milestone: 'Phase 2', subtasks: [{ id: 'st5', title: 'JWT Middleware', done: true }, { id: 'st6', title: 'Swagger Docs', done: true }] },
+    { id: 't4', title: 'Final Pitch Deck & Video Demo', status: 'to_do', assignee: 'All Members', priority: 'Low', milestone: 'Phase 3', subtasks: [{ id: 'st7', title: 'Slide Outline', done: false }] },
   ]);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskAssignee, setNewTaskAssignee] = useState('');
-
-  // Objectives & Milestones
-  const [objectives, setObjectives] = useState<any[]>([
-    { id: 'o1', text: 'Build production-ready multi-tenant hackathon engine', completed: true },
-    { id: 'o2', text: 'Implement governance rule validation and team charter creator', completed: true },
-    { id: 'o3', text: 'Integrate real-time mentor feedback thread and prototype sandbox', completed: false },
-  ]);
-  const [milestones] = useState<any[]>([
-    { id: 'm1', title: 'Team Charter & Problem Statement Lock', date: 'Phase 1', status: 'Completed' },
-    { id: 'm2', title: 'Mid-Hackathon Prototype Review', date: 'Phase 2', status: 'In Progress' },
-    { id: 'm3', title: 'Final Deliverable & Pitch Submission', date: 'Phase 3', status: 'Upcoming' },
-  ]);
 
   // Prototype, Files & Logs
   const [prototypeUrl, setPrototypeUrl] = useState('https://sthitih.com/demo-sandbox');
@@ -463,7 +462,7 @@ const ParticipantDashboard: React.FC = () => {
     return (
       <Layout>
         <Toaster position="top-right" />
-        <div className="max-w-7xl mx-auto px-4 py-6 space-y-4 bg-[#FAF8F5] min-h-[85vh]">
+        <div className="w-full px-2 sm:px-4 py-4 space-y-4 bg-[#FAF8F5] min-h-[85vh]">
           <div className="flex items-center justify-between pb-2">
             <button
               type="button"
@@ -506,8 +505,8 @@ const ParticipantDashboard: React.FC = () => {
     return (
       <Layout>
         <Toaster position="top-right" />
-        <div className="min-h-[82vh] flex items-center justify-center p-4 md:p-6 bg-[#FAF8F5]">
-          <div className="w-full max-w-6xl rounded-[32px] bg-[#C4B8A5] p-8 md:p-12 text-[#1B4332] shadow-2xl border border-[#B5A894] relative overflow-hidden">
+        <div className="w-full min-h-[85vh] flex items-center justify-center p-2 sm:p-4 bg-[#FAF8F5]">
+          <div className="w-full rounded-[28px] bg-[#C4B8A5] p-6 md:p-10 text-[#1B4332] shadow-xl border border-[#B5A894] relative overflow-hidden">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
               <div className="lg:col-span-7 space-y-6">
                 <div className="space-y-3">
@@ -612,13 +611,13 @@ const ParticipantDashboard: React.FC = () => {
   return (
     <Layout>
       <Toaster position="top-right" />
-      <div className="max-w-7xl mx-auto px-4 py-4 space-y-6">
+      <div className="w-full px-1 sm:px-3 py-3 space-y-6">
         <div className="space-y-6">
             {/* WORKSPACE SUB-NAVBAR FOR 13 HACKATHON WORKSPACE FEATURES */}
                 <div className="flex items-center gap-2 bg-white p-2 rounded-2xl border border-[#E8DFD1] shadow-sm overflow-x-auto">
                   {[
                     { id: 'overview', label: '1. Overview, PS & Mentor', icon: FileText },
-                    { id: 'plan_tasks', label: '2. Objectives, Plan & Tasks', icon: CheckSquare },
+                    { id: 'plan_tasks', label: '2. Tasks', icon: CheckSquare },
                     { id: 'prototype_docs', label: '3. Prototype & Documents', icon: Folder },
                     { id: 'updates_feedback', label: '4. Updates, Feedback & Submissions', icon: Activity },
                   ].map((subTab) => {
@@ -864,131 +863,483 @@ const ParticipantDashboard: React.FC = () => {
                   </div>
                 )}
 
-                {/* SUB-TAB 2: OBJECTIVES, PLAN & TASKS */}
-                {workspaceSubTab === 'plan_tasks' && (
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                    {/* 5. OBJECTIVES & 6. PROJECT PLAN (6 cols) */}
-                    <div className="lg:col-span-6 space-y-6">
-                      {/* 5. OBJECTIVES CHECKLIST */}
-                      <div className="p-6 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm space-y-4">
-                        <h3 className="text-base font-black text-stone-900 flex items-center gap-2 border-b border-stone-100 pb-3">
-                          <Target className="w-5 h-5 text-[#2D6A4F]" />
-                          <span>Project Objectives & Target Goals</span>
-                        </h3>
+                {/* SUB-TAB 2: ROLE-BASED TASKS DASHBOARD (LEADER VS MEMBER) */}
+                {workspaceSubTab === 'plan_tasks' && (() => {
+                  const isLeader = Boolean(
+                    team && (
+                      (team as any).leader_id === user?.id ||
+                      (team as any).leader_iam_id === user?.id ||
+                      (team as any).created_by === user?.id ||
+                      teamMembers.some((m: any) => (m.iam_user_id === user?.id || m.user_id === user?.id || m.User?.id === user?.id) && m.is_leader)
+                    )
+                  );
 
-                        <div className="space-y-2.5">
-                          {objectives.map((obj) => (
-                            <div
-                              key={obj.id}
-                              onClick={() => {
-                                setObjectives(objectives.map(o => o.id === obj.id ? { ...o, completed: !o.completed } : o));
-                              }}
-                              className={`p-3.5 rounded-xl border text-xs cursor-pointer flex items-center gap-3 transition-all ${
-                                obj.completed ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950' : 'bg-stone-50 border-stone-200 text-stone-800'
+                  return (
+                    <div className="space-y-6">
+                      {/* HEADER WITH ROLE BADGE */}
+                      <div className="p-6 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                              isLeader ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                            }`}>
+                              {isLeader ? '👑 Team Leader Dashboard View' : '👤 Team Member Dashboard View'}
+                            </span>
+                          </div>
+                          <h2 className="text-xl font-black text-stone-900">
+                            {isLeader ? 'Leader Task Control Center & Distribution' : 'My Assigned Tasks & Deliverables'}
+                          </h2>
+                          <p className="text-xs text-stone-600 mt-0.5 font-medium">
+                            {isLeader
+                              ? 'Assign team responsibilities, track milestone progress, review sub-task submissions, and resolve blockers.'
+                              : 'Review your task assignments, check off completed subtasks, and submit your work for team leader review.'}
+                          </p>
+                        </div>
+
+                        {isLeader ? (
+                          <button
+                            type="button"
+                            onClick={() => setShowTaskCreateModal(true)}
+                            className="px-5 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black shadow-md flex items-center gap-2 shrink-0 transition-all"
+                          >
+                            <Plus className="w-4 h-4" />
+                            <span>+ Assign New Task</span>
+                          </button>
+                        ) : (
+                          <div className="flex items-center gap-1.5 bg-[#FAF6F0] p-1.5 rounded-xl border border-[#E8DFD1] shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setMemberTaskView('my')}
+                              className={`px-3.5 py-1.5 rounded-lg text-xs font-black transition-all ${
+                                memberTaskView === 'my' ? 'bg-[#1B4332] text-white shadow-sm' : 'text-stone-600 hover:text-stone-900'
                               }`}
                             >
-                              <CheckSquare className={`w-4 h-4 shrink-0 ${obj.completed ? 'text-emerald-600' : 'text-stone-400'}`} />
-                              <span className={`font-semibold ${obj.completed ? 'line-through opacity-80' : ''}`}>{obj.text}</span>
-                            </div>
-                          ))}
+                              My Tasks
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setMemberTaskView('all')}
+                              className={`px-3.5 py-1.5 rounded-lg text-xs font-black transition-all ${
+                                memberTaskView === 'all' ? 'bg-[#1B4332] text-white shadow-sm' : 'text-stone-600 hover:text-stone-900'
+                              }`}
+                            >
+                              All Team Tasks ({taskList.length})
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* METRICS CARDS */}
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div className="p-4 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm">
+                          <span className="text-[10px] font-bold text-stone-500 uppercase block">Total Tasks</span>
+                          <span className="text-2xl font-black text-stone-900 mt-1 block">{taskList.length}</span>
+                        </div>
+                        <div className="p-4 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm">
+                          <span className="text-[10px] font-bold text-amber-700 uppercase block">In Progress</span>
+                          <span className="text-2xl font-black text-amber-900 mt-1 block">
+                            {taskList.filter(t => t.status === 'in_progress').length}
+                          </span>
+                        </div>
+                        <div className="p-4 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm">
+                          <span className="text-[10px] font-bold text-purple-700 uppercase block">Under Review</span>
+                          <span className="text-2xl font-black text-purple-900 mt-1 block">
+                            {taskList.filter(t => t.status === 'under_review').length}
+                          </span>
+                        </div>
+                        <div className="p-4 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm">
+                          <span className="text-[10px] font-bold text-emerald-700 uppercase block">Completed</span>
+                          <span className="text-2xl font-black text-emerald-900 mt-1 block">
+                            {taskList.filter(t => t.status === 'completed').length}
+                          </span>
                         </div>
                       </div>
 
-                      {/* 6. PROJECT PLAN & 8. MILESTONES */}
-                      <div className="p-6 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm space-y-4">
-                        <h3 className="text-base font-black text-stone-900 flex items-center gap-2 border-b border-stone-100 pb-3">
-                          <Calendar className="w-5 h-5 text-[#2D6A4F]" />
-                          <span>Project Plan & Key Milestones</span>
-                        </h3>
+                      {/* LEADER DASHBOARD UI (KANBAN / BOARD VIEW MATCHING PROJECT LEADER TASKS TAB) */}
+                      {isLeader ? (
+                        <div className="space-y-6">
+                          {/* LEADER TOOLBAR & FILTER SWITCHER */}
+                          <div className="p-4 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+                              {['all', 'to_do', 'in_progress', 'under_review', 'completed'].map((st) => (
+                                <button
+                                  key={st}
+                                  type="button"
+                                  onClick={() => setTaskFilterStatus(st)}
+                                  className={`px-3 py-1.5 rounded-xl text-xs font-black capitalize transition-all ${
+                                    taskFilterStatus === st
+                                      ? 'bg-[#1B4332] text-white shadow-sm'
+                                      : 'bg-[#FAF6F0] text-stone-700 border border-[#E8DFD1] hover:bg-stone-100'
+                                  }`}
+                                >
+                                  {st.replace('_', ' ')}
+                                </button>
+                              ))}
+                            </div>
 
-                        <div className="space-y-3">
-                          {milestones.map((m) => (
-                            <div key={m.id} className="p-4 rounded-xl bg-[#FAF6F0] border border-[#E8DFD1] flex justify-between items-center text-xs">
-                              <div>
-                                <span className="font-bold text-stone-900 block">{m.title}</span>
-                                <span className="text-stone-500 text-[10px]">{m.date}</span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-stone-500">View:</span>
+                              {(['board', 'list'] as const).map((vm) => (
+                                <button
+                                  key={vm}
+                                  type="button"
+                                  onClick={() => setTaskViewMode(vm)}
+                                  className={`px-3 py-1.5 rounded-xl text-xs font-black capitalize transition-all ${
+                                    taskViewMode === vm
+                                      ? 'bg-[#1B4332] text-white shadow-sm'
+                                      : 'bg-white text-stone-600 border border-[#E8DFD1]'
+                                  }`}
+                                >
+                                  {vm} View
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* KANBAN BOARD COLUMNS (LEADER UI) */}
+                          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            {[
+                              { id: 'to_do', title: '1. To Do / Unassigned' },
+                              { id: 'in_progress', title: '2. In Progress' },
+                              { id: 'under_review', title: '3. Under Review' },
+                              { id: 'completed', title: '4. Completed & Verified' },
+                            ].map((col) => {
+                              const colTasks = taskList.filter((t) => (taskFilterStatus === 'all' || taskFilterStatus === col.id) && t.status === col.id);
+                              return (
+                                <div key={col.id} className="p-4 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm space-y-3 min-h-[40vh]">
+                                  <div className="flex justify-between items-center pb-2 border-b border-stone-100">
+                                    <h4 className="font-black text-xs text-stone-900">{col.title}</h4>
+                                    <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-800 text-[10px] font-bold">
+                                      {colTasks.length}
+                                    </span>
+                                  </div>
+
+                                  <div className="space-y-3">
+                                    {colTasks.length === 0 ? (
+                                      <p className="text-[11px] text-stone-400 italic text-center py-6">No tasks in this stage.</p>
+                                    ) : (
+                                      colTasks.map((t) => (
+                                        <div key={t.id} className="p-4 rounded-xl bg-[#FAF6F0] border border-[#E8DFD1] space-y-3 shadow-xs hover:border-[#1B4332] transition-all">
+                                          <div className="flex justify-between items-start">
+                                            <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase ${
+                                              t.priority === 'High' ? 'bg-rose-100 text-rose-800 border border-rose-200' : 'bg-amber-100 text-amber-800 border border-amber-200'
+                                            }`}>
+                                              {t.priority || 'Medium'}
+                                            </span>
+                                            <span className="text-[10px] font-mono text-stone-500 font-bold">{t.milestone || 'Phase 1'}</span>
+                                          </div>
+
+                                          <div>
+                                            <h5 className="font-extrabold text-xs text-stone-900 leading-snug">{t.title}</h5>
+                                            <p className="text-[11px] text-stone-600 mt-1 font-medium">Assignee: <strong className="text-stone-800">{t.assignee}</strong></p>
+                                          </div>
+
+                                          {/* Leader Controls */}
+                                          <div className="pt-2 border-t border-stone-200 flex flex-wrap items-center justify-between gap-1 text-[10px]">
+                                            {t.status === 'under_review' && (
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  setTaskList(taskList.map(item => item.id === t.id ? { ...item, status: 'completed' } : item));
+                                                  toast.success(`Verified and approved task: ${t.title}`);
+                                                }}
+                                                className="w-full py-1.5 bg-emerald-700 text-white rounded-lg font-bold shadow-xs flex items-center justify-center gap-1"
+                                              >
+                                                <Check className="w-3 h-3 stroke-[3]" /> Approve & Complete
+                                              </button>
+                                            )}
+
+                                            {t.status === 'to_do' && (
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  setTaskList(taskList.map(item => item.id === t.id ? { ...item, status: 'in_progress' } : item));
+                                                  toast.success(`Dispatched task to team: ${t.title}`);
+                                                }}
+                                                className="w-full py-1.5 bg-[#1B4332] text-white rounded-lg font-bold shadow-xs flex items-center justify-center gap-1"
+                                              >
+                                                <PlayCircle className="w-3 h-3" /> Start / Assign Task
+                                              </button>
+                                            )}
+                                          </div>
+                                        </div>
+                                      ))
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : (
+                        /* TEAM MEMBER DASHBOARD UI (MATCHING PROJECT MEMBER TASKS TAB) */
+                        <div className="space-y-6">
+                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            {(memberTaskView === 'my' ? taskList.filter(t => t.assignee.toLowerCase().includes('lead') || t.assignee === 'All Members' || t.assignee === 'Team Leader') : taskList).map((t) => (
+                              <div key={t.id} className="p-5 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm space-y-4 hover:border-[#1B4332] transition-all flex flex-col justify-between">
+                                <div className="space-y-3">
+                                  <div className="flex justify-between items-start">
+                                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                                      t.status === 'completed' ? 'bg-emerald-100 text-emerald-900 border border-emerald-200' :
+                                      t.status === 'under_review' ? 'bg-purple-100 text-purple-900 border border-purple-200' :
+                                      t.status === 'in_progress' ? 'bg-blue-100 text-blue-900 border border-blue-200' :
+                                      'bg-stone-100 text-stone-800 border border-stone-200'
+                                    }`}>
+                                      {t.status.replace('_', ' ')}
+                                    </span>
+                                    <span className="text-[10px] font-bold text-stone-500">Assignee: {t.assignee}</span>
+                                  </div>
+
+                                  <div>
+                                    <h4 className="font-extrabold text-sm text-stone-900">{t.title}</h4>
+                                    <p className="text-xs text-stone-600 mt-1 font-medium">Milestone: {t.milestone || 'Phase 1'}</p>
+                                  </div>
+
+                                  {/* Subtasks Checklist */}
+                                  {Array.isArray(t.subtasks) && t.subtasks.length > 0 && (
+                                    <div className="space-y-1.5 pt-2 border-t border-stone-100">
+                                      <span className="text-[10px] font-bold text-stone-500 uppercase">Subtasks Checklist</span>
+                                      {t.subtasks.map((st: any) => (
+                                        <div
+                                          key={st.id}
+                                          onClick={() => {
+                                            setTaskList(taskList.map(item => item.id === t.id ? {
+                                              ...item,
+                                              subtasks: item.subtasks.map((s: any) => s.id === st.id ? { ...s, done: !s.done } : s)
+                                            } : item));
+                                          }}
+                                          className="flex items-center gap-2 text-xs cursor-pointer hover:opacity-80"
+                                        >
+                                          <CheckSquare className={`w-3.5 h-3.5 ${st.done ? 'text-emerald-600' : 'text-stone-300'}`} />
+                                          <span className={`text-stone-800 ${st.done ? 'line-through opacity-70' : ''}`}>{st.title}</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+
+                                {/* Member Actions */}
+                                <div className="pt-3 border-t border-stone-100 flex items-center justify-between gap-2">
+                                  {t.status === 'to_do' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setTaskList(taskList.map(item => item.id === t.id ? { ...item, status: 'in_progress' } : item));
+                                        toast.success(`Marked as In Progress: ${t.title}`);
+                                      }}
+                                      className="w-full py-2 bg-[#1B4332] text-white text-xs font-bold rounded-xl shadow-xs"
+                                    >
+                                      ▶ Start Working
+                                    </button>
+                                  )}
+
+                                  {t.status === 'in_progress' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedTaskForModal(t);
+                                        setTaskModalType('submit');
+                                      }}
+                                      className="w-full py-2 bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs"
+                                    >
+                                      📤 Submit Deliverable
+                                    </button>
+                                  )}
+
+                                  {t.status === 'under_review' && (
+                                    <span className="text-xs text-purple-800 font-bold bg-purple-50 px-3 py-1.5 rounded-xl border border-purple-200 w-full text-center">
+                                      Submitted — Pending Leader Review
+                                    </span>
+                                  )}
+
+                                  {t.status === 'completed' && (
+                                    <span className="text-xs text-emerald-800 font-bold bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200 w-full text-center flex items-center justify-center gap-1">
+                                      <Check className="w-3.5 h-3.5 stroke-[3]" /> Verified Completed
+                                    </span>
+                                  )}
+                                </div>
                               </div>
-                              <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
-                                m.status === 'Completed' ? 'bg-emerald-100 text-emerald-800' : m.status === 'In Progress' ? 'bg-amber-100 text-amber-900' : 'bg-stone-200 text-stone-700'
-                              }`}>
-                                {m.status}
-                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* CREATE TASK FORM MODAL (FOR LEADER) */}
+                      {showTaskCreateModal && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-xs">
+                          <div className="w-full max-w-lg bg-white rounded-3xl p-6 border border-[#E8DFD1] shadow-2xl space-y-4">
+                            <div className="flex justify-between items-center border-b border-stone-100 pb-3">
+                              <h3 className="text-base font-black text-stone-900">Assign New Task</h3>
+                              <button onClick={() => setShowTaskCreateModal(false)} className="p-1 rounded-lg hover:bg-stone-100">
+                                <X className="w-4 h-4 text-stone-500" />
+                              </button>
                             </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
 
-                    {/* 7. TASKS BOARD (6 cols) */}
-                    <div className="lg:col-span-6 space-y-6">
-                      <div className="p-6 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm space-y-4">
-                        <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-                          <h3 className="text-base font-black text-stone-900 flex items-center gap-2">
-                            <CheckSquare className="w-5 h-5 text-[#2D6A4F]" />
-                            <span>Team Tasks Board ({taskList.length})</span>
-                          </h3>
-                        </div>
-
-                        {/* Add Task Form */}
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            if (!newTaskTitle.trim()) return;
-                            setTaskList([
-                              ...taskList,
-                              { id: `t-${Date.now()}`, title: newTaskTitle.trim(), status: 'to_do', assignee: newTaskAssignee || 'Unassigned', priority: 'Medium' }
-                            ]);
-                            setNewTaskTitle('');
-                            setNewTaskAssignee('');
-                            toast.success('Added task to team workspace!');
-                          }}
-                          className="flex gap-2"
-                        >
-                          <input
-                            type="text"
-                            value={newTaskTitle}
-                            onChange={(e) => setNewTaskTitle(e.target.value)}
-                            placeholder="New task title..."
-                            className="flex-1 px-3 py-2 text-xs rounded-xl border border-stone-200 bg-white"
-                          />
-                          <input
-                            type="text"
-                            value={newTaskAssignee}
-                            onChange={(e) => setNewTaskAssignee(e.target.value)}
-                            placeholder="Assignee"
-                            className="w-28 px-3 py-2 text-xs rounded-xl border border-stone-200 bg-white"
-                          />
-                          <button type="submit" className="px-4 py-2 bg-[#2D6A4F] text-white text-xs font-bold rounded-xl shadow-sm">
-                            Add
-                          </button>
-                        </form>
-
-                        {/* Task List Items */}
-                        <div className="space-y-2.5 max-h-[45vh] overflow-y-auto pr-1">
-                          {taskList.map((task) => (
-                            <div key={task.id} className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 text-xs flex justify-between items-center">
+                            <form
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                if (!newTaskTitle.trim()) return;
+                                setTaskList([
+                                  ...taskList,
+                                  {
+                                    id: `t-${Date.now()}`,
+                                    title: newTaskTitle.trim(),
+                                    status: 'to_do',
+                                    assignee: newTaskAssignee || 'Unassigned',
+                                    priority: newTaskPriority,
+                                    milestone: newTaskMilestone,
+                                    subtasks: []
+                                  }
+                                ]);
+                                setNewTaskTitle('');
+                                setNewTaskAssignee('');
+                                setShowTaskCreateModal(false);
+                                toast.success('Dispatched new task assignment!');
+                              }}
+                              className="space-y-3 text-xs"
+                            >
                               <div>
-                                <span className="font-bold text-stone-900 block">{task.title}</span>
-                                <span className="text-stone-500 text-[10px]">Assignee: {task.assignee} • Priority: {task.priority}</span>
+                                <label className="block font-bold text-stone-700 uppercase mb-1">Task Title</label>
+                                <input
+                                  type="text"
+                                  value={newTaskTitle}
+                                  onChange={(e) => setNewTaskTitle(e.target.value)}
+                                  placeholder="Task title..."
+                                  className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 bg-white"
+                                  required
+                                />
                               </div>
-                              <select
-                                value={task.status}
-                                onChange={(e) => {
-                                  setTaskList(taskList.map(t => t.id === task.id ? { ...t, status: e.target.value } : t));
-                                }}
-                                className="px-2.5 py-1 rounded-lg text-[10px] font-bold border border-stone-300 bg-white text-stone-800"
-                              >
-                                <option value="to_do">To Do</option>
-                                <option value="in_progress">In Progress</option>
-                                <option value="completed">Completed</option>
-                              </select>
-                            </div>
-                          ))}
+
+                              <div>
+                                <label className="block font-bold text-stone-700 uppercase mb-1">Assign To Member</label>
+                                <select
+                                  value={newTaskAssignee}
+                                  onChange={(e) => setNewTaskAssignee(e.target.value)}
+                                  className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 bg-white"
+                                >
+                                  <option value="Unassigned">Select Team Member...</option>
+                                  {teamMembers.map((m, idx) => (
+                                    <option key={idx} value={m.User?.display_name || m.User?.name || `Member ${idx + 1}`}>
+                                      {m.User?.display_name || m.User?.name || `Member ${idx + 1}`} ({m.is_leader ? 'Leader' : 'Member'})
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                  <label className="block font-bold text-stone-700 uppercase mb-1">Priority</label>
+                                  <select
+                                    value={newTaskPriority}
+                                    onChange={(e) => setNewTaskPriority(e.target.value as any)}
+                                    className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 bg-white font-bold"
+                                  >
+                                    <option value="High">High</option>
+                                    <option value="Medium">Medium</option>
+                                    <option value="Low">Low</option>
+                                  </select>
+                                </div>
+
+                                <div>
+                                  <label className="block font-bold text-stone-700 uppercase mb-1">Milestone Phase</label>
+                                  <select
+                                    value={newTaskMilestone}
+                                    onChange={(e) => setNewTaskMilestone(e.target.value)}
+                                    className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 bg-white font-bold"
+                                  >
+                                    <option value="Phase 1">Phase 1 (Initial Setup)</option>
+                                    <option value="Phase 2">Phase 2 (Prototype)</option>
+                                    <option value="Phase 3">Phase 3 (Final Submission)</option>
+                                  </select>
+                                </div>
+                              </div>
+
+                              <div className="pt-3 flex justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setShowTaskCreateModal(false)}
+                                  className="px-4 py-2 rounded-xl border border-stone-200 text-stone-600 font-bold"
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="submit"
+                                  className="px-5 py-2 rounded-xl bg-[#1B4332] text-white font-bold shadow-md"
+                                >
+                                  Confirm & Assign Task
+                                </button>
+                              </div>
+                            </form>
+                          </div>
                         </div>
-                      </div>
+                      )}
+
+                      {/* MEMBER SUBMISSION MODAL */}
+                      {taskModalType === 'submit' && selectedTaskForModal && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-xs">
+                          <div className="w-full max-w-lg bg-white rounded-3xl p-6 border border-[#E8DFD1] shadow-2xl space-y-4">
+                            <div className="flex justify-between items-center border-b border-stone-100 pb-3">
+                              <h3 className="text-base font-black text-stone-900">Submit Work for Review</h3>
+                              <button onClick={() => setTaskModalType(null)} className="p-1 rounded-lg hover:bg-stone-100">
+                                <X className="w-4 h-4 text-stone-500" />
+                              </button>
+                            </div>
+
+                            <form
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                setTaskList(taskList.map(item => item.id === selectedTaskForModal.id ? { ...item, status: 'under_review' } : item));
+                                setTaskModalType(null);
+                                setTaskSubmitUrl('');
+                                setTaskSubmitNotes('');
+                                toast.success('Submitted deliverable to Team Leader for review!');
+                              }}
+                              className="space-y-3 text-xs"
+                            >
+                              <div>
+                                <label className="block font-bold text-stone-700 uppercase mb-1">Deliverable / Demo Link</label>
+                                <input
+                                  type="url"
+                                  value={taskSubmitUrl}
+                                  onChange={(e) => setTaskSubmitUrl(e.target.value)}
+                                  placeholder="https://github.com or https://figma.com..."
+                                  className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 bg-white"
+                                  required
+                                />
+                              </div>
+
+                              <div>
+                                <label className="block font-bold text-stone-700 uppercase mb-1">Submission Notes</label>
+                                <textarea
+                                  value={taskSubmitNotes}
+                                  onChange={(e) => setTaskSubmitNotes(e.target.value)}
+                                  placeholder="Notes for Team Leader..."
+                                  className="w-full p-3 text-xs rounded-xl border border-stone-200 bg-white h-20 resize-none"
+                                />
+                              </div>
+
+                              <div className="pt-2 flex justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setTaskModalType(null)}
+                                  className="px-4 py-2 rounded-xl border border-stone-200 text-stone-600 font-bold"
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="submit"
+                                  className="px-5 py-2 rounded-xl bg-blue-700 text-white font-bold shadow-md"
+                                >
+                                  Submit Deliverable
+                                </button>
+                              </div>
+                            </form>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
 
                 {/* SUB-TAB 3: PROTOTYPE & FILES/DOCUMENTS */}
                 {workspaceSubTab === 'prototype_docs' && (
