@@ -3,13 +3,14 @@ import { useAuth } from '@/hooks/useAuth';
 import { useNavigate, useParams } from 'react-router-dom';
 import { EventService } from '@/services/event.service';
 import { StudentProfileService } from '@/services/studentProfile.service';
+import { EventTeamCreationModal } from '@/components/EventTeamCreationModal';
 import { Event, Challenge, Team, QAThread } from '@/types';
 import Layout from '@/components/layout';
 import { toast, Toaster } from 'react-hot-toast';
 import { 
   Users, Layers, MessageSquare, CheckCircle, 
   Send, HelpCircle, Code, Settings, Plus, X, ArrowRight, ShieldAlert, UserCheck,
-  Copy, Search
+  Copy, Search, ShieldCheck
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 
@@ -19,10 +20,11 @@ const ParticipantDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { eventId } = useParams<{ eventId?: string }>();
 
+  // Team Creation Modal State
+  const [showTeamCreationModal, setShowTeamCreationModal] = useState<boolean>(false);
+
   // Student Profile State
   const [studentProfile, setStudentProfile] = useState<any>(null);
-  const [publishedPS, setPublishedPS] = useState<any[]>([]);
-  const [selectedPSId, setSelectedPSId] = useState<string>('');
   const [freeAgents, setFreeAgents] = useState<any[]>([]);
   const [matchmakerSubTab, setMatchmakerSubTab] = useState<'teams' | 'free_agents'>('free_agents');
   const [matchmakerSearch, setMatchmakerSearch] = useState<string>('');
@@ -40,7 +42,6 @@ const ParticipantDashboard: React.FC = () => {
   const [qaCategoryFilter, setQaCategoryFilter] = useState<string>('All');
   const [qaSearchQuery, setQaSearchQuery] = useState<string>('');
 
-  const [newTeamName, setNewTeamName] = useState('');
   const [subUrl, setSubUrl] = useState('');
   const [subRepo, setSubRepo] = useState('');
   const [subPitch, setSubPitch] = useState('');
@@ -64,13 +65,6 @@ const ParticipantDashboard: React.FC = () => {
 
       const matcher = await EventService.getMatchmakerList(event.id);
       setMatchmakerList(matcher || []);
-
-      // Fetch published Problem Statements & Free Agents
-      const psList = await StudentProfileService.getProblemStatements(event.id);
-      setPublishedPS(psList || []);
-      if (psList && psList.length > 0) {
-        setSelectedPSId(psList[0].id);
-      }
 
       const agentList = await StudentProfileService.getFreeAgents(event.id);
       setFreeAgents(agentList || []);
@@ -190,33 +184,6 @@ const ParticipantDashboard: React.FC = () => {
       }
     } catch (err) {
       console.error(err);
-    }
-  };
-
-  const handleCreateTeam = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedEvent) return;
-    if (newTeamName.trim().length < 3) {
-      toast.error('Team name must be at least 3 characters');
-      return;
-    }
-
-    try {
-      const selectedPS = publishedPS.find((ps) => ps.id === selectedPSId || ps.psId === selectedPSId || ps.ps_id === selectedPSId);
-      const newTeam = await StudentProfileService.createTeamWithPS(selectedEvent.id, {
-        name: newTeamName.trim(),
-        problem_statement_id: selectedPS?.id || selectedPSId || undefined,
-        ps_id: selectedPS?.psId || selectedPS?.ps_id || undefined,
-        ps_title: selectedPS?.title || undefined
-      });
-      toast.success('Team created and linked to Problem Statement!');
-      setTeam(newTeam);
-      setTeamMembers([{ id: 'm1', iam_user_id: user?.id, is_leader: true, User: user }]);
-      setNewTeamName('');
-      if (selectedEvent) handleSelectEvent(selectedEvent);
-    } catch (err) {
-      console.error(err);
-      toast.error('Failed to create team');
     }
   };
 
@@ -928,138 +895,127 @@ const ParticipantDashboard: React.FC = () => {
                 </motion.div>
               </div>
             ) : (
-              /* NO TEAM DETECTED — FULL-WIDTH TEAM FORMATION & JOB FEED LINK HUB */
+              /* NO TEAM DETECTED — CHARTER-STYLED INITIAL LANDING HUB */
               <div className="space-y-8">
-                <div className="p-6 rounded-2xl bg-[#FDFBF7] border border-[#E8DFD1] shadow-sm text-[#2C2523] space-y-2">
-                  <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-md bg-[#2D5A27] text-white tracking-wider">
-                    Individual Registration Active
-                  </span>
-                  <h2 className="text-xl font-black text-[#2C2523]">You are not currently in a team for {selectedEvent.name}</h2>
-                  <p className="text-xs text-[#6C5F56]">
-                    To participate, you can either create your own team, define role vacancies & post them to the Job Feed, or browse open team vacancies on the college Job Feed.
-                  </p>
+                <div className="p-8 rounded-3xl bg-gradient-to-r from-[#1B4332] via-[#2D6A4F] to-[#1B4332] text-white shadow-xl space-y-3 relative overflow-hidden">
+                  <div className="relative z-10 max-w-2xl space-y-2">
+                    <span className="text-[10px] font-black tracking-widest uppercase px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 border border-amber-300/30">
+                      Team Formation Hub • {selectedEvent.name}
+                    </span>
+                    <h2 className="text-2xl font-black text-white tracking-tight">
+                      You are not currently in a team for this event
+                    </h2>
+                    <p className="text-xs text-emerald-100/90 leading-relaxed font-medium">
+                      To begin your hackathon journey, create a new team charter with custom roles & invitees, or explore open team role vacancies across your college on the Job Feed.
+                    </p>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                  {/* Button / Action 1: Create a Team */}
-                  <div className="p-6 rounded-2xl bg-[#FDFBF7] border border-[#E8DFD1] shadow-sm space-y-5 flex flex-col justify-between">
+                  {/* Option 1: Create a Team */}
+                  <div className="p-8 rounded-3xl bg-white border border-[#E8DFD1] shadow-lg flex flex-col justify-between hover:shadow-xl transition-all space-y-6">
                     <div className="space-y-4">
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-lg font-extrabold text-[#2C2523] flex items-center gap-2">
-                          <Plus className="w-5 h-5 text-[#2D5A27]" />
-                          <span>1. Create a Team</span>
-                        </h3>
-                        <span className="text-[10px] font-bold text-[#2D5A27] bg-[#FAF6F0] px-2.5 py-1 rounded-full border border-[#E8DFD1]">
-                          Team Leader Role
-                        </span>
+                      <div className="w-12 h-12 rounded-2xl bg-emerald-100/80 text-[#2D6A4F] flex items-center justify-center font-black">
+                        <Plus className="w-6 h-6 stroke-[2.5]" />
                       </div>
-                      <p className="text-xs text-[#6C5F56]">
-                        Form a new team, lock an institutional problem statement, and get instant options to define team roles and publish vacancy posts to the Job Feed.
-                      </p>
+                      <div>
+                        <span className="text-[10px] font-black tracking-wider uppercase text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
+                          Team Leader Path
+                        </span>
+                        <h3 className="text-xl font-black text-stone-900 mt-2">1. Create a Team Charter</h3>
+                        <p className="text-xs text-stone-600 leading-relaxed mt-1 font-medium">
+                          Define custom member roles, assign invitees by email, lock managing-team published problem statements, and strictly satisfy event governance policies.
+                        </p>
+                      </div>
 
-                      <form onSubmit={handleCreateTeam} className="space-y-4 pt-2">
-                        <div>
-                          <label className="block text-xs font-bold text-[#6C5F56] uppercase mb-1">Team Name</label>
-                          <input
-                            type="text"
-                            value={newTeamName}
-                            onChange={(e) => setNewTeamName(e.target.value)}
-                            placeholder="e.g. CyberKnights"
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-[#E8DFD1] text-sm bg-white focus:ring-2 focus:ring-[#2D5A27] focus:outline-none"
-                            required
-                          />
+                      <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200 text-xs font-semibold text-stone-700 space-y-2">
+                        <div className="flex items-center gap-2 text-stone-900 font-bold">
+                          <ShieldCheck className="w-4 h-4 text-[#2D6A4F]" />
+                          <span>Included Leader Features:</span>
                         </div>
-
-                        {/* Problem Statement Selector */}
-                        {publishedPS.length > 0 && (
-                          <div className="space-y-2">
-                            <label className="block text-xs font-bold text-[#6C5F56] uppercase">Select Institution Problem Statement</label>
-                            <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                              {publishedPS.map((ps) => (
-                                <div
-                                  key={ps.id}
-                                  onClick={() => setSelectedPSId(ps.id)}
-                                  className={`p-3.5 rounded-xl border text-xs cursor-pointer transition-all ${
-                                    selectedPSId === ps.id
-                                      ? 'bg-[#FAF6F0] border-[#2D5A27] text-[#2C2523] font-medium shadow-sm'
-                                      : 'bg-white border-[#E8DFD1] text-[#6C5F56] hover:border-amber-300'
-                                  }`}
-                                >
-                                  <div className="flex justify-between items-start gap-2">
-                                    <div className="flex items-center gap-2 flex-wrap">
-                                      <span className="font-black text-[10px] text-amber-900 bg-amber-100/70 px-2 py-0.5 rounded border border-amber-300 uppercase tracking-wide">
-                                        {ps.psId || ps.ps_id || `PS-${ps.id?.substring(0, 6)}`}
-                                      </span>
-                                      <span className="font-bold text-[#2C2523] text-xs">
-                                        {ps.title}
-                                      </span>
-                                    </div>
-                                    <span className="text-[9px] px-2 py-0.5 rounded bg-[#F4EFE6] text-[#4A3B32] border border-[#E8DFD1] font-bold shrink-0">
-                                      {ps.submittingDept || ps.category || 'Institutional Challenge'}
-                                    </span>
-                                  </div>
-                                  <p className="text-[#6C5F56] text-[11px] line-clamp-2 mt-1.5 leading-relaxed">{ps.description}</p>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        <button type="submit" className="w-full py-3 bg-[#2D5A27] hover:bg-[#1F401B] text-white text-xs font-bold rounded-xl shadow-sm flex items-center justify-center gap-1.5 transition-colors">
-                          <span>Create Team & Unlock Role Vacancy Creator</span>
-                        </button>
-                      </form>
+                        <ul className="list-disc pl-5 space-y-1 text-[11px] text-stone-600">
+                          <li>Access managing-team approved & published problem statements</li>
+                          <li>Dynamic role creation (Lead Dev, AI Specialist, UI/UX)</li>
+                          <li>Branded email invitations sent directly to team members</li>
+                          <li>Option to publish open role vacancies to the Job Feed</li>
+                        </ul>
+                      </div>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowTeamCreationModal(true)}
+                      className="w-full py-3.5 bg-[#2D6A4F] hover:bg-[#1B4332] text-white text-xs font-extrabold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2"
+                    >
+                      <Plus className="w-4 h-4 stroke-[3]" />
+                      <span>Create Team Charter & Select Problem Statement</span>
+                    </button>
                   </div>
 
-                  {/* Button / Action 2: Join a Team (Takes user to Job Feed) */}
-                  <div className="p-6 rounded-2xl bg-[#FDFBF7] border border-[#E8DFD1] shadow-sm space-y-6 flex flex-col justify-between">
+                  {/* Option 2: Join a Team */}
+                  <div className="p-8 rounded-3xl bg-white border border-[#E8DFD1] shadow-lg flex flex-col justify-between hover:shadow-xl transition-all space-y-6">
                     <div className="space-y-4">
-                      <h3 className="text-lg font-extrabold text-[#2C2523] flex items-center gap-2">
-                        <Users className="w-5 h-5 text-[#2D5A27]" />
-                        <span>2. Join a Team</span>
-                      </h3>
-                      <p className="text-xs text-[#6C5F56] leading-relaxed">
-                        Looking for an active team in this hackathon? Explore open role vacancies posted by team leaders across your college on the Job Feed.
-                      </p>
-
-                      <div className="p-5 rounded-2xl bg-white border border-[#E8DFD1] space-y-3 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-bold text-[#2C2523]">
-                          <Search className="w-4 h-4 text-[#2D5A27]" />
-                          <span>College Job & Vacancy Feed</span>
-                        </div>
-                        <p className="text-[11px] text-[#6C5F56]">
-                          Find hackathon teams searching for Frontend Developers, AI Specialists, UI/UX Designers, and Hardware leads.
+                      <div className="w-12 h-12 rounded-2xl bg-amber-100/80 text-amber-900 flex items-center justify-center font-black">
+                        <Users className="w-6 h-6 stroke-[2.5]" />
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-black tracking-wider uppercase text-amber-800 bg-amber-50 px-2.5 py-1 rounded-md border border-amber-200">
+                          Team Member Path
+                        </span>
+                        <h3 className="text-xl font-black text-stone-900 mt-2">2. Join an Existing Team</h3>
+                        <p className="text-xs text-stone-600 leading-relaxed mt-1 font-medium">
+                          Browse active team vacancies posted by team leaders across your college, view required skill sets, and apply directly via the Job Feed.
                         </p>
-                        <button
-                          type="button"
-                          onClick={() => navigate('/job-feed?section=event')}
-                          className="w-full py-3 bg-[#2D5A27] hover:bg-[#1F401B] text-white text-xs font-black rounded-xl shadow-md transition-colors flex items-center justify-center gap-2"
-                        >
-                          <span>Explore College Job Feed</span>
-                          <ArrowRight className="w-4 h-4" />
-                        </button>
+                      </div>
+
+                      <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200 text-xs font-semibold text-stone-700 space-y-2">
+                        <div className="flex items-center gap-2 text-stone-900 font-bold">
+                          <Search className="w-4 h-4 text-amber-700" />
+                          <span>Job Feed Opportunities:</span>
+                        </div>
+                        <ul className="list-disc pl-5 space-y-1 text-[11px] text-stone-600">
+                          <li>Filter open team roles by skill sets & preferences</li>
+                          <li>Apply directly to team leaders with one click</li>
+                          <li>Connect with free agents via the Teammate Matchmaker</li>
+                        </ul>
                       </div>
                     </div>
 
-                    <div className="p-4 rounded-xl bg-[#FAF6F0] border border-[#E8DFD1] space-y-2">
-                      <h4 className="font-bold text-xs text-[#2C2523] uppercase">Prefer Matchmaker Search?</h4>
-                      <p className="text-[11px] text-[#6C5F56]">
-                        Connect directly with free-agent students registered for {selectedEvent.name}.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('matchmaker')}
-                        className="text-xs font-bold text-[#2D5A27] hover:underline"
-                      >
-                        Open Teammate Matchmaker →
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/job-feed?section=event')}
+                      className="w-full py-3.5 bg-stone-900 hover:bg-stone-800 text-white text-xs font-extrabold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2"
+                    >
+                      <span>Explore College Job Feed</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
               </div>
             )}
           </div>
+        )}
+
+        {/* TEAM CREATION MODAL */}
+        {selectedEvent && (
+          <EventTeamCreationModal
+            isOpen={showTeamCreationModal}
+            onClose={() => setShowTeamCreationModal(false)}
+            eventId={selectedEvent.id}
+            eventName={selectedEvent.name}
+            currentUser={user}
+            eventGovernancePolicy={{
+              min_team_size: (selectedEvent as any).min_team_size || 2,
+              max_team_size: (selectedEvent as any).max_team_size || 6,
+              require_female_member: (selectedEvent as any).require_female_member ?? true,
+              min_female_count: (selectedEvent as any).min_female_count || 1,
+            }}
+            onTeamCreated={(newTeam) => {
+              setTeam(newTeam);
+              setTeamMembers([{ id: 'm1', iam_user_id: user?.id, is_leader: true, User: user }]);
+              if (selectedEvent) handleSelectEvent(selectedEvent);
+            }}
+          />
         )}
 
         {/* TAB 2: TEAMMATE MATCHMAKER */}

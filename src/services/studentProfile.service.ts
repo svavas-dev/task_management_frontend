@@ -46,7 +46,7 @@ export const StudentProfileService = {
   },
 
   getProblemStatements: async (eventId: string) => {
-    const res = await eventApiClient.get(`/${eventId}/problem-statements`);
+    const res = await eventApiClient.get(`/${eventId}/problem-statements?status=published`);
     return res.data?.data || [];
   },
 
