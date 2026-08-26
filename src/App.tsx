@@ -793,6 +793,30 @@ function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route
+                path="/user-dashboard/profile"
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<ProfilePageSkeleton />}>
+                        <Profile />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/user_dashboard/profile"
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Suspense fallback={<ProfilePageSkeleton />}>
+                        <Profile />
+                      </Suspense>
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
 
               <Route
                 path={routes.settings}
