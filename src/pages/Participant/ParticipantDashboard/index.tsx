@@ -3,7 +3,6 @@ import { useAuth } from '@/hooks/useAuth';
 import { useNavigate, useParams } from 'react-router-dom';
 import { EventService } from '@/services/event.service';
 import { StudentProfileService } from '@/services/studentProfile.service';
-import { StudentProfileOnboardingModal } from '@/components/StudentProfileOnboardingModal';
 import { Event, Challenge, Team, QAThread } from '@/types';
 import Layout from '@/components/layout';
 import { toast, Toaster } from 'react-hot-toast';
@@ -20,8 +19,7 @@ const ParticipantDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { eventId } = useParams<{ eventId?: string }>();
 
-  // Student Profile Onboarding State
-  const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
+  // Student Profile State
   const [studentProfile, setStudentProfile] = useState<any>(null);
   const [publishedPS, setPublishedPS] = useState<any[]>([]);
   const [selectedPSId, setSelectedPSId] = useState<string>('');
@@ -167,9 +165,6 @@ const ParticipantDashboard: React.FC = () => {
     try {
       const prof = await StudentProfileService.getProfile();
       setStudentProfile(prof);
-      if (!prof || !prof.is_profile_complete) {
-        setShowProfileModal(true);
-      }
     } catch (err) {
       console.warn("Could not check student profile status:", err);
     }
@@ -207,9 +202,12 @@ const ParticipantDashboard: React.FC = () => {
     }
 
     try {
+      const selectedPS = publishedPS.find((ps) => ps.id === selectedPSId || ps.psId === selectedPSId || ps.ps_id === selectedPSId);
       const newTeam = await StudentProfileService.createTeamWithPS(selectedEvent.id, {
-        name: newTeamName,
-        problem_statement_id: selectedPSId || undefined
+        name: newTeamName.trim(),
+        problem_statement_id: selectedPS?.id || selectedPSId || undefined,
+        ps_id: selectedPS?.psId || selectedPS?.ps_id || undefined,
+        ps_title: selectedPS?.title || undefined
       });
       toast.success('Team created and linked to Problem Statement!');
       setTeam(newTeam);
@@ -613,10 +611,10 @@ const ParticipantDashboard: React.FC = () => {
                   </p>
                 </div>
                 <button
-                  onClick={() => setShowProfileModal(true)}
+                  onClick={() => navigate('/user-dashboard/profile')}
                   className="px-5 py-2.5 rounded-xl bg-[#2D5A27] hover:bg-[#1F401B] text-white text-xs font-bold shadow-sm transition-colors shrink-0"
                 >
-                  Complete Setup Form
+                  Edit Profile Page
                 </button>
               </div>
             )}
@@ -988,12 +986,19 @@ const ParticipantDashboard: React.FC = () => {
                                   }`}
                                 >
                                   <div className="flex justify-between items-start gap-2">
-                                    <span className="font-extrabold text-[#2D5A27]">{ps.psId || ps.title}</span>
-                                    <span className="text-[9px] px-2 py-0.5 rounded bg-[#F4EFE6] text-[#4A3B32] border border-[#E8DFD1] font-bold">
-                                      {ps.submittingDept || 'Institutional Challenge'}
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <span className="font-black text-[10px] text-amber-900 bg-amber-100/70 px-2 py-0.5 rounded border border-amber-300 uppercase tracking-wide">
+                                        {ps.psId || ps.ps_id || `PS-${ps.id?.substring(0, 6)}`}
+                                      </span>
+                                      <span className="font-bold text-[#2C2523] text-xs">
+                                        {ps.title}
+                                      </span>
+                                    </div>
+                                    <span className="text-[9px] px-2 py-0.5 rounded bg-[#F4EFE6] text-[#4A3B32] border border-[#E8DFD1] font-bold shrink-0">
+                                      {ps.submittingDept || ps.category || 'Institutional Challenge'}
                                     </span>
                                   </div>
-                                  <p className="text-[#6C5F56] text-[11px] line-clamp-2 mt-1 leading-relaxed">{ps.description}</p>
+                                  <p className="text-[#6C5F56] text-[11px] line-clamp-2 mt-1.5 leading-relaxed">{ps.description}</p>
                                 </div>
                               ))}
                             </div>
@@ -1526,18 +1531,6 @@ const ParticipantDashboard: React.FC = () => {
           </motion.div>
         )}
       </div>
-
-      {/* Student Profile Onboarding Modal */}
-      <StudentProfileOnboardingModal
-        isOpen={showProfileModal}
-        initialProfile={studentProfile}
-        isMandatory={true}
-        onComplete={(updated) => {
-          setStudentProfile(updated);
-          setShowProfileModal(false);
-          if (selectedEvent) handleSelectEvent(selectedEvent);
-        }}
-      />
     </Layout>
   );
 };

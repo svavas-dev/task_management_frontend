@@ -19,13 +19,30 @@ eventApiClient.interceptors.request.use((config) => {
 
 export const StudentProfileService = {
   getProfile: async () => {
-    const res = await eventApiClient.get("/participant/profile");
-    return res.data?.data;
+    try {
+      const res = await eventApiClient.get("/participant/profile");
+      return res.data?.data;
+    } catch (err: any) {
+      if (err?.response?.status === 404) {
+        // Fallback to /profile endpoint
+        const fallbackRes = await eventApiClient.get("/profile").catch(() => null);
+        return fallbackRes?.data?.data || null;
+      }
+      return null;
+    }
   },
 
   updateProfile: async (data: any) => {
-    const res = await eventApiClient.put("/participant/profile", data);
-    return res.data?.data;
+    try {
+      const res = await eventApiClient.put("/participant/profile", data);
+      return res.data?.data;
+    } catch (err: any) {
+      if (err?.response?.status === 404) {
+        const fallbackRes = await eventApiClient.put("/profile", data).catch(() => null);
+        return fallbackRes?.data?.data || null;
+      }
+      throw err;
+    }
   },
 
   getProblemStatements: async (eventId: string) => {
