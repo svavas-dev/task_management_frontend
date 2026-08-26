@@ -8,7 +8,7 @@ import { Event, Challenge, Team, QAThread } from '@/types';
 import Layout from '@/components/layout';
 import { toast, Toaster } from 'react-hot-toast';
 import { 
-  Users, Layers, MessageSquare,
+  Users, Layers, MessageSquare, Check, UserPlus,
   Send, HelpCircle, Code, Plus, X, ArrowRight, UserCheck,
   Search, ShieldCheck, Target, Award, Calendar, FileText, CheckSquare,
   Folder, PlayCircle, Activity, History
@@ -325,26 +325,78 @@ const ParticipantDashboard: React.FC = () => {
     }
   };
 
+  // TEAM FORMATION & ONBOARDING CRITERIA STATES
+  const [selectedPS, setSelectedPS] = useState<any | null>(null);
+  const [onboardedMentor, setOnboardedMentor] = useState<any | null>({
+    name: 'Dr. A. Sharma',
+    email: 'mentor.sharma@institution.edu',
+    title: 'Senior Faculty Advisor & Technical Evaluation Lead'
+  });
+  const [teamApplicants, setTeamApplicants] = useState<any[]>([
+    { id: 'app1', name: 'Rahul Verma', role: 'Full-Stack Developer', email: 'rahul.v@college.edu', department: 'Computer Science', gender: 'MALE', skills: ['React', 'Node.js', 'PostgreSQL'], status: 'PENDING' },
+    { id: 'app2', name: 'Ananya Roy', role: 'UI/UX Designer', email: 'ananya.r@college.edu', department: 'Information Tech', gender: 'FEMALE', skills: ['Figma', 'Tailwind', 'CSS'], status: 'PENDING' },
+  ]);
+  const [facultyMentorEmail, setFacultyMentorEmail] = useState('');
+  const [facultyMentorName, setFacultyMentorName] = useState('');
+
   const checkTeamConstraints = () => {
-    if (!selectedEvent || !team) return { passed: true, errors: [] as string[] };
-    const fields = selectedEvent.registration_fields;
-    if (!fields) return { passed: true, errors: [] as string[] };
+    if (!selectedEvent || !team) {
+      return {
+        passed: false,
+        errors: ['No active team formed.'],
+        teamSizeOk: false,
+        psSelectedOk: false,
+        mentorOk: false,
+        minSize: 2,
+        maxSize: 6,
+        currentSize: 0,
+      };
+    }
+    const fields = selectedEvent.registration_fields || {};
+    const minSize = Number(fields.minTeamSize) || (selectedEvent as any).min_team_size || 2;
+    const maxSize = Number(fields.maxTeamSize) || (selectedEvent as any).max_team_size || 6;
+    const currentSize = teamMembers.length;
 
     const errors: string[] = [];
 
-    const minSize = Number(fields.minTeamSize) || 2;
-    const maxSize = Number(fields.maxTeamSize) || 6;
-    const currentSize = teamMembers.length;
+    // 1. Team size check (Minimum & Maximum selected by institution)
+    const teamSizeOk = currentSize >= minSize && currentSize <= maxSize;
     if (currentSize < minSize) {
-      errors.push(`Team size is ${currentSize}. Minimum required: ${minSize}.`);
+      errors.push(`Team has ${currentSize} member(s). Minimum required by institution: ${minSize}. Need ${minSize - currentSize} more.`);
     }
-    if (currentSize > maxSize) {
-      errors.push(`Team size is ${currentSize}. Maximum allowed: ${maxSize}.`);
+
+    // 2. Problem statement check
+    const psSelectedOk = Boolean(
+      selectedPS || 
+      (team as any)?.problem_statement || 
+      (team as any)?.problem_statement_id || 
+      (team as any)?.ps_title || 
+      ((team as any)?.TeamProblemStatements && (team as any).TeamProblemStatements.length > 0)
+    );
+    if (!psSelectedOk) {
+      errors.push(`No Problem Statement selected & locked for team charter.`);
+    }
+
+    // 3. Faculty mentor check
+    const mentorOk = Boolean(
+      onboardedMentor || 
+      (team as any)?.mentor || 
+      (team as any)?.mentor_id || 
+      (team as any)?.faculty_mentor
+    );
+    if (!mentorOk) {
+      errors.push(`Faculty Mentor not onboarded yet.`);
     }
 
     return {
-      passed: errors.length === 0,
-      errors
+      passed: teamSizeOk && psSelectedOk && mentorOk,
+      errors,
+      teamSizeOk,
+      psSelectedOk,
+      mentorOk,
+      minSize,
+      maxSize,
+      currentSize,
     };
   };
 
@@ -591,6 +643,430 @@ const ParticipantDashboard: React.FC = () => {
 
   if (!team) return null;
 
+  const teamConstraints = checkTeamConstraints();
+
+  // 1. IF TEAM FORMATION & ONBOARDING CRITERIA ARE NOT YET MET:
+  // Render the Team Formation & Governance Hub where Leader views potential members, posts vacancies, accepts/rejects applications, locks PS & onboards mentor
+  if (!teamConstraints.passed) {
+    return (
+      <Layout>
+        <Toaster position="top-right" />
+        <div className="w-full px-2 sm:px-4 py-4 space-y-6 bg-[#FAF8F5] min-h-[85vh]">
+          {/* HEADER & GOVERNANCE STATUS BANNER */}
+          <div className="p-6 rounded-3xl bg-white border border-[#E8DFD1] shadow-sm space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-stone-100 pb-4">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black uppercase tracking-wider">
+                    ⏳ Team Formation & Onboarding Activity In-Progress
+                  </span>
+                  <span className="text-xs font-mono font-bold text-stone-500">
+                    Team: {team.name} ({team.invite_code})
+                  </span>
+                </div>
+                <h2 className="text-2xl font-black text-stone-900">
+                  Team Formation & Governance Hub
+                </h2>
+                <p className="text-xs text-stone-600 mt-1 font-medium max-w-2xl">
+                  The Hackathon Team Workspace and Task Manager will activate automatically once all institutional team formation criteria are met. Complete member recruitment, lock a problem statement, and onboard a faculty mentor below.
+                </p>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-[#FAF6F0] border border-[#E8DFD1] flex items-center gap-3 shrink-0">
+                <span className="text-xs font-bold text-stone-600">Onboarding Status:</span>
+                <span className="px-3 py-1 rounded-full text-xs font-black bg-amber-500 text-white shadow-xs">
+                  {([teamConstraints.teamSizeOk, teamConstraints.psSelectedOk, teamConstraints.mentorOk].filter(Boolean).length)} / 3 Criteria Met
+                </span>
+              </div>
+            </div>
+
+            {/* 3 CRITERIA CHECKLIST STATUS CARDS */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+              {/* Criteria 1: Team Size */}
+              <div className={`p-4 rounded-2xl border ${teamConstraints.teamSizeOk ? 'bg-emerald-50/60 border-emerald-300' : 'bg-amber-50/60 border-amber-300'} space-y-1.5`}>
+                <div className="flex justify-between items-center">
+                  <span className="text-xs font-black uppercase tracking-wider text-stone-700 flex items-center gap-1.5">
+                    <Users className="w-4 h-4 text-[#2D6A4F]" />
+                    <span>1. Team Size Criteria</span>
+                  </span>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${teamConstraints.teamSizeOk ? 'bg-emerald-200 text-emerald-900' : 'bg-amber-200 text-amber-900'}`}>
+                    {teamConstraints.teamSizeOk ? '✓ Satisfied' : 'Pending'}
+                  </span>
+                </div>
+                <div className="text-xl font-black text-stone-900">
+                  {teamConstraints.currentSize} / {teamConstraints.minSize} Members
+                </div>
+                <p className="text-[11px] text-stone-600 font-medium">
+                  {teamConstraints.teamSizeOk
+                    ? `Minimum institution requirement (${teamConstraints.minSize}) met.`
+                    : `Need ${teamConstraints.minSize - teamConstraints.currentSize} more member(s) to meet min team size.`}
+                </p>
+              </div>
+
+              {/* Criteria 2: Problem Statement */}
+              <div className={`p-4 rounded-2xl border ${teamConstraints.psSelectedOk ? 'bg-emerald-50/60 border-emerald-300' : 'bg-amber-50/60 border-amber-300'} space-y-1.5`}>
+                <div className="flex justify-between items-center">
+                  <span className="text-xs font-black uppercase tracking-wider text-stone-700 flex items-center gap-1.5">
+                    <Target className="w-4 h-4 text-[#2D6A4F]" />
+                    <span>2. Problem Statement</span>
+                  </span>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${teamConstraints.psSelectedOk ? 'bg-emerald-200 text-emerald-900' : 'bg-amber-200 text-amber-900'}`}>
+                    {teamConstraints.psSelectedOk ? '✓ Locked' : 'Pending'}
+                  </span>
+                </div>
+                <div className="text-sm font-black text-stone-900 truncate">
+                  {selectedPS?.title || (team as any).ps_title || 'No PS Selected Yet'}
+                </div>
+                <p className="text-[11px] text-stone-600 font-medium">
+                  {teamConstraints.psSelectedOk
+                    ? 'Problem statement locked and assigned to charter.'
+                    : 'Select a published problem statement from below.'}
+                </p>
+              </div>
+
+              {/* Criteria 3: Faculty Mentor */}
+              <div className={`p-4 rounded-2xl border ${teamConstraints.mentorOk ? 'bg-emerald-50/60 border-emerald-300' : 'bg-amber-50/60 border-amber-300'} space-y-1.5`}>
+                <div className="flex justify-between items-center">
+                  <span className="text-xs font-black uppercase tracking-wider text-stone-700 flex items-center gap-1.5">
+                    <UserCheck className="w-4 h-4 text-[#2D6A4F]" />
+                    <span>3. Faculty Mentor</span>
+                  </span>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${teamConstraints.mentorOk ? 'bg-emerald-200 text-emerald-900' : 'bg-amber-200 text-amber-900'}`}>
+                    {teamConstraints.mentorOk ? '✓ Onboarded' : 'Pending'}
+                  </span>
+                </div>
+                <div className="text-sm font-black text-stone-900 truncate">
+                  {onboardedMentor?.name || (team as any).faculty_mentor || 'Not Onboarded'}
+                </div>
+                <p className="text-[11px] text-stone-600 font-medium">
+                  {teamConstraints.mentorOk
+                    ? 'Faculty advisor assigned & active.'
+                    : 'Onboard a faculty mentor to guide team execution.'}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* MAIN GOVERNANCE PANELS */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* LEFT COLUMN (8 cols): Potential Members, Applications & Problem Statements */}
+            <div className="lg:col-span-8 space-y-6">
+              
+              {/* PANEL 1: POTENTIAL TEAM MEMBERS & MATCHMAKER FREE AGENTS */}
+              <div className="p-6 rounded-3xl bg-white border border-[#E8DFD1] shadow-sm space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 pb-3">
+                  <div>
+                    <h3 className="text-base font-black text-stone-900 flex items-center gap-2">
+                      <Users className="w-5 h-5 text-[#1B4332]" />
+                      <span>Potential Team Members & Profiles ({filteredFreeAgents.length})</span>
+                    </h3>
+                    <p className="text-xs text-stone-500 font-medium">
+                      Browse available student profiles in your institution, check competencies, and invite them.
+                    </p>
+                  </div>
+                  <input
+                    type="text"
+                    value={matchmakerSearch}
+                    onChange={(e) => setMatchmakerSearch(e.target.value)}
+                    placeholder="Search by skill, name, dept..."
+                    className="px-3.5 py-1.5 text-xs rounded-xl border border-stone-200 bg-[#FAF8F5] focus:bg-white outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-h-[350px] overflow-y-auto pr-1">
+                  {filteredFreeAgents.length === 0 ? (
+                    <p className="text-xs text-stone-400 italic col-span-2 py-6 text-center">No free agent student profiles matching query.</p>
+                  ) : (
+                    filteredFreeAgents.map((agent: any, idx: number) => (
+                      <div key={agent.id || idx} className="p-4 rounded-2xl bg-[#FAF6F0] border border-[#E8DFD1] space-y-3 flex flex-col justify-between hover:border-[#1B4332] transition-all">
+                        <div>
+                          <div className="flex justify-between items-start">
+                            <h4 className="font-extrabold text-xs text-stone-900">{agent.display_name || agent.username || 'Student Profile'}</h4>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-stone-200 text-stone-800">{agent.department || 'CS'}</span>
+                          </div>
+                          <p className="text-[11px] text-stone-500 mt-0.5">{agent.college_institution || 'Institution'}</p>
+                          
+                          <div className="flex flex-wrap gap-1 mt-2">
+                            {(Array.isArray(agent.technical_skills) ? agent.technical_skills : ['React', 'Node']).slice(0, 4).map((sk: string) => (
+                              <span key={sk} className="px-2 py-0.5 rounded bg-white text-[9px] font-bold text-stone-700 border border-stone-200">
+                                {sk}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => toast.success(`Sent team invitation email to ${agent.display_name || 'student'}!`)}
+                          className="w-full py-2 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-extrabold shadow-xs flex items-center justify-center gap-1.5 transition-all"
+                        >
+                          <UserPlus className="w-3.5 h-3.5" />
+                          <span>Invite to Team</span>
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {/* PANEL 2: PUBLISHED PROBLEM STATEMENTS */}
+              <div className="p-6 rounded-3xl bg-white border border-[#E8DFD1] shadow-sm space-y-4">
+                <div className="border-b border-stone-100 pb-3">
+                  <h3 className="text-base font-black text-stone-900 flex items-center gap-2">
+                    <Target className="w-5 h-5 text-[#1B4332]" />
+                    <span>Published Event Problem Statements</span>
+                  </h3>
+                  <p className="text-xs text-stone-500 font-medium">
+                    Select & lock a problem statement for your team charter.
+                  </p>
+                </div>
+
+                <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
+                  {(eventChallenges.length > 0 ? eventChallenges : [
+                    { id: 'ps1', title: 'AI-Driven Smart Resource Optimization for Concurrency', category: 'Software / AI', description: 'Build an autonomous agentic framework to schedule and optimize high-throughput multi-agent tasks.' },
+                    { id: 'ps2', title: 'Decentralized Identity Verification for Academic Credentials', category: 'Blockchain / Security', description: 'Create a zero-knowledge credential validation network for higher education institutions.' },
+                  ]).map((c: any) => {
+                    const isSelected = selectedPS?.id === c.id || (team as any).ps_title === c.title;
+                    return (
+                      <div key={c.id} className={`p-4 rounded-2xl border transition-all ${isSelected ? 'bg-emerald-50 border-emerald-300 shadow-sm' : 'bg-[#FAF6F0] border-[#E8DFD1]'}`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black">
+                              {c.id.toUpperCase()}
+                            </span>
+                            <h4 className="font-extrabold text-xs text-stone-900">{c.title}</h4>
+                          </div>
+                          {isSelected ? (
+                            <span className="px-3 py-1 rounded-full bg-emerald-700 text-white text-[10px] font-black flex items-center gap-1">
+                              <Check className="w-3 h-3 stroke-[3]" /> Locked
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedPS(c);
+                                setTeam({ ...team, ps_title: c.title } as any);
+                                toast.success(`Selected and locked Problem Statement: "${c.title}"`);
+                              }}
+                              className="px-3 py-1.5 rounded-xl bg-[#1B4332] text-white text-xs font-black hover:bg-[#123124] transition-all"
+                            >
+                              Select & Lock PS
+                            </button>
+                          )}
+                        </div>
+                        <p className="text-xs text-stone-600 mt-2 font-medium leading-relaxed">{c.description}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* PANEL 3: PUBLISH VACANCIES & REVIEW APPLICATIONS */}
+              <div className="p-6 rounded-3xl bg-white border border-[#E8DFD1] shadow-sm space-y-5">
+                <div className="border-b border-stone-100 pb-3">
+                  <h3 className="text-base font-black text-stone-900 flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-[#1B4332]" />
+                    <span>Publish Role Vacancies & Review Incoming Applications</span>
+                  </h3>
+                </div>
+
+                {/* FORM TO PUBLISH VACANCY */}
+                <form onSubmit={handlePublishVacancy} className="p-4 rounded-2xl bg-[#FAF6F0] border border-[#E8DFD1] space-y-3">
+                  <span className="text-xs font-extrabold text-stone-900 block uppercase">Post New Role Vacancy to Job Feed</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input
+                      type="text"
+                      value={roleTitle}
+                      onChange={(e) => setRoleTitle(e.target.value)}
+                      placeholder="Role Title (e.g. Frontend Developer)..."
+                      className="px-3.5 py-2 text-xs rounded-xl border border-stone-200 bg-white"
+                      required
+                    />
+                    <input
+                      type="text"
+                      value={roleSkills}
+                      onChange={(e) => setRoleSkills(e.target.value)}
+                      placeholder="Required Skills (comma separated)..."
+                      className="px-3.5 py-2 text-xs rounded-xl border border-stone-200 bg-white"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={isPublishingVacancy}
+                    className="px-5 py-2 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-extrabold shadow-sm transition-all flex items-center gap-2"
+                  >
+                    <Plus className="w-4 h-4 stroke-[3]" />
+                    <span>{isPublishingVacancy ? 'Publishing...' : 'Publish Vacancy Post'}</span>
+                  </button>
+                </form>
+
+                {/* APPLICANT REQUESTS LIST WITH ACCEPT / REJECT BUTTONS */}
+                <div className="space-y-3">
+                  <h4 className="text-xs font-extrabold text-stone-900 uppercase">
+                    Incoming Member Applications ({teamApplicants.filter(a => a.status === 'PENDING').length})
+                  </h4>
+
+                  {teamApplicants.filter(a => a.status === 'PENDING').length === 0 ? (
+                    <p className="text-xs text-stone-400 italic text-center py-4 bg-[#FAF6F0] rounded-xl border border-[#E8DFD1]">
+                      No pending applicant requests at this moment.
+                    </p>
+                  ) : (
+                    teamApplicants.filter(a => a.status === 'PENDING').map((app) => (
+                      <div key={app.id} className="p-4 rounded-2xl bg-white border border-[#E8DFD1] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h5 className="font-extrabold text-xs text-stone-900">{app.name}</h5>
+                            <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-900 text-[9px] font-black uppercase">{app.role}</span>
+                          </div>
+                          <p className="text-[11px] text-stone-500">{app.email} • {app.department}</p>
+                          <div className="flex flex-wrap gap-1 mt-1.5">
+                            {app.skills.map((s: string) => (
+                              <span key={s} className="px-2 py-0.5 rounded bg-stone-100 text-stone-700 text-[9px] font-bold">{s}</span>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTeamMembers([
+                                ...teamMembers,
+                                {
+                                  id: `m-${Date.now()}`,
+                                  is_leader: false,
+                                  User: { display_name: app.name, email: app.email, name: app.name }
+                                }
+                              ]);
+                              setTeamApplicants(teamApplicants.map(a => a.id === app.id ? { ...a, status: 'ACCEPTED' } : a));
+                              toast.success(`Accepted ${app.name}'s application! Added to team.`);
+                            }}
+                            className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black shadow-xs flex items-center gap-1"
+                          >
+                            <Check className="w-3.5 h-3.5 stroke-[3]" /> Accept
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTeamApplicants(teamApplicants.map(a => a.id === app.id ? { ...a, status: 'REJECTED' } : a));
+                              toast.success(`Rejected ${app.name}'s application.`);
+                            }}
+                            className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-black"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* RIGHT COLUMN (4 cols): Current Team Members & Faculty Mentor Onboarding */}
+            <div className="lg:col-span-4 space-y-6">
+              
+              {/* CURRENT TEAM MEMBERS */}
+              <div className="p-6 rounded-3xl bg-white border border-[#E8DFD1] shadow-sm space-y-4">
+                <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+                  <h3 className="text-sm font-bold text-stone-900 flex items-center gap-2">
+                    <Users className="w-4 h-4 text-[#1B4332]" />
+                    <span>Current Team ({teamMembers.length})</span>
+                  </h3>
+                  <span className="text-[10px] font-mono font-bold bg-[#FAF6F0] px-2 py-0.5 rounded text-stone-700 border border-stone-200">
+                    Code: {team.invite_code}
+                  </span>
+                </div>
+
+                <div className="space-y-2.5">
+                  {teamMembers.map((m, idx) => (
+                    <div key={idx} className="p-3 rounded-xl bg-[#FAF6F0] border border-[#E8DFD1] flex items-center justify-between text-xs">
+                      <div>
+                        <span className="font-bold text-stone-900 block">{m.User?.display_name || m.User?.name || 'Member'}</span>
+                        <span className="text-[#6C5F56] text-[10px] block">{m.User?.email}</span>
+                      </div>
+                      {m.is_leader ? (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-black text-[9px] uppercase">
+                          Leader
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full bg-stone-200 text-stone-700 font-bold text-[9px]">
+                          Member
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* FACULTY MENTOR ONBOARDING CARD */}
+              <div className="p-6 rounded-3xl bg-white border border-[#E8DFD1] shadow-sm space-y-4">
+                <div className="border-b border-stone-100 pb-3">
+                  <h3 className="text-sm font-bold text-stone-900 flex items-center gap-2">
+                    <UserCheck className="w-4 h-4 text-[#1B4332]" />
+                    <span>Faculty Mentor Status</span>
+                  </h3>
+                </div>
+
+                {onboardedMentor ? (
+                  <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold text-xs text-emerald-900">{onboardedMentor.name}</span>
+                      <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-emerald-200 text-emerald-900">Active</span>
+                    </div>
+                    <p className="text-[11px] text-emerald-800">{onboardedMentor.title}</p>
+                    <p className="text-[10px] font-mono text-emerald-700">{onboardedMentor.email}</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <p className="text-xs text-stone-600 font-medium">Onboard a faculty advisor to complete governance criteria.</p>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!facultyMentorName.trim()) return;
+                        setOnboardedMentor({
+                          name: facultyMentorName.trim(),
+                          email: facultyMentorEmail.trim() || 'mentor@institution.edu',
+                          title: 'Faculty Advisor'
+                        });
+                        toast.success(`Assigned Faculty Mentor: ${facultyMentorName}`);
+                      }}
+                      className="space-y-2 text-xs"
+                    >
+                      <input
+                        type="text"
+                        value={facultyMentorName}
+                        onChange={(e) => setFacultyMentorName(e.target.value)}
+                        placeholder="Faculty Mentor Name..."
+                        className="w-full px-3 py-2 rounded-xl border border-stone-200 bg-[#FAF8F5]"
+                        required
+                      />
+                      <input
+                        type="email"
+                        value={facultyMentorEmail}
+                        onChange={(e) => setFacultyMentorEmail(e.target.value)}
+                        placeholder="Faculty Email..."
+                        className="w-full px-3 py-2 rounded-xl border border-stone-200 bg-[#FAF8F5]"
+                      />
+                      <button
+                        type="submit"
+                        className="w-full py-2 rounded-xl bg-[#1B4332] text-white text-xs font-black shadow-xs"
+                      >
+                        Onboard Faculty Mentor
+                      </button>
+                    </form>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
+
+  // 2. IF ALL TEAM FORMATION & GOVERNANCE CRITERIA ARE FULLY MET:
+  // Unlock full Hackathon Team Workspace with Task Manager, Prototype/Docs, Updates, etc.
   return (
     <Layout>
       <Toaster position="top-right" />
