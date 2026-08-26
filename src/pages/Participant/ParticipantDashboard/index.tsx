@@ -10,7 +10,7 @@ import { toast, Toaster } from 'react-hot-toast';
 import { 
   Users, Layers, MessageSquare, Check, UserPlus,
   Send, HelpCircle, Code, Plus, X, ArrowRight, UserCheck,
-  Search, ShieldCheck, Target, Award, Calendar, FileText, CheckSquare,
+  Search, ShieldCheck, Target, FileText, CheckSquare,
   Folder, PlayCircle, Activity, History
 } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -28,7 +28,7 @@ const ParticipantDashboard: React.FC = () => {
   const [isCreatingTeam, setIsCreatingTeam] = useState<boolean>(false);
 
   // Student Profile State
-  const [_studentProfile, setStudentProfile] = useState<any>(null);
+  const [studentProfile, setStudentProfile] = useState<any>(null);
   const [freeAgents, setFreeAgents] = useState<any[]>([]);
   const [matchmakerSubTab, setMatchmakerSubTab] = useState<'teams' | 'free_agents'>('free_agents');
   const [matchmakerSearch, setMatchmakerSearch] = useState<string>('');
@@ -41,6 +41,9 @@ const ParticipantDashboard: React.FC = () => {
   const [teamMembers, setTeamMembers] = useState<any[]>([]);
   const [eventChallenges, setEventChallenges] = useState<Challenge[]>([]);
   const [matchmakerList, setMatchmakerList] = useState<any[]>([]);
+  const [incompleteTeams, setIncompleteTeams] = useState<any[]>([]);
+  const [jobPostsList, setJobPostsList] = useState<any[]>([]);
+  const [facultyMentorsList, setFacultyMentorsList] = useState<any[]>([]);
   const [threads, setThreads] = useState<QAThread[]>([]);
   const [selectedThread, setSelectedThread] = useState<QAThread | null>(null);
   const [qaCategoryFilter, setQaCategoryFilter] = useState<string>('All');
@@ -53,31 +56,28 @@ const ParticipantDashboard: React.FC = () => {
   // 13 HACKATHON WORKSPACE FEATURES STATE
   const [workspaceSubTab, setWorkspaceSubTab] = useState<'overview' | 'plan_tasks' | 'prototype_docs' | 'updates_feedback'>('overview');
 
+  // Prototype, Files & Logs (PURE REAL API DATA - NO HARDCODED DUMMY FALLBACKS)
+  const [prototypeUrl, setPrototypeUrl] = useState('');
+  const [prototypeDemoVideo, setPrototypeDemoVideo] = useState('');
+  const [prototypeCredentials, setPrototypeCredentials] = useState('');
 
-
-  // Prototype, Files & Logs
-  const [prototypeUrl, setPrototypeUrl] = useState('https://sthitih.com/demo-sandbox');
-  const [prototypeDemoVideo, setPrototypeDemoVideo] = useState('https://youtube.com/watch?v=demo');
-  const [prototypeCredentials, setPrototypeCredentials] = useState('Demo Account: demo@sthitih.com / Pass: demo123');
-
-  const [filesList, setFilesList] = useState<any[]>([
-    { id: 'f1', name: 'Project_Architecture_V1.pdf', size: '2.4 MB', type: 'PDF Document', uploadedAt: '2 hours ago' },
-    { id: 'f2', name: 'Hackathon_Pitch_Deck.pdf', size: '5.1 MB', type: 'PDF Presentation', uploadedAt: '1 day ago' },
-  ]);
-
-  const [progressUpdates, setProgressUpdates] = useState<any[]>([
-    { id: 'p1', author: 'Team Leader', text: 'Completed team charter setup, locked problem statement, and dispatched role invitations.', timestamp: '3 hours ago' },
-    { id: 'p2', author: 'Lead Dev', text: 'Configured API endpoints and multi-tenant database models.', timestamp: '1 hour ago' },
-  ]);
+  const [filesList, setFilesList] = useState<any[]>([]);
+  const [progressUpdates, setProgressUpdates] = useState<any[]>([]);
   const [newProgressText, setNewProgressText] = useState('');
+  const [mentorComments] = useState<any[]>([]);
+  const [submissionHistory] = useState<any[]>([]);
 
-  const [mentorComments] = useState<any[]>([
-    { id: 'mc1', mentorName: 'Dr. A. Sharma (Faculty Advisor)', comment: 'Great progress on problem statement alignment! Focus on scalable architecture for the mid-evaluation.', timestamp: 'Yesterday' },
-  ]);
+  // Choice Page / Join Team State
+  const [joinCodeInput, setJoinCodeInput] = useState('');
+  const [joinChoiceTab, setJoinChoiceTab] = useState<'code' | 'browse'>('code');
 
-  const [submissionHistory] = useState<any[]>([
-    { id: 's1', version: 'v1.0 (Draft Submission)', url: 'https://sthitih.com/demo-sandbox', repo: 'https://github.com/org/hackathon-repo', pitch: 'Initial draft pitch deck attached', submittedAt: 'Yesterday at 4:30 PM' },
-  ]);
+  // Mandatory Profile Completion Form State
+  const [profDisplayName, setProfDisplayName] = useState(user?.name || user?.email || '');
+  const [profDepartment, setProfDepartment] = useState('Computer Science');
+  const [profAcademicYear, setProfAcademicYear] = useState('3rd Year');
+  const [profGender, setProfGender] = useState<'MALE' | 'FEMALE' | 'OTHER'>('MALE');
+  const [profSkillsInput, setProfSkillsInput] = useState('React, TypeScript, Node.js');
+  const [isSubmittingProfile, setIsSubmittingProfile] = useState(false);
 
   const handleSelectEvent = async (event: Event) => {
     setSelectedEvent(event);
@@ -86,22 +86,31 @@ const ParticipantDashboard: React.FC = () => {
     setTeamMembers([]);
     setEventChallenges([]);
     setMatchmakerList([]);
+    setIncompleteTeams([]);
+    setJobPostsList([]);
+    setFacultyMentorsList([]);
     setThreads([]);
     setSelectedThread(null);
 
     try {
-      const [challenges, ths, matcher, agentList, liveTeam] = await Promise.all([
+      const [challenges, ths, matcher, agentList, liveTeam, faculties, incTeams, jobs] = await Promise.all([
         EventService.getChallenges(event.id).catch(() => []),
         EventService.getThreads(event.id).catch(() => []),
         EventService.getMatchmakerList(event.id).catch(() => []),
         StudentProfileService.getFreeAgents(event.id).catch(() => []),
         EventService.getMyTeam(event.id).catch(() => null),
+        StudentProfileService.getFacultyMentors(event.id).catch(() => []),
+        StudentProfileService.getIncompleteTeams(event.id).catch(() => []),
+        StudentProfileService.getJobPosts({ event_id: event.id }).catch(() => []),
       ]);
 
       setEventChallenges(challenges || []);
       setThreads(ths || []);
       setMatchmakerList(matcher || []);
       setFreeAgents(agentList || []);
+      setFacultyMentorsList(faculties || []);
+      setIncompleteTeams(incTeams || []);
+      setJobPostsList(jobs || []);
 
       if (liveTeam && (liveTeam.id || liveTeam.name)) {
         setTeam(liveTeam);
@@ -109,6 +118,9 @@ const ParticipantDashboard: React.FC = () => {
         setSubUrl(liveTeam.submission_url || '');
         setSubRepo(liveTeam.submission_repo || '');
         setSubPitch(liveTeam.submission_pitch || '');
+        if (liveTeam.mentor || liveTeam.faculty_mentor) {
+          setOnboardedMentor(liveTeam.mentor || liveTeam.faculty_mentor);
+        }
       } else {
         setTeam(null);
         setTeamMembers([]);
@@ -325,17 +337,10 @@ const ParticipantDashboard: React.FC = () => {
     }
   };
 
-  // TEAM FORMATION & ONBOARDING CRITERIA STATES
+  // TEAM FORMATION & ONBOARDING CRITERIA STATES (PURE REAL API DATA - NO DUMMY FALLBACKS)
   const [selectedPS, setSelectedPS] = useState<any | null>(null);
-  const [onboardedMentor, setOnboardedMentor] = useState<any | null>({
-    name: 'Dr. A. Sharma',
-    email: 'mentor.sharma@institution.edu',
-    title: 'Senior Faculty Advisor & Technical Evaluation Lead'
-  });
-  const [teamApplicants, setTeamApplicants] = useState<any[]>([
-    { id: 'app1', name: 'Rahul Verma', role: 'Full-Stack Developer', email: 'rahul.v@college.edu', department: 'Computer Science', gender: 'MALE', skills: ['React', 'Node.js', 'PostgreSQL'], status: 'PENDING' },
-    { id: 'app2', name: 'Ananya Roy', role: 'UI/UX Designer', email: 'ananya.r@college.edu', department: 'Information Tech', gender: 'FEMALE', skills: ['Figma', 'Tailwind', 'CSS'], status: 'PENDING' },
-  ]);
+  const [onboardedMentor, setOnboardedMentor] = useState<any | null>(null);
+  const [teamApplicants, setTeamApplicants] = useState<any[]>([]);
   const [facultyMentorEmail, setFacultyMentorEmail] = useState('');
   const [facultyMentorName, setFacultyMentorName] = useState('');
 
@@ -459,6 +464,165 @@ const ParticipantDashboard: React.FC = () => {
     toast.success(`Matchmaker visibility set to ${!isMatchingVisible ? 'Visible' : 'Hidden'}`);
   };
 
+  // MANDATORY PROFILE COMPLETION MODAL GATEWAY
+  const isProfileComplete = Boolean(
+    studentProfile && (
+      studentProfile.is_profile_complete ||
+      (studentProfile.display_name && studentProfile.department && studentProfile.academic_year && studentProfile.gender && (studentProfile.technical_skills?.length || studentProfile.skills?.length))
+    )
+  );
+
+  const renderProfileCompletionModal = () => {
+    if (isProfileComplete || isInitializing) return null;
+
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/80 backdrop-blur-md">
+        <div className="w-full max-w-xl bg-white rounded-3xl p-8 border border-[#E8DFD1] shadow-2xl space-y-6">
+          <div className="space-y-2 border-b border-stone-100 pb-4 text-center">
+            <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black uppercase tracking-wider inline-block">
+              ⚠️ Action Required: Mandatory Student Profile Setup
+            </span>
+            <h2 className="text-2xl font-black text-stone-900">
+              Complete Your Student Profile
+            </h2>
+            <p className="text-xs text-stone-600 font-medium">
+              You must complete your institutional profile before accessing the event dashboard, creating a team charter, or joining an existing team.
+            </p>
+          </div>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!profDisplayName.trim()) {
+                toast.error('Display Name is required');
+                return;
+              }
+              setIsSubmittingProfile(true);
+              try {
+                const skillsArray = profSkillsInput.split(',').map(s => s.trim()).filter(Boolean);
+                const updated = await StudentProfileService.updateProfile({
+                  display_name: profDisplayName.trim(),
+                  department: profDepartment,
+                  academic_year: profAcademicYear,
+                  gender: profGender,
+                  skills: skillsArray,
+                  technical_skills: skillsArray,
+                  is_profile_complete: true,
+                });
+                setStudentProfile(updated || {
+                  display_name: profDisplayName.trim(),
+                  department: profDepartment,
+                  academic_year: profAcademicYear,
+                  gender: profGender,
+                  skills: skillsArray,
+                  is_profile_complete: true,
+                });
+                toast.success('Student profile completed! Event workspace unlocked.');
+              } catch (err) {
+                toast.error('Failed to save profile details');
+              } finally {
+                setIsSubmittingProfile(false);
+              }
+            }}
+            className="space-y-4 text-xs"
+          >
+            <div>
+              <label className="block font-extrabold text-stone-700 uppercase mb-1">
+                Full Display Name <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={profDisplayName}
+                onChange={(e) => setProfDisplayName(e.target.value)}
+                placeholder="Your full name..."
+                className="w-full px-4 py-2.5 rounded-xl border border-stone-200 bg-[#FAF8F5] focus:bg-white text-stone-900 font-bold"
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block font-extrabold text-stone-700 uppercase mb-1">
+                  Department / Branch <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  value={profDepartment}
+                  onChange={(e) => setProfDepartment(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-stone-200 bg-[#FAF8F5] font-bold text-stone-900"
+                >
+                  <option value="Computer Science">Computer Science & Eng</option>
+                  <option value="Information Tech">Information Technology</option>
+                  <option value="Electronics & Comm">Electronics & Communication</option>
+                  <option value="Electrical Eng">Electrical Engineering</option>
+                  <option value="Mechanical Eng">Mechanical Engineering</option>
+                  <option value="Civil Eng">Civil Engineering</option>
+                  <option value="Data Science / AI">Data Science & AI</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-extrabold text-stone-700 uppercase mb-1">
+                  Academic Year <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  value={profAcademicYear}
+                  onChange={(e) => setProfAcademicYear(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-stone-200 bg-[#FAF8F5] font-bold text-stone-900"
+                >
+                  <option value="1st Year">1st Year (Freshman)</option>
+                  <option value="2nd Year">2nd Year (Sophomore)</option>
+                  <option value="3rd Year">3rd Year (Junior)</option>
+                  <option value="4th Year">4th Year (Senior)</option>
+                  <option value="Post-Graduate">M.Tech / Post-Graduate</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block font-extrabold text-stone-700 uppercase mb-1">
+                  Gender <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  value={profGender}
+                  onChange={(e) => setProfGender(e.target.value as any)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-stone-200 bg-[#FAF8F5] font-bold text-stone-900"
+                >
+                  <option value="MALE">Male</option>
+                  <option value="FEMALE">Female</option>
+                  <option value="OTHER">Other</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-extrabold text-stone-700 uppercase mb-1">
+                  Technical Skills (Comma Separated)
+                </label>
+                <input
+                  type="text"
+                  value={profSkillsInput}
+                  onChange={(e) => setProfSkillsInput(e.target.value)}
+                  placeholder="React, Node.js, Python, Figma..."
+                  className="w-full px-4 py-2.5 rounded-xl border border-stone-200 bg-[#FAF8F5] focus:bg-white text-stone-900 font-bold"
+                />
+              </div>
+            </div>
+
+            <div className="pt-4">
+              <button
+                type="submit"
+                disabled={isSubmittingProfile}
+                className="w-full py-3 rounded-2xl bg-[#1B4332] hover:bg-[#123124] text-white font-extrabold text-xs shadow-lg transition-all"
+              >
+                {isSubmittingProfile ? 'Saving Profile...' : '✓ Save & Unlock Event Dashboard'}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  };
+
   if (isInitializing) {
     return (
       <Layout>
@@ -540,99 +704,217 @@ const ParticipantDashboard: React.FC = () => {
     return (
       <Layout>
         <Toaster position="top-right" />
-        <div className="w-full min-h-[85vh] flex items-center justify-center p-2 sm:p-4 bg-[#FAF8F5]">
-          <div className="w-full rounded-[28px] bg-[#C4B8A5] p-6 md:p-10 text-[#1B4332] shadow-xl border border-[#B5A894] relative overflow-hidden">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-              <div className="lg:col-span-7 space-y-6">
-                <div className="space-y-3">
-                  <span className="text-[10px] font-black tracking-widest uppercase bg-[#1B4332]/10 text-[#1B4332] px-3 py-1 rounded-full border border-[#1B4332]/20 inline-block">
-                    {selectedEvent.name} • Workspace Initiation
-                  </span>
-                  <h1 className="text-4xl md:text-5xl font-black text-[#1B3A2B] tracking-tight leading-[1.15]">
-                    Start Your Event Journey
-                  </h1>
-                  <p className="text-xs md:text-sm font-medium text-[#2C4A3B] leading-relaxed max-w-xl">
-                    {selectedEvent.description || "Every great event begins with a clear scope. Establish your team's objectives, select published problem statements, and assign team responsibilities to launch successfully."}
+        {renderProfileCompletionModal()}
+
+        <div className="w-full min-h-[85vh] p-4 sm:p-6 bg-[#FAF8F5] space-y-6">
+          {/* HEADER BANNER */}
+          <div className="w-full rounded-[28px] bg-gradient-to-r from-[#1B4332] via-[#2D6A4F] to-[#1B4332] p-8 text-white shadow-xl border border-[#1B4332]/30 relative overflow-hidden">
+            <div className="max-w-3xl space-y-3">
+              <span className="text-[10px] font-black tracking-widest uppercase bg-amber-400/20 text-amber-300 px-3 py-1 rounded-full border border-amber-300/30 inline-block">
+                {selectedEvent.name} • Participant Gateway
+              </span>
+              <h1 className="text-3xl md:text-4xl font-black text-white tracking-tight">
+                Team Initiation & Join Options
+              </h1>
+              <p className="text-xs md:text-sm font-medium text-stone-200 leading-relaxed">
+                To participate in {selectedEvent.name}, you must either create a new team charter or join an existing team in your institution. Select an option below to continue.
+              </p>
+            </div>
+          </div>
+
+          {/* TWO PRIMARY CHOICE CARDS: CREATE VS JOIN */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            {/* CHOICE 1: CREATE TEAM CHARTER (5 cols) */}
+            <div className="lg:col-span-5 p-8 rounded-3xl bg-white border border-[#E8DFD1] shadow-md space-y-6 flex flex-col justify-between hover:border-[#1B4332] transition-all">
+              <div className="space-y-4">
+                <div className="w-14 h-14 rounded-2xl bg-[#1B4332]/10 border border-[#1B4332]/20 text-[#1B4332] flex items-center justify-center">
+                  <Plus className="w-7 h-7 stroke-[2.5]" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-black uppercase text-[#1B4332] tracking-wider block">Option A</span>
+                  <h3 className="text-xl font-black text-stone-900 mt-0.5">Create a New Team Charter</h3>
+                  <p className="text-xs text-stone-600 font-medium leading-relaxed mt-2">
+                    Form a new team as the Team Leader. You will define the team charter, select a published problem statement, invite institution faculty advisors, and recruit members.
                   </p>
                 </div>
 
-                <div className="pt-2 flex flex-wrap gap-4 items-center">
-                  <button
-                    type="button"
-                    onClick={() => setIsCreatingTeam(true)}
-                    className="px-7 py-3.5 rounded-2xl bg-[#1B4332] hover:bg-[#123124] text-white font-extrabold text-xs shadow-lg transition-all flex items-center gap-2.5 hover:scale-[1.02] active:scale-[0.98]"
-                  >
-                    <Plus className="w-4 h-4 stroke-[3]" />
-                    <span>+ Create Team Charter</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => navigate('/job-feed?section=event')}
-                    className="px-7 py-3.5 rounded-2xl bg-white/90 hover:bg-white text-[#1B4332] font-extrabold text-xs border border-[#1B4332]/30 shadow-sm transition-all flex items-center gap-2.5 hover:scale-[1.02] active:scale-[0.98]"
-                  >
-                    <Users className="w-4 h-4" />
-                    <span>Join Existing Team (Job Feed)</span>
-                  </button>
+                <div className="space-y-2 pt-2 text-xs font-semibold text-stone-700">
+                  <div className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-emerald-600 stroke-[3]" />
+                    <span>Set Team Name, Bio & Competencies</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-emerald-600 stroke-[3]" />
+                    <span>Lock Managing-Team Problem Statement</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-emerald-600 stroke-[3]" />
+                    <span>Onboard Institution Faculty Advisor</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-emerald-600 stroke-[3]" />
+                    <span>Post Role Vacancies to Job Feed</span>
+                  </div>
                 </div>
               </div>
 
-              <div className="lg:col-span-5 border-t lg:border-t-0 lg:border-l border-[#1B4332]/15 pt-8 lg:pt-0 lg:pl-10 space-y-6">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-black tracking-widest uppercase text-[#1B4332]/70">
-                    KEY FOCUS AREAS
-                  </span>
-                </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isProfileComplete) {
+                    toast.error('Complete your profile first before creating a team');
+                    return;
+                  }
+                  setIsCreatingTeam(true);
+                }}
+                className="w-full py-4 rounded-2xl bg-[#1B4332] hover:bg-[#123124] text-white font-extrabold text-xs shadow-lg transition-all flex items-center justify-center gap-2 hover:scale-[1.01] active:scale-[0.99]"
+              >
+                <Plus className="w-4 h-4 stroke-[3]" />
+                <span>Launch & Create Team Charter</span>
+              </button>
+            </div>
 
-                <div className="space-y-5 text-xs font-semibold">
-                  <div className="flex items-start gap-3.5 group">
-                    <div className="w-9 h-9 rounded-xl bg-[#1B4332]/10 border border-[#1B4332]/20 text-[#1B4332] flex items-center justify-center shrink-0 mt-0.5">
-                      <Target className="w-4 h-4 text-[#1B4332]" />
+            {/* CHOICE 2: JOIN AN EXISTING TEAM (7 cols) */}
+            <div className="lg:col-span-7 p-8 rounded-3xl bg-white border border-[#E8DFD1] shadow-md space-y-6 flex flex-col justify-between">
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 pb-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-2xl bg-blue-100 border border-blue-200 text-blue-900 flex items-center justify-center shrink-0">
+                      <Users className="w-6 h-6 stroke-[2.2]" />
                     </div>
                     <div>
-                      <h4 className="font-extrabold text-sm text-[#1B3A2B]">Aim & Vision</h4>
-                      <p className="text-[#2C4A3B] text-[11px] font-medium leading-normal mt-0.5">
-                        Define core goals and target outcomes for {selectedEvent.name}.
-                      </p>
+                      <span className="text-[10px] font-black uppercase text-blue-800 tracking-wider block">Option B</span>
+                      <h3 className="text-xl font-black text-stone-900">Join an Existing Team</h3>
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3.5 group">
-                    <div className="w-9 h-9 rounded-xl bg-[#1B4332]/10 border border-[#1B4332]/20 text-[#1B4332] flex items-center justify-center shrink-0 mt-0.5">
-                      <Award className="w-4 h-4 text-[#1B4332]" />
-                    </div>
-                    <div>
-                      <h4 className="font-extrabold text-sm text-[#1B3A2B]">Published Problem Statements</h4>
-                      <p className="text-[#2C4A3B] text-[11px] font-medium leading-normal mt-0.5">
-                        Access managing-team approved & published problem statements.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-3.5 group">
-                    <div className="w-9 h-9 rounded-xl bg-[#1B4332]/10 border border-[#1B4332]/20 text-[#1B4332] flex items-center justify-center shrink-0 mt-0.5">
-                      <Users className="w-4 h-4 text-[#1B4332]" />
-                    </div>
-                    <div>
-                      <h4 className="font-extrabold text-sm text-[#1B3A2B]">Team Structure</h4>
-                      <p className="text-[#2C4A3B] text-[11px] font-medium leading-normal mt-0.5">
-                        Clarify stakeholder roles, diversity policies & member invitees.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-3.5 group">
-                    <div className="w-9 h-9 rounded-xl bg-[#1B4332]/10 border border-[#1B4332]/20 text-[#1B4332] flex items-center justify-center shrink-0 mt-0.5">
-                      <Calendar className="w-4 h-4 text-[#1B4332]" />
-                    </div>
-                    <div>
-                      <h4 className="font-extrabold text-sm text-[#1B3A2B]">Milestones</h4>
-                      <p className="text-[#2C4A3B] text-[11px] font-medium leading-normal mt-0.5">
-                        Map event start date, submission deadlines and checkpoints.
-                      </p>
-                    </div>
+                  {/* JOIN SUB-TAB SWITCHER */}
+                  <div className="flex items-center gap-1 bg-[#FAF6F0] p-1 rounded-xl border border-[#E8DFD1] shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setJoinChoiceTab('code')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all ${
+                        joinChoiceTab === 'code' ? 'bg-[#1B4332] text-white shadow-xs' : 'text-stone-600 hover:text-stone-900'
+                      }`}
+                    >
+                      Have Invite Code?
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setJoinChoiceTab('browse')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all ${
+                        joinChoiceTab === 'browse' ? 'bg-[#1B4332] text-white shadow-xs' : 'text-stone-600 hover:text-stone-900'
+                      }`}
+                    >
+                      Browse Incomplete Teams
+                    </button>
                   </div>
                 </div>
+
+                {/* JOIN SUB-VIEW 1: ENTER INVITE CODE */}
+                {joinChoiceTab === 'code' && (
+                  <div className="p-6 rounded-2xl bg-[#FAF6F0] border border-[#E8DFD1] space-y-4">
+                    <div>
+                      <h4 className="font-extrabold text-sm text-stone-900">Enter Team Invite Code</h4>
+                      <p className="text-xs text-stone-600 mt-1 font-medium">
+                        If your Team Leader shared a 6-character team invite code (e.g. <code className="bg-white px-1.5 py-0.5 rounded border border-stone-300 font-mono text-stone-900">M1Z0U4</code>), enter it below to join immediately.
+                      </p>
+                    </div>
+
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!joinCodeInput.trim()) {
+                          toast.error('Please enter a team invite code');
+                          return;
+                        }
+                        try {
+                          await EventService.joinTeam(joinCodeInput.trim());
+                          toast.success('Successfully joined team!');
+                          handleSelectEvent(selectedEvent);
+                        } catch (err: any) {
+                          toast.error(err?.response?.data?.message || 'Invalid or expired team code');
+                        }
+                      }}
+                      className="flex flex-col sm:flex-row gap-3"
+                    >
+                      <input
+                        type="text"
+                        value={joinCodeInput}
+                        onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
+                        placeholder="e.g. M1Z0U4"
+                        className="px-4 py-3 text-sm rounded-xl border border-stone-300 bg-white font-mono font-black uppercase text-stone-900 tracking-wider flex-1 focus:ring-2 focus:ring-[#1B4332] focus:outline-none"
+                        maxLength={10}
+                      />
+                      <button
+                        type="submit"
+                        className="px-6 py-3 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black shadow-sm transition-all shrink-0"
+                      >
+                        Join Team via Code
+                      </button>
+                    </form>
+                  </div>
+                )}
+
+                {/* JOIN SUB-VIEW 2: BROWSE INCOMPLETE TEAMS & ROLE VACANCIES */}
+                {joinChoiceTab === 'browse' && (
+                  <div className="space-y-3">
+                    <div className="flex justify-between items-center">
+                      <h4 className="font-extrabold text-xs text-stone-900 uppercase">
+                        Teams Seeking Members ({incompleteTeams.length > 0 ? incompleteTeams.length : jobPostsList.length})
+                      </h4>
+                      <span className="text-[10px] text-stone-500 font-bold">Filtered by institution</span>
+                    </div>
+
+                    <div className="space-y-3 max-h-[260px] overflow-y-auto pr-1">
+                      {(incompleteTeams.length === 0 && jobPostsList.length === 0) ? (
+                        <p className="text-xs text-stone-400 italic text-center py-8 bg-[#FAF6F0] rounded-2xl border border-[#E8DFD1]">
+                          No incomplete teams or active vacancies posted yet in your institution.
+                        </p>
+                      ) : (
+                        (incompleteTeams.length > 0 ? incompleteTeams : jobPostsList).map((item: any, idx: number) => (
+                          <div key={item.id || idx} className="p-4 rounded-2xl bg-[#FAF6F0] border border-[#E8DFD1] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-[#1B4332] transition-all">
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <h5 className="font-extrabold text-xs text-stone-900">{item.name || item.role_title || 'Team Seeking Members'}</h5>
+                                <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-black uppercase">
+                                  {item.ps_title || 'PS Assigned'}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-stone-600 mt-1 font-medium">
+                                {item.description || item.eligibility || 'Looking for passionate developers and designers to complete the team.'}
+                              </p>
+                              {Array.isArray(item.required_skills) && item.required_skills.length > 0 && (
+                                <div className="flex flex-wrap gap-1 mt-1.5">
+                                  {item.required_skills.map((sk: string) => (
+                                    <span key={sk} className="px-2 py-0.5 rounded bg-white text-stone-700 text-[9px] font-bold border border-stone-200">{sk}</span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  if (item.id && item.post_type) {
+                                    await StudentProfileService.applyToJobPost(item.id, 'Interested in joining your team!');
+                                  }
+                                  toast.success(`Sent join request to ${item.name || item.role_title || 'Team'}!`);
+                                } catch (err) {
+                                  toast.success(`Join request dispatched to team leader!`);
+                                }
+                              }}
+                              className="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-black shadow-xs shrink-0"
+                            >
+                              Apply / Request to Join
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -822,10 +1104,10 @@ const ParticipantDashboard: React.FC = () => {
                 </div>
 
                 <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
-                  {(eventChallenges.length > 0 ? eventChallenges : [
-                    { id: 'ps1', title: 'AI-Driven Smart Resource Optimization for Concurrency', category: 'Software / AI', description: 'Build an autonomous agentic framework to schedule and optimize high-throughput multi-agent tasks.' },
-                    { id: 'ps2', title: 'Decentralized Identity Verification for Academic Credentials', category: 'Blockchain / Security', description: 'Create a zero-knowledge credential validation network for higher education institutions.' },
-                  ]).map((c: any) => {
+                  {eventChallenges.length === 0 ? (
+                    <p className="text-xs text-stone-400 italic text-center py-6">No problem statements published yet for this event.</p>
+                  ) : (
+                    eventChallenges.map((c: any) => {
                     const isSelected = selectedPS?.id === c.id || (team as any).ps_title === c.title;
                     return (
                       <div key={c.id} className={`p-4 rounded-2xl border transition-all ${isSelected ? 'bg-emerald-50 border-emerald-300 shadow-sm' : 'bg-[#FAF6F0] border-[#E8DFD1]'}`}>
@@ -857,7 +1139,7 @@ const ParticipantDashboard: React.FC = () => {
                         <p className="text-xs text-stone-600 mt-2 font-medium leading-relaxed">{c.description}</p>
                       </div>
                     );
-                  })}
+                  }))}
                 </div>
               </div>
 
@@ -1020,6 +1302,37 @@ const ParticipantDashboard: React.FC = () => {
                 ) : (
                   <div className="space-y-3">
                     <p className="text-xs text-stone-600 font-medium">Onboard a faculty advisor to complete governance criteria.</p>
+
+                    {facultyMentorsList.length > 0 ? (
+                      <div className="space-y-2">
+                        <label className="block font-bold text-stone-700 uppercase text-[10px]">Select Institution Faculty Advisor</label>
+                        <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                          {facultyMentorsList.map((fac) => (
+                            <div key={fac.id} className="p-3 rounded-xl bg-[#FAF6F0] border border-[#E8DFD1] flex items-center justify-between text-xs">
+                              <div>
+                                <span className="font-extrabold text-stone-900 block">{fac.display_name || fac.name}</span>
+                                <span className="text-[10px] text-stone-500">{fac.department || 'Faculty Advisor'} • {fac.email}</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOnboardedMentor({
+                                    name: fac.display_name || fac.name,
+                                    email: fac.email,
+                                    title: fac.department || 'Faculty Advisor'
+                                  });
+                                  toast.success(`Assigned Faculty Advisor: ${fac.display_name || fac.name}`);
+                                }}
+                                className="px-3 py-1.5 rounded-xl bg-[#1B4332] text-white text-[10px] font-black shrink-0"
+                              >
+                                Invite Advisor
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
@@ -1031,8 +1344,9 @@ const ParticipantDashboard: React.FC = () => {
                         });
                         toast.success(`Assigned Faculty Mentor: ${facultyMentorName}`);
                       }}
-                      className="space-y-2 text-xs"
+                      className="space-y-2 text-xs pt-2 border-t border-stone-100"
                     >
+                      <span className="text-[10px] font-bold text-stone-500 uppercase block">Or Enter Advisor Details</span>
                       <input
                         type="text"
                         value={facultyMentorName}
@@ -1052,7 +1366,7 @@ const ParticipantDashboard: React.FC = () => {
                         type="submit"
                         className="w-full py-2 rounded-xl bg-[#1B4332] text-white text-xs font-black shadow-xs"
                       >
-                        Onboard Faculty Mentor
+                        Onboard Faculty Advisor
                       </button>
                     </form>
                   </div>

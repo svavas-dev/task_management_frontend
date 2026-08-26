@@ -65,10 +65,17 @@ export const EventTeamCreationModal: React.FC<EventTeamCreationModalProps> = ({
   const [violationList, setViolationList] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState<boolean>(false);
 
-  // Fetch Published Problem Statements on open
+  // Faculty Mentors List
+  const [facultyList, setFacultyList] = useState<any[]>([]);
+  const [selectedFacultyId, setSelectedFacultyId] = useState<string>('');
+
+  // Fetch Published Problem Statements and Faculty Mentors on open
   useEffect(() => {
     if (isOpen && eventId) {
       fetchPublishedPS();
+      StudentProfileService.getFacultyMentors(eventId)
+        .then((facs) => setFacultyList(facs || []))
+        .catch(() => setFacultyList([]));
     }
   }, [isOpen, eventId]);
 
@@ -357,6 +364,36 @@ export const EventTeamCreationModal: React.FC<EventTeamCreationModalProps> = ({
                           </div>
                         );
                       })}
+                    </div>
+                  )}
+                </div>
+
+                {/* INSTITUTION FACULTY ADVISOR SELECTION */}
+                <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm space-y-3">
+                  <h3 className="text-sm font-bold text-stone-900 flex items-center gap-2 border-b border-stone-100 pb-3">
+                    <ShieldCheck className="w-4 h-4 text-[#2D6A4F]" />
+                    <span>Onboard Institution Faculty Advisor</span>
+                  </h3>
+
+                  {facultyList.length === 0 ? (
+                    <p className="text-xs text-stone-500 italic">No institution faculty members listed yet. You can onboard a faculty advisor later in the governance hub.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      <label className="block text-xs font-bold text-stone-700 uppercase">
+                        Select Institution Faculty Member
+                      </label>
+                      <select
+                        value={selectedFacultyId}
+                        onChange={(e) => setSelectedFacultyId(e.target.value)}
+                        className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-xs bg-white text-stone-900 font-bold"
+                      >
+                        <option value="">-- Choose Institution Faculty Advisor --</option>
+                        {facultyList.map((fac) => (
+                          <option key={fac.id} value={fac.id}>
+                            {fac.display_name || fac.name} ({fac.department || 'Faculty Advisor'}) - {fac.email}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   )}
                 </div>

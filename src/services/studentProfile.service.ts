@@ -69,4 +69,22 @@ export const StudentProfileService = {
     const res = await eventApiClient.post(`/job-posts/${postId}/apply`, { note });
     return res.data?.data;
   },
+
+  getFacultyMentors: async (eventId?: string) => {
+    try {
+      const res = await eventApiClient.get(eventId ? `/${eventId}/faculty-mentors` : "/faculty-mentors");
+      return res.data?.data || [];
+    } catch {
+      return [];
+    }
+  },
+
+  getIncompleteTeams: async (eventId: string) => {
+    try {
+      const res = await eventApiClient.get(`/${eventId}/teams/incomplete`);
+      return res.data?.data || [];
+    } catch {
+      return [];
+    }
+  },
 };
