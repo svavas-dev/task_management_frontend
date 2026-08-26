@@ -19,12 +19,19 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   const [singleEventId, setSingleEventId] = useState<string | null>(null);
   const [isCheckingProject, setIsCheckingProject] = useState(false);
 
-  // Refresh projects count when component mounts
+  const hasCheckedRef = React.useRef(false);
+
+  // Reset check flag when location changes
+  useEffect(() => {
+    hasCheckedRef.current = false;
+  }, [location.pathname]);
+
+  // Refresh projects count when component mounts once
   useEffect(() => {
     if (auth.isAuthenticated) {
       auth.refreshUserProjectsCount();
     }
-  }, [auth, auth.isAuthenticated, auth.refreshUserProjectsCount]);
+  }, [auth.isAuthenticated]);
 
   // If user has exactly one workspace and is trying to access dashboard, redirect
   useEffect(() => {
@@ -35,9 +42,9 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
         !auth.isLoading && 
         !isMentorOrAdvisor &&
         location.pathname === routes.dashboard &&
-        !isRedirecting &&
-        !isCheckingProject
+        !hasCheckedRef.current
       ) {
+        hasCheckedRef.current = true;
         setIsCheckingProject(true);
         
         try {
@@ -83,7 +90,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     };
 
     checkAndRedirect();
-  }, [auth.isAuthenticated, auth.isLoading, auth.isMentorOrAdvisor, location.pathname, isRedirecting, isCheckingProject]);
+  }, [auth.isAuthenticated, auth.isLoading, auth.isMentorOrAdvisor, location.pathname]);
 
   // Show loading spinner while checking authentication or loading projects count or checking for redirect
   if (
