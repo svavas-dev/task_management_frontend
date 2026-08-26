@@ -10,7 +10,7 @@ import { toast, Toaster } from 'react-hot-toast';
 import { 
   Users, Layers, MessageSquare, CheckCircle, 
   Send, HelpCircle, Code, Settings, Plus, X, ArrowRight, ShieldAlert, UserCheck,
-  Copy, Search, ShieldCheck
+  Copy, Search, ShieldCheck, Target, Award, Calendar
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 
@@ -504,6 +504,139 @@ const ParticipantDashboard: React.FC = () => {
   }
 
   const constraintResult = checkTeamConstraints();
+
+  // IF NO TEAM YET — DISPLAY EXACT TWO-SIDED HERO INITIAL LANDING VIEW MATCHING IMAGE 2
+  if (!team && selectedEvent) {
+    return (
+      <Layout>
+        <Toaster position="top-right" />
+        <div className="min-h-[82vh] flex items-center justify-center p-4 md:p-6 bg-[#FAF8F5]">
+          <div className="w-full max-w-6xl rounded-[32px] bg-[#C4B8A5] p-8 md:p-12 text-[#1B4332] shadow-2xl border border-[#B5A894] relative overflow-hidden">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+              {/* LEFT COLUMN: Headline, Description & Two Action Buttons */}
+              <div className="lg:col-span-7 space-y-6">
+                <div className="space-y-3">
+                  <span className="text-[10px] font-black tracking-widest uppercase bg-[#1B4332]/10 text-[#1B4332] px-3 py-1 rounded-full border border-[#1B4332]/20 inline-block">
+                    {selectedEvent.name} • Workspace Initiation
+                  </span>
+                  <h1 className="text-4xl md:text-5xl font-black text-[#1B3A2B] tracking-tight leading-[1.15]">
+                    Start Your Event Journey
+                  </h1>
+                  <p className="text-xs md:text-sm font-medium text-[#2C4A3B] leading-relaxed max-w-xl">
+                    {selectedEvent.description || "Every great event begins with a clear scope. Establish your team's objectives, select published problem statements, and assign team responsibilities to launch successfully."}
+                  </p>
+                </div>
+
+                {/* Actions matching Image 2 button style */}
+                <div className="pt-2 flex flex-wrap gap-4 items-center">
+                  <button
+                    type="button"
+                    onClick={() => setShowTeamCreationModal(true)}
+                    className="px-7 py-3.5 rounded-2xl bg-[#1B4332] hover:bg-[#123124] text-white font-extrabold text-xs shadow-lg transition-all flex items-center gap-2.5 hover:scale-[1.02] active:scale-[0.98]"
+                  >
+                    <Plus className="w-4 h-4 stroke-[3]" />
+                    <span>+ Create Team Charter</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => navigate('/job-feed?section=event')}
+                    className="px-7 py-3.5 rounded-2xl bg-white/90 hover:bg-white text-[#1B4332] font-extrabold text-xs border border-[#1B4332]/30 shadow-sm transition-all flex items-center gap-2.5 hover:scale-[1.02] active:scale-[0.98]"
+                  >
+                    <Users className="w-4 h-4" />
+                    <span>Join Existing Team (Job Feed)</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* RIGHT COLUMN: KEY FOCUS AREAS (Matches Image 2 Right Side Icon List) */}
+              <div className="lg:col-span-5 border-t lg:border-t-0 lg:border-l border-[#1B4332]/15 pt-8 lg:pt-0 lg:pl-10 space-y-6">
+                <div className="space-y-1">
+                  <span className="text-[10px] font-black tracking-widest uppercase text-[#1B4332]/70">
+                    KEY FOCUS AREAS
+                  </span>
+                </div>
+
+                <div className="space-y-5 text-xs font-semibold">
+                  {/* Item 1: Aim & Vision */}
+                  <div className="flex items-start gap-3.5 group">
+                    <div className="w-9 h-9 rounded-xl bg-[#1B4332]/10 border border-[#1B4332]/20 text-[#1B4332] flex items-center justify-center shrink-0 mt-0.5">
+                      <Target className="w-4 h-4 text-[#1B4332]" />
+                    </div>
+                    <div>
+                      <h4 className="font-extrabold text-sm text-[#1B3A2B]">Aim & Vision</h4>
+                      <p className="text-[#2C4A3B] text-[11px] font-medium leading-normal mt-0.5">
+                        Define core goals and target outcomes for {selectedEvent.name}.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Item 2: Problem Statements */}
+                  <div className="flex items-start gap-3.5 group">
+                    <div className="w-9 h-9 rounded-xl bg-[#1B4332]/10 border border-[#1B4332]/20 text-[#1B4332] flex items-center justify-center shrink-0 mt-0.5">
+                      <Award className="w-4 h-4 text-[#1B4332]" />
+                    </div>
+                    <div>
+                      <h4 className="font-extrabold text-sm text-[#1B3A2B]">Published Problem Statements</h4>
+                      <p className="text-[#2C4A3B] text-[11px] font-medium leading-normal mt-0.5">
+                        Access managing-team approved & published problem statements.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Item 3: Team Structure */}
+                  <div className="flex items-start gap-3.5 group">
+                    <div className="w-9 h-9 rounded-xl bg-[#1B4332]/10 border border-[#1B4332]/20 text-[#1B4332] flex items-center justify-center shrink-0 mt-0.5">
+                      <Users className="w-4 h-4 text-[#1B4332]" />
+                    </div>
+                    <div>
+                      <h4 className="font-extrabold text-sm text-[#1B3A2B]">Team Structure</h4>
+                      <p className="text-[#2C4A3B] text-[11px] font-medium leading-normal mt-0.5">
+                        Clarify stakeholder roles, diversity policies & member invitees.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Item 4: Milestones */}
+                  <div className="flex items-start gap-3.5 group">
+                    <div className="w-9 h-9 rounded-xl bg-[#1B4332]/10 border border-[#1B4332]/20 text-[#1B4332] flex items-center justify-center shrink-0 mt-0.5">
+                      <Calendar className="w-4 h-4 text-[#1B4332]" />
+                    </div>
+                    <div>
+                      <h4 className="font-extrabold text-sm text-[#1B3A2B]">Milestones</h4>
+                      <p className="text-[#2C4A3B] text-[11px] font-medium leading-normal mt-0.5">
+                        Map event start date, submission deadlines and checkpoints.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* TEAM CREATION MODAL */}
+        <EventTeamCreationModal
+          isOpen={showTeamCreationModal}
+          onClose={() => setShowTeamCreationModal(false)}
+          eventId={selectedEvent.id}
+          eventName={selectedEvent.name}
+          currentUser={user}
+          eventGovernancePolicy={{
+            min_team_size: (selectedEvent as any).min_team_size || 2,
+            max_team_size: (selectedEvent as any).max_team_size || 6,
+            require_female_member: (selectedEvent as any).require_female_member ?? true,
+            min_female_count: (selectedEvent as any).min_female_count || 1,
+          }}
+          onTeamCreated={(newTeam) => {
+            setTeam(newTeam);
+            setTeamMembers([{ id: 'm1', iam_user_id: user?.id, is_leader: true, User: user }]);
+            if (selectedEvent) handleSelectEvent(selectedEvent);
+          }}
+        />
+      </Layout>
+    );
+  }
 
   return (
     <Layout>
