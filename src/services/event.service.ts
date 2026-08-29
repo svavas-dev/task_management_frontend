@@ -29,8 +29,13 @@ export class EventService {
       const allEvents: any[] = eventsRes?.data?.data || eventsRes?.data || [];
 
       if (Array.isArray(memberships) && memberships.length > 0) {
-        const memberEventIds = new Set(memberships.map((m: any) => m.eventId || m.event_id));
-        const matchedEvents = allEvents.filter((e: any) => memberEventIds.has(e.id));
+        const memberRoleMap = new Map(memberships.map((m: any) => [m.eventId || m.event_id, m.role]));
+        const matchedEvents = allEvents
+          .filter((e: any) => memberRoleMap.has(e.id))
+          .map((e: any) => ({
+            ...e,
+            role: memberRoleMap.get(e.id) || e.role || 'participant'
+          }));
         
         if (matchedEvents.length > 0) {
           return matchedEvents;
@@ -40,6 +45,7 @@ export class EventService {
           id: m.eventId || m.event_id,
           name: m.eventName || m.event_name || 'Hackathon / Event',
           description: `Active role: ${m.role || 'participant'}`,
+          role: m.role || 'participant',
           type: 'Hackathon',
           event_mode: 'hybrid',
           start_date: new Date().toISOString()

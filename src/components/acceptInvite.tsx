@@ -199,16 +199,18 @@ function AcceptInvite() {
           localStorage.setItem("accessToken", res.data.accessToken);
         }
 
-        if (role === "mentor" || isMentorRole(role)) {
-          redirectPath = claimedEventId ? `/events/${claimedEventId}` : "/mentor-dashboard";
-          console.log(`🎯 [ACCEPT-INVITE-MENTOR] Resolved mentor event path: ${redirectPath}`);
-        } else if (claimedEventId) {
-          redirectPath = `/events/${claimedEventId}`;
-          console.log(`🎯 [ACCEPT-INVITE-PARTICIPANT] Directly entering Event Participant Workspace: ${redirectPath}`);
-        } else {
-          redirectPath = "/user-dashboard";
-          console.log("ℹ️ [ACCEPT-INVITE-FALLBACK] No specific eventId resolved. Fallback to /user-dashboard");
-        }
+        redirectPath = "/user-dashboard";
+        console.log(`🎯 [ACCEPT-INVITE-SUCCESS] Claimed ${role} registration for event ${claimedEventId || ''}. Routing to /user-dashboard.`);
+        
+        setTimeout(() => {
+          navigate("/user-dashboard", {
+            replace: true,
+            state: {
+              message: `Welcome! You've joined as ${role}`,
+            },
+          });
+        }, 0);
+        return;
       } else {
         if (token) {
           console.log("2. Calling acceptInvitation API with token and iamUserId:", iamUserId);

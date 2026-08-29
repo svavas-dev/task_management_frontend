@@ -252,30 +252,35 @@ const ProjectsSection: React.FC<ProjectsSectionProps> = ({
         style={{ msOverflowStyle: "none", scrollbarWidth: "none" }}
       >
         {/* Render Events first */}
-        {events.map((evt, index) => (
-          <div 
-            key={`event-${evt.id || index}`} 
-            className="w-[300px] md:w-[340px] snap-start flex-shrink-0"
-          >
-            <ProjectCard
-              project={{
-                id: evt.id,
-                projectTitle: evt.name || evt.title || "Hackathon Event",
-                Teamname: evt.code ? `Code: ${evt.code}` : "Event Participant",
-                projectCategory: evt.mode ? `Mode: ${evt.mode}` : "Hackathon",
-                memberCount: 1,
-                progress: 100,
-                status: evt.status || "Active",
-              }}
-              index={index}
-              progress={100}
-              members={[]}
-              role="PARTICIPANT"
-              itemType="event"
-              onClick={() => onEventClick ? onEventClick(evt) : navigate(`/events/${evt.id}`)}
-            />
-          </div>
-        ))}
+        {events.map((evt, index) => {
+          const eventRole = ((evt as any).role || (evt as any).membershipRole || "participant").toUpperCase();
+          const roleDisplay = eventRole === "MENTOR" ? "EVENT MENTOR" : "PARTICIPANT";
+
+          return (
+            <div 
+              key={`event-${evt.id || index}`} 
+              className="w-[300px] md:w-[340px] snap-start flex-shrink-0"
+            >
+              <ProjectCard
+                project={{
+                  id: evt.id,
+                  projectTitle: evt.name || evt.title || "Hackathon Event",
+                  Teamname: evt.code ? `Code: ${evt.code}` : (eventRole === "MENTOR" ? "Event Mentor" : "Event Participant"),
+                  projectCategory: evt.mode ? `Mode: ${evt.mode}` : "Hackathon",
+                  memberCount: 1,
+                  progress: 100,
+                  status: evt.status || "Active",
+                }}
+                index={index}
+                progress={100}
+                members={[]}
+                role={roleDisplay}
+                itemType="event"
+                onClick={() => onEventClick ? onEventClick(evt) : navigate(`/events/${evt.id}`)}
+              />
+            </div>
+          );
+        })}
 
         {/* Render Projects next */}
         {projects.map((project, index) => {

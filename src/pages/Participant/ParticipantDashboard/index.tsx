@@ -34,6 +34,7 @@ const ParticipantDashboard: React.FC = () => {
   const [matchmakerSearch, setMatchmakerSearch] = useState<string>('');
   
   const [activeTab, _setActiveTab] = useState<'team' | 'matchmaker' | 'qa' | 'settings'>('team');
+  const [mentorActiveTab, setMentorActiveTab] = useState<'teams' | 'challenges' | 'qa' | 'talent'>('teams');
   const [_events, setEvents] = useState<Event[]>([]);
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
 
@@ -472,8 +473,15 @@ const ParticipantDashboard: React.FC = () => {
     )
   );
 
+  const isMentorUser = Boolean(
+    (selectedEvent as any)?.role === 'mentor' ||
+    user?.role === 'mentor' ||
+    user?.role === 'industry_expert' ||
+    user?.role === 'judge'
+  );
+
   const renderProfileCompletionModal = () => {
-    if (isProfileComplete || isInitializing) return null;
+    if (isProfileComplete || isInitializing || isMentorUser) return null;
 
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/80 backdrop-blur-md">
@@ -695,6 +703,266 @@ const ParticipantDashboard: React.FC = () => {
               handleSelectEvent(selectedEvent);
             }}
           />
+        </div>
+      </Layout>
+    );
+  }
+
+  if (isMentorUser && selectedEvent) {
+    return (
+      <Layout>
+        <Toaster position="top-right" />
+        <div className="w-full min-h-[85vh] p-4 sm:p-6 bg-[#FAF8F5] space-y-6">
+          {/* HEADER BANNER */}
+          <div className="w-full rounded-[28px] bg-gradient-to-r from-[#1B4332] via-[#2D6A4F] to-[#1B4332] p-8 text-white shadow-xl border border-[#1B4332]/30 relative overflow-hidden">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="max-w-3xl space-y-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-black tracking-widest uppercase bg-amber-400/20 text-amber-300 px-3 py-1 rounded-full border border-amber-300/30 inline-block">
+                    {selectedEvent.name}
+                  </span>
+                  <span className="text-[10px] font-black tracking-widest uppercase bg-emerald-400/20 text-emerald-300 px-3 py-1 rounded-full border border-emerald-300/30 inline-block">
+                    Faculty Mentor / Advisory Workspace
+                  </span>
+                </div>
+                <h1 className="text-3xl md:text-4xl font-black text-white tracking-tight">
+                  Mentor & Advisory Console
+                </h1>
+                <p className="text-xs md:text-sm font-medium text-stone-200 leading-relaxed">
+                  Guide student teams, review project proposals and problem statements, and answer queries for {selectedEvent.name}.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => navigate('/user-dashboard')}
+                className="self-start md:self-center px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-black uppercase tracking-wider border border-white/20 transition-all flex items-center gap-2 cursor-pointer"
+              >
+                <ArrowRight className="w-4 h-4 rotate-180" />
+                <span>User Dashboard</span>
+              </button>
+            </div>
+
+            {/* MENTOR NAVIGATION TABS */}
+            <div className="flex flex-wrap gap-2 mt-6 pt-4 border-t border-white/10">
+              <button
+                type="button"
+                onClick={() => setMentorActiveTab('teams')}
+                className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
+                  mentorActiveTab === 'teams'
+                    ? 'bg-white text-[#1B4332] shadow-sm'
+                    : 'bg-white/10 text-white hover:bg-white/20'
+                }`}
+              >
+                <Users className="w-4 h-4" />
+                <span>Participating Teams ({incompleteTeams.length})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMentorActiveTab('challenges')}
+                className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
+                  mentorActiveTab === 'challenges'
+                    ? 'bg-white text-[#1B4332] shadow-sm'
+                    : 'bg-white/10 text-white hover:bg-white/20'
+                }`}
+              >
+                <Target className="w-4 h-4" />
+                <span>Problem Statements ({eventChallenges.length})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMentorActiveTab('qa')}
+                className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
+                  mentorActiveTab === 'qa'
+                    ? 'bg-white text-[#1B4332] shadow-sm'
+                    : 'bg-white/10 text-white hover:bg-white/20'
+                }`}
+              >
+                <MessageSquare className="w-4 h-4" />
+                <span>Advisory Q&A ({threads.length})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMentorActiveTab('talent')}
+                className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
+                  mentorActiveTab === 'talent'
+                    ? 'bg-white text-[#1B4332] shadow-sm'
+                    : 'bg-white/10 text-white hover:bg-white/20'
+                }`}
+              >
+                <Code className="w-4 h-4" />
+                <span>Participant Pool ({freeAgents.length})</span>
+              </button>
+            </div>
+          </div>
+
+          {/* TAB 1: PARTICIPATING TEAMS */}
+          {mentorActiveTab === 'teams' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-lg font-black text-stone-900">Registered Teams</h3>
+                  <p className="text-xs text-stone-600">Review team rosters, assigned problem statements, and advisory requirements.</p>
+                </div>
+              </div>
+
+              {incompleteTeams.length === 0 ? (
+                <div className="p-12 text-center bg-white rounded-3xl border border-[#E8DFD1] shadow-xs space-y-3">
+                  <Users className="w-10 h-10 text-stone-400 mx-auto" />
+                  <h4 className="text-sm font-black text-stone-700">No teams formed yet</h4>
+                  <p className="text-xs text-stone-500">Student teams are currently registering and building their team charters.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {incompleteTeams.map((t: any, idx: number) => (
+                    <div key={t.id || idx} className="p-6 rounded-3xl bg-white border border-[#E8DFD1] shadow-sm hover:border-[#1B4332] transition-all space-y-4 flex flex-col justify-between">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-stone-100 text-stone-700 border border-stone-200">
+                            Team #{idx + 1}
+                          </span>
+                          <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200">
+                            Active
+                          </span>
+                        </div>
+                        <h4 className="text-base font-black text-stone-900">{t.name || 'Team Workspace'}</h4>
+                        <p className="text-xs text-stone-600 font-medium line-clamp-2">
+                          {t.description || 'Working on solutions for ' + selectedEvent.name}
+                        </p>
+                      </div>
+
+                      <div className="pt-3 border-t border-stone-100 space-y-2 text-xs">
+                        <div className="flex items-center justify-between text-stone-600 font-bold">
+                          <span>Problem Statement:</span>
+                          <span className="text-stone-900 truncate max-w-[150px]">{t.ps_title || 'Pending Selection'}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-stone-600 font-bold">
+                          <span>Members:</span>
+                          <span className="text-stone-900">{t.current_size || (t.members?.length) || 1} members</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: PROBLEM STATEMENTS */}
+          {mentorActiveTab === 'challenges' && (
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-lg font-black text-stone-900">Event Problem Statements</h3>
+                <p className="text-xs text-stone-600">Review the official challenges and evaluation tracks published for this event.</p>
+              </div>
+
+              {eventChallenges.length === 0 ? (
+                <div className="p-12 text-center bg-white rounded-3xl border border-[#E8DFD1] shadow-xs space-y-3">
+                  <Target className="w-10 h-10 text-stone-400 mx-auto" />
+                  <h4 className="text-sm font-black text-stone-700">No Problem Statements Published</h4>
+                  <p className="text-xs text-stone-500">The event organizers have not published challenge statements for this event yet.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  {eventChallenges.map((ch: any, idx: number) => (
+                    <div key={ch.id || idx} className="p-6 rounded-3xl bg-white border border-[#E8DFD1] shadow-sm space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-200">
+                          {ch.track || 'Core Track'}
+                        </span>
+                        <span className="text-[10px] font-black uppercase text-stone-500">
+                          ID: {ch.id?.slice(0, 8) || `PS-${idx + 1}`}
+                        </span>
+                      </div>
+                      <h4 className="text-base font-black text-stone-900">{ch.title}</h4>
+                      <p className="text-xs text-stone-600 font-medium leading-relaxed">
+                        {ch.description}
+                      </p>
+                      {ch.criteria && (
+                        <div className="p-3 rounded-xl bg-stone-50 border border-stone-200 text-stone-700 text-xs font-medium">
+                          <span className="font-extrabold block text-stone-800 uppercase text-[10px] mb-1">Evaluation Focus:</span>
+                          {ch.criteria}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: ADVISORY Q&A */}
+          {mentorActiveTab === 'qa' && (
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-lg font-black text-stone-900">Event Q&A & Advisory Threads</h3>
+                <p className="text-xs text-stone-600">Answer queries from participating teams and provide technical guidance.</p>
+              </div>
+
+              {threads.length === 0 ? (
+                <div className="p-12 text-center bg-white rounded-3xl border border-[#E8DFD1] shadow-xs space-y-3">
+                  <MessageSquare className="w-10 h-10 text-stone-400 mx-auto" />
+                  <h4 className="text-sm font-black text-stone-700">No Discussion Threads Yet</h4>
+                  <p className="text-xs text-stone-500">Teams will post their questions and discussion items here.</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {threads.map((th: any, idx: number) => (
+                    <div key={th.id || idx} className="p-5 rounded-2xl bg-white border border-[#E8DFD1] shadow-xs space-y-2">
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-sm font-black text-stone-900">{th.title}</h4>
+                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-900">
+                          {th.category || 'General'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-stone-600 font-medium">{th.content}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 4: TALENT POOL */}
+          {mentorActiveTab === 'talent' && (
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-lg font-black text-stone-900">Participant Pool & Free Agents</h3>
+                <p className="text-xs text-stone-600">Students registered in this event seeking team formation and mentorship.</p>
+              </div>
+
+              {freeAgents.length === 0 ? (
+                <div className="p-12 text-center bg-white rounded-3xl border border-[#E8DFD1] shadow-xs space-y-3">
+                  <Code className="w-10 h-10 text-stone-400 mx-auto" />
+                  <h4 className="text-sm font-black text-stone-700">No Free Agents Currently Listed</h4>
+                  <p className="text-xs text-stone-500">All registered participants are currently assigned to teams.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {freeAgents.map((fa: any, idx: number) => (
+                    <div key={fa.id || idx} className="p-5 rounded-2xl bg-white border border-[#E8DFD1] shadow-xs space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-xs font-black text-stone-900">{fa.display_name || fa.name || fa.email}</h4>
+                        <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-stone-100 text-stone-700 border border-stone-200">
+                          {fa.department || 'General'}
+                        </span>
+                      </div>
+                      {Array.isArray(fa.skills) && fa.skills.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {fa.skills.map((sk: string) => (
+                            <span key={sk} className="px-2 py-0.5 rounded bg-[#FAF8F5] text-stone-700 text-[9px] font-bold border border-stone-200">{sk}</span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </Layout>
     );

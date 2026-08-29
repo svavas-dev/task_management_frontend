@@ -229,6 +229,46 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     window.addEventListener("auth:unauthorized", handleUnauthorized);
 
     const checkAuth = async () => {
+      // 1. Check for incoming auth token via query params (e.g. from invite accept redirect)
+      let incomingToken: string | null = null;
+      if (typeof window !== "undefined") {
+        const urlParams = new URLSearchParams(window.location.search);
+        incomingToken = urlParams.get("auth_token") || urlParams.get("token");
+        if (incomingToken && incomingToken.startsWith("ey")) {
+          localStorage.setItem("accessToken", incomingToken);
+          // Try to decode user info from JWT
+          try {
+            const base64Url = incomingToken.split(".")[1];
+            if (base64Url) {
+              const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+              const jsonPayload = decodeURIComponent(
+                atob(base64)
+                  .split("")
+                  .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+                  .join("")
+              );
+              const payload = JSON.parse(jsonPayload);
+              const decodedUser: User = {
+                id: payload.id || payload.userId || payload.sub || "",
+                email: payload.email || "",
+                name: payload.name || payload.username || payload.display_name || null,
+                role: payload.role || null,
+                category: payload.category || null,
+              };
+              localStorage.setItem("user", JSON.stringify(decodedUser));
+            }
+          } catch (jwtErr) {
+            console.warn("Could not decode user payload from incoming token:", jwtErr);
+          }
+          // Clean the token from the URL to keep it clean and secure
+          urlParams.delete("auth_token");
+          urlParams.delete("token");
+          const newSearch = urlParams.toString();
+          const cleanUrl = window.location.pathname + (newSearch ? `?${newSearch}` : "") + window.location.hash;
+          window.history.replaceState({}, document.title, cleanUrl);
+        }
+      }
+
       const storedToken = localStorage.getItem("accessToken");
       const storedUser = localStorage.getItem("user");
 
