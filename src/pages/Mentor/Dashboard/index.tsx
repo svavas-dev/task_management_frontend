@@ -1,7 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import {
   Users,
@@ -13,38 +13,271 @@ import {
   CheckCircle,
   Activity,
   Send,
-  Download
+  Download,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Trash2,
+  Bell,
+  Check
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useMentorProjects } from '@/hooks/useMentorProjects';
-import {
-  portfolioProjects,
-  calendarEventsByDate,
-  feedItems
-} from './dummyData';
+import { EventService } from '@/services/event.service';
+import { getActiveBlockers } from '@/services/tms.service';
+
+interface CalendarReminder {
+  id: string;
+  dateKey: string;
+  title: string;
+  time: string;
+  type: "Reminder" | "Review" | "Meeting" | "Deadline";
+  project?: string;
+  completed?: boolean;
+}
 
 const GeneralMentorDashboard: React.FC<{
   projects: any[];
+  events: any[];
   isLoading: boolean;
   onSelectProject: (id: string) => void;
-}> = ({ projects: _projects, onSelectProject }) => {
-  const [selectedDate, setSelectedDate] = React.useState<number>(13);
-
+}> = ({ projects = [], events = [], isLoading: _isLoading, onSelectProject }) => {
+  const navigate = useNavigate();
 
   React.useEffect(() => {
     localStorage.setItem("activeView", "mentor");
   }, []);
 
-  const calendarWeeks = [
-    [null, null, 11, 12, 13, 14, 15],
-    [16, 17, 18, 19, 20, 21, 22],
-    [23, 24, 25, null, null, null, null]
-  ];
+  const today = new Date();
+  const [navDate, setNavDate] = React.useState<Date>(today);
+  const [selectedDate, setSelectedDate] = React.useState<number>(today.getDate());
+  const [feedActivity, setFeedActivity] = React.useState<any[]>([]);
+  const [calendarEvents, setCalendarEvents] = React.useState<Record<number, any[]>>({});
 
-  const dotDates = [13, 15, 16, 17, 20];
+  // Reminders state with localStorage persistence
+  const [reminders, setReminders] = React.useState<CalendarReminder[]>(() => {
+    try {
+      const saved = localStorage.getItem("mentor_calendar_reminders");
+      return saved ? JSON.parse(saved) : [];
+    } catch (e) {
+      return [];
+    }
+  });
 
-  const handleCardClick = (dummyId: string) => {
-    onSelectProject(dummyId);
+  React.useEffect(() => {
+    try {
+      localStorage.setItem("mentor_calendar_reminders", JSON.stringify(reminders));
+    } catch (e) {}
+  }, [reminders]);
+
+  // Reminder form state
+  const [showAddReminder, setShowAddReminder] = React.useState<boolean>(false);
+  const [reminderTitle, setReminderTitle] = React.useState<string>("");
+  const [reminderTime, setReminderTime] = React.useState<string>("10:00 AM");
+  const [reminderType, setReminderType] = React.useState<"Reminder" | "Review" | "Meeting" | "Deadline">("Reminder");
+
+  const navYear = navDate.getFullYear();
+  const navMonth = navDate.getMonth();
+  const monthName = navDate.toLocaleString("default", { month: "long" }).toUpperCase();
+  const monthYearLabel = `${monthName} ${navYear}`;
+  const isCurrentMonth = navYear === today.getFullYear() && navMonth === today.getMonth();
+
+  const selectedDateKey = `${navYear}-${String(navMonth + 1).padStart(2, "0")}-${String(selectedDate).padStart(2, "0")}`;
+
+  const handlePrevMonth = () => {
+    setNavDate(prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
+    setSelectedDate(1);
+    setShowAddReminder(false);
+  };
+
+  const handleNextMonth = () => {
+    setNavDate(prev => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
+    setSelectedDate(1);
+    setShowAddReminder(false);
+  };
+
+  const handleJumpToday = () => {
+    const now = new Date();
+    setNavDate(now);
+    setSelectedDate(now.getDate());
+    setShowAddReminder(false);
+  };
+
+  const handleCreateReminder = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reminderTitle.trim()) {
+      toast.error("Please enter a reminder title");
+      return;
+    }
+    const newRem: CalendarReminder = {
+      id: `rem-${Date.now()}`,
+      dateKey: selectedDateKey,
+      title: reminderTitle.trim(),
+      time: reminderTime,
+      type: reminderType,
+      project: events[0]?.name || "General Advisory",
+      completed: false
+    };
+    setReminders(prev => [newRem, ...prev]);
+    toast.success(`Reminder added for ${monthName.slice(0, 3)} ${selectedDate}`);
+    setReminderTitle("");
+    setShowAddReminder(false);
+  };
+
+  const handleToggleReminder = (id: string) => {
+    setReminders(prev => prev.map(r => r.id === id ? { ...r, completed: !r.completed } : r));
+  };
+
+  const handleDeleteReminder = (id: string) => {
+    setReminders(prev => prev.filter(r => r.id !== id));
+    toast.success("Reminder removed");
+  };
+
+  React.useEffect(() => {
+    let isMounted = true;
+    const loadFeedAndSchedule = async () => {
+      const allActivities: any[] = [];
+      const dateEventsMap: Record<number, any[]> = {};
+
+      // 1. Fetch real QA threads and milestones from active events
+      if (events && events.length > 0) {
+        for (const ev of events) {
+          if (ev.id) {
+            try {
+              const threads = await EventService.getThreads(ev.id).catch(() => []);
+              if (Array.isArray(threads)) {
+                threads.slice(0, 5).forEach((th: any) => {
+                  allActivities.push({
+                    id: th.id || `th-${Math.random()}`,
+                    project: ev.name || "Event Workspace",
+                    user: th.author_name || th.author || "Participant",
+                    message: th.title || th.content || "Posted an advisory question.",
+                    timeLabel: th.created_at ? new Date(th.created_at).toLocaleDateString() : "Recent",
+                    isGreen: !th.is_resolved,
+                  });
+                });
+              }
+            } catch (e) {}
+
+            // Map real event dates onto the calendar for the navigated month & year
+            if (ev.start_date) {
+              try {
+                const d = new Date(ev.start_date);
+                if (d.getMonth() === navMonth && d.getFullYear() === navYear) {
+                  const dayNum = d.getDate();
+                  if (!dateEventsMap[dayNum]) dateEventsMap[dayNum] = [];
+                  dateEventsMap[dayNum].push({
+                    id: `ev-start-${ev.id}`,
+                    title: `${ev.name} - Kickoff & Review`,
+                    project: ev.name,
+                    time: d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                    type: "Event Milestone"
+                  });
+                }
+              } catch (e) {}
+            }
+            if (ev.end_date) {
+              try {
+                const d = new Date(ev.end_date);
+                if (d.getMonth() === navMonth && d.getFullYear() === navYear) {
+                  const dayNum = d.getDate();
+                  if (!dateEventsMap[dayNum]) dateEventsMap[dayNum] = [];
+                  dateEventsMap[dayNum].push({
+                    id: `ev-end-${ev.id}`,
+                    title: `${ev.name} - Final Submissions Review`,
+                    project: ev.name,
+                    time: d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                    type: "Event Milestone"
+                  });
+                }
+              } catch (e) {}
+            }
+          }
+        }
+      }
+
+      // 2. Fetch real roadblocks from PIS projects
+      if (projects && projects.length > 0) {
+        for (const prj of projects) {
+          if (prj.id) {
+            try {
+              const blockersRes = await getActiveBlockers(prj.id).catch(() => null);
+              const blockers = blockersRes?.data?.data || blockersRes?.data || [];
+              if (Array.isArray(blockers)) {
+                blockers.slice(0, 5).forEach((b: any) => {
+                  allActivities.push({
+                    id: b.id || `b-${Math.random()}`,
+                    project: prj.projectTitle || "Research Project",
+                    user: b.assigned_to_name || b.reported_by || "Team Member",
+                    message: b.description || b.title || "Reported task roadblock.",
+                    timeLabel: b.created_at ? new Date(b.created_at).toLocaleDateString() : "Recent",
+                    isGreen: false,
+                  });
+                });
+              }
+            } catch (e) {}
+          }
+        }
+      }
+
+      if (isMounted) {
+        setFeedActivity(allActivities);
+        setCalendarEvents(dateEventsMap);
+      }
+    };
+
+    loadFeedAndSchedule();
+    return () => {
+      isMounted = false;
+    };
+  }, [events, projects, navMonth, navYear]);
+
+  // Generate calendar days dynamically for navigated month
+  const calendarWeeks = React.useMemo(() => {
+    const firstDayIndex = new Date(navYear, navMonth, 1).getDay();
+    // Monday as index 0: (day + 6) % 7
+    const startOffset = (firstDayIndex + 6) % 7;
+    const daysInMonth = new Date(navYear, navMonth + 1, 0).getDate();
+
+    const weeks: (number | null)[][] = [];
+    let currentWeek: (number | null)[] = [];
+
+    for (let i = 0; i < startOffset; i++) {
+      currentWeek.push(null);
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      currentWeek.push(day);
+      if (currentWeek.length === 7) {
+        weeks.push(currentWeek);
+        currentWeek = [];
+      }
+    }
+
+    if (currentWeek.length > 0) {
+      while (currentWeek.length < 7) {
+        currentWeek.push(null);
+      }
+      weeks.push(currentWeek);
+    }
+
+    return weeks;
+  }, [navYear, navMonth]);
+
+  const dotDates = React.useMemo(() => {
+    const set = new Set<number>();
+    Object.keys(calendarEvents).forEach(d => set.add(Number(d)));
+    reminders.forEach(r => {
+      const parts = r.dateKey.split("-").map(Number);
+      if (parts[0] === navYear && parts[1] === navMonth + 1) {
+        set.add(parts[2]);
+      }
+    });
+    return Array.from(set);
+  }, [calendarEvents, reminders, navYear, navMonth]);
+
+  const handleCardClick = (id: string) => {
+    onSelectProject(id);
   };
 
   const handleJoinSession = (title: string) => {
@@ -55,7 +288,8 @@ const GeneralMentorDashboard: React.FC<{
     }, 1500);
   };
 
-  const activeEvents = calendarEventsByDate[selectedDate] || [];
+  const activeBackendEvents = calendarEvents[selectedDate] || [];
+  const activeReminders = reminders.filter(r => r.dateKey === selectedDateKey);
 
   return (
     <div className="w-full text-left bg-transparent animate-in fade-in duration-300">
@@ -90,74 +324,57 @@ const GeneralMentorDashboard: React.FC<{
                   className="text-xl font-extrabold text-left"
                   style={{ color: "#2C1810" }}
                 >
-                  Projects Under Your Mentorship
+                  Projects &amp; Events Under Your Mentorship
                 </h2>
                 <p className="text-xs text-gray-450 font-semibold text-left mt-1">
-                  Oversee active research pipelines and maturity validation.
+                  Oversee active event hackathons, research pipelines, and student advisory tracks.
                 </p>
               </div>
 
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {portfolioProjects.map((project) => (
+              {/* 1. Real Events / Hackathons Assigned to Mentor */}
+              {events.map((event: any) => (
                 <div
-                  key={project.id}
-                  onClick={() => handleCardClick(project.id)}
-                  className="bg-[#FAF5EE] rounded-3xl p-6 shadow-sm border border-[#E5DEC9] border-l-[6px] flex flex-col justify-between min-h-[260px] cursor-pointer hover:shadow-md hover:scale-[1.01] transition-all duration-300"
-                  style={{
-                    borderLeftColor: project.status === "HEALTHY"
-                      ? "#2D6A4F"
-                      : project.status === "AT RISK"
-                        ? "#C66B3D"
-                        : "#D9534F"
-                  }}
+                  key={`event-${event.id}`}
+                  onClick={() => navigate(`/events/${event.id}`)}
+                  className="bg-[#FAF5EE] rounded-3xl p-6 shadow-sm border border-[#E5DEC9] border-l-[6px] border-l-[#2D6A4F] flex flex-col justify-between min-h-[260px] cursor-pointer hover:shadow-md hover:scale-[1.01] transition-all duration-300"
                 >
                   {/* Top category & status */}
                   <div>
                     <div className="flex justify-between items-start mb-2">
                       <span className="text-[10px] font-black tracking-widest text-left text-[#C66B3D] uppercase">
-                        {project.category}
+                        {event.event_type || "EVENT / HACKATHON WORKSPACE"}
                       </span>
                       <span
-                        className="text-[9px] font-black px-2.5 py-0.5 rounded-md tracking-wider uppercase"
-                        style={{
-                          backgroundColor: project.status === "HEALTHY"
-                            ? "rgba(45, 106, 79, 0.08)"
-                            : project.status === "AT RISK"
-                              ? "rgba(198, 107, 61, 0.08)"
-                              : "rgba(217, 83, 79, 0.08)",
-                          color: project.status === "HEALTHY"
-                            ? "#2D6A4F"
-                            : project.status === "AT RISK"
-                              ? "#C66B3D"
-                              : "#D9534F"
-                        }}
+                        className="text-[9px] font-black px-2.5 py-0.5 rounded-md tracking-wider uppercase bg-[rgba(45,106,79,0.08)] text-[#2D6A4F]"
                       >
-                        {project.status}
+                        {event.status || "ACTIVE"}
                       </span>
                     </div>
 
                     {/* Title & Subtitle */}
                     <h3 className="text-lg font-black text-left mb-1.5 leading-snug" style={{ color: "#2C1810" }}>
-                      {project.title}
+                      {event.name}
                     </h3>
                     <p className="text-xs font-bold text-left mb-4 text-gray-500">
-                      {project.org} • Lead: {project.lead}
+                      {event.institution_name || event.organizer || "Sthitih Event Platform"} • Role: <span className="text-[#2C1810] font-black">Faculty Advisor / Mentor</span>
                     </p>
 
                     {/* Milestones progress steps */}
                     <div className="mb-4" onClick={(e) => e.stopPropagation()}>
                       <div className="flex justify-between items-center text-xs font-black text-[#2C1810] mb-2">
-                        <span>Lifecycle Milestones</span>
-                        <span className="text-gray-400">{project.maturity} Maturity</span>
+                        <span>Advisory Governance</span>
+                        <span className="text-gray-400">Rosters &amp; Problem Statements</span>
                       </div>
-                      <div className="flex items-center justify-between w-full gap-0.5">
-                        {project.milestones.slice(0, 8).map((m, mIdx) => (
+                      <div className="flex items-center justify-between w-full gap-1">
+                        {[true, true, true, false, null, null].map((m, mIdx) => (
                           <div
                             key={mIdx}
-                            className={`w-3.5 h-3.5 rounded-full flex-shrink-0 flex items-center justify-center ${m === false ? "animate-pulse-orange" : ""
-                              }`}
+                            className={`w-3.5 h-3.5 rounded-full flex-shrink-0 flex items-center justify-center ${
+                              m === false ? "animate-pulse-orange" : ""
+                            }`}
                             style={{
                               backgroundColor: m === true ? "#2D6A4F" : "transparent",
                               border: m === true ? "none" : m === false ? "none" : "2px solid #E5DEC9",
@@ -170,26 +387,14 @@ const GeneralMentorDashboard: React.FC<{
                     </div>
                   </div>
 
-                  {/* Warning/Attention box */}
+                  {/* Attention / Info box */}
                   <div>
                     <div
-                      className="flex items-center gap-2 py-2 px-3 rounded-xl mb-4 border"
-                      style={{
-                        backgroundColor: project.status === "HEALTHY" ? "rgba(45, 106, 79, 0.05)" : project.status === "AT RISK" ? "#FFF8F2" : "#FFF0F0",
-                        borderColor: project.status === "HEALTHY" ? "#D1E2D9" : project.status === "AT RISK" ? "#FCE8D5" : "#FCE8E8",
-                        color: project.status === "HEALTHY" ? "#2D6A4F" : project.status === "AT RISK" ? "#8B5A2B" : "#C92A2A"
-                      }}
+                      className="flex items-center gap-2 py-2 px-3 rounded-xl mb-4 border bg-[rgba(45,106,79,0.05)] border-[#D1E2D9] text-[#2D6A4F]"
                     >
-                      <span
-                        className="w-1.5 h-1.5 rounded-full shrink-0"
-                        style={{
-                          backgroundColor: project.status === "HEALTHY" ? "#2D6A4F" : project.status === "AT RISK" ? "#C66B3D" : "#D9534F"
-                        }}
-                      />
-                      <span
-                        className="text-xs font-semibold leading-normal text-left"
-                      >
-                        {project.attention}
+                      <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-[#2D6A4F]" />
+                      <span className="text-xs font-semibold leading-normal text-left">
+                        Advisory Access: Team charter reviews, mentorship Q&amp;A, and participant governance.
                       </span>
                     </div>
 
@@ -197,25 +402,143 @@ const GeneralMentorDashboard: React.FC<{
                     <div className="pt-3 border-t border-gray-100 flex justify-between items-center text-xs">
                       <div className="flex items-center gap-1.5 text-xs font-black text-[#2C1810]/60">
                         <Users className="w-4 h-4 text-gray-450" />
-                        <span>{project.members} Team Members</span>
+                        <span>{event.teams_count || 1} Active Teams</span>
                       </div>
                       <button
-                        className="font-black text-xs tracking-widest uppercase flex items-center gap-1 hover:opacity-80 transition-all"
-                        style={{
-                          color: project.status === "HEALTHY"
-                            ? "#2D6A4F"
-                            : project.status === "AT RISK"
-                              ? "#C66B3D"
-                              : "#D9534F"
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate(`/events/${event.id}`);
                         }}
+                        className="font-black text-xs tracking-widest uppercase flex items-center gap-1 text-[#2D6A4F] hover:opacity-80 transition-all cursor-pointer"
                       >
                         <span>ENTER WORKSPACE &gt;</span>
                       </button>
                     </div>
                   </div>
-
                 </div>
               ))}
+
+              {/* 2. Real PIS Projects Assigned to Mentor */}
+              {projects.map((project: any) => (
+                <div
+                  key={`project-${project.id}`}
+                  onClick={() => handleCardClick(project.id)}
+                  className="bg-[#FAF5EE] rounded-3xl p-6 shadow-sm border border-[#E5DEC9] border-l-[6px] flex flex-col justify-between min-h-[260px] cursor-pointer hover:shadow-md hover:scale-[1.01] transition-all duration-300"
+                  style={{
+                    borderLeftColor: project.riskLevel === "Low" ? "#2D6A4F" : project.riskLevel === "Medium" ? "#C66B3D" : "#D9534F"
+                  }}
+                >
+                  {/* Top category & status */}
+                  <div>
+                    <div className="flex justify-between items-start mb-2">
+                      <span className="text-[10px] font-black tracking-widest text-left text-[#C66B3D] uppercase">
+                        {project.projectCategory || "RESEARCH PROJECT"}
+                      </span>
+                      <span
+                        className="text-[9px] font-black px-2.5 py-0.5 rounded-md tracking-wider uppercase"
+                        style={{
+                          backgroundColor: project.riskLevel === "Low"
+                            ? "rgba(45, 106, 79, 0.08)"
+                            : project.riskLevel === "Medium"
+                              ? "rgba(198, 107, 61, 0.08)"
+                              : "rgba(217, 83, 79, 0.08)",
+                          color: project.riskLevel === "Low"
+                            ? "#2D6A4F"
+                            : project.riskLevel === "Medium"
+                              ? "#C66B3D"
+                              : "#D9534F"
+                        }}
+                      >
+                        {project.riskLevel === "Low" ? "HEALTHY" : project.riskLevel === "Medium" ? "AT RISK" : "CRITICAL"}
+                      </span>
+                    </div>
+
+                    {/* Title & Subtitle */}
+                    <h3 className="text-lg font-black text-left mb-1.5 leading-snug" style={{ color: "#2C1810" }}>
+                      {project.projectTitle}
+                    </h3>
+                    <p className="text-xs font-bold text-left mb-4 text-gray-500">
+                      {project.Teamname} • Role: <span className="text-[#2C1810] font-black">{project.userRole || "Mentor"}</span>
+                    </p>
+
+                    {/* Milestones progress steps */}
+                    <div className="mb-4" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex justify-between items-center text-xs font-black text-[#2C1810] mb-2">
+                        <span>Lifecycle Milestones</span>
+                        <span className="text-gray-400">{project.progress || 0}% Maturity</span>
+                      </div>
+                      <div className="flex items-center justify-between w-full gap-0.5">
+                        {[true, true, false, null, null, null].map((m, mIdx) => (
+                          <div
+                            key={mIdx}
+                            className={`w-3.5 h-3.5 rounded-full flex-shrink-0 flex items-center justify-center ${
+                              m === false ? "animate-pulse-orange" : ""
+                            }`}
+                            style={{
+                              backgroundColor: m === true ? "#2D6A4F" : "transparent",
+                              border: m === true ? "none" : m === false ? "none" : "2px solid #E5DEC9",
+                            }}
+                          >
+                            {m === false && <div className="w-1.5 h-1.5 rounded-full bg-[#C66B3D]" />}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Attention / Info box */}
+                  <div>
+                    <div
+                      className="flex items-center gap-2 py-2 px-3 rounded-xl mb-4 border"
+                      style={{
+                        backgroundColor: project.riskLevel === "Low" ? "rgba(45, 106, 79, 0.05)" : "#FFF8F2",
+                        borderColor: project.riskLevel === "Low" ? "#D1E2D9" : "#FCE8D5",
+                        color: project.riskLevel === "Low" ? "#2D6A4F" : "#8B5A2B"
+                      }}
+                    >
+                      <span
+                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                        style={{
+                          backgroundColor: project.riskLevel === "Low" ? "#2D6A4F" : "#C66B3D"
+                        }}
+                      />
+                      <span className="text-xs font-semibold leading-normal text-left">
+                        {project.lastActivity || "Research pipeline active and undergoing validation."}
+                      </span>
+                    </div>
+
+                    {/* Footer team metrics */}
+                    <div className="pt-3 border-t border-gray-100 flex justify-between items-center text-xs">
+                      <div className="flex items-center gap-1.5 text-xs font-black text-[#2C1810]/60">
+                        <Users className="w-4 h-4 text-gray-450" />
+                        <span>{project.memberCount} Team Members</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleCardClick(project.id);
+                        }}
+                        className="font-black text-xs tracking-widest uppercase flex items-center gap-1 text-[#2D6A4F] hover:opacity-80 transition-all cursor-pointer"
+                      >
+                        <span>ENTER WORKSPACE &gt;</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+
+              {/* Empty state if neither events nor projects are present */}
+              {events.length === 0 && projects.length === 0 && (
+                <div className="col-span-full py-16 px-6 text-center bg-[#FAF5EE] rounded-3xl border border-dashed border-[#E5DEC9] space-y-3">
+                  <Users className="w-12 h-12 text-[#C66B3D] mx-auto opacity-70" />
+                  <h3 className="text-base font-black text-[#2C1810]">No Active Events or Research Projects</h3>
+                  <p className="text-xs text-gray-500 max-w-md mx-auto">
+                    You currently have no active event hackathons or project pipelines under your mentorship. When an administrator or event organizer assigns you as mentor, your workspaces will appear here.
+                  </p>
+                </div>
+              )}
             </div>
 
           </div>
@@ -225,36 +548,87 @@ const GeneralMentorDashboard: React.FC<{
         <div className="space-y-6 text-left">
           {/* Calendar Widget */}
           <div
-            className="bg-white rounded-[2rem] p-6 border shadow-sm"
+            className="bg-white rounded-[2.25rem] p-7 md:p-8 border shadow-sm transition-all"
             style={{ borderColor: "rgba(139, 105, 73, 0.15)" }}
           >
-            <div className="flex justify-between items-center mb-6">
-              <span className="text-sm font-black text-[#2C1810] tracking-widest uppercase">PORTFOLIO CALENDAR</span>
-              <span className="text-xs font-black text-gray-400 tracking-wider uppercase">JULY 2026</span>
+            {/* Header: Title, Active status & Month Navigation */}
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+              <div>
+                <span className="text-sm font-black text-[#2C1810] tracking-widest uppercase block">PORTFOLIO CALENDAR</span>
+                {isCurrentMonth ? (
+                  <span className="text-[10.5px] font-bold text-gray-400">Current active month</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleJumpToday}
+                    className="text-[10.5px] font-black text-[#2D6A4F] hover:underline flex items-center gap-1 cursor-pointer transition-all mt-0.5"
+                  >
+                    <span>← Jump to Today</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Month Navigation Controls */}
+              <div className="flex items-center gap-1.5 bg-[#FAF7F5] p-1 rounded-2xl border border-[#E5DEC9]/80 shadow-inner">
+                <button
+                  type="button"
+                  onClick={handlePrevMonth}
+                  className="w-7 h-7 rounded-xl flex items-center justify-center hover:bg-white text-gray-650 hover:text-gray-900 transition-all cursor-pointer hover:shadow-sm"
+                  title="Previous Month"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="text-xs font-black text-[#2C1810] tracking-wider uppercase px-2 min-w-[96px] text-center select-none">
+                  {monthYearLabel}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleNextMonth}
+                  className="w-7 h-7 rounded-xl flex items-center justify-center hover:bg-white text-gray-650 hover:text-gray-900 transition-all cursor-pointer hover:shadow-sm"
+                  title="Next Month"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
-            {/* Weeks */}
-            <div className="grid grid-cols-7 gap-y-3 gap-x-1.5 text-center mb-4 text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+            {/* Weekdays Row */}
+            <div className="grid grid-cols-7 gap-2.5 text-center mb-3 text-[11px] font-black text-gray-400 uppercase tracking-widest">
               <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+            </div>
 
+            {/* Spacious Days Grid */}
+            <div className="grid grid-cols-7 gap-2.5 text-center mb-6">
               {calendarWeeks.flatMap((week) =>
                 week.map((day, idx) => {
-                  if (day === null) return <span key={`empty-${idx}`} />;
+                  if (day === null) return <span key={`empty-${idx}`} className="w-10 h-10 mx-auto" />;
                   const hasDot = dotDates.includes(day);
                   const isSelected = selectedDate === day;
+                  const isToday = navYear === today.getFullYear() && navMonth === today.getMonth() && day === today.getDate();
 
                   return (
                     <button
                       key={day}
-                      onClick={() => setSelectedDate(day)}
-                      className={`w-8.5 h-8.5 rounded-xl flex flex-col items-center justify-center font-black text-xs transition-all hover:opacity-90 active:scale-95 ${isSelected
-                          ? "bg-[#2D6A4F] text-white shadow-md scale-105"
-                          : "bg-[#FAF7F5] text-[#2C1810] hover:bg-gray-150"
-                        }`}
+                      type="button"
+                      onClick={() => {
+                        setSelectedDate(day);
+                        setShowAddReminder(false);
+                      }}
+                      className={`w-10 h-10 mx-auto rounded-2xl flex flex-col items-center justify-center font-black text-xs transition-all hover:scale-105 active:scale-95 cursor-pointer relative ${
+                        isSelected
+                          ? "bg-[#2D6A4F] text-white shadow-md ring-2 ring-[#2D6A4F]/20 scale-105"
+                          : isToday
+                          ? "bg-[#FAF5EE] text-[#2D6A4F] border border-[#2D6A4F]/30 hover:bg-[#FAF7F5]"
+                          : "bg-[#FAF7F5] text-[#2C1810] hover:bg-[#F2ECE4]"
+                      }`}
                     >
                       <span className={hasDot ? "-mt-0.5" : ""}>{day}</span>
                       {hasDot && (
-                        <span className={`w-1 h-1 rounded-full mt-0.5 ${isSelected ? "bg-[#FAF7F5]" : "bg-[#C66B3D]"}`} />
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full absolute bottom-1 ${
+                            isSelected ? "bg-white" : "bg-[#C66B3D]"
+                          }`}
+                        />
                       )}
                     </button>
                   );
@@ -262,35 +636,185 @@ const GeneralMentorDashboard: React.FC<{
               )}
             </div>
 
-            {/* Event ledger list */}
-            <div className="border-t pt-4">
-              <span className="text-[9px] font-black text-[#C66B3D] tracking-widest block uppercase mb-3">
-                Reviews for July {selectedDate}
-              </span>
+            {/* Event & Reminder Ledger Section */}
+            <div className="border-t border-gray-150 pt-5 space-y-3.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4 text-[#C66B3D]" />
+                  <span className="text-[10px] font-black text-[#C66B3D] tracking-widest uppercase">
+                    Events &amp; Reminders for {monthName} {selectedDate}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAddReminder(!showAddReminder)}
+                  className="px-3 py-1 bg-green-50 hover:bg-green-100 text-[#2D6A4F] border border-green-200/60 rounded-full text-[10px] font-black tracking-wider uppercase flex items-center gap-1 transition-all cursor-pointer shadow-sm active:scale-95"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>{showAddReminder ? "Close" : "Add Reminder"}</span>
+                </button>
+              </div>
 
-              {activeEvents.length === 0 ? (
-                <div className="flex items-center gap-2 text-gray-450 py-3 bg-gray-50 rounded-2xl px-3 text-xs font-semibold border border-dashed">
-                  <CheckCircle className="w-4 h-4 text-green-700" />
-                  <span>No reviews scheduled. All systems nominal.</span>
+              {/* Inline Add Reminder Composer */}
+              {showAddReminder && (
+                <form onSubmit={handleCreateReminder} className="p-4 bg-[#FAF7F5] border border-[#E5DEC9] rounded-2xl space-y-3 animate-in fade-in zoom-in-95 duration-200 text-left">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-[#2C1810] uppercase tracking-wider flex items-center gap-1.5">
+                      <Bell className="w-3.5 h-3.5 text-[#C66B3D]" />
+                      <span>New Reminder for {monthName.slice(0, 3)} {selectedDate}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowAddReminder(false)}
+                      className="text-gray-400 hover:text-gray-600 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div>
+                    <input
+                      type="text"
+                      placeholder="e.g. Review team pitch deck, project charter check-in..."
+                      value={reminderTitle}
+                      onChange={(e) => setReminderTitle(e.target.value)}
+                      className="w-full px-3.5 py-2 text-xs bg-white rounded-xl border border-gray-200 outline-none font-semibold text-gray-800 placeholder:text-gray-400 focus:border-[#2D6A4F] transition-all shadow-inner"
+                      autoFocus
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-[9px] font-black text-gray-400 uppercase tracking-widest block mb-1">Time</label>
+                      <select
+                        value={reminderTime}
+                        onChange={(e) => setReminderTime(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs bg-white rounded-xl border border-gray-200 outline-none font-semibold text-gray-700 cursor-pointer"
+                      >
+                        <option>09:00 AM</option>
+                        <option>10:00 AM</option>
+                        <option>11:30 AM</option>
+                        <option>02:00 PM</option>
+                        <option>03:30 PM</option>
+                        <option>04:30 PM</option>
+                        <option>06:00 PM</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="text-[9px] font-black text-gray-400 uppercase tracking-widest block mb-1">Type</label>
+                      <select
+                        value={reminderType}
+                        onChange={(e) => setReminderType(e.target.value as any)}
+                        className="w-full px-2.5 py-1.5 text-xs bg-white rounded-xl border border-gray-200 outline-none font-semibold text-gray-700 cursor-pointer"
+                      >
+                        <option value="Reminder">Reminder</option>
+                        <option value="Review">Review Sync</option>
+                        <option value="Meeting">Advisory Meeting</option>
+                        <option value="Deadline">Milestone Deadline</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowAddReminder(false)}
+                      className="px-3 py-1.5 text-xs font-bold text-gray-500 hover:text-gray-700 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-4 py-1.5 bg-[#2D6A4F] text-white rounded-xl text-xs font-black shadow hover:opacity-95 active:scale-95 transition-all cursor-pointer"
+                    >
+                      Save Reminder
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Combined Events & Reminders List */}
+              {activeBackendEvents.length === 0 && activeReminders.length === 0 ? (
+                <div className="flex items-center gap-2 text-gray-450 py-3.5 bg-gray-50 rounded-2xl px-4 text-xs font-semibold border border-dashed">
+                  <CheckCircle className="w-4 h-4 text-green-700 shrink-0" />
+                  <span>No events or reminders scheduled for this date. All systems nominal.</span>
                 </div>
               ) : (
-                <div className="space-y-3">
-                  {activeEvents.map((ev) => (
+                <div className="space-y-2.5">
+                  {/* Backend Event Milestones */}
+                  {activeBackendEvents.map((ev) => (
                     <div
                       key={ev.id}
-                      className="p-4 rounded-3xl bg-white border border-gray-150 border-l-[6px] border-l-[#C66B3D] flex justify-between items-center shadow-sm"
+                      className="p-4 rounded-2xl bg-white border border-gray-150 border-l-[5px] border-l-[#C66B3D] flex justify-between items-center shadow-sm"
                     >
                       <div className="text-left">
-                        <h4 className="text-xs font-black text-[#2C1810] mb-0.5 leading-snug">{ev.title}</h4>
-                        <p className="text-[10px] text-gray-400 font-semibold leading-relaxed">
+                        <div className="flex items-center gap-1.5 mb-0.5">
+                          <span className="text-[8.5px] font-black uppercase tracking-wider px-1.5 py-0.2 bg-amber-50 text-[#C66B3D] border border-[#C66B3D]/30 rounded">
+                            EVENT MILESTONE
+                          </span>
+                        </div>
+                        <h4 className="text-xs font-black text-[#2C1810] leading-snug">{ev.title}</h4>
+                        <p className="text-[10.5px] text-gray-400 font-semibold leading-relaxed mt-0.5">
                           {ev.project} • {ev.time}
                         </p>
                       </div>
                       <button
+                        type="button"
                         onClick={() => handleJoinSession(ev.title)}
-                        className="px-3.5 py-1.5 bg-[#C66B3D] text-white text-[9.5px] font-black uppercase rounded-full tracking-wider hover:opacity-90 active:scale-95 transition-all shrink-0 ml-3 shadow-sm"
+                        className="px-3.5 py-1.5 bg-[#C66B3D] text-white text-[9.5px] font-black uppercase rounded-full tracking-wider hover:opacity-90 active:scale-95 transition-all shrink-0 ml-3 shadow-sm cursor-pointer"
                       >
                         JOIN
+                      </button>
+                    </div>
+                  ))}
+
+                  {/* User Reminders */}
+                  {activeReminders.map((rem) => (
+                    <div
+                      key={rem.id}
+                      className={`p-3.5 rounded-2xl bg-white border flex justify-between items-center shadow-sm transition-all ${
+                        rem.completed ? "opacity-60 bg-gray-50/80 border-gray-200" : "border-gray-150 border-l-[5px] border-l-[#2D6A4F]"
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5 text-left">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleReminder(rem.id)}
+                          className={`w-4 h-4 rounded-md border mt-0.5 flex items-center justify-center transition-all cursor-pointer ${
+                            rem.completed ? "bg-[#2D6A4F] border-[#2D6A4F] text-white" : "border-gray-300 hover:border-gray-400"
+                          }`}
+                          title={rem.completed ? "Mark incomplete" : "Mark completed"}
+                        >
+                          {rem.completed && <Check className="w-3 h-3 stroke-[3]" />}
+                        </button>
+                        <div>
+                          <div className="flex items-center gap-1.5 mb-0.5">
+                            <span className={`text-[8.5px] font-black uppercase tracking-wider px-1.5 py-0.2 rounded border ${
+                              rem.type === "Deadline"
+                                ? "bg-rose-50 text-rose-700 border-rose-200"
+                                : rem.type === "Meeting"
+                                ? "bg-green-50 text-[#2D6A4F] border-green-200"
+                                : rem.type === "Review"
+                                ? "bg-amber-50 text-[#C66B3D] border-amber-200"
+                                : "bg-blue-50 text-blue-700 border-blue-200"
+                            }`}>
+                              {rem.type}
+                            </span>
+                            <span className="text-[10px] text-gray-400 font-semibold">{rem.time}</span>
+                          </div>
+                          <h4 className={`text-xs font-bold text-[#2C1810] leading-snug ${rem.completed ? "line-through text-gray-400" : ""}`}>
+                            {rem.title}
+                          </h4>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteReminder(rem.id)}
+                        className="p-1.5 text-gray-350 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-all cursor-pointer ml-2"
+                        title="Delete reminder"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   ))}
@@ -307,26 +831,33 @@ const GeneralMentorDashboard: React.FC<{
             <div className="flex items-center gap-2 mb-6">
               <TrendingUp className="w-5 h-5 text-[#2C1810]" />
               <span className="text-sm font-black tracking-wider text-[#2C1810] uppercase">
-                ACTIVE FEED & ROADBLOCKS
+                ACTIVE FEED &amp; ROADBLOCKS
               </span>
             </div>
 
             <div className="relative border-l border-gray-150 pl-5 ml-2.5 space-y-6">
-              {feedItems.map((item) => (
-                <div key={item.id} className="relative">
-                  <div
-                    className={`absolute -left-[27px] top-[3.5px] w-3.5 h-3.5 rounded-full border-2 border-white ${item.isGreen ? "bg-[#1B4332]" : "bg-gray-300"
-                      }`}
-                  />
-                  <div className="flex items-center justify-between gap-3 mb-1">
-                    <span className="text-xs font-black text-[#2C1810] tracking-wide uppercase">{item.project}</span>
-                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{item.timeLabel}</span>
-                  </div>
-                  <p className="text-[13px] text-gray-600 font-semibold leading-relaxed text-left">
-                    <span className="font-extrabold text-[#2C1810] mr-1">{item.user}:</span> {item.message}
-                  </p>
+              {feedActivity.length === 0 ? (
+                <div className="py-6 text-center text-xs text-gray-400 font-semibold">
+                  No active roadblocks or team alerts reported yet.
                 </div>
-              ))}
+              ) : (
+                feedActivity.map((item) => (
+                  <div key={item.id} className="relative">
+                    <div
+                      className={`absolute -left-[27px] top-[3.5px] w-3.5 h-3.5 rounded-full border-2 border-white ${
+                        item.isGreen ? "bg-[#1B4332]" : "bg-[#C66B3D]"
+                      }`}
+                    />
+                    <div className="flex items-center justify-between gap-3 mb-1">
+                      <span className="text-xs font-black text-[#2C1810] tracking-wide uppercase">{item.project}</span>
+                      <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{item.timeLabel}</span>
+                    </div>
+                    <p className="text-[13px] text-gray-600 font-semibold leading-relaxed text-left">
+                      <span className="font-extrabold text-[#2C1810] mr-1">{item.user}:</span> {item.message}
+                    </p>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
@@ -343,7 +874,7 @@ interface MentorDashboardContentProps {
 
 const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ projectId }) => {
   const auth = useAuth();
-  const { projects, loading } = useMentorProjects("Functional Mentor");
+  const { projects, events, loading } = useMentorProjects("Functional Mentor");
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Selected project ID for frontend-only workspace navigation
@@ -355,74 +886,8 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
   // Inner workspace subview tab trigger
   const [subView, setSubView] = React.useState<"submissions" | "phases" | "chat" | "hours" | "charter">("submissions");
 
-  // Outcomes Dossier State list (custom styled representations for every document)
-  const [outcomes, setOutcomes] = React.useState([
-    {
-      id: "charter",
-      name: "Project Focus Charter & Research Theme",
-      file: "Research_Theme_Charter_v2.pdf",
-      version: "v2.0",
-      submitter: "Nitya Dixit",
-      date: "12-07-2026",
-      status: "Approved",
-      category: "THEME FINALIZATION",
-      timeLabel: "3 weeks ago",
-      details: "Decentralized Clinical Telemetry Systems",
-      desc: "Focusing on hardware interfaces, firmware loops, and low-latency micro-grids to ensure remote clinician warnings trigger instantly. Details include BLE communication specs and haptic vibration pattern triggers."
-    },
-    {
-      id: "swot",
-      name: "SWOT Analysis & Market Sizing Matrix",
-      file: "SWOT_Analysis_Matrix.xlsx",
-      version: "v1.2",
-      submitter: "Ananya Iyer",
-      date: "13-07-2026",
-      status: "Approved",
-      category: "MARKET OPPORTUNITY EXPLORATION",
-      timeLabel: "2 weeks ago",
-      details: "Strengths, Weaknesses, Opportunities, Threats",
-      desc: "Clinical environment risk matrix analyzing emergency room RF shielding, low component BOM costs, rural clinic adoption paths, and audio warning override interference guidelines."
-    },
-    {
-      id: "lit",
-      name: "Literature Survey & Citation Synthesis",
-      file: "Literature_Survey_v3.pdf",
-      version: "v3.1",
-      submitter: "Aarav Sharma",
-      date: "11-07-2026",
-      status: "Under Review",
-      category: "LITERATURE REVIEW & SYNTHESIS",
-      timeLabel: "1 week ago",
-      details: "ICU Alarm Mitigation Survey",
-      desc: "Critical compilation of 12 clinical studies measuring sensory threshold limits, haptic pulse frequencies, response latency, and alarm fatigue in telemetry workflows."
-    },
-    {
-      id: "persona",
-      name: "User Persona & Target Stakeholder Map",
-      file: "User_Persona_ICU.pdf",
-      version: "v1.0",
-      submitter: "Nitya Dixit",
-      date: "10-07-2026",
-      status: "Approved",
-      category: "FOUNDATIONAL KNOWLEDGE ASSESSMENT",
-      timeLabel: "4 days ago",
-      details: "Nurse Sarah (Age 34)",
-      desc: "Requires silent tactile feedback wristband notifications to bypass floor sensory alarm noise fatigue. Includes full empathy maps and clinical round time tracker flows."
-    },
-    {
-      id: "bom",
-      name: "BOM & Technical Blueprint Specifications",
-      file: "BOM_Hardware_Specs.pdf",
-      version: "v2.4",
-      submitter: "Nitya Dixit",
-      date: "13-07-2026",
-      status: "Revision Requested",
-      category: "TECHNICAL SPECS & BLUEPRINT",
-      timeLabel: "Yesterday",
-      details: "CAD PCB Node Layout",
-      desc: "Detailed STM32 node MCU schematics, BLE wireless module transceiver integration, haptic vibrator circuit layout, enclosure specs, and full bill of materials pricing index."
-    }
-  ]);
+  // Outcomes Dossier State list (real submissions submitted for this project)
+  const [outcomes, setOutcomes] = React.useState<any[]>([]);
 
   // Modal template review toggles
   const [activeReviewOutcomeId, setActiveReviewOutcomeId] = React.useState<string | null>(null);
@@ -430,48 +895,29 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
   const [outcomeFeedback, setOutcomeFeedback] = React.useState<string>("");
 
   // Evaluation Logs Notepad ledger
-  const [evaluationLogs, setEvaluationLogs] = React.useState<Record<string, { action: string; comment: string; timestamp: string }[]>>({
-    "charter": [
-      { action: "Approved", comment: "Initial focus boundaries mapped correctly.", timestamp: "12-07-2026" }
-    ],
-    "swot": [
-      { action: "Approved", comment: "Market opportunities fit target clinical criteria.", timestamp: "13-07-2026" }
-    ]
-  });
+  const [evaluationLogs, setEvaluationLogs] = React.useState<Record<string, { action: string; comment: string; timestamp: string }[]>>({});
 
   // Availability schedule slots logged by mentor
-  const [scheduleSlots, setScheduleSlots] = React.useState([
-    { id: "slot-1", label: "Charter Review & Milestone Validation", time: "11:30 AM" },
-    { id: "slot-2", label: "Sustain-Grid AI Milestone Sync", time: "03:00 PM" }
-  ]);
+  const [scheduleSlots, setScheduleSlots] = React.useState<{ id: string; label: string; time: string }[]>([]);
   const [newSlotLabel, setNewSlotLabel] = React.useState("");
   const [newSlotTime, setNewSlotTime] = React.useState("09:00 AM");
 
   // Mentorship Hours Log State
-  const [mentorshipHours, setMentorshipHours] = React.useState([
-    { id: "h-1", date: "08-07-2026", activity: "Offline PCB Schematic Review", type: "Offline Prep", hours: 2.5, status: "Signed-off" },
-    { id: "h-2", date: "10-07-2026", activity: "Online Milestone Review Sync", type: "Online Sync", hours: 1.5, status: "Signed-off" },
-    { id: "h-3", date: "12-07-2026", activity: "Offline Literature Survey Validation", type: "Offline Prep", hours: 3.0, status: "Signed-off" }
-  ]);
+  const [mentorshipHours, setMentorshipHours] = React.useState<{ id: string; date: string; activity: string; type: string; hours: number; status: string }[]>([]);
   const [newHourActivity, setNewHourActivity] = React.useState("");
   const [newHourType, setNewHourType] = React.useState("Offline Prep");
   const [newHourValue, setNewHourValue] = React.useState("1.0");
-  const [newHourDate, setNewHourDate] = React.useState("2026-07-13");
+  const [newHourDate, setNewHourDate] = React.useState(new Date().toISOString().split('T')[0]);
 
   // Encrypted Chat Threads channels state
   const [activeChatChannel, setActiveChatChannel] = React.useState<string>("#student-team");
   const [chatMessages, setChatMessages] = React.useState<Record<string, { id: string; sender: string; role: string; text: string; time: string }[]>>({
-    "#student-team": [
-      { id: "m1", sender: "Nitya Dixit", role: "Student Lead", text: "Dr. Roy, we updated the STM32 board layouts. Can you review?", time: "02:15 PM" },
-      { id: "m2", sender: "Aarav Sharma", role: "Developer", text: "Added the tactile sensory delay graphs as well.", time: "02:22 PM" }
-    ],
-    "#faculty-advisor": [
-      { id: "f1", sender: "Dr. Amit Roy", role: "Faculty Co-advisor", text: "I completed the ethics research clearance parameters.", time: "11:00 AM" }
-    ]
+    "#student-team": [],
+    "#faculty-advisor": []
   });
   const [typedMessage, setTypedMessage] = React.useState("");
 
-  const projectsList = projects.length > 0 ? projects : portfolioProjects;
+  const projectsList = projects;
   const currentProject = activeProjectId
     ? projectsList.find((p) => p.id === activeProjectId)
     : null;
@@ -576,7 +1022,7 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
     if (!typedMessage.trim()) return;
     const newMsg = {
       id: `m-${Date.now()}`,
-      sender: auth.user?.name || "Dr. Amit Roy",
+      sender: auth.user?.name || "Mentor",
       role: "Faculty Mentor",
       text: typedMessage,
       time: new Date().toLocaleTimeString("en-US", { hour: '2-digit', minute: '2-digit' })
@@ -594,7 +1040,7 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
     "Under Review": 2,
     "Revision Requested": 3
   };
-  const sortedOutcomes = [...outcomes].sort((a, b) => statusOrder[a.status] - statusOrder[b.status]);
+  const sortedOutcomes = [...outcomes].sort((a, b) => (statusOrder[a.status] || 99) - (statusOrder[b.status] || 99));
 
   const totalHours = mentorshipHours.reduce((acc, curr) => acc + curr.hours, 0);
   const onlineHours = mentorshipHours.filter(h => h.type === "Online Sync").reduce((acc, curr) => acc + curr.hours, 0);
@@ -611,6 +1057,7 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
       {!activeProjectId ? (
         <GeneralMentorDashboard
           projects={projectsList}
+          events={events}
           isLoading={loading}
           onSelectProject={handleSelectProject}
         />
@@ -632,17 +1079,17 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
             <div>
               <div className="flex items-center gap-2 mb-1.5">
                 <span className="px-2 py-0.5 bg-green-50/50 text-[#1B4332] text-[9px] font-black uppercase rounded-md tracking-wider border">
-                  IDEATION & CONCEPT VALIDATION
+                  {(currentProject as any)?.projectCategory || "RESEARCH PROJECT"}
                 </span>
                 <span className="px-2 py-0.5 bg-amber-50 text-[#C66B3D] text-[9px] font-black uppercase rounded-md tracking-wider border">
-                  HEALTHY
+                  {(currentProject as any)?.riskLevel === "Low" ? "HEALTHY" : (currentProject as any)?.riskLevel === "Medium" ? "AT RISK" : "ACTIVE"}
                 </span>
               </div>
               <h2 className="text-xl font-extrabold text-[#2C1810]">
-                {currentProject ? ((currentProject as any).projectTitle || (currentProject as any).title) : "Automated Glass Scoring & Splitting System"}
+                {currentProject ? ((currentProject as any).projectTitle || (currentProject as any).title) : "Research Workspace"}
               </h2>
               <p className="text-xs text-gray-500 font-bold mt-1">
-                Student Lead: <span className="text-[#2C1810]">nitya dixit</span> • Research Lab: <span className="text-[#2C1810]">innovation labs</span>
+                Lead: <span className="text-[#2C1810]">{(currentProject as any)?.lead || (currentProject as any)?.teamName || "Team Lead"}</span> • Team: <span className="text-[#2C1810]">{(currentProject as any)?.Teamname || (currentProject as any)?.org || "Assigned Team"}</span>
               </p>
             </div>
 
@@ -685,16 +1132,25 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
                         </h3>
                       </div>
                       <span className="px-3 py-1 bg-[#FAF5EE] text-[#2C1810] rounded-xl text-[10px] font-black tracking-widest uppercase border">
-                        5 Submissions
+                        {sortedOutcomes.length} Submissions
                       </span>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      {sortedOutcomes.map((item) => (
-                        <div
-                          key={item.id}
-                          className="bg-[#FAF3E8] border border-[#D2C5B5] rounded-[2rem] p-6 flex flex-col justify-between min-h-[340px] hover:shadow-md transition-all animate-in zoom-in-95 duration-200"
-                        >
+                      {sortedOutcomes.length === 0 ? (
+                        <div className="col-span-full py-16 text-center bg-[#FAF5EE] rounded-3xl border border-dashed border-[#E5DEC9] space-y-2">
+                          <BookOpen className="w-10 h-10 text-[#C66B3D] mx-auto opacity-70" />
+                          <h4 className="text-sm font-black text-[#2C1810]">No Deliverables Submitted Yet</h4>
+                          <p className="text-xs text-gray-500 max-w-sm mx-auto">
+                            When the student team submits their project charter, SWOT analysis, or design blueprints, they will appear here for advisory review.
+                          </p>
+                        </div>
+                      ) : (
+                        sortedOutcomes.map((item) => (
+                          <div
+                            key={item.id}
+                            className="bg-[#FAF3E8] border border-[#D2C5B5] rounded-[2rem] p-6 flex flex-col justify-between min-h-[340px] hover:shadow-md transition-all animate-in zoom-in-95 duration-200"
+                          >
                           <div>
                             {/* Subtitle category status */}
                             <div className="flex justify-between items-center mb-4">
@@ -815,22 +1271,23 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
                             </button>
                           </div>
                         </div>
-                      ))}
+                      )))
+                    }
                     </div>
                   </div>
                 </div>
 
                 {/* Right column (Availability log slots) */}
                 <div className="lg:col-span-1">
-                  <div
-                    className="bg-white rounded-3xl p-5 border shadow-sm text-left border-gray-200/80"
-                  >
+                  <div className="bg-white rounded-3xl p-5 border shadow-sm text-left border-gray-200/80">
                     <div className="flex justify-between items-center mb-4">
                       <div className="flex items-center gap-1.5">
                         <Calendar className="w-4 h-4 text-gray-400" />
                         <span className="text-xs font-black text-[#2C1810] tracking-wider">AVAILABILITY SLOTS</span>
                       </div>
-                      <span className="text-[10px] font-black text-gray-400 tracking-wider">JULY 2026</span>
+                      <span className="text-[10px] font-black text-gray-400 tracking-wider">
+                        {new Date().toLocaleString("default", { month: "long" }).toUpperCase()} {new Date().getFullYear()}
+                      </span>
                     </div>
 
                     {/* Calendar days grid */}
@@ -840,15 +1297,15 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
                       {calendarWeeks.flatMap((week) =>
                         week.map((day, idx) => {
                           if (day === null) return <span key={`spec-empty-${idx}`} />;
-                          const isSpecial = day === 14;
+                          const isToday = day === new Date().getDate();
 
                           return (
                             <div
                               key={day}
                               className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs"
                               style={{
-                                backgroundColor: isSpecial ? "#1B4332" : "transparent",
-                                color: isSpecial ? "#FAF7F5" : "#2C1810"
+                                backgroundColor: isToday ? "#1B4332" : "transparent",
+                                color: isToday ? "#FAF7F5" : "#2C1810"
                               }}
                             >
                               {day}
@@ -861,7 +1318,7 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
                     {/* Add availability form */}
                     <div className="space-y-4">
                       <span className="text-[9px] font-black text-gray-400 tracking-widest block uppercase">
-                        Log Availability for July 14
+                        Log Availability Slot
                       </span>
 
                       <div className="flex gap-2">
@@ -870,49 +1327,57 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
                           placeholder="Slot details..."
                           value={newSlotLabel}
                           onChange={(e) => setNewSlotLabel(e.target.value)}
-                          className="flex-1 px-3 py-2 text-xs bg-gray-50 border rounded-xl outline-none focus:bg-white text-gray-700 font-semibold"
+                          className="flex-1 px-3 py-2 bg-[#FAF7F5] focus:bg-white text-xs rounded-xl outline-none border border-gray-200 focus:border-gray-300 font-semibold"
                         />
                         <select
                           value={newSlotTime}
                           onChange={(e) => setNewSlotTime(e.target.value)}
-                          className="px-2 py-2 text-xs bg-gray-50 border rounded-xl outline-none text-gray-700 font-bold"
+                          className="px-2.5 py-2 bg-[#FAF7F5] text-xs rounded-xl border border-gray-200 outline-none font-semibold text-gray-700"
                         >
                           <option>09:00 AM</option>
                           <option>10:00 AM</option>
                           <option>11:30 AM</option>
                           <option>02:00 PM</option>
                           <option>03:00 PM</option>
+                          <option>04:30 PM</option>
+                          <option>06:00 PM</option>
                         </select>
                         <button
                           onClick={handleAddSlot}
-                          className="w-8 h-8 rounded-full bg-[#1B4332] text-white flex items-center justify-center hover:opacity-95 font-extrabold"
+                          className="px-3 py-2 bg-[#1B4332] text-white rounded-xl text-xs font-black shadow hover:opacity-95 cursor-pointer"
                         >
-                          +
+                          Add
                         </button>
                       </div>
 
                       {/* Slots ledger */}
                       <div className="space-y-2 pt-2 border-t">
-                        {scheduleSlots.map((slot) => (
-                          <div
-                            key={slot.id}
-                            className="p-3 bg-[#FAF5EE]/60 border rounded-2xl flex justify-between items-center text-xs border-gray-200/50"
-                          >
-                            <div className="flex items-start gap-2.5">
-                              <Clock className="w-4 h-4 text-gray-400 mt-0.5 shrink-0" />
-                              <div>
-                                <p className="font-bold text-[#2C1810]">{slot.label}</p>
-                                <p className="text-[10px] text-gray-450 mt-0.5">Available: {slot.time}</p>
-                              </div>
-                            </div>
-                            <button
-                              onClick={() => handleRemoveSlot(slot.id)}
-                              className="text-gray-455 hover:text-red-700 font-extrabold text-sm px-1.5"
+                        {scheduleSlots.length === 0 ? (
+                          <p className="text-[11px] text-gray-450 italic text-center py-2">
+                            No availability slots added yet.
+                          </p>
+                        ) : (
+                          scheduleSlots.map((slot) => (
+                            <div
+                              key={slot.id}
+                              className="p-3 bg-[#FAF5EE]/60 border rounded-2xl flex justify-between items-center text-xs border-gray-200/50"
                             >
-                              ×
-                            </button>
-                          </div>
-                        ))}
+                              <div className="flex items-start gap-2.5">
+                                <Clock className="w-4 h-4 text-gray-400 mt-0.5 shrink-0" />
+                                <div>
+                                  <p className="font-bold text-[#2C1810]">{slot.label}</p>
+                                  <p className="text-[10px] text-gray-450 mt-0.5">Available: {slot.time}</p>
+                                </div>
+                              </div>
+                              <button
+                                onClick={() => handleRemoveSlot(slot.id)}
+                                className="text-gray-455 hover:text-red-700 font-extrabold text-sm px-1.5 cursor-pointer"
+                              >
+                                ×
+                              </button>
+                            </div>
+                          ))
+                        )}
                       </div>
                     </div>
                   </div>
@@ -990,26 +1455,32 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
                     </div>
 
                     {/* Message ledger scroll */}
-                    <div className="flex-1 space-y-4 overflow-y-auto mb-4 max-h-[300px] pr-1.5 flex flex-col">
-                      {(chatMessages[activeChatChannel] || []).map((msg) => {
-                        const isMe = msg.sender === (auth.user?.name || "Dr. Amit Roy");
-                        return (
-                          <div key={msg.id} className={`flex flex-col ${isMe ? "items-end" : "items-start"} max-w-[85%] ${isMe ? "ml-auto" : "mr-auto"}`}>
-                            <div className="flex items-center gap-1.5 mb-1 px-1">
-                              <span className="text-[10px] font-black text-[#2C1810]">{msg.sender}</span>
-                              <span className="text-[9px] font-bold text-gray-400">{msg.time}</span>
+                    <div className="flex-1 space-y-4 overflow-y-auto mb-4 max-h-[300px] pr-1.5 flex flex-col justify-center">
+                      {(chatMessages[activeChatChannel] || []).length === 0 ? (
+                        <div className="py-8 text-center text-xs text-gray-400 font-semibold">
+                          No messages in {activeChatChannel} yet. Start the conversation with the team below.
+                        </div>
+                      ) : (
+                        (chatMessages[activeChatChannel] || []).map((msg) => {
+                          const isMe = msg.sender === (auth.user?.name || "Mentor");
+                          return (
+                            <div key={msg.id} className={`flex flex-col ${isMe ? "items-end" : "items-start"} max-w-[85%] ${isMe ? "ml-auto" : "mr-auto"}`}>
+                              <div className="flex items-center gap-1.5 mb-1 px-1">
+                                <span className="text-[10px] font-black text-[#2C1810]">{msg.sender}</span>
+                                <span className="text-[9px] font-bold text-gray-400">{msg.time}</span>
+                              </div>
+                              <div
+                                className={`p-3.5 rounded-2xl text-[12px] font-semibold leading-relaxed ${isMe
+                                    ? "bg-[#EAF2EE] border border-green-200/80 text-[#2C1810] rounded-tr-none"
+                                    : "bg-[#FAF5EE] border border-[#EEDDCC] text-gray-700 rounded-tl-none"
+                                  }`}
+                              >
+                                <p className="text-left leading-normal">{msg.text}</p>
+                              </div>
                             </div>
-                            <div
-                              className={`p-3.5 rounded-2xl text-[12px] font-semibold leading-relaxed ${isMe
-                                  ? "bg-[#EAF2EE] border border-green-200/80 text-[#2C1810] rounded-tr-none"
-                                  : "bg-[#FAF5EE] border border-[#EEDDCC] text-gray-700 rounded-tl-none"
-                                }`}
-                            >
-                              <p className="text-left leading-normal">{msg.text}</p>
-                            </div>
-                          </div>
-                        );
-                      })}
+                          );
+                        })
+                      )}
                     </div>
 
                     {/* Send message text box form */}
@@ -1138,18 +1609,24 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
                   <div className="lg:col-span-3 space-y-4">
                     <h4 className="text-xs font-black text-[#2C1810] tracking-wider uppercase mb-1">Advising Time Ledger History</h4>
                     <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">
-                      {mentorshipHours.map((h) => (
-                        <div key={h.id} className="p-4 bg-white border rounded-2xl flex justify-between items-center text-xs shadow-sm">
-                          <div>
-                            <h5 className="font-extrabold text-[#2C1810] text-sm text-left">{h.activity}</h5>
-                            <p className="text-[10px] text-gray-450 font-semibold mt-1 text-left">{h.date} • {h.type}</p>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-extrabold text-[#2D6A4F] bg-green-50 border border-green-200/50 px-2 py-0.5 rounded">{h.hours} hrs</span>
-                            <span className="text-[9px] font-black text-gray-400 uppercase">{h.status}</span>
-                          </div>
+                      {mentorshipHours.length === 0 ? (
+                        <div className="p-8 text-center bg-white border border-dashed rounded-2xl text-xs text-gray-450 font-medium">
+                          No advising hours logged yet. Record your review sessions using the form on the left.
                         </div>
-                      ))}
+                      ) : (
+                        mentorshipHours.map((h) => (
+                          <div key={h.id} className="p-4 bg-white border rounded-2xl flex justify-between items-center text-xs shadow-sm">
+                            <div>
+                              <h5 className="font-extrabold text-[#2C1810] text-sm text-left">{h.activity}</h5>
+                              <p className="text-[10px] text-gray-450 font-semibold mt-1 text-left">{h.date} • {h.type}</p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-extrabold text-[#2D6A4F] bg-green-50 border border-green-200/50 px-2 py-0.5 rounded">{h.hours} hrs</span>
+                              <span className="text-[9px] font-black text-gray-400 uppercase">{h.status}</span>
+                            </div>
+                          </div>
+                        ))
+                      )}
                     </div>
                   </div>
 
@@ -1165,10 +1642,10 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
                   <h3 className="text-base font-extrabold text-gray-900 uppercase tracking-wide">Charter Parameters</h3>
                 </div>
                 <div className="grid grid-cols-2 gap-4 text-xs font-semibold text-gray-600 bg-gray-50 p-4 rounded-2xl border">
-                  <div><span>Target Milestone</span>: <span className="text-gray-900 font-bold">Milestone 4</span></div>
-                  <div><span>Research Lab Unit</span>: <span className="text-gray-900 font-bold">Innovation Labs</span></div>
-                  <div><span>Primary Sponsor</span>: <span className="text-gray-900 font-bold">Health Care Foundation</span></div>
-                  <div><span>Start Date</span>: <span className="text-gray-900 font-bold">01-06-2026</span></div>
+                  <div><span>Target Milestone</span>: <span className="text-gray-900 font-bold">{(currentProject as any)?.milestone || "Phase 1 - Scoping"}</span></div>
+                  <div><span>Research Lab / Team</span>: <span className="text-gray-900 font-bold">{(currentProject as any)?.Teamname || (currentProject as any)?.org || "Assigned Team"}</span></div>
+                  <div><span>Sponsor / Domain</span>: <span className="text-gray-900 font-bold">{(currentProject as any)?.projectCategory || "Academic / Research Pipeline"}</span></div>
+                  <div><span>Advisory Role</span>: <span className="text-gray-900 font-bold">{(currentProject as any)?.userRole || "Mentor / Advisor"}</span></div>
                 </div>
               </div>
             )}

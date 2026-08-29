@@ -481,20 +481,22 @@ const ParticipantDashboard: React.FC = () => {
   );
 
   const renderProfileCompletionModal = () => {
-    if (isProfileComplete || isInitializing || isMentorUser) return null;
+    if (isProfileComplete || isInitializing) return null;
 
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/80 backdrop-blur-md">
         <div className="w-full max-w-xl bg-white rounded-3xl p-8 border border-[#E8DFD1] shadow-2xl space-y-6">
           <div className="space-y-2 border-b border-stone-100 pb-4 text-center">
             <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black uppercase tracking-wider inline-block">
-              ⚠️ Action Required: Mandatory Student Profile Setup
+              {isMentorUser ? '⚠️ Action Required: Mandatory Faculty / Mentor Profile Setup' : '⚠️ Action Required: Mandatory Student Profile Setup'}
             </span>
             <h2 className="text-2xl font-black text-stone-900">
-              Complete Your Student Profile
+              {isMentorUser ? 'Complete Your Faculty / Mentor Profile' : 'Complete Your Student Profile'}
             </h2>
             <p className="text-xs text-stone-600 font-medium">
-              You must complete your institutional profile before accessing the event dashboard, creating a team charter, or joining an existing team.
+              {isMentorUser 
+                ? 'You must complete your faculty/mentor profile before entering the event workspace, guiding student teams, and reviewing problem statements.'
+                : 'You must complete your institutional profile before accessing the event dashboard, creating a team charter, or joining an existing team.'}
             </p>
           </div>
 
@@ -570,18 +572,31 @@ const ParticipantDashboard: React.FC = () => {
 
               <div>
                 <label className="block font-extrabold text-stone-700 uppercase mb-1">
-                  Academic Year <span className="text-rose-500">*</span>
+                  {isMentorUser ? 'Academic / Faculty Designation' : 'Academic Year'} <span className="text-rose-500">*</span>
                 </label>
                 <select
                   value={profAcademicYear}
                   onChange={(e) => setProfAcademicYear(e.target.value)}
                   className="w-full px-4 py-2.5 rounded-xl border border-stone-200 bg-[#FAF8F5] font-bold text-stone-900"
                 >
-                  <option value="1st Year">1st Year (Freshman)</option>
-                  <option value="2nd Year">2nd Year (Sophomore)</option>
-                  <option value="3rd Year">3rd Year (Junior)</option>
-                  <option value="4th Year">4th Year (Senior)</option>
-                  <option value="Post-Graduate">M.Tech / Post-Graduate</option>
+                  {isMentorUser ? (
+                    <>
+                      <option value="Professor">Professor</option>
+                      <option value="Associate Professor">Associate Professor</option>
+                      <option value="Assistant Professor">Assistant Professor</option>
+                      <option value="Faculty Advisor">Faculty Advisor</option>
+                      <option value="Industry Mentor">Industry Mentor / Expert</option>
+                      <option value="Research Guide">Research Guide / Evaluator</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="1st Year">1st Year (Freshman)</option>
+                      <option value="2nd Year">2nd Year (Sophomore)</option>
+                      <option value="3rd Year">3rd Year (Junior)</option>
+                      <option value="4th Year">4th Year (Senior)</option>
+                      <option value="Post-Graduate">M.Tech / Post-Graduate</option>
+                    </>
+                  )}
                 </select>
               </div>
             </div>
@@ -604,13 +619,13 @@ const ParticipantDashboard: React.FC = () => {
 
               <div>
                 <label className="block font-extrabold text-stone-700 uppercase mb-1">
-                  Technical Skills (Comma Separated)
+                  {isMentorUser ? 'Advisory Expertise & Skills' : 'Technical Skills (Comma Separated)'}
                 </label>
                 <input
                   type="text"
                   value={profSkillsInput}
                   onChange={(e) => setProfSkillsInput(e.target.value)}
-                  placeholder="React, Node.js, Python, Figma..."
+                  placeholder={isMentorUser ? "AI, Machine Learning, Cloud Systems, Product Strategy..." : "React, Node.js, Python, Figma..."}
                   className="w-full px-4 py-2.5 rounded-xl border border-stone-200 bg-[#FAF8F5] focus:bg-white text-stone-900 font-bold"
                 />
               </div>
@@ -735,11 +750,11 @@ const ParticipantDashboard: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => navigate('/user-dashboard')}
+                onClick={() => navigate(isMentorUser ? '/mentor-dashboard' : '/user-dashboard')}
                 className="self-start md:self-center px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-black uppercase tracking-wider border border-white/20 transition-all flex items-center gap-2 cursor-pointer"
               >
                 <ArrowRight className="w-4 h-4 rotate-180" />
-                <span>User Dashboard</span>
+                <span>{isMentorUser ? 'Mentor Dashboard' : 'User Dashboard'}</span>
               </button>
             </div>
 

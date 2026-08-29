@@ -1,8 +1,9 @@
 // @/components/acceptInvite.tsx
 
 import { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { getInvitationByToken, getMyMemberships, acceptInvitation, claimQRCodeToken } from "@/services/program.service";
+import { EventService } from "@/services/event.service";
 import { getMyProfile } from "@/services/auth.service";
 import { useAuth } from "@/hooks/useAuth";
 import { useEnterprise } from "@/context/EnterpriseContext";
@@ -65,8 +66,32 @@ const isInviteExpired = (expiresAt: string) => {
   return new Date(expiresAt) < new Date();
 };
 
+function decodeJwtPayload(token?: string | null): any {
+  if (!token || typeof token !== "string") return null;
+  try {
+    const parts = token.split(".");
+    if (parts.length < 2) return null;
+    let base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    while (base64.length % 4 !== 0) {
+      base64 += "=";
+    }
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const decoded = new TextDecoder().decode(bytes);
+    return JSON.parse(decoded);
+  } catch (e) {
+    return null;
+  }
+}
+
 function AcceptInvite() {
   const { token } = useParams<{ token: string }>();
+  const [searchParams] = useSearchParams();
+  const queryEventId = searchParams.get("eventId");
+  const queryRole = searchParams.get("role");
   const navigate = useNavigate();
   const auth = useAuth();
   const { setMemberships, setActiveMembership } = useEnterprise();
@@ -76,6 +101,9 @@ function AcceptInvite() {
   const [isAccepting, setIsAccepting] = useState(false);
   const [showCompletionForm, setShowCompletionForm] = useState(false);
   const [pendingRedirectPath, setPendingRedirectPath] = useState<string | null>(null);
+
+  const [isEventInvite, setIsEventInvite] = useState(false);
+  const [eventInviteMeta, setEventInviteMeta] = useState<any>(null);
 
   const isMentorRole = (role?: string) => {
     if (!role) return false;
@@ -101,19 +129,21 @@ function AcceptInvite() {
       
       let pmData: any = null;
       let isInstQr = false;
+      let isEvent = false;
 
       if (token && token.startsWith("ey")) {
         try {
           const payload = JSON.parse(atob(token.split(".")[1]));
           if (payload && (payload.type === "institution_qr" || payload.event_id)) {
             isInstQr = true;
+            isEvent = true;
             pmData = {
               invitationId: payload.event_id || "inst_qr",
               email: auth.user?.email || "",
               role: payload.role || "participant",
               expiresAt: payload.exp ? new Date(payload.exp * 1000).toISOString() : new Date(Date.now() + 864000000).toISOString(),
               programId: payload.event_id,
-              name: `Sthitih Institution (${payload.role || "Participant"})`,
+              name: `Sthitih Event (${payload.role === 'mentor' || payload.role === 'faculty' ? 'Faculty Advisor / Mentor' : 'Participant'})`,
             };
             console.log("📌 Institution QR Token parsed successfully:", pmData);
           }
@@ -122,8 +152,55 @@ function AcceptInvite() {
         }
       }
 
-      if (!isInstQr) {
-        // 1. Fetch from Program Manager
+      // Check if it's an Event invitation token (database UUID or token string)
+      if (!isInstQr && token) {
+        try {
+          const eventVerifyRes = await EventService.verifyInvitation(token, {
+            eventId: queryEventId,
+            role: queryRole,
+          });
+          if (eventVerifyRes && (eventVerifyRes.eventId || eventVerifyRes.eventName)) {
+            isEvent = true;
+            setEventInviteMeta(eventVerifyRes);
+            const resolvedRole = eventVerifyRes.role || queryRole || "participant";
+            const roleName = (resolvedRole === 'mentor' || resolvedRole === 'faculty') ? 'Faculty Advisor / Mentor' : 'Participant';
+            pmData = {
+              invitationId: eventVerifyRes.invitationId || token,
+              email: eventVerifyRes.email || auth.user?.email || "",
+              role: resolvedRole,
+              expiresAt: new Date(Date.now() + 864000000).toISOString(),
+              programId: eventVerifyRes.eventId || queryEventId,
+              name: `${eventVerifyRes.eventName || "Sthitih Event"} (${roleName})`,
+              existingUser: eventVerifyRes.existingUser,
+            };
+            console.log("📌 Event Invitation verified successfully:", pmData);
+          }
+        } catch (eventErr) {
+          console.log("Event verification notice:", eventErr);
+        }
+      }
+
+      // If backend lookup did not find it, but URL query params indicate an event invite:
+      if (!isInstQr && !isEvent && (queryEventId || queryRole)) {
+        isEvent = true;
+        const resolvedRole = queryRole || "participant";
+        const roleName = (resolvedRole === 'mentor' || resolvedRole === 'faculty') ? 'Faculty Advisor / Mentor' : 'Participant';
+        pmData = {
+          invitationId: token || "event_invitation",
+          email: auth.user?.email || "",
+          role: resolvedRole,
+          expiresAt: new Date(Date.now() + 864000000).toISOString(),
+          programId: queryEventId || "event",
+          name: `Sthitih Event Platform (${roleName})`,
+          existingUser: false,
+        };
+        console.log("📌 Event Invitation resolved from URL params:", pmData);
+      }
+
+      setIsEventInvite(isEvent);
+
+      if (!pmData && !isEvent && !queryEventId) {
+        // Fallback: Fetch from Program Manager ONLY if definitely not an event
         const rawData = await getInvitationByToken(token!);
         pmData = rawData.data || rawData; // Extract if wrapped in { success, data }
       }
@@ -147,7 +224,7 @@ function AcceptInvite() {
             id: "",
             name: "Event Admin",
           },
-          existingUser: true,
+          existingUser: pmData.existingUser !== undefined ? pmData.existingUser : true,
         },
       };
 
@@ -156,17 +233,47 @@ function AcceptInvite() {
       const authToken = localStorage.getItem("accessToken");
       console.log("3. Checking authToken:", !!authToken);
 
+      let isTokenValid = false;
+      let hasValidUser = Boolean(auth.user?.id);
+
       if (authToken) {
+        const payload = decodeJwtPayload(authToken);
+        if (payload && (!payload.exp || Date.now() < payload.exp * 1000)) {
+          isTokenValid = true;
+          if (payload.id || payload.userId || payload.sub) {
+            hasValidUser = true;
+          }
+        } else {
+          console.warn("Stale/expired accessToken detected in acceptInvite. Cleaning up.");
+          localStorage.removeItem("accessToken");
+          localStorage.removeItem("user");
+          hasValidUser = false;
+        }
+      }
+
+      if (authToken && isTokenValid && hasValidUser) {
         console.log("4. User is authenticated, showing accept UI");
         setLoading(false);
         return;
       }
 
-      console.log("4. User is NOT authenticated, redirecting to login with returnTo param");
-      // Unauthenticated user: redirect to log in with returnTo
-      navigate(`/login?returnTo=/accept-invite/${token}`, {
-        replace: true
-      });
+      console.log("4. User is NOT authenticated, redirecting to login/signup with returnTo param");
+      const currentQuery = window.location.search || "";
+      const returnUrl = `/accept-invite/${token}${currentQuery}`;
+      const inviteEmail = mappedInviteData.invite.email || "";
+      const inviteRole = mappedInviteData.invite.role || "";
+
+      if (mappedInviteData.invite.existingUser === false) {
+        console.log("5. User does not exist, routing to signup");
+        navigate(`/signup?returnTo=${encodeURIComponent(returnUrl)}&email=${encodeURIComponent(inviteEmail)}&role=${encodeURIComponent(inviteRole)}`, {
+          replace: true
+        });
+      } else {
+        console.log("5. User exists or pending, routing to login");
+        navigate(`/login?returnTo=${encodeURIComponent(returnUrl)}&email=${encodeURIComponent(inviteEmail)}`, {
+          replace: true
+        });
+      }
       
     } catch (err: any) {
       console.error("Verification error:", err);
@@ -180,30 +287,109 @@ function AcceptInvite() {
       console.log("=== ACCEPT INVITE FLOW: handleAcceptAndRedirect ===");
       setIsAccepting(true);
       
-      console.log("1. Fetching IAM User ID from auth.user");
-      const iamUserId = auth.user?.id;
+      console.log("1. Resolving IAM User ID from context, storage, or token");
+      let iamUserId = auth.user?.id;
       if (!iamUserId) {
-        throw new Error("User ID not found in auth context");
+        try {
+          const stored = localStorage.getItem("user");
+          if (stored) {
+            const parsed = JSON.parse(stored);
+            iamUserId = parsed.id || parsed._id;
+          }
+        } catch (e) {}
       }
 
-      const role = inviteData?.invite.role || "";
+      if (!iamUserId) {
+        const storedToken = localStorage.getItem("accessToken");
+        if (storedToken) {
+          try {
+            const base64Url = storedToken.split(".")[1];
+            if (base64Url) {
+              const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+              const jsonPayload = decodeURIComponent(
+                atob(base64)
+                  .split("")
+                  .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+                  .join("")
+              );
+              const payload = JSON.parse(jsonPayload);
+              iamUserId = payload.id || payload.userId || payload.sub;
+            }
+          } catch (e) {}
+        }
+      }
+
+      console.log("Resolved IAM User ID for invite acceptance:", iamUserId);
+
+      if (!iamUserId) {
+        console.warn("⚠️ No user ID resolvable from session. Redirecting to login.");
+        const currentQuery = window.location.search || "";
+        const returnUrl = `/accept-invite/${token}${currentQuery}`;
+        navigate(`/login?returnTo=${encodeURIComponent(returnUrl)}`, {
+          replace: true
+        });
+        return;
+      }
+
+      const role = inviteData?.invite.role || queryRole || "";
       let redirectPath = "/user-dashboard";
 
-      if (token && token.startsWith("ey")) {
-        console.log("2. Claiming Institution QR Code token on backend...");
-        const res = await claimQRCodeToken(token).catch(() => null);
-        const claimedEventId = res?.data?.membership?.eventId || (inviteData as any)?.programId || (inviteData as any)?.eventId;
-        
-        if (res?.data?.accessToken) {
-          console.log("🔑 Storing updated access token with claimed role:", role);
-          localStorage.setItem("accessToken", res.data.accessToken);
+      if (isEventInvite || (token && token.startsWith("ey")) || queryEventId) {
+        console.log("2. Claiming Event invitation token on backend...");
+        let res: any = null;
+
+        if (token && token.startsWith("ey")) {
+          res = await claimQRCodeToken(token).catch(() => null);
+        } else if (token) {
+          res = await EventService.acceptInvitation(token, iamUserId, queryEventId, role).catch((e: any) => {
+            console.error("EventService.acceptInvitation error:", e);
+            return null;
+          });
         }
 
-        redirectPath = "/user-dashboard";
-        console.log(`🎯 [ACCEPT-INVITE-SUCCESS] Claimed ${role} registration for event ${claimedEventId || ''}. Routing to /user-dashboard.`);
+        const claimedEventId = res?.membership?.eventId || res?.data?.membership?.eventId || eventInviteMeta?.eventId || (inviteData as any)?.programId;
+        const newAccessToken = res?.accessToken || res?.data?.accessToken;
+
+        if (newAccessToken) {
+          console.log("🔑 Storing updated access token with claimed role:", role);
+          localStorage.setItem("accessToken", newAccessToken);
+          try {
+            const base64Url = newAccessToken.split(".")[1];
+            if (base64Url) {
+              const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+              const jsonPayload = decodeURIComponent(
+                atob(base64)
+                  .split("")
+                  .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+                  .join("")
+              );
+              const payload = JSON.parse(jsonPayload);
+              const updatedUser = {
+                id: payload.id || payload.userId || payload.sub || iamUserId,
+                email: payload.email || "",
+                name: payload.name || payload.username || payload.display_name || null,
+                role: payload.role || role || null,
+                category: payload.category || null,
+              };
+              localStorage.setItem("user", JSON.stringify(updatedUser));
+            }
+          } catch (e) {}
+        }
+
+        // Fetch events to ensure local state is updated
+        await EventService.getEvents().catch(() => []);
+
+        const isMentor = isMentorRole(role);
+        redirectPath = isMentor ? "/mentor-dashboard" : "/user-dashboard";
+        if (isMentor) {
+          localStorage.setItem("activeView", "mentor");
+        } else {
+          localStorage.setItem("activeView", "student");
+        }
+        console.log(`🎯 [ACCEPT-EVENT-INVITE-SUCCESS] Claimed ${role} registration for event ${claimedEventId || ''}. Routing to ${redirectPath}.`);
         
         setTimeout(() => {
-          navigate("/user-dashboard", {
+          navigate(redirectPath, {
             replace: true,
             state: {
               message: `Welcome! You've joined as ${role}`,

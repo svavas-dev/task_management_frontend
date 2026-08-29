@@ -2,6 +2,28 @@ import React, { useEffect, useState, useCallback, useRef } from "react";
 import { AuthContext } from "@/context/authContext";
 import { User, UserDataFromAPI } from "@/context/types";
 import { getMyProjects, getUserRoleInProject } from "@/services/pis.service";
+import { EventService } from "@/services/event.service";
+
+function decodeJwtPayload(token?: string | null): any {
+  if (!token || typeof token !== "string") return null;
+  try {
+    const parts = token.split(".");
+    if (parts.length < 2) return null;
+    let base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    while (base64.length % 4 !== 0) {
+      base64 += "=";
+    }
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const decoded = new TextDecoder().decode(bytes);
+    return JSON.parse(decoded);
+  } catch (e) {
+    return null;
+  }
+}
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   // 🔹 Initialize state from localStorage
@@ -80,21 +102,42 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     try {
-      const response = await getMyProjects();
+      const [response, eventList] = await Promise.all([
+        getMyProjects().catch(() => ({ data: { data: [] } })),
+        EventService.getEvents().catch(() => [])
+      ]);
       const rawProjects = response.data?.data || response.data || [];
       const allProjects = Array.isArray(rawProjects) ? rawProjects : [];
+      const allEvents = Array.isArray(eventList) ? eventList : [];
+      const totalWorkspaces = allProjects.length + allEvents.length;
 
       if (isMounted.current) {
-        setUserProjectsCount(allProjects.length);
+        setUserProjectsCount(totalWorkspaces);
+      }
+
+      // Check if user has mentor / faculty role in events or global role
+      let hasEventMentor = false;
+      for (const ev of allEvents) {
+        const roleStr = ((ev as any).role || '').toLowerCase().trim();
+        if (roleStr.includes('mentor') || roleStr.includes('faculty') || roleStr.includes('advisor')) {
+          hasEventMentor = true;
+          break;
+        }
+      }
+      if (authUser.role) {
+        const globalRole = authUser.role.toLowerCase().trim();
+        if (globalRole.includes('mentor') || globalRole.includes('advisor') || globalRole.includes('faculty')) {
+          hasEventMentor = true;
+        }
       }
 
       if (allProjects.length === 0) {
         if (isMounted.current) {
-          setIsMentorOrAdvisor(false);
-          setIsNormalUser(true);
+          setIsMentorOrAdvisor(hasEventMentor);
+          setIsNormalUser(!hasEventMentor);
           setMentorDashboardPath("/mentor-dashboard");
         }
-        return { isMentorOrAdvisor: false, isNormalUser: true };
+        return { isMentorOrAdvisor: hasEventMentor, isNormalUser: !hasEventMentor };
       }
 
       // Fetch role for each project in parallel
@@ -105,16 +148,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             const roleRes = await getUserRoleInProject(projectId);
             return { ...project, userRole: roleRes?.role || "" };
           } catch (err) {
-            console.error(`Failed to fetch user role for project ${project.id || project._id}:`, err);
             return { ...project, userRole: "" };
           }
         })
       );
 
       // Analyze roles
-      let hasMentorOrAdvisor = false;
+      let hasMentorOrAdvisor = hasEventMentor;
       let hasNormal = false;
-      let detectedMentorPath = "";
+      let detectedMentorPath = hasEventMentor ? "/mentor-dashboard" : "";
 
       for (const p of projectsWithRoles) {
         const roleStr = p.userRole?.toLowerCase().trim() || "";
@@ -129,7 +171,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       // Fallback mentor path check based on global user role
       if (!detectedMentorPath && authUser.role) {
         const globalRole = authUser.role.toLowerCase().trim();
-        if (globalRole.includes("mentor") || globalRole.includes("advisor")) {
+        if (globalRole.includes("mentor") || globalRole.includes("advisor") || globalRole.includes("faculty")) {
           detectedMentorPath = "/mentor-dashboard";
         }
       }
@@ -143,7 +185,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       return { isMentorOrAdvisor: hasMentorOrAdvisor, isNormalUser: hasNormal };
 
     } catch (error: any) {
-      console.error("Failed to fetch PIS projects and roles (gracefully proceeding):", error);
+      console.info("Notice: PIS projects lookup resolved with fallback (gracefully proceeding):", error?.message || error);
       
       if (isMounted.current) {
         setIsMentorOrAdvisor(false);
@@ -270,43 +312,43 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
 
       const storedToken = localStorage.getItem("accessToken");
-      const storedUser = localStorage.getItem("user");
-
-      if (storedToken && storedUser) {
-        // Check if JWT token has expired (log debug warning, rely on IAM service 401 interceptor for actual auth session invalidation)
-        try {
-          const base64Url = storedToken.split(".")[1];
-          if (base64Url) {
-            const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
-            const jsonPayload = decodeURIComponent(
-              atob(base64)
-                .split("")
-                .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
-                .join("")
-            );
-            const { exp } = JSON.parse(jsonPayload);
-            if (exp && Date.now() >= exp * 1000) {
-              console.info("ℹ️ [AUTH-PROVIDER] JWT token exp timestamp passed. IAM client will refresh/re-verify on active endpoints.");
-            }
+      if (storedToken) {
+        const payload = decodeJwtPayload(storedToken);
+        if (!payload || (payload.exp && Date.now() >= payload.exp * 1000)) {
+          console.warn("⚠️ [AUTH-PROVIDER] Stale, corrupt, or expired JWT token found. Purging session.");
+          logout();
+          if (isMounted.current) {
+            setIsLoading(false);
           }
-        } catch (e) {
-          // Ignore JWT parse error
+          return;
         }
 
-        try {
-          const parsedUser = JSON.parse(storedUser);
-          if (isMounted.current) {
-            setUserState(parsedUser);
-            setTokenState(storedToken);
-            await refreshRolesAndProjectsInternal(storedToken, parsedUser);
-          }
-        } catch (error) {
-          console.error(
-            "Failed to parse stored user:",
-            error
-          );
-          if (isMounted.current) {
-            logout();
+        let storedUser = localStorage.getItem("user");
+        if (!storedUser && payload) {
+          const decodedUser: User = {
+            id: payload.id || payload.userId || payload.sub || "",
+            email: payload.email || "",
+            name: payload.name || payload.username || payload.display_name || null,
+            role: payload.role || null,
+            category: payload.category || null,
+          };
+          storedUser = JSON.stringify(decodedUser);
+          localStorage.setItem("user", storedUser);
+        }
+
+        if (storedUser) {
+          try {
+            const parsedUser = JSON.parse(storedUser);
+            if (isMounted.current) {
+              setUserState(parsedUser);
+              setTokenState(storedToken);
+              await refreshRolesAndProjectsInternal(storedToken, parsedUser);
+            }
+          } catch (error) {
+            console.error("Failed to parse stored user:", error);
+            if (isMounted.current) {
+              logout();
+            }
           }
         }
       }

@@ -38,13 +38,17 @@ const Dashboard: React.FC = () => {
   const auth = useAuth();
 
   useEffect(() => {
+    if (auth.isMentorOrAdvisor && !auth.isNormalUser) {
+      navigate("/mentor-dashboard", { replace: true });
+      return;
+    }
     if (auth.user?.role) {
       const dest = getDashboardRouteByRole(auth.user.role, auth.user.category);
       if (dest !== "/user-dashboard") {
         navigate(dest, { replace: true });
       }
     }
-  }, [auth.user, navigate]);
+  }, [auth.isMentorOrAdvisor, auth.isNormalUser, auth.user, navigate]);
 
   const [isLoading, setIsLoading] = useState(true);
   const [userHasProjects, setUserHasProjects] = useState(false);
@@ -211,8 +215,8 @@ const Dashboard: React.FC = () => {
       if (showLoading) setIsLoading(true);
 
       const [projectsRes, tasksRes, profileRes, eventsRes] = await Promise.all([
-        getMyProjects(),
-        getMypersonalTasks(),
+        getMyProjects().catch(() => ({ data: { data: [] } })),
+        getMypersonalTasks().catch(() => ({ data: { data: [] } } as any)),
         getMyProfile().catch(() => null),
         EventService.getEvents().catch(() => []),
       ]);
@@ -301,7 +305,7 @@ const Dashboard: React.FC = () => {
       setUserHasProjects(normalizedProjects.length > 0);
 
       // ============ TASKS ============
-      const apiTasks: ApiTask[] = tasksRes.data.data || [];
+      const apiTasks: ApiTask[] = (tasksRes as any)?.data?.data || (tasksRes as any)?.data || [];
       const formattedTasks: Task[] = apiTasks.map((task) => ({
         ...task,
         id: task.id,

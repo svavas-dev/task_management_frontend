@@ -127,14 +127,14 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     return <Navigate to="/unauthorized" replace />;
   }
 
-  // 2. Block access to normal dashboard if user is ONLY mentor or advisor (no normal leader/member projects)
+  // 2. Route mentors/advisors to mentor dashboard if they have no normal student projects
   if (
     location.pathname === routes.dashboard &&
     !auth.isNormalUser &&
     auth.userProjectsCount &&
     auth.userProjectsCount > 0
   ) {
-    return <Navigate to="/unauthorized" replace />;
+    return <Navigate to={auth.mentorDashboardPath || routes.mentorDashboard} replace />;
   }
 
   // 3. Moderator role checks

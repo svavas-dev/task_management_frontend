@@ -315,11 +315,11 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(({ variant = "des
     const fetchProjects = async () => {
       try {
         setLoadingProjects(true);
-        const res = await getMyProjects();
-        const fetchedProjects = res.data.data || [];
+        const res = await getMyProjects().catch(() => ({ data: { data: [] } }));
+        const fetchedProjects = res.data?.data || [];
         setProjects(fetchedProjects);
       } catch (err) {
-        console.error("Failed to fetch projects", err);
+        console.warn("Notice: Sidebar PIS projects unavailable for current user context.");
       } finally {
         setLoadingProjects(false);
       }
@@ -992,8 +992,8 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(({ variant = "des
           setUserHasProjects={(hasProjects) => {
             if (hasProjects) {
               const fetchProjects = async () => {
-                const res = await getMyProjects();
-                const fetchedProjects = res.data.data || [];
+                const res = await getMyProjects().catch(() => ({ data: { data: [] } }));
+                const fetchedProjects = res.data?.data || [];
                 setProjects(fetchedProjects);
                 await refreshUserProjectsCount();
               };
@@ -1557,8 +1557,8 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(({ variant = "des
         setUserHasProjects={(hasProjects) => {
           if (hasProjects) {
             const fetchProjects = async () => {
-              const res = await getMyProjects();
-              const fetchedProjects = res.data.data || [];
+              const res = await getMyProjects().catch(() => ({ data: { data: [] } }));
+              const fetchedProjects = res.data?.data || [];
               setProjects(fetchedProjects);
               await refreshUserProjectsCount();
             };

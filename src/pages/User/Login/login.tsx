@@ -388,17 +388,31 @@ const Login: React.FC = () => {
       const isEnterpriseRole = (r?: string) => {
         if (!r) return false;
         const normalized = r.toLowerCase().trim();
-        return ["moderator", "program_manager", "coordinator", "faculty", "enterprise_admin", "client_admin"].includes(normalized);
+        return ["moderator", "program_manager", "coordinator", "enterprise_admin", "client_admin"].includes(normalized);
       };
+
+      const isMentorRole = (r?: string) => {
+        if (!r) return false;
+        const normalized = r.toLowerCase().trim();
+        return ["mentor", "faculty", "advisor", "industry_mentor", "technical_mentor"].includes(normalized) || normalized.includes("mentor") || normalized.includes("advisor");
+      };
+
+      const hasMentorMem = finalMemberships.some((m: any) => isMentorRole(m.role));
+      const hasEnterpriseMem = finalMemberships.some((m: any) => isEnterpriseRole(m.role) && !m.eventId);
+      const hasNormalMem = finalMemberships.some((m: any) => !isMentorRole(m.role) && !isEnterpriseRole(m.role));
 
       const firstMem = finalMemberships[0];
       const isEnterprise = firstMem && isEnterpriseRole(firstMem.role) && !firstMem.eventId;
 
-      if (isEnterprise && finalMemberships.length === 1) {
+      if (hasMentorMem && !hasNormalMem) {
+        console.log("5d. Mentor / Faculty user routing to /mentor-dashboard");
+        localStorage.setItem("activeView", "mentor");
+        navigate("/mentor-dashboard", { replace: true });
+      } else if (isEnterprise && finalMemberships.length === 1) {
         console.log("5b. 1 enterprise membership. Setting active and routing to /enterprise");
         setActiveMembership(firstMem);
         navigate("/enterprise", { replace: true });
-      } else if (isEnterprise && finalMemberships.length > 1) {
+      } else if (hasEnterpriseMem && finalMemberships.length > 1) {
         console.log("5c. Multiple enterprise memberships. Routing to /select-enterprise");
         navigate("/select-enterprise", { replace: true });
       } else {

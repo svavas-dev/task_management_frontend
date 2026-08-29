@@ -17,8 +17,12 @@ export const getNicCodes = () => {
 export const getMyProjects = async () => {
   try {
     return await pisClient.get(`/projreg/myprojects`);
-  } catch (error) {
-    console.error("Failed to fetch my projects:", error);
+  } catch (error: any) {
+    if (error?.response?.status === 401 || error?.response?.status === 403) {
+      // Graceful fallback for Event-only users who do not have PIS projects
+      return { data: { data: [] } };
+    }
+    console.warn("Notice: Failed to fetch PIS projects:", error?.message || error);
     return { data: { data: [] } };
   }
 };

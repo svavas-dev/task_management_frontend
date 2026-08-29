@@ -19,6 +19,21 @@ eventApiClient.interceptors.request.use((config) => {
 });
 
 export class EventService {
+  // Invitation Verification & Acceptance
+  static async verifyInvitation(token: string, params?: { eventId?: string | null; role?: string | null }) {
+    const query = new URLSearchParams();
+    if (params?.eventId) query.set('eventId', params.eventId);
+    if (params?.role) query.set('role', params.role);
+    const queryString = query.toString() ? `?${query.toString()}` : '';
+    const res = await eventApiClient.get(`/events/internal/invitations/verify/${token}${queryString}`);
+    return res.data?.data || res.data;
+  }
+
+  static async acceptInvitation(token: string, iamUserId?: string, eventId?: string | null, role?: string | null) {
+    const res = await eventApiClient.post('/events/internal/invitations/accept', { token, iamUserId, eventId, role });
+    return res.data;
+  }
+
   // Events
   static async getEvents() {
     try {

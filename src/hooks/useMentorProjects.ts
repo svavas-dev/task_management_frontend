@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { getMyProjects, getallprojectmembers, getUserRoleInProject } from "@/services/pis.service";
+import { EventService } from "@/services/event.service";
 
 export interface DetailedProject {
   id: string;
@@ -19,6 +20,7 @@ export interface DetailedProject {
 
 export const useMentorProjects = (targetRole: string) => {
   const [projects, setProjects] = useState<DetailedProject[]>([]);
+  const [events, setEvents] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,9 +29,15 @@ export const useMentorProjects = (targetRole: string) => {
       setLoading(true);
       setError(null);
 
-      const projectsRes = await getMyProjects();
+      const [projectsRes, eventsRes] = await Promise.all([
+        getMyProjects().catch(() => ({ data: { data: [] } })),
+        EventService.getEvents().catch(() => [])
+      ]);
+
       const rawProjects = projectsRes?.data?.data || projectsRes?.data || [];
       const allProjects = Array.isArray(rawProjects) ? rawProjects : [];
+      const allEvents = Array.isArray(eventsRes) ? eventsRes : [];
+      setEvents(allEvents);
 
       // 1. Fetch user role in each project in parallel
       const projectsWithRoles = await Promise.all(
@@ -122,6 +130,7 @@ export const useMentorProjects = (targetRole: string) => {
 
   return {
     projects,
+    events,
     loading,
     error,
     refresh: fetchProjectsData,
