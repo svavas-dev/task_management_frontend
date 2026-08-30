@@ -9,7 +9,7 @@ import {
   LogOut,
   HelpCircle,
   Activity,
-  Sparkles,
+  GraduationCap,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { routes } from "@/config/routes";
@@ -116,7 +116,7 @@ const MentorSidebar: React.FC = () => {
       >
         {/* Top spacer to preserve layout alignment */}
         <div className="h-11 mb-10 flex-shrink-0 flex items-center justify-center">
-          <Sparkles className="w-6 h-6" style={{ color: colors.weatheredSaddle }} />
+          <GraduationCap className="w-6 h-6" style={{ color: colors.weatheredSaddle }} />
         </div>
 
         {/* Navigation */}

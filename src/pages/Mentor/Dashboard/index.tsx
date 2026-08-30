@@ -19,7 +19,13 @@ import {
   Plus,
   Trash2,
   Bell,
-  Check
+  Check,
+  Compass,
+  Search,
+  Key,
+  Mail,
+  Inbox,
+  CheckCircle2
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useMentorProjects } from '@/hooks/useMentorProjects';
@@ -41,8 +47,112 @@ const GeneralMentorDashboard: React.FC<{
   events: any[];
   isLoading: boolean;
   onSelectProject: (id: string) => void;
-}> = ({ projects = [], events = [], isLoading: _isLoading, onSelectProject }) => {
+  onRefresh?: () => void;
+}> = ({ projects = [], events = [], isLoading: _isLoading, onSelectProject, onRefresh }) => {
   const navigate = useNavigate();
+
+  // Mentorship Discovery, Invitations & Join Code state
+  const [showBrowseProjectsModal, setShowBrowseProjectsModal] = React.useState<boolean>(false);
+  const [showJoinCodeModal, setShowJoinCodeModal] = React.useState<boolean>(false);
+  const [showInvitationsModal, setShowInvitationsModal] = React.useState<boolean>(false);
+
+  const [discoverableProjects, setDiscoverableProjects] = React.useState<any[]>([]);
+  const [loadingDiscover, setLoadingDiscover] = React.useState<boolean>(false);
+  const [discoverSearch, setDiscoverSearch] = React.useState<string>("");
+  const [discoverTrack, setDiscoverTrack] = React.useState<string>("all");
+  const [requestedTeamIds, setRequestedTeamIds] = React.useState<Set<string>>(new Set());
+
+  const [incomingInvitations, setIncomingInvitations] = React.useState<any[]>([]);
+  const [loadingInvitations, setLoadingInvitations] = React.useState<boolean>(false);
+
+  const [joinCodeInput, setJoinCodeInput] = React.useState<string>("");
+  const [joiningCode, setJoiningCode] = React.useState<boolean>(false);
+
+  const loadInvitations = React.useCallback(async () => {
+    try {
+      setLoadingInvitations(true);
+      const data = await EventService.getMentorInvitations();
+      setIncomingInvitations(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.warn("Failed to load mentor invitations:", err);
+    } finally {
+      setLoadingInvitations(false);
+    }
+  }, []);
+
+  const loadDiscoverProjects = React.useCallback(async () => {
+    try {
+      setLoadingDiscover(true);
+      const data = await EventService.getDiscoverableProjects();
+      setDiscoverableProjects(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.warn("Failed to load discoverable projects:", err);
+    } finally {
+      setLoadingDiscover(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    loadInvitations();
+  }, [loadInvitations]);
+
+  const handleRequestToMentor = async (teamId: string) => {
+    try {
+      const res = await EventService.requestToMentorTeam(teamId);
+      setRequestedTeamIds(prev => new Set([...prev, teamId]));
+      toast.success(res?.message || "Mentorship request sent to the team leader!");
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to submit mentorship request");
+    }
+  };
+
+  const handleJoinWithCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!joinCodeInput.trim()) {
+      toast.error("Please enter a valid invite code");
+      return;
+    }
+    try {
+      setJoiningCode(true);
+      const res = await EventService.joinTeamWithCodeAsMentor(joinCodeInput.trim());
+      toast.success(`Successfully joined Team "${res.name || 'Project'}" as Mentor!`);
+      setJoinCodeInput("");
+      setShowJoinCodeModal(false);
+      if (onRefresh) onRefresh();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Invalid invite code or team not found");
+    } finally {
+      setJoiningCode(false);
+    }
+  };
+
+  const handleRespondInvitation = async (invId: string, action: 'accept' | 'decline') => {
+    try {
+      const res = await EventService.respondToMentorshipInvitation(invId, action);
+      toast.success(res?.message || (action === 'accept' ? 'Mentorship confirmed!' : 'Invitation declined'));
+      setIncomingInvitations(prev => prev.filter(i => i.id !== invId));
+      if (action === 'accept' && onRefresh) {
+        onRefresh();
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to respond to invitation");
+    }
+  };
+
+  const filteredDiscoverable = React.useMemo(() => {
+    return discoverableProjects.filter((p: any) => {
+      const name = (p.name || '').toLowerCase();
+      const eventName = (p.Event?.name || '').toLowerCase();
+      const psTitle = (p.Challenge?.title || '').toLowerCase();
+      const track = (p.Challenge?.track || '').toLowerCase();
+      const q = discoverSearch.toLowerCase().trim();
+
+      const matchesSearch = !q || name.includes(q) || eventName.includes(q) || psTitle.includes(q) || track.includes(q);
+      const matchesTrack = discoverTrack === 'all' || track.toLowerCase().includes(discoverTrack.toLowerCase()) || psTitle.toLowerCase().includes(discoverTrack.toLowerCase());
+
+      return matchesSearch && matchesTrack;
+    });
+  }, [discoverableProjects, discoverSearch, discoverTrack]);
 
   React.useEffect(() => {
     localStorage.setItem("activeView", "mentor");
@@ -331,6 +441,44 @@ const GeneralMentorDashboard: React.FC<{
                 </p>
               </div>
 
+              {/* Action Buttons: Browse Projects, Join with Code, Invitations */}
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowBrowseProjectsModal(true);
+                    loadDiscoverProjects();
+                  }}
+                  className="px-3.5 py-2 bg-[#2D6A4F] text-white hover:bg-[#1B4332] text-xs font-black rounded-xl shadow-xs flex items-center gap-1.5 transition-all cursor-pointer hover:scale-105 active:scale-95"
+                >
+                  <Compass className="w-3.5 h-3.5" />
+                  <span>Browse Projects</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowJoinCodeModal(true)}
+                  className="px-3.5 py-2 bg-white hover:bg-gray-50 border border-[#E5DEC9] text-[#2C1810] text-xs font-black rounded-xl shadow-xs flex items-center gap-1.5 transition-all cursor-pointer hover:scale-105 active:scale-95"
+                >
+                  <Key className="w-3.5 h-3.5 text-[#C66B3D]" />
+                  <span>Join with Code</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowInvitationsModal(true);
+                    loadInvitations();
+                  }}
+                  className="px-3.5 py-2 bg-white hover:bg-gray-50 border border-[#E5DEC9] text-[#2C1810] text-xs font-black rounded-xl shadow-xs flex items-center gap-1.5 transition-all cursor-pointer relative hover:scale-105 active:scale-95"
+                >
+                  <Inbox className="w-3.5 h-3.5 text-[#2D6A4F]" />
+                  <span>Invitations</span>
+                  {incomingInvitations.length > 0 && (
+                    <span className="w-5 h-5 bg-[#C66B3D] text-white text-[10px] font-black rounded-full flex items-center justify-center -mr-1">
+                      {incomingInvitations.length}
+                    </span>
+                  )}
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -531,12 +679,53 @@ const GeneralMentorDashboard: React.FC<{
 
               {/* Empty state if neither events nor projects are present */}
               {events.length === 0 && projects.length === 0 && (
-                <div className="col-span-full py-16 px-6 text-center bg-[#FAF5EE] rounded-3xl border border-dashed border-[#E5DEC9] space-y-3">
-                  <Users className="w-12 h-12 text-[#C66B3D] mx-auto opacity-70" />
-                  <h3 className="text-base font-black text-[#2C1810]">No Active Events or Research Projects</h3>
-                  <p className="text-xs text-gray-500 max-w-md mx-auto">
-                    You currently have no active event hackathons or project pipelines under your mentorship. When an administrator or event organizer assigns you as mentor, your workspaces will appear here.
-                  </p>
+                <div className="col-span-full py-12 px-6 text-center bg-[#FAF5EE] rounded-3xl border border-dashed border-[#E5DEC9] space-y-4">
+                  <div className="w-14 h-14 rounded-2xl bg-amber-100/60 border border-[#C66B3D]/30 flex items-center justify-center mx-auto text-[#C66B3D]">
+                    <Compass className="w-7 h-7" />
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-base font-black text-[#2C1810]">No Active Projects Under Mentorship</h3>
+                    <p className="text-xs text-gray-500 max-w-md mx-auto leading-relaxed">
+                      You are not currently assigned to any active event or project team. You can discover student teams seeking guidance, join directly with an invite code, or respond to pending invitations.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowBrowseProjectsModal(true);
+                        loadDiscoverProjects();
+                      }}
+                      className="px-4 py-2.5 bg-[#2D6A4F] text-white hover:bg-[#1B4332] text-xs font-black rounded-xl shadow-sm flex items-center gap-2 transition-all cursor-pointer hover:scale-105 active:scale-95"
+                    >
+                      <Compass className="w-4 h-4" />
+                      <span>Browse Projects to Mentor</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowJoinCodeModal(true)}
+                      className="px-4 py-2.5 bg-white hover:bg-gray-50 border border-[#E5DEC9] text-[#2C1810] text-xs font-black rounded-xl shadow-xs flex items-center gap-2 transition-all cursor-pointer hover:scale-105 active:scale-95"
+                    >
+                      <Key className="w-4 h-4 text-[#C66B3D]" />
+                      <span>Join with Invite Code</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowInvitationsModal(true);
+                        loadInvitations();
+                      }}
+                      className="px-4 py-2.5 bg-white hover:bg-gray-50 border border-[#E5DEC9] text-[#2C1810] text-xs font-black rounded-xl shadow-xs flex items-center gap-2 transition-all cursor-pointer relative hover:scale-105 active:scale-95"
+                    >
+                      <Inbox className="w-4 h-4 text-[#2D6A4F]" />
+                      <span>View Invitations</span>
+                      {incomingInvitations.length > 0 && (
+                        <span className="px-2 py-0.5 bg-[#C66B3D] text-white text-[10px] font-black rounded-full">
+                          {incomingInvitations.length}
+                        </span>
+                      )}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -864,6 +1053,296 @@ const GeneralMentorDashboard: React.FC<{
         </div>
 
       </div>
+
+      {/* ══════════ PORTAL MODALS: BROWSE PROJECTS, JOIN CODE, INVITATIONS ══════════ */}
+      {createPortal(
+        <>
+          {/* 1. Browse Projects Modal */}
+          {showBrowseProjectsModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
+              <div className="bg-[#FAF7F5] rounded-3xl w-full max-w-4xl max-h-[90vh] shadow-2xl border border-[#E5DEC9] flex flex-col overflow-hidden">
+                <div className="p-6 border-b border-[#E5DEC9] flex items-center justify-between bg-white">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-[#2D6A4F]/10 text-[#2D6A4F] flex items-center justify-center">
+                      <Compass className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-black text-[#2C1810]">Browse Student Projects &amp; Teams</h3>
+                      <p className="text-xs text-gray-500 font-medium">Discover active teams and raise a mentorship request to guide them.</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowBrowseProjectsModal(false)}
+                    className="w-8 h-8 rounded-full bg-gray-150 hover:bg-gray-200 flex items-center justify-center text-gray-600 transition-all cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="p-4 sm:p-6 border-b border-[#E5DEC9] bg-white/60 flex flex-col sm:flex-row gap-3 items-center justify-between">
+                  <div className="relative w-full sm:w-80">
+                    <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      placeholder="Search teams, tracks, problem statements..."
+                      value={discoverSearch}
+                      onChange={(e) => setDiscoverSearch(e.target.value)}
+                      className="w-full pl-10 pr-4 py-2 text-xs bg-white rounded-xl border border-[#E5DEC9] outline-none font-semibold text-[#2C1810] placeholder:text-gray-400 focus:border-[#2D6A4F] transition-all"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
+                    {["all", "AI / ML", "Web3", "HealthTech", "FinTech", "Smart Systems"].map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setDiscoverTrack(t)}
+                        className={`px-3 py-1.5 text-[11px] font-black rounded-lg uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer ${
+                          discoverTrack === t
+                            ? "bg-[#2D6A4F] text-white shadow-xs"
+                            : "bg-white text-gray-600 border border-[#E5DEC9] hover:bg-gray-50"
+                        }`}
+                      >
+                        {t === "all" ? "All Tracks" : t}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="p-6 overflow-y-auto flex-1 space-y-4">
+                  {loadingDiscover ? (
+                    <div className="py-16 text-center text-xs text-gray-400 font-bold">
+                      <Activity className="w-6 h-6 animate-spin mx-auto text-[#2D6A4F] mb-2" />
+                      <span>Loading discoverable projects across active events...</span>
+                    </div>
+                  ) : filteredDiscoverable.length === 0 ? (
+                    <div className="py-16 text-center bg-white rounded-2xl border border-dashed border-[#E5DEC9] space-y-2">
+                      <Compass className="w-8 h-8 text-gray-350 mx-auto" />
+                      <h4 className="text-sm font-black text-[#2C1810]">No projects found matching criteria</h4>
+                      <p className="text-xs text-gray-400">Try adjusting your search terms or track filters.</p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {filteredDiscoverable.map((t: any) => {
+                        const hasRequested = requestedTeamIds.has(t.id);
+                        const membersCount = Array.isArray(t.TeamMembers) ? t.TeamMembers.length : (t.member_count || 1);
+                        return (
+                          <div
+                            key={t.id}
+                            className="bg-white rounded-2xl p-5 border border-[#E5DEC9] shadow-xs flex flex-col justify-between space-y-4 hover:shadow-md transition-all text-left"
+                          >
+                            <div className="space-y-2">
+                              <div className="flex items-start justify-between gap-2">
+                                <span className="text-[9px] font-black px-2 py-0.5 rounded bg-emerald-50 text-[#2D6A4F] border border-[#2D6A4F]/20 uppercase tracking-wider">
+                                  {t.Event?.name || "HACKATHON EVENT"}
+                                </span>
+                                <span className="text-[9px] font-black px-2 py-0.5 rounded bg-amber-50 text-[#C66B3D] border border-[#C66B3D]/20 uppercase tracking-wider">
+                                  {t.mentor_status === "assigned" ? "Mentored" : "Seeking Mentor"}
+                                </span>
+                              </div>
+
+                              <h4 className="text-base font-black text-[#2C1810] leading-snug">
+                                {t.name}
+                              </h4>
+
+                              {t.Challenge && (
+                                <div className="bg-[#FAF7F5] p-2.5 rounded-xl border border-[#E5DEC9]/80 text-xs">
+                                  <span className="text-[9px] font-black uppercase text-gray-400 block tracking-wider mb-0.5">Problem Statement</span>
+                                  <p className="font-bold text-[#2C1810] line-clamp-2">{t.Challenge.title}</p>
+                                </div>
+                              )}
+
+                              <p className="text-xs text-gray-500 line-clamp-2 leading-relaxed">
+                                {t.bio || "Active hackathon team building innovative technical solutions."}
+                              </p>
+                            </div>
+
+                            <div className="pt-3 border-t border-gray-100 flex items-center justify-between text-xs">
+                              <div className="flex items-center gap-1.5 text-gray-500 font-bold text-[11px]">
+                                <Users className="w-3.5 h-3.5 text-gray-400" />
+                                <span>{membersCount} Members</span>
+                              </div>
+
+                              {hasRequested ? (
+                                <span className="text-xs font-black text-[#2D6A4F] flex items-center gap-1">
+                                  <CheckCircle2 className="w-4 h-4" />
+                                  <span>Request Sent</span>
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRequestToMentor(t.id)}
+                                  className="px-3.5 py-1.5 bg-[#2D6A4F] hover:bg-[#1B4332] text-white text-xs font-black rounded-xl shadow-xs flex items-center gap-1.5 transition-all cursor-pointer hover:scale-105 active:scale-95"
+                                >
+                                  <Send className="w-3 h-3" />
+                                  <span>Request to Mentor</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 2. Join with Code Modal */}
+          {showJoinCodeModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
+              <div className="bg-[#FAF7F5] rounded-3xl w-full max-w-md shadow-2xl border border-[#E5DEC9] p-6 space-y-5 text-left">
+                <div className="flex items-center justify-between border-b border-[#E5DEC9] pb-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-2xl bg-[#C66B3D]/10 text-[#C66B3D] flex items-center justify-center">
+                      <Key className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-black text-[#2C1810]">Join Project with Invite Code</h3>
+                      <p className="text-[11px] text-gray-500 font-semibold">Enter the unique team invite code shared by the team lead.</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowJoinCodeModal(false)}
+                    className="w-7 h-7 rounded-full bg-gray-150 hover:bg-gray-200 flex items-center justify-center text-gray-600 transition-all cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <form onSubmit={handleJoinWithCode} className="space-y-4">
+                  <div>
+                    <label className="text-[10px] font-black text-gray-400 uppercase tracking-wider block mb-1.5">
+                      Team / Project Invite Code
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. BHARAT-2026 or 7A9X2B"
+                      value={joinCodeInput}
+                      onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
+                      className="w-full px-4 py-2.5 text-sm bg-white rounded-xl border border-[#E5DEC9] outline-none font-mono font-black text-[#2C1810] tracking-wider placeholder:text-gray-400 focus:border-[#2D6A4F] transition-all uppercase"
+                      autoFocus
+                    />
+                  </div>
+
+                  <div className="flex gap-2 justify-end pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowJoinCodeModal(false)}
+                      className="px-4 py-2 text-xs font-bold text-gray-500 hover:text-gray-700 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={joiningCode}
+                      className="px-5 py-2 bg-[#2D6A4F] hover:bg-[#1B4332] text-white text-xs font-black rounded-xl shadow-xs flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      {joiningCode ? (
+                        <>
+                          <Activity className="w-3.5 h-3.5 animate-spin" />
+                          <span>Joining...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Join as Mentor</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* 3. Mentorship Invitations Modal */}
+          {showInvitationsModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
+              <div className="bg-[#FAF7F5] rounded-3xl w-full max-w-2xl max-h-[85vh] shadow-2xl border border-[#E5DEC9] flex flex-col overflow-hidden">
+                <div className="p-6 border-b border-[#E5DEC9] flex items-center justify-between bg-white">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-[#C66B3D]/10 text-[#C66B3D] flex items-center justify-center">
+                      <Mail className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-black text-[#2C1810]">Incoming Mentorship Invitations</h3>
+                      <p className="text-xs text-gray-500 font-medium">Review requests from teams asking you to join as their mentor.</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowInvitationsModal(false)}
+                    className="w-8 h-8 rounded-full bg-gray-150 hover:bg-gray-200 flex items-center justify-center text-gray-600 transition-all cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="p-6 overflow-y-auto flex-1 space-y-3">
+                  {loadingInvitations ? (
+                    <div className="py-12 text-center text-xs text-gray-400 font-bold">
+                      <Activity className="w-5 h-5 animate-spin mx-auto text-[#C66B3D] mb-2" />
+                      <span>Loading pending invitations...</span>
+                    </div>
+                  ) : incomingInvitations.length === 0 ? (
+                    <div className="py-12 text-center bg-white rounded-2xl border border-dashed border-[#E5DEC9] space-y-2">
+                      <Mail className="w-8 h-8 text-gray-350 mx-auto" />
+                      <h4 className="text-sm font-black text-[#2C1810]">No pending invitations</h4>
+                      <p className="text-xs text-gray-400">When teams invite you to mentor them, their requests will appear here.</p>
+                    </div>
+                  ) : (
+                    incomingInvitations.map((inv: any) => (
+                      <div
+                        key={inv.id}
+                        className="bg-white p-4 sm:p-5 rounded-2xl border border-[#E5DEC9] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-left"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[9px] font-black px-2 py-0.5 rounded bg-amber-50 text-[#C66B3D] border border-[#C66B3D]/30 uppercase tracking-wider">
+                              {inv.event?.name || "HACKATHON EVENT"}
+                            </span>
+                            <span className="text-[10px] text-gray-400 font-bold">
+                              {inv.created_at ? new Date(inv.created_at).toLocaleDateString() : 'Recent'}
+                            </span>
+                          </div>
+                          <h4 className="text-sm font-black text-[#2C1810]">
+                            Team: {inv.team?.name || "Student Team"}
+                          </h4>
+                          <p className="text-xs text-gray-600 font-medium italic">
+                            "{inv.message || `Invitation to onboard as Mentor for Team ${inv.team?.name || ''}`}"
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleRespondInvitation(inv.id, 'decline')}
+                            className="px-3.5 py-1.5 text-xs font-bold text-gray-500 hover:text-red-700 bg-gray-100 hover:bg-red-50 rounded-xl transition-all cursor-pointer"
+                          >
+                            Decline
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRespondInvitation(inv.id, 'accept')}
+                            className="px-4 py-1.5 text-xs font-black text-white bg-[#2D6A4F] hover:bg-[#1B4332] rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Accept</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </>,
+        document.body
+      )}
     </div>
   );
 };
@@ -874,7 +1353,7 @@ interface MentorDashboardContentProps {
 
 const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ projectId }) => {
   const auth = useAuth();
-  const { projects, events, loading } = useMentorProjects("Functional Mentor");
+  const { projects, events, loading, refreshProjects } = useMentorProjects("Functional Mentor");
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Selected project ID for frontend-only workspace navigation
@@ -1060,6 +1539,7 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
           events={events}
           isLoading={loading}
           onSelectProject={handleSelectProject}
+          onRefresh={refreshProjects}
         />
       ) : (
         <div>

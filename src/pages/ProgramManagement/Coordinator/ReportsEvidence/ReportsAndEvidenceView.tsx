@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import ReportsDashboard from './ReportsDashboard';
 import EvidenceRepository from './EvidenceRepository';
 import InsightsView from './InsightsView';
-import { BarChart3, FolderArchive, Sparkles } from 'lucide-react';
+import { BarChart3, FolderArchive, Lightbulb } from 'lucide-react';
 
 const ReportsAndEvidenceView: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'reports' | 'evidence' | 'insights'>('reports');
@@ -41,8 +41,8 @@ const ReportsAndEvidenceView: React.FC = () => {
               : 'text-[#8B7E74] hover:bg-[#F9F8F6] hover:text-[#2A2B2A]'
           }`}
         >
-          <Sparkles className="w-5 h-5" />
-          AI Insights
+          <Lightbulb className="w-5 h-5" />
+          Insights & Analytics
         </button>
       </div>
 

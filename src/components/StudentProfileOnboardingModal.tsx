@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { User, Code2, Award, CheckCircle, ShieldCheck, Sparkles, ArrowRight, ArrowLeft } from 'lucide-react';
+import { User, Code2, Award, CheckCircle, ShieldCheck, ArrowRight, ArrowLeft } from 'lucide-react';
 import { StudentProfileService } from '@/services/studentProfile.service';
 import { toast } from 'react-hot-toast';
 
@@ -153,7 +153,7 @@ export const StudentProfileOnboardingModal: React.FC<StudentProfileOnboardingMod
           <div className="flex justify-between items-start pr-8">
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-bold backdrop-blur-md border border-white/20">
-                <Sparkles className="w-3.5 h-3.5 text-amber-200" /> Participant Setup
+                <ShieldCheck className="w-3.5 h-3.5 text-amber-200" /> Participant Setup
               </div>
               <h2 className="text-2xl font-black tracking-tight text-white">Complete Your Student Profile</h2>
               <p className="text-xs text-amber-100/90 max-w-lg">

@@ -131,6 +131,15 @@ const ProgramStudentsList = lazyWithRetry(() => import("@/pages/ProgramManagemen
 const FacultyEngagement = lazyWithRetry(() => import("@/pages/ProgramManagement/Faculty/facultyEngagement"));
 const ModeratorDashboard = lazyWithRetry(() => import("@/pages/ProgramManagement/Moderator/moderatorDashboard"));
 const ParticipantDashboard = lazyWithRetry(() => import("@/pages/Participant/ParticipantDashboard"));
+const EventLandingPage = lazyWithRetry(() => import("@/pages/Participant/EventLandingPage"));
+const CreateTeamPage = lazyWithRetry(() => import("@/pages/Participant/CreateTeamPage"));
+const JoinTeamPage = lazyWithRetry(() => import("@/pages/Participant/JoinTeamPage"));
+const ProblemStatementsPage = lazyWithRetry(() => import("@/pages/Participant/ProblemStatementsPage"));
+const ProblemStatementsSelectPage = lazyWithRetry(() => import("@/pages/Participant/ProblemStatementsSelectPage"));
+const ProblemStatementDetailPage = lazyWithRetry(() => import("@/pages/Participant/ProblemStatementDetailPage"));
+const FacultyMentorsSelectPage = lazyWithRetry(() => import("@/pages/Participant/FacultyMentorsSelectPage"));
+const CandidatesDirectoryPage = lazyWithRetry(() => import("@/pages/Participant/CandidatesDirectoryPage"));
+const TeamProfilePage = lazyWithRetry(() => import("@/pages/Participant/TeamProfilePage"));
 const JobFeed = lazyWithRetry(() => import("@/pages/JobFeed/index"));
 
 const ProjectsRouteWrapper: React.FC = () => {
@@ -258,6 +267,166 @@ function App() {
               <Route path={routes.acceptInvite} element={<AcceptInvite />} />
 
               {/* Event Workspace & Participant Routes */}
+              <Route
+                path="/event-details"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <EventLandingPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/events/:eventId/details"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <EventLandingPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/events/:eventId/problem-statements"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <ProblemStatementsPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/events/:eventId/problem-statements/select"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <ProblemStatementsSelectPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/events/:eventId/problem-statements/:psId/select"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <ProblemStatementDetailPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/event-problem-statements"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <ProblemStatementsPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/events/:eventId/mentors/select"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <FacultyMentorsSelectPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/events/:eventId/mentors"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <FacultyMentorsSelectPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/events/:eventId/candidates"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <CandidatesDirectoryPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/events/:eventId/free-agents"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <CandidatesDirectoryPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/event-candidates"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <CandidatesDirectoryPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/events/:eventId/create-team"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <CreateTeamPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/events/:eventId/join-team"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <JoinTeamPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/events/:eventId/join"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <JoinTeamPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/events/:eventId/teams/:teamId"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <TeamProfilePage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/events/:eventId/teams/:teamId/apply"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <TeamProfilePage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="/events/:eventId"
                 element={

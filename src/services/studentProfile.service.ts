@@ -22,7 +22,12 @@ export const StudentProfileService = {
     try {
       const res = await eventApiClient.get("/participant/profile");
       return res.data?.data;
-    } catch {
+    } catch (err: any) {
+      if (err?.response?.status === 404) {
+        const fallbackRes = await eventApiClient.get("/profile").catch(() => null);
+        return fallbackRes?.data?.data || null;
+      }
+      console.warn("Could not fetch participant profile:", err?.message);
       return null;
     }
   },
@@ -45,8 +50,14 @@ export const StudentProfileService = {
     return res.data?.data || [];
   },
 
-  getFreeAgents: async (eventId: string) => {
-    const res = await eventApiClient.get(`/${eventId}/free-agents`);
+  getFreeAgents: async (eventId: string, params?: { keywords?: string; skills?: string; role?: string; q?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.keywords) query.set('keywords', params.keywords);
+    if (params?.skills) query.set('skills', params.skills);
+    if (params?.role) query.set('role', params.role);
+    if (params?.q) query.set('q', params.q);
+    const queryString = query.toString() ? `?${query.toString()}` : '';
+    const res = await eventApiClient.get(`/${eventId}/free-agents${queryString}`);
     return res.data?.data || [];
   },
 

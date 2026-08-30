@@ -1,5 +1,4 @@
-import React from 'react';
-import { Sparkles, TrendingDown, TrendingUp, AlertTriangle, Lightbulb } from 'lucide-react';
+import { TrendingDown, TrendingUp, AlertTriangle, Lightbulb } from 'lucide-react';
 
 const mockInsights = [
   {
@@ -82,11 +81,11 @@ const InsightsView: React.FC = () => {
         <div className="absolute right-0 top-0 w-64 h-64 bg-[#E3EFE8] rounded-full blur-3xl opacity-50 -translate-y-1/2 translate-x-1/2 pointer-events-none" />
         <div className="relative z-10">
           <div className="flex items-center gap-3 mb-2">
-            <Sparkles className="w-6 h-6 text-[#D4B57E]" />
-            <h2 className="text-2xl font-black text-[#2A2B2A]">AI Insights & Recommendations</h2>
+            <Lightbulb className="w-6 h-6 text-[#D4B57E]" />
+            <h2 className="text-2xl font-black text-[#2A2B2A]">Ecosystem Insights & Recommendations</h2>
           </div>
           <p className="text-[#6E6259] text-sm max-w-2xl">
-            Sthitih AI analyzes your PBL ecosystem in real-time, detecting risks, surfacing accreditation compliance gaps, and identifying performance trends across students and faculty.
+            Sthitih analytics monitors your PBL ecosystem in real-time, detecting risks, surfacing accreditation compliance gaps, and identifying performance trends across students and faculty.
           </p>
         </div>
       </div>
@@ -113,7 +112,7 @@ const InsightsView: React.FC = () => {
 
           <div className="text-center pt-8 pb-4">
             <p className="text-xs font-bold text-[#8B7E74] uppercase tracking-wider flex items-center justify-center gap-2">
-              <Sparkles className="w-4 h-4" /> End of Insights Feed
+              End of Insights Feed
             </p>
           </div>
         </div>

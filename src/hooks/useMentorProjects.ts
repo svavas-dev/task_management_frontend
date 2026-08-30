@@ -18,7 +18,7 @@ export interface DetailedProject {
   lastActivity: string;
 }
 
-export const useMentorProjects = (targetRole: string) => {
+export const useMentorProjects = (targetRole: string = "Functional Mentor") => {
   const [projects, setProjects] = useState<DetailedProject[]>([]);
   const [events, setEvents] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -29,17 +29,25 @@ export const useMentorProjects = (targetRole: string) => {
       setLoading(true);
       setError(null);
 
-      const [projectsRes, eventsRes] = await Promise.all([
+      const [projectsRes, eventsRes, mentoredTeamsRes] = await Promise.all([
         getMyProjects().catch(() => ({ data: { data: [] } })),
-        EventService.getEvents().catch(() => [])
+        EventService.getEvents().catch(() => []),
+        EventService.getMyMentoredTeams().catch(() => [])
       ]);
 
       const rawProjects = projectsRes?.data?.data || projectsRes?.data || [];
       const allProjects = Array.isArray(rawProjects) ? rawProjects : [];
       const allEvents = Array.isArray(eventsRes) ? eventsRes : [];
-      setEvents(allEvents);
+      const allMentoredTeams = Array.isArray(mentoredTeamsRes) ? mentoredTeamsRes : [];
 
-      // 1. Fetch user role in each project in parallel
+      // 1. Only include events where user has mentor/advisor/manager role
+      const mentorEvents = allEvents.filter((e: any) => {
+        const r = (e.role || '').toLowerCase();
+        return r.includes('mentor') || r.includes('advisor') || r.includes('manager') || r.includes('admin');
+      });
+      setEvents(mentorEvents);
+
+      // 2. Fetch user role in PIS projects in parallel
       const projectsWithRoles = await Promise.all(
         allProjects.map(async (project: any) => {
           try {
@@ -47,38 +55,24 @@ export const useMentorProjects = (targetRole: string) => {
             const roleRes = await getUserRoleInProject(projectId);
             return { ...project, userRole: roleRes?.role || "" };
           } catch (err) {
-            console.error(`Failed to fetch user role for project ${project.id || project._id}:`, err);
             return { ...project, userRole: "" };
           }
         })
       );
 
-      // 2. Filter projects to match any mentor or advisor role (case-insensitive)
+      // Filter projects to match mentor/advisor
       const filtered = projectsWithRoles.filter((project) => {
         const roleStr = project.userRole?.toLowerCase().trim() || "";
-        // Match any project where user is a mentor or advisor
         return roleStr.includes("mentor") || roleStr.includes("advisor");
       });
 
-      // 3. For each matching project, fetch detailed information
-      const detailed = await Promise.all(
+      // Map PIS projects
+      const detailedPIS: DetailedProject[] = await Promise.all(
         filtered.map(async (project: any) => {
           try {
             const projectId = project.id || project._id;
             const membersRes = await getallprojectmembers(projectId).catch(() => []);
-            const progress = 0;
             const members = membersRes || [];
-
-            const overdueTasks = 0;
-            const totalTasks = 0;
-
-            let riskLevel: "Low" | "Medium" | "High" = "Low";
-            if (overdueTasks > 5 || (totalTasks > 0 && overdueTasks / totalTasks > 0.25)) {
-              riskLevel = "High";
-            } else if (overdueTasks > 1 || (totalTasks > 0 && overdueTasks / totalTasks > 0.1)) {
-              riskLevel = "Medium";
-            }
-
             return {
               id: projectId,
               projectTitle: project.projectTitle || "Untitled Project",
@@ -86,22 +80,21 @@ export const useMentorProjects = (targetRole: string) => {
               projectCategory: project.projectCategory || "Uncategorized",
               memberCount: typeof project.memberCount === "number" ? project.memberCount : members.length || 1,
               userRole: project.userRole,
-              progress,
+              progress: 0,
               members,
-              overdueTasks,
-              totalTasks,
-              riskLevel,
-              csfAchievement: progress,
-              lastActivity: overdueTasks > 0 ? `${overdueTasks} overdue task(s)` : "Active recently",
+              overdueTasks: 0,
+              totalTasks: 0,
+              riskLevel: "Low" as const,
+              csfAchievement: 0,
+              lastActivity: "Active recently",
             };
-          } catch (err) {
-            console.error(`Error loading project details for ${project.id}:`, err);
+          } catch {
             return {
               id: project.id || project._id,
               projectTitle: project.projectTitle || "Untitled Project",
               Teamname: project.Teamname || "Unassigned Team",
               projectCategory: project.projectCategory || "Uncategorized",
-              memberCount: typeof project.memberCount === "number" ? project.memberCount : 1,
+              memberCount: 1,
               userRole: project.userRole,
               progress: 0,
               members: [],
@@ -115,7 +108,24 @@ export const useMentorProjects = (targetRole: string) => {
         })
       );
 
-      setProjects(detailed);
+      // Map Event mentored teams
+      const detailedEventTeams: DetailedProject[] = allMentoredTeams.map((t: any) => ({
+        id: t.id,
+        projectTitle: t.Challenge?.title || t.name || "Event Hackathon Team",
+        Teamname: t.name || "Hackathon Team",
+        projectCategory: t.Event?.name || "Hackathon Track",
+        memberCount: Array.isArray(t.TeamMembers) ? t.TeamMembers.length : (t.member_count || 1),
+        userRole: "Faculty Advisor / Mentor",
+        progress: t.status === "approved" ? 75 : 40,
+        members: t.TeamMembers || [],
+        overdueTasks: 0,
+        totalTasks: 0,
+        riskLevel: "Low" as const,
+        csfAchievement: 50,
+        lastActivity: `Event: ${t.Event?.name || 'Hackathon'}`,
+      }));
+
+      setProjects([...detailedEventTeams, ...detailedPIS]);
     } catch (err) {
       console.error("Failed to load mentor/advisor projects:", err);
       setError("Failed to fetch projects data");
@@ -134,5 +144,6 @@ export const useMentorProjects = (targetRole: string) => {
     loading,
     error,
     refresh: fetchProjectsData,
+    refreshProjects: fetchProjectsData,
   };
 };

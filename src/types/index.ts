@@ -154,6 +154,24 @@ export interface Event {
   volunteers?: any | null;
   status?: string;
   is_judging_active?: boolean;
+  institution_name?: string | null;
+  institute_logo?: string | null;
+  event_logo?: string | null;
+  logo_url?: string | null;
+  purpose?: string | null;
+  scope?: string | null;
+  goals?: string | null;
+  outcomes_planned?: string | null;
+  spoc_name?: string | null;
+  spoc_designation?: string | null;
+  spoc_email?: string | null;
+  spoc_phone?: string | null;
+  venue_name?: string | null;
+  venue_city?: string | null;
+  min_team_size?: number;
+  max_team_size?: number;
+  require_female_member?: boolean;
+  min_female_count?: number;
 }
 
 export interface Challenge {
