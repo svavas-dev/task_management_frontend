@@ -20,7 +20,6 @@ import {
   Building,
   Building2,
   AlertCircle,
-  Sparkles,
   BookOpen,
   Code2,
   Palette,
@@ -697,7 +696,7 @@ export default function ProfilePage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E4D8C8] pb-3">
               <div>
                 <span className="text-[11px] font-black uppercase tracking-wider text-[#C66B3D] flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <ShieldCheck className="w-3.5 h-3.5" />
                   Mentor Classification — Strict Single Role
                 </span>
                 <h3 className="text-base font-black text-[#1B4332] mt-0.5">

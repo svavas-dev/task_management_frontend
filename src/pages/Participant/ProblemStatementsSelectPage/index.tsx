@@ -146,6 +146,7 @@ export const ProblemStatementsSelectPage: React.FC = () => {
     }
 
     try {
+      localStorage.setItem(`selected_ps_${eventId}`, JSON.stringify(ps));
       sessionStorage.setItem(`selected_ps_${eventId}`, JSON.stringify(ps));
       if (team?.id) {
         await EventService.updateTeamProblemStatement(eventId || '', team.id, ps.id, ps.title).catch(() => {});

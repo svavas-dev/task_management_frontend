@@ -428,11 +428,11 @@ export const CreateTeamPage: React.FC = () => {
               </div>
             </div>
 
-            {/* ═══════ AUTOFETCHED TEAM LEADER DOSSIER CARD (REPLACING IMAGE 2) ═══════ */}
-            <div className="p-5 lg:p-6 border-t border-[#B8A790]/40 bg-white/60 backdrop-blur-xs space-y-3">
+            {/* ═══════ AUTOFETCHED TEAM LEADER PROFILE CARD ═══════ */}
+            <div className="p-5 lg:p-6 border-t border-[#B8A790]/40 bg-white/60 backdrop-blur-sm space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-black uppercase tracking-wider text-[#8B5A2B] block">
-                  TEAM LEADER DOSSIER
+                  TEAM LEADER PROFILE
                 </span>
                 <span className="px-2 py-0.5 rounded-md bg-[#1B4332] text-white font-black text-[9px] uppercase tracking-wider">
                   LEADER

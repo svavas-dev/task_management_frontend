@@ -32,6 +32,19 @@ export const StudentProfileService = {
     }
   },
 
+  getProfileById: async (userId?: string, email?: string) => {
+    try {
+      if (!userId && !email) return null;
+      const query = email ? `?email=${encodeURIComponent(email)}` : '';
+      const endpoint = userId ? `/participant/profile/${userId}${query}` : `/participant/profile${query}`;
+      const res = await eventApiClient.get(endpoint);
+      return res.data?.data || null;
+    } catch (err: any) {
+      console.warn("Could not fetch candidate profile by id:", err?.message);
+      return null;
+    }
+  },
+
   updateProfile: async (data: any) => {
     try {
       const res = await eventApiClient.put("/participant/profile", data);

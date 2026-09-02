@@ -213,32 +213,33 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
 
       try {
         setIsSubmitting(true);
-        const newMember = {
-          id: `m-${Date.now()}`,
-          user_id: verifiedCandidate.user_id || `u-${Date.now()}`,
-          role: customRole.trim(),
-          is_leader: false,
-          gender: verifiedCandidate.gender,
-          User: {
-            name: verifiedCandidate.name,
-            display_name: verifiedCandidate.name,
-            email: verifiedCandidate.email,
-            gender: verifiedCandidate.gender,
-            department: verifiedCandidate.department,
-          },
-        };
+        if (!teamId) {
+          toast.error('No team found. Please create or select a team first.');
+          return;
+        }
 
-        if (onMemberAdded) {
-          onMemberAdded(newMember);
+        const candidateUserId = verifiedCandidate.user_id || verifiedCandidate.id;
+        const candidateEmail = verifiedCandidate.email;
+
+        // Execute real API call to save directly into team_members table in MySQL
+        const savedMember = await EventService.addTeamMember(teamId, {
+          userId: candidateUserId,
+          email: candidateEmail,
+          role: customRole.trim(),
+        });
+
+        if (onMemberAdded && savedMember) {
+          onMemberAdded(savedMember);
         }
         if (onInviteSuccess) {
           onInviteSuccess();
         }
 
-        toast.success(`Successfully invited and added ${verifiedCandidate.name} as ${customRole.trim()}!`);
+        toast.success(`Successfully added ${verifiedCandidate.name} as ${customRole.trim()}!`);
         onClose();
-      } catch (err) {
-        toast.error('Failed to send invitation');
+      } catch (err: any) {
+        const errorMsg = err?.response?.data?.error || err?.response?.data?.message || err?.message || 'Failed to add team member';
+        toast.error(errorMsg);
       } finally {
         setIsSubmitting(false);
       }

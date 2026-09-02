@@ -15,7 +15,7 @@ import {
   Send, HelpCircle, Code, Plus, X, ArrowRight, UserCheck,
   Search, ShieldCheck, Target, FileText, CheckSquare,
   Folder, PlayCircle, Activity, History, GraduationCap,
-  Rocket, HeartHandshake, Sparkles, AlertTriangle
+  Rocket, HeartHandshake, AlertTriangle
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import LeaderTasksTab from '@/pages/ProjectLeader/Dashboard/TasksTab/index';
@@ -223,7 +223,8 @@ const ParticipantDashboard: React.FC = () => {
         },
       ];
 
-      setEventChallenges(challenges && challenges.length > 0 ? challenges : fallbackChallenges);
+      const resolvedChallenges = challenges && challenges.length > 0 ? challenges : fallbackChallenges;
+      setEventChallenges(resolvedChallenges);
       setThreads(ths || []);
       setMatchmakerList(matcher || []);
       setFreeAgents(agentList && agentList.length > 0 ? agentList : fallbackFreeAgents);
@@ -231,8 +232,33 @@ const ParticipantDashboard: React.FC = () => {
       setIncompleteTeams(incTeams || []);
       setJobPostsList(jobs || []);
 
+      // Restore problem statement selection from DB (liveTeam.Challenge / challenge_id) or local/session storage
+      let initialPs: any = null;
+      if (liveTeam?.Challenge) {
+        initialPs = liveTeam.Challenge;
+      } else if (liveTeam?.challenge_id) {
+        initialPs = resolvedChallenges.find((c: any) => c.id === liveTeam.challenge_id) || null;
+      }
+
+      if (!initialPs && typeof window !== 'undefined' && event?.id) {
+        try {
+          const stored = localStorage.getItem(`selected_ps_${event.id}`) || sessionStorage.getItem(`selected_ps_${event.id}`);
+          if (stored) {
+            initialPs = JSON.parse(stored);
+          }
+        } catch {}
+      }
+
+      if (initialPs) {
+        setSelectedPS(initialPs);
+      }
+
       if (liveTeam && (liveTeam.id || liveTeam.name)) {
-        setTeam(liveTeam);
+        setTeam({
+          ...liveTeam,
+          ps_title: initialPs?.title || liveTeam.Challenge?.title || (liveTeam as any).ps_title,
+          challenge_id: initialPs?.id || liveTeam.challenge_id,
+        });
         setTeamMembers(liveTeam.TeamMembers || []);
         setSubUrl(liveTeam.submission_url || '');
         setSubRepo(liveTeam.submission_repo || '');
@@ -241,28 +267,12 @@ const ParticipantDashboard: React.FC = () => {
           setOnboardedMentor(liveTeam.mentor || liveTeam.faculty_mentor);
         }
       } else {
-        const defaultTeam: any = {
-          id: 'team-demo-001',
-          name: 'InnovateX Bharat',
-          invite_code: 'BHARAT-2026',
-          leader_id: user?.id || 'usr-leader-01',
-          TeamMembers: [
-            {
-              id: 'tm-leader',
-              is_leader: true,
-              role: 'Team Leader / Full-Stack Architect',
-              User: {
-                name: user?.name || user?.display_name || 'Svavas Developer',
-                display_name: user?.name || user?.display_name || 'Svavas Developer',
-                email: user?.email || 'svavas.dev@gmail.com',
-                gender: user?.gender || 'MALE',
-                department: user?.department || 'Computer Science & Engineering',
-              }
-            }
-          ]
-        };
-        setTeam(defaultTeam);
-        setTeamMembers(defaultTeam.TeamMembers);
+        setTeam(null);
+        setTeamMembers([]);
+        setSubUrl('');
+        setSubRepo('');
+        setSubPitch('');
+        setOnboardedMentor(null);
       }
     } catch (err) {
       console.error(err);
@@ -591,6 +601,7 @@ const ParticipantDashboard: React.FC = () => {
     }
     try {
       if (selectedEvent?.id) {
+        localStorage.setItem(`selected_ps_${selectedEvent.id}`, JSON.stringify(c));
         sessionStorage.setItem(`selected_ps_${selectedEvent.id}`, JSON.stringify(c));
         if (team?.id) {
           EventService.updateTeamProblemStatement(selectedEvent.id, team.id, c.id, c.title).catch(() => {});
@@ -695,6 +706,8 @@ const ParticipantDashboard: React.FC = () => {
     // 3. Problem statement selection check
     const psSelectedOk = Boolean(
       selectedPS || 
+      (team as any)?.Challenge ||
+      (team as any)?.challenge_id ||
       (team as any)?.problem_statement || 
       (team as any)?.problem_statement_id || 
       (team as any)?.ps_title || 
@@ -776,7 +789,7 @@ const ParticipantDashboard: React.FC = () => {
         statusText: femaleMemberOk
           ? 'Gender inclusion rule satisfied for finalized roster.'
           : 'Requires at least 1 female competitor in finalized team roster.',
-        icon: Sparkles,
+        icon: Users,
       }] : []),
       ...(requireSpoc ? [{
         id: 'spoc_consent',
@@ -1993,7 +2006,7 @@ const ParticipantDashboard: React.FC = () => {
                                 }}
                                 className="flex-1 py-1.5 rounded-lg bg-white border border-[#BFB09C] text-stone-800 text-[10px] font-black hover:bg-[#FAF9F6] transition-all cursor-pointer"
                               >
-                                View Dossier
+                                View Profile
                               </button>
                               <button
                                 type="button"
@@ -2072,21 +2085,29 @@ const ParticipantDashboard: React.FC = () => {
                           <button
                             type="button"
                             disabled={teamConstraints.isMaxCapacityReached}
-                            onClick={() => {
+                            onClick={async () => {
                               if (teamConstraints.isMaxCapacityReached) {
                                 toast.error(`Cannot accept candidate: Team has already reached the maximum capacity of ${teamConstraints.maxSize} members.`);
                                 return;
                               }
-                              setTeamMembers([
-                                ...teamMembers,
-                                {
-                                  id: `m-${Date.now()}`,
-                                  is_leader: false,
-                                  User: { display_name: app.name, email: app.email, name: app.name }
+                              if (!team?.id) {
+                                toast.error('Team not found');
+                                return;
+                              }
+                              try {
+                                const savedMember = await EventService.addTeamMember(team.id, {
+                                  email: app.email,
+                                  role: app.role || 'Teammate',
+                                });
+                                if (savedMember) {
+                                  setTeamMembers(prev => [...prev, savedMember]);
                                 }
-                              ]);
-                              setTeamApplicants(teamApplicants.map(a => a.id === app.id ? { ...a, status: 'ACCEPTED' } : a));
-                              toast.success(`Accepted ${app.name}'s application! Added to team.`);
+                                setTeamApplicants(teamApplicants.map(a => a.id === app.id ? { ...a, status: 'ACCEPTED' } : a));
+                                toast.success(`Accepted ${app.name}'s application! Added to team.`);
+                              } catch (err: any) {
+                                const msg = err?.response?.data?.error || err?.response?.data?.message || 'Failed to add applicant to team';
+                                toast.error(msg);
+                              }
                             }}
                             className={`px-4 py-2 rounded-xl text-white text-xs font-black shadow-xs flex items-center gap-1 ${
                               teamConstraints.isMaxCapacityReached

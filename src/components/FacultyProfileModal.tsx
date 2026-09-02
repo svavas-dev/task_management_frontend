@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   X, Mail, Building, Building2, Award, CheckCircle2, 
@@ -19,6 +19,25 @@ export const FacultyProfileModal: React.FC<FacultyProfileModalProps> = ({
   faculty,
   onOnboard
 }) => {
+  // Background scroll lock & ESC key listener
+  useEffect(() => {
+    if (!isOpen) return;
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose]);
+
   if (!isOpen || !faculty) return null;
 
   const isIndustry = faculty.mentor_type === 'industry' || Boolean(faculty.company_name);
@@ -57,12 +76,12 @@ export const FacultyProfileModal: React.FC<FacultyProfileModalProps> = ({
           className="relative w-full max-w-2xl bg-[#FAF9F6] border border-[#BFB09C] rounded-3xl shadow-2xl overflow-hidden z-10 font-sans max-h-[90vh] overflow-y-auto"
         >
           {/* Header Banner */}
-          <div className="h-28 bg-linear-to-r from-[#1B4332] via-[#2D6A4F] to-[#081C15] p-6 flex items-start justify-between relative overflow-hidden">
+          <div className="h-28 bg-gradient-to-r from-[#1B4332] via-[#2D6A4F] to-[#081C15] p-6 flex items-start justify-between relative overflow-hidden">
             <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px]" />
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-xs text-white text-[10px] font-black uppercase tracking-wider border border-white/20">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-sm text-white text-[10px] font-black uppercase tracking-wider border border-white/20">
                 {isIndustry ? <Briefcase className="w-3.5 h-3.5 text-amber-300" /> : <GraduationCap className="w-3.5 h-3.5 text-emerald-300" />}
-                {isIndustry ? "Verified Industry Expert Mentor Dossier" : "Verified Academic Faculty Advisor Dossier"}
+                {isIndustry ? "Verified Industry Expert Profile" : "Verified Faculty Advisor Profile"}
               </span>
             </div>
             <button
@@ -82,7 +101,7 @@ export const FacultyProfileModal: React.FC<FacultyProfileModalProps> = ({
                   {faculty.profilePhoto ? (
                     <img src={faculty.profilePhoto} alt="Mentor" className="w-full h-full object-cover rounded-xl" />
                   ) : (
-                    <div className="w-full h-full rounded-xl bg-linear-to-br from-[#1B4332] to-[#081C15] text-white flex items-center justify-center font-black text-2xl uppercase shadow-inner">
+                    <div className="w-full h-full rounded-xl bg-gradient-to-br from-[#1B4332] to-[#081C15] text-white flex items-center justify-center font-black text-2xl uppercase shadow-inner">
                       {(faculty.display_name || faculty.name || 'M').charAt(0)}
                     </div>
                   )}
@@ -110,7 +129,7 @@ export const FacultyProfileModal: React.FC<FacultyProfileModalProps> = ({
                   onClose();
                   onOnboard(faculty);
                 }}
-                className="px-5 py-2.5 rounded-xl bg-linear-to-r from-[#2D6A4F] to-[#1B4332] hover:from-[#1B4332] hover:to-[#123124] text-white text-xs font-black shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer shrink-0"
+                className="px-5 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer shrink-0"
               >
                 <UserCheck className="w-3.5 h-3.5" />
                 <span>Onboard as Mentor</span>
@@ -157,7 +176,7 @@ export const FacultyProfileModal: React.FC<FacultyProfileModalProps> = ({
                 {specializations.map((spec, idx) => (
                   <span
                     key={idx}
-                    className="px-2.5 py-1 rounded-lg bg-white border border-[#BFB09C] text-[#1B4332] text-xs font-black shadow-2xs"
+                    className="px-2.5 py-1 rounded-lg bg-white border border-[#BFB09C] text-[#1B4332] text-xs font-black shadow-sm"
                   >
                     ✦ {spec}
                   </span>

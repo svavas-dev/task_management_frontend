@@ -27,8 +27,8 @@ export const CandidatesDirectoryPage: React.FC = () => {
   const [invitedCandidateIds, setInvitedCandidateIds] = useState<Set<string>>(new Set());
 
   // Modal States
-  const [selectedCandidateForDossier, setSelectedCandidateForDossier] = useState<any | null>(null);
-  const [isDossierModalOpen, setIsDossierModalOpen] = useState(false);
+  const [selectedCandidateForProfile, setSelectedCandidateForProfile] = useState<any | null>(null);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [selectedCandidateForInvite, setSelectedCandidateForInvite] = useState<any | null>(null);
 
@@ -198,9 +198,9 @@ export const CandidatesDirectoryPage: React.FC = () => {
     });
   }, [candidatesList, searchQuery, selectedDept, selectedGender]);
 
-  const handleOpenDossier = (candidate: any) => {
-    setSelectedCandidateForDossier(candidate);
-    setIsDossierModalOpen(true);
+  const handleOpenProfile = (candidate: any) => {
+    setSelectedCandidateForProfile(candidate);
+    setIsProfileModalOpen(true);
   };
 
   const handleInitiateInvite = (candidate: any) => {
@@ -401,7 +401,7 @@ export const CandidatesDirectoryPage: React.FC = () => {
                     className={`p-5 rounded-3xl bg-white border transition-all shadow-xs flex flex-col justify-between cursor-pointer ${
                       isInvited ? 'border-amber-400 bg-amber-50/20' : 'border-[#D8CFBC] hover:border-[#1B4332]'
                     }`}
-                    onClick={() => handleOpenDossier(candidate)}
+                    onClick={() => handleOpenProfile(candidate)}
                   >
                     <div className="space-y-3">
                       {/* Top Badges & Avatar */}
@@ -472,10 +472,10 @@ export const CandidatesDirectoryPage: React.FC = () => {
                     <div className="flex items-center gap-2 pt-4 border-t border-stone-100 mt-4" onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
-                        onClick={() => handleOpenDossier(candidate)}
+                        onClick={() => handleOpenProfile(candidate)}
                         className="flex-1 py-2 rounded-xl bg-white border border-[#D8CFBC] hover:bg-[#FAF6F0] text-stone-800 text-[11px] font-black transition-all cursor-pointer"
                       >
-                        View Dossier
+                        View Profile
                       </button>
 
                       {isInvited ? (
@@ -503,11 +503,11 @@ export const CandidatesDirectoryPage: React.FC = () => {
           )}
         </div>
 
-        {/* ══════════ DOSSIER MODAL ══════════ */}
+        {/* ══════════ CANDIDATE PROFILE MODAL ══════════ */}
         <CandidateProfileModal
-          isOpen={isDossierModalOpen}
-          onClose={() => setIsDossierModalOpen(false)}
-          candidate={selectedCandidateForDossier}
+          isOpen={isProfileModalOpen}
+          onClose={() => setIsProfileModalOpen(false)}
+          candidate={selectedCandidateForProfile}
           onInvite={(cand) => handleInitiateInvite(cand)}
         />
 

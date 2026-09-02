@@ -317,6 +317,16 @@ export class EventService {
     }
   }
 
+  static async addTeamMember(teamId: string, payload: { userId?: string; email?: string; role: string; is_leader?: boolean }) {
+    const res = await eventApiClient.post(`/teams/${teamId}/members`, payload);
+    return res.data?.data || res.data;
+  }
+
+  static async removeTeamMember(teamId: string, memberId: string) {
+    const res = await eventApiClient.delete(`/teams/${teamId}/members/${memberId}`);
+    return res.data?.data || res.data;
+  }
+
   static async sendCandidateInvite(_eventId: string, payload: { teamId: string; candidateEmail: string; candidateName?: string; roleTitle: string; message?: string }) {
     try {
       const res = await eventApiClient.post(`/teams/${payload.teamId}/invite-candidate`, payload);

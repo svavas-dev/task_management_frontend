@@ -10,7 +10,6 @@ import {
   Mail,
   Building,
   ShieldCheck,
-  Sparkles,
   CheckCircle,
   CheckCircle2,
   Loader2,
@@ -445,7 +444,7 @@ export const FacultyMentorsSelectPage: React.FC = () => {
                           }}
                           className="flex-1 py-2 rounded-xl bg-white border border-[#E8DFD1] hover:bg-[#FAF6F0] text-stone-800 text-xs font-black transition-all cursor-pointer shadow-2xs hover:scale-105 active:scale-95 text-center"
                         >
-                          View Dossier
+                          View Profile
                         </button>
                         <button
                           type="button"
@@ -564,7 +563,7 @@ export const FacultyMentorsSelectPage: React.FC = () => {
             {/* INSTITUTIONAL GOVERNANCE NOTE */}
             <div className="p-5 rounded-3xl bg-white border border-[#E8DFD1] shadow-2xs space-y-2">
               <div className="flex items-center gap-2 text-stone-900 font-extrabold text-xs">
-                <Sparkles className="w-4 h-4 text-[#2D6A4F]" />
+                <ShieldCheck className="w-4 h-4 text-[#2D6A4F]" />
                 <span>Mentorship Governance Rules</span>
               </div>
               <p className="text-[11px] text-stone-600 leading-relaxed font-medium">
