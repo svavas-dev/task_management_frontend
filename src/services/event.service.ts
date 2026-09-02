@@ -110,10 +110,51 @@ export class EventService {
   // Challenges / Problem Statements
   static async getChallenges(eventId: string) {
     try {
+      const res = await eventApiClient.get(`/events/${eventId}/problem-statements?status=published`);
+      const psList = res.data?.data;
+      if (Array.isArray(psList) && psList.length > 0) {
+        return psList.map((ps: any) => {
+          const rawTitle = (ps.title || '').trim();
+          const rawTheme = (ps.theme || '').trim();
+          const rawDesc = (ps.description || '').trim();
+
+          let cleanTitle = rawTitle;
+          let cleanTheme = rawTheme;
+
+          if (rawDesc && rawDesc !== 'No description provided.' && rawDesc !== 'Problem details provided in Excel.') {
+            if (
+              !rawTitle ||
+              rawTitle.toLowerCase().includes(rawTheme.toLowerCase()) ||
+              rawTitle.toLowerCase().endsWith('innovation') ||
+              rawDesc.length > rawTitle.length
+            ) {
+              cleanTitle = rawDesc;
+            }
+          }
+
+          if (cleanTheme.endsWith(' Innovation')) cleanTheme = cleanTheme.replace(/ Innovation$/, '');
+
+          return {
+            id: ps.id || ps.psId,
+            code: ps.psId,
+            title: cleanTitle,
+            domain: cleanTheme,
+            category: ps.category,
+            organization: ps.organization || ps.submittingDept,
+            description: cleanTitle,
+            expected_solution: ps.expectedSolution || ps.expected_solution,
+            allowed_submissions: ps.allowedSubmissions != null ? ps.allowedSubmissions : 'Unlimited',
+            last_submission_date: ps.lastSubmissionDate
+          };
+        });
+      }
+    } catch (err) {
+      console.warn("Failed to fetch published problem statements, trying legacy challenges endpoint:", err);
+    }
+    try {
       const res = await eventApiClient.get(`/challenges/${eventId}`);
       return res.data?.data || res.data || [];
     } catch (err) {
-      console.warn("Failed to fetch challenges:", err);
       return [];
     }
   }
