@@ -26,6 +26,7 @@ interface InviteData {
     id: string;
     email: string;
     role: string;
+    recipientName?: string;
     category: string;
     message: string;
     expiresAt: string;
@@ -163,14 +164,17 @@ function AcceptInvite() {
             isEvent = true;
             setEventInviteMeta(eventVerifyRes);
             const resolvedRole = eventVerifyRes.role || queryRole || "participant";
-            const roleName = (resolvedRole === 'mentor' || resolvedRole === 'faculty') ? 'Faculty Advisor / Mentor' : 'Participant';
+            const roleName = (resolvedRole === 'mentor' || resolvedRole === 'faculty') ? 'Faculty Advisor / Mentor' : 'Student Participant';
+            const eventTitle = eventVerifyRes.eventName || "Sthitih Event";
             pmData = {
               invitationId: eventVerifyRes.invitationId || token,
               email: eventVerifyRes.email || auth.user?.email || "",
+              recipientName: eventVerifyRes.name || "",
               role: resolvedRole,
+              roleLabel: roleName,
               expiresAt: new Date(Date.now() + 864000000).toISOString(),
               programId: eventVerifyRes.eventId || queryEventId,
-              name: `${eventVerifyRes.eventName || "Sthitih Event"} (${roleName})`,
+              name: eventTitle,
               existingUser: eventVerifyRes.existingUser,
             };
             console.log("📌 Event Invitation verified successfully:", pmData);
@@ -211,9 +215,10 @@ function AcceptInvite() {
         invite: {
           id: pmData.invitationId || pmData.programId || "inst_qr",
           email: pmData.email || "",
-          role: pmData.role || "participant",
+          recipientName: pmData.recipientName || "",
+          role: pmData.roleLabel || pmData.role || "participant",
           category: "",
-          message: `You've been invited as a ${pmData.role || "participant"}`,
+          message: `You've been invited as a ${pmData.roleLabel || pmData.role || "participant"}`,
           expiresAt: pmData.expiresAt || new Date(Date.now() + 864000000).toISOString(),
           isExternal: true,
           project: {
@@ -262,12 +267,32 @@ function AcceptInvite() {
       const returnUrl = `/accept-invite/${token}${currentQuery}`;
       const inviteEmail = mappedInviteData.invite.email || "";
       const inviteRole = mappedInviteData.invite.role || "";
+      const recipientName = mappedInviteData.invite.recipientName || "";
 
       if (mappedInviteData.invite.existingUser === false) {
-        console.log("5. User does not exist, routing to signup");
-        navigate(`/signup?returnTo=${encodeURIComponent(returnUrl)}&email=${encodeURIComponent(inviteEmail)}&role=${encodeURIComponent(inviteRole)}`, {
-          replace: true
-        });
+        console.log("5. User does not exist, routing to signup with invite context");
+        const pendingInvitePayload = {
+          token: token,
+          inviteData: mappedInviteData,
+        };
+        try {
+          sessionStorage.setItem("pendingInvite", JSON.stringify(pendingInvitePayload));
+        } catch (e) {
+          console.warn("Could not save pendingInvite to sessionStorage:", e);
+        }
+
+        navigate(
+          `/signup?returnTo=${encodeURIComponent(returnUrl)}&email=${encodeURIComponent(inviteEmail)}&role=${encodeURIComponent(inviteRole)}&token=${encodeURIComponent(token || "")}&name=${encodeURIComponent(recipientName)}`,
+          {
+            replace: true,
+            state: {
+              inviteToken: token,
+              inviteData: mappedInviteData,
+              email: inviteEmail,
+              name: recipientName,
+            }
+          }
+        );
       } else {
         console.log("5. User exists or pending, routing to login");
         navigate(`/login?returnTo=${encodeURIComponent(returnUrl)}&email=${encodeURIComponent(inviteEmail)}`, {

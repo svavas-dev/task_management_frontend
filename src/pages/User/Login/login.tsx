@@ -1,6 +1,6 @@
 // @/pages/User/Login/login.tsx
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import logoImg from "@/assets/Sthitih_Logo.png";
 import { motion } from "framer-motion";
@@ -315,6 +315,14 @@ const Login: React.FC = () => {
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const emailParam = params.get("email") || location.state?.email;
+    if (emailParam) {
+      setLoginId(emailParam.trim());
+    }
+  }, [location]);
 
   // UI State
   const [isLoading, setIsLoading] = useState(false);

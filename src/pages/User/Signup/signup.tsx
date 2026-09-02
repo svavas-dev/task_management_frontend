@@ -378,8 +378,12 @@ const Register: React.FC = () => {
     const searchParams = new URLSearchParams(location.search);
     const queryToken = searchParams.get("token");
     const queryRole = searchParams.get("role");
+    const queryEmail = searchParams.get("email");
+    const queryName = searchParams.get("name");
+    const returnTo = searchParams.get("returnTo");
 
-    if (queryToken) {
+    // 1. Institution QR code token check
+    if (queryToken && queryToken.startsWith("ey")) {
       const inviteData = {
         token: queryToken,
         inviteData: {
@@ -394,30 +398,73 @@ const Register: React.FC = () => {
       return;
     }
 
-    // Check sessionStorage for pending invite
-    const storedInvite = sessionStorage.getItem("pendingInvite");
+    // 2. Token resolution from ?token or from ?returnTo=/accept-invite/<token>
+    let resolvedToken = queryToken;
+    if (!resolvedToken && returnTo && returnTo.includes("/accept-invite/")) {
+      const match = returnTo.match(/\/accept-invite\/([a-zA-Z0-9_-]+)/);
+      if (match && match[1]) {
+        resolvedToken = match[1];
+      }
+    }
+
+    // 3. Resolve pending invite from sessionStorage, router state, or URL fallback
+    const storedInviteStr = sessionStorage.getItem("pendingInvite");
     const stateInvite = location.state;
+    let resolvedInvite: any = null;
 
-    if (storedInvite) {
-      const invite = JSON.parse(storedInvite);
-      setPendingInvite(invite);
-
-      // Pre-fill email if available
-      if (invite.inviteData?.invite?.email) {
-        setEmail(invite.inviteData.invite.email);
+    if (storedInviteStr) {
+      try {
+        resolvedInvite = JSON.parse(storedInviteStr);
+        setPendingInvite(resolvedInvite);
+      } catch (e) {
+        console.warn("Failed to parse storedInvite:", e);
       }
     } else if (stateInvite?.inviteToken) {
-      // Also check state for invite token
-      const inviteData = {
+      resolvedInvite = {
         token: stateInvite.inviteToken,
         inviteData: stateInvite.inviteData,
       };
-      sessionStorage.setItem("pendingInvite", JSON.stringify(inviteData));
-      setPendingInvite(inviteData);
+      try {
+        sessionStorage.setItem("pendingInvite", JSON.stringify(resolvedInvite));
+      } catch {}
+      setPendingInvite(resolvedInvite);
+    } else if (resolvedToken) {
+      const isMentor = queryRole === 'mentor' || queryRole === 'faculty' || queryRole?.toLowerCase().includes('mentor');
+      const roleLabel = isMentor ? 'Faculty Advisor / Mentor' : 'Student Participant';
+      resolvedInvite = {
+        token: resolvedToken,
+        inviteData: {
+          invite: {
+            email: queryEmail || "",
+            role: roleLabel,
+            project: {
+              title: "Sthitih Event Platform",
+            },
+          },
+        },
+      };
+      setPendingInvite(resolvedInvite);
+    }
 
-      // Pre-fill email if available
-      if (stateInvite.email) {
-        setEmail(stateInvite.email);
+    // 4. Pre-fill Email safely
+    const emailToSet = queryEmail || resolvedInvite?.inviteData?.invite?.email || stateInvite?.email;
+    if (emailToSet && typeof emailToSet === "string") {
+      setEmail(emailToSet.trim());
+    }
+
+    // 5. Pre-fill Full Name safely
+    const nameToSet = queryName || stateInvite?.name || resolvedInvite?.inviteData?.invite?.recipientName;
+    if (nameToSet && typeof nameToSet === "string") {
+      const parts = nameToSet.trim().split(/\s+/).filter(Boolean);
+      if (parts.length === 1) {
+        setFirstName(parts[0]);
+      } else if (parts.length === 2) {
+        setFirstName(parts[0]);
+        setLastName(parts[1]);
+      } else if (parts.length >= 3) {
+        setFirstName(parts[0]);
+        setMiddleName(parts.slice(1, -1).join(" "));
+        setLastName(parts[parts.length - 1]);
       }
     }
   }, [location]);
@@ -482,10 +529,14 @@ const handleSuccessfulRegistration = async (_response: any) => {
 
       setTimeout(() => {
 
-        navigate("/login", {
+        const searchParams = new URLSearchParams(location.search);
+        const returnTo = searchParams.get("returnTo");
+        const destination = returnTo || `/accept-invite/${inviteToken}`;
+
+        navigate(`/login?returnTo=${encodeURIComponent(destination)}&email=${encodeURIComponent(email)}`, {
           replace: true,
           state: {
-            from: `/accept-invite/${inviteToken}`,
+            from: destination,
             inviteToken: inviteToken,
             email: email,
           },
