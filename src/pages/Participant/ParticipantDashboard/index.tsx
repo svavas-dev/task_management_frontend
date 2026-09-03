@@ -106,8 +106,7 @@ const ParticipantDashboard: React.FC = () => {
   const [isInvitationsModalOpen, setIsInvitationsModalOpen] = useState<boolean>(false);
   const [isFetchingInvites, setIsFetchingInvites] = useState<boolean>(false);
 
-  const [selectedProject, setSelectedProject] = useState<any | null>(null);
-  const [projectProfile, setProjectProfile] = useState<{
+  const [_projectProfile, setProjectProfile] = useState<{
     project_title: string;
     project_description: string;
     technical_stack: string[];
@@ -124,9 +123,7 @@ const ParticipantDashboard: React.FC = () => {
     responsibilities: '',
     project_profile_status: 'draft',
   });
-  const [_isSavingProfile, setIsSavingProfile] = useState<boolean>(false);
   const [selectedCandidateModal, setSelectedCandidateModal] = useState<any | null>(null);
-  const [newTechInput, setNewTechInput] = useState<string>('');
   const [isAddingRoleModal, setIsAddingRoleModal] = useState<boolean>(false);
   const [newRoleTitle, setNewRoleTitle] = useState<string>('');
   const [newRoleDescription, setNewRoleDescription] = useState<string>('');
@@ -143,8 +140,7 @@ const ParticipantDashboard: React.FC = () => {
     setSearchParams({ tab });
   };
   const [selectedDiscussionTeamId, setSelectedDiscussionTeamId] = useState<string>('');
-  const [discussionMessages, setDiscussionMessages] = useState<any[]>([]);
-  const [newDiscussionText, setNewDiscussionText] = useState<string>('');
+  const [_discussionMessages, setDiscussionMessages] = useState<any[]>([]);
   const [eventNotices, setEventNotices] = useState<any[]>([]);
   const [_isLoadingNotices, setIsLoadingNotices] = useState<boolean>(false);
 

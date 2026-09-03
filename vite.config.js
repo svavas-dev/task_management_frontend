@@ -80,6 +80,14 @@ export default defineConfig({
                 changeOrigin: true,
                 rewrite: function (path) { return path.replace(/^\/auth/, '/api/auth'); },
             },
+            '/events-api': {
+                target: 'http://localhost:5000',
+                changeOrigin: true,
+            },
+            '/challenges': {
+                target: 'http://localhost:5000',
+                changeOrigin: true,
+            },
         },
     },
     build: {
