@@ -142,8 +142,37 @@ export const TeamProfilePage: React.FC = () => {
   }
 
   const team = teamProfile;
-  const challenge = team.challenge;
-  const vacancies = team.open_vacancies || [];
+  const challenge = team?.challenge || team?.Challenge || (team?.project_title ? {
+    title: team.project_title,
+    description: team.project_description || '',
+    domain: 'General',
+    ps_id: team.challenge_id || 'PS-LOCKED'
+  } : null);
+  const vacancies = team?.open_vacancies || [];
+  const isMentor = Boolean(
+    user?.role === 'FACULTY' || 
+    user?.role === 'faculty' || 
+    user?.role === 'mentor' || 
+    user?.role === 'MENTOR' || 
+    user?.role === 'faculty_coordinator' ||
+    user?.mentor_type
+  );
+  const [hasRequestedMentorship, setHasRequestedMentorship] = useState(false);
+  const [isRequestingMentorship, setIsRequestingMentorship] = useState(false);
+
+  const handleMentorRequest = async () => {
+    if (!team?.id) return;
+    setIsRequestingMentorship(true);
+    try {
+      await EventService.requestToMentorTeam(team.id);
+      setHasRequestedMentorship(true);
+      toast.success('Mentorship request dispatched to Team Leader!');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to send mentorship request');
+    } finally {
+      setIsRequestingMentorship(false);
+    }
+  };
 
   return (
     <Layout>
@@ -156,11 +185,11 @@ export const TeamProfilePage: React.FC = () => {
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
             <button
               type="button"
-              onClick={() => navigate(eventId ? `/events/${eventId}/join-team` : '/participant-dashboard')}
+              onClick={() => navigate(-1)}
               className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#FAF6F0] hover:bg-[#EFECE6] border border-[#D8CFBC] text-xs font-black text-[#1B4332] transition-all cursor-pointer shadow-2xs"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>Back to Recruitment Feed</span>
+              <span>Back</span>
             </button>
 
             <div className="flex items-center gap-2">
@@ -199,7 +228,13 @@ export const TeamProfilePage: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-stone-500 pt-0.5">
                   <span>Leader: <span className="text-[#8B5A2B] font-black">{team.leader?.name || 'Team Leader'}</span></span>
                   <span>•</span>
-                  <span>Roster: <span className="text-[#1B4332] font-black">{team.member_count} Members</span></span>
+                  <span>Roster: <span className="text-[#1B4332] font-black">{team.member_count || (team.members ? team.members.length : 1)} Members</span></span>
+                  {team.created_at && (
+                    <>
+                      <span>•</span>
+                      <span>Formed: <span className="text-stone-800 font-bold">{new Date(team.created_at).toLocaleDateString()}</span></span>
+                    </>
+                  )}
                 </div>
 
                 {team.aim_scope && (
@@ -340,40 +375,91 @@ export const TeamProfilePage: React.FC = () => {
 
             </div>
 
-            {/* ──────── RIGHT COLUMN: CANDIDATE APPLICATION DESK (5 COLS) ──────── */}
+            {/* ──────── RIGHT COLUMN: CANDIDATE APPLICATION / MENTORSHIP DESK (5 COLS) ──────── */}
             <div className="lg:col-span-5 bg-white border-2 border-[#1B4332] rounded-3xl p-6 sm:p-7 shadow-lg space-y-5 sticky top-20">
               
-              <div className="border-b border-[#D8CFBC]/60 pb-3 space-y-1">
-                <span className="text-[10px] font-black uppercase text-[#8B5A2B] tracking-wider block">
-                  APPLY FOR OPEN SPOT
-                </span>
-                <h3 className="text-lg font-black text-[#1B4332]">
-                  Join {team.name}
-                </h3>
-                <p className="text-xs text-stone-500 font-medium">
-                  Submit your candidate pitch directly to the Team Leader for review.
-                </p>
-              </div>
-
-              {appliedSuccess ? (
-                <div className="p-6 rounded-2xl bg-[#E2ECE9] border-2 border-[#2D6A4F] text-center space-y-3">
-                  <div className="w-12 h-12 rounded-full bg-[#1B4332] text-white flex items-center justify-center mx-auto shadow-xs">
-                    <CheckCircle2 className="w-6 h-6 stroke-[3]" />
+              {isMentor ? (
+                <div className="space-y-4">
+                  <div className="border-b border-[#D8CFBC]/60 pb-3 space-y-1">
+                    <span className="text-[10px] font-black uppercase text-[#1B4332] tracking-wider block">
+                      FACULTY ADVISORY DESK
+                    </span>
+                    <h3 className="text-lg font-black text-stone-900">
+                      Mentor This Project Team
+                    </h3>
+                    <p className="text-xs text-stone-500 font-medium">
+                      Submit an official mentorship application to advise this student engineering team throughout the event.
+                    </p>
                   </div>
-                  <h4 className="text-sm font-black text-[#1B4332]">Application Delivered!</h4>
-                  <p className="text-xs text-stone-600 font-medium leading-relaxed">
-                    Your candidate profile and pitch <span className="font-mono font-black text-[#1B4332]">{submittedAppId}</span> has been dispatched to Team Leader <span className="font-bold text-stone-900">{team.leader?.name}</span>.
-                  </p>
+
+                  <div className="p-4 rounded-2xl bg-[#FAF6F0] border border-[#D8CFBC] space-y-2.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-stone-600">Target Track:</span>
+                      <strong className="text-stone-900">{challenge?.domain || challenge?.track || 'General Engineering'}</strong>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-stone-600">Leader Name:</span>
+                      <strong className="text-stone-900">{team.leader?.name || 'Student Leader'}</strong>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-stone-600">Formation Date:</span>
+                      <strong className="text-stone-900">{team.created_at ? new Date(team.created_at).toLocaleDateString() : 'Active Phase'}</strong>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-stone-600">Invite Code:</span>
+                      <span className="font-mono font-bold text-stone-900">{team.invite_code}</span>
+                    </div>
+                  </div>
+
                   <button
                     type="button"
-                    onClick={() => navigate(eventId ? `/events/${eventId}/join-team` : '/participant-dashboard')}
-                    className="w-full py-2.5 px-4 rounded-xl bg-[#1B4332] text-white text-xs font-black uppercase tracking-wider shadow-xs hover:bg-[#2D6A4F] cursor-pointer"
+                    disabled={hasRequestedMentorship || isRequestingMentorship}
+                    onClick={handleMentorRequest}
+                    className={`w-full py-3.5 rounded-2xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs flex items-center justify-center gap-2 ${
+                      hasRequestedMentorship
+                        ? 'bg-amber-100 text-amber-900 border border-amber-300 cursor-default'
+                        : 'bg-[#1B4332] hover:bg-[#123124] text-white'
+                    }`}
                   >
-                    Back to Recruitment Feed
+                    <UserCheck className="w-4 h-4 text-emerald-300" />
+                    <span>
+                      {hasRequestedMentorship ? 'Mentorship Request Sent' : isRequestingMentorship ? 'Sending...' : 'Apply as Faculty Mentor'}
+                    </span>
                   </button>
                 </div>
               ) : (
-                <form onSubmit={handleSubmitApplication} className="space-y-4">
+                <>
+                  <div className="border-b border-[#D8CFBC]/60 pb-3 space-y-1">
+                    <span className="text-[10px] font-black uppercase text-[#8B5A2B] tracking-wider block">
+                      APPLY FOR OPEN SPOT
+                    </span>
+                    <h3 className="text-lg font-black text-[#1B4332]">
+                      Join {team.name}
+                    </h3>
+                    <p className="text-xs text-stone-500 font-medium">
+                      Submit your candidate pitch directly to the Team Leader for review.
+                    </p>
+                  </div>
+
+                  {appliedSuccess ? (
+                    <div className="p-6 rounded-2xl bg-[#E2ECE9] border-2 border-[#2D6A4F] text-center space-y-3">
+                      <div className="w-12 h-12 rounded-full bg-[#1B4332] text-white flex items-center justify-center mx-auto shadow-xs">
+                        <CheckCircle2 className="w-6 h-6 stroke-[3]" />
+                      </div>
+                      <h4 className="text-sm font-black text-[#1B4332]">Application Delivered!</h4>
+                      <p className="text-xs text-stone-600 font-medium leading-relaxed">
+                        Your candidate profile and pitch <span className="font-mono font-black text-[#1B4332]">{submittedAppId}</span> has been dispatched to Team Leader <span className="font-bold text-stone-900">{team.leader?.name}</span>.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => navigate(-1)}
+                        className="w-full py-2.5 px-4 rounded-xl bg-[#1B4332] text-white text-xs font-black uppercase tracking-wider shadow-xs hover:bg-[#2D6A4F] cursor-pointer"
+                      >
+                        Back to Projects
+                      </button>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleSubmitApplication} className="space-y-4">
                   
                   {/* Candidate Name */}
                   <div>
@@ -509,8 +595,10 @@ export const TeamProfilePage: React.FC = () => {
 
                 </form>
               )}
+            </>
+          )}
 
-            </div>
+        </div>
 
           </div>
 

@@ -2,36 +2,35 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  ArrowLeft,
   Search,
   UserCheck,
   GraduationCap,
   Briefcase,
   Mail,
   Building,
-  ShieldCheck,
   CheckCircle,
   CheckCircle2,
   Loader2,
   Award,
   Send,
   Filter,
-  Linkedin
+  Linkedin,
+  ShieldCheck
 } from 'lucide-react';
 import Layout from '@/components/layout';
 import { FacultyProfileModal } from '@/components/FacultyProfileModal';
 import { EventService } from '@/services/event.service';
 import { StudentProfileService } from '@/services/studentProfile.service';
 import { toast, Toaster } from 'react-hot-toast';
+import { emitRealtimeEvent } from '@/utils/realtimeSync';
 
 export const FacultyMentorsSelectPage: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
 
   const [isLoading, setIsLoading] = useState(true);
-  const [event, setEvent] = useState<any | null>(null);
-  const [team, setTeam] = useState<any | null>(null);
   const [mentorsList, setMentorsList] = useState<any[]>([]);
+  const [userTeam, setUserTeam] = useState<any | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDept, setSelectedDept] = useState('ALL');
 
@@ -52,18 +51,17 @@ export const FacultyMentorsSelectPage: React.FC = () => {
     const loadData = async () => {
       setIsLoading(true);
       try {
-        // Fetch event details
-        const ev = await EventService.getEventById(eventId);
-        setEvent(ev);
-
-        // Fetch team details
-        const t = await EventService.getMyTeam(eventId);
-        setTeam(t);
-
         // Fetch faculty and industry mentors list purely from API
         try {
-          const mentors = await StudentProfileService.getFacultyMentors(eventId);
-          setMentorsList(Array.isArray(mentors) ? mentors : []);
+          const [mentors, teamData] = await Promise.all([
+            StudentProfileService.getFacultyMentors(eventId).catch(() => []),
+            EventService.getMyTeamForEvent(eventId).catch(() => null),
+          ]);
+          const filteredMentors = (Array.isArray(mentors) ? mentors : []).filter(
+            (m: any) => (m.role === 'mentor' || m.role === 'faculty' || m.role === 'industry_expert' || m.role === 'faculty_coordinator' || Boolean(m.mentor_type)) && m.role !== 'participant' && m.role !== 'student'
+          );
+          setMentorsList(filteredMentors);
+          if (teamData) setUserTeam(teamData);
         } catch (err) {
           console.error('Failed to load mentors directory from API:', err);
           setMentorsList([]);
@@ -120,16 +118,48 @@ export const FacultyMentorsSelectPage: React.FC = () => {
 
   // Handle Invite Faculty Mentor Card
   const handleInviteMentor = async (mentor: any) => {
+    if (!mentor?.email) {
+      toast.error('Mentor email address is required.');
+      return;
+    }
+
     try {
-      toast.loading(`Inviting ${mentor.display_name || mentor.name} to team...`, { id: 'invite-mentor' });
+      toast.loading(`Sending mentorship invitation to ${mentor.display_name || mentor.name}...`, { id: 'invite-mentor' });
       
-      // Navigate back to participant dashboard with success feedback
+      let targetTeam = userTeam;
+      if (!targetTeam?.id && eventId) {
+        targetTeam = await EventService.getMyTeamForEvent(eventId);
+        if (targetTeam) setUserTeam(targetTeam);
+      }
+
+      if (!targetTeam?.id) {
+        toast.error('You must belong to a registered team in this event to send mentorship invitations.', { id: 'invite-mentor' });
+        return;
+      }
+
+      await EventService.sendMentorInvite(eventId || '', {
+        teamId: targetTeam.id,
+        mentorEmail: mentor.email,
+        mentorName: mentor.display_name || mentor.name,
+        message: customMessage || `Invitation to onboard as Faculty Mentor for Team "${targetTeam.name}"`,
+      });
+
+      emitRealtimeEvent({
+        type: 'mentor:invited',
+        eventId: eventId,
+        teamId: targetTeam.id,
+        mentorEmail: mentor.email,
+        mentorName: mentor.display_name || mentor.name
+      });
+
+      toast.success(`Mentorship invitation sent successfully to ${mentor.display_name || mentor.name}!`, { id: 'invite-mentor' });
+      
       setTimeout(() => {
-        toast.success(`Successfully onboarded ${mentor.display_name || mentor.name} as Faculty Advisor!`, { id: 'invite-mentor' });
         navigate(`/events/${eventId}`);
-      }, 600);
-    } catch (err) {
-      toast.error('Failed to invite faculty advisor.', { id: 'invite-mentor' });
+      }, 700);
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || 'Failed to send mentorship invitation.';
+      toast.error(msg, { id: 'invite-mentor' });
     }
   };
 
@@ -183,30 +213,6 @@ export const FacultyMentorsSelectPage: React.FC = () => {
     <Layout>
       <Toaster position="top-right" />
       <div className="w-full px-3 sm:px-6 py-6 space-y-6 bg-[#FAF8F5] min-h-[90vh]">
-        {/* TOP NAVIGATION BREADCRUMB & BACK BUTTON */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={() => navigate(`/events/${eventId}`)}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-[#E8DFD1] hover:border-[#1B4332] text-stone-700 hover:text-[#1B4332] text-xs font-black shadow-2xs transition-all w-fit cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to {event?.title || 'Governance Hub'}</span>
-          </button>
-
-          <div className="flex items-center gap-2">
-            <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#2D6A4F]" />
-              <span>Verified Faculty Directory</span>
-            </span>
-            {team && (
-              <span className="px-3 py-1 rounded-full bg-[#FAF6F0] border border-[#E8DFD1] text-xs font-mono font-bold text-stone-700">
-                Team: {team.name}
-              </span>
-            )}
-          </div>
-        </div>
-
         {/* HERO TITLE BANNER */}
         <div className="p-6 sm:p-8 rounded-3xl bg-white border border-[#E8DFD1] shadow-sm space-y-2">
           <div className="flex items-center gap-2.5">
@@ -246,7 +252,7 @@ export const FacultyMentorsSelectPage: React.FC = () => {
                   />
                 </div>
                 <div className="text-xs font-bold text-stone-500 shrink-0">
-                  Showing <strong>{filteredMentors.length}</strong> Advisors
+                  Showing <strong>{filteredMentors.length}</strong> Mentors
                 </div>
               </div>
 
@@ -421,7 +427,7 @@ export const FacultyMentorsSelectPage: React.FC = () => {
                                   key={spec}
                                   className="px-2.5 py-0.5 rounded-lg bg-[#FAF6F0] border border-[#E8DFD1] text-stone-700 text-[10px] font-bold"
                                 >
-                                  ✦ {spec}
+                                  {spec}
                                 </span>
                               ))}
                               {expertiseList.length > 4 && (
@@ -526,7 +532,7 @@ export const FacultyMentorsSelectPage: React.FC = () => {
                     <p className="text-xs font-bold text-stone-900">{verifiedFaculty.name}</p>
                     <p className="text-[11px] text-stone-500 font-mono">{verifiedFaculty.email}</p>
                     <span className="inline-block text-[10px] font-extrabold text-[#2D6A4F] bg-emerald-50 px-2 py-0.5 rounded">
-                      {verifiedFaculty.department || 'Faculty Advisor'}
+                      {verifiedFaculty.department || 'Faculty Mentor'}
                     </span>
                   </motion.div>
                 )}
@@ -582,6 +588,7 @@ export const FacultyMentorsSelectPage: React.FC = () => {
         onOnboard={(fac) => {
           handleInviteMentor(fac);
         }}
+        actionButtonLabel="Send Mentorship Invitation"
       />
     </Layout>
   );

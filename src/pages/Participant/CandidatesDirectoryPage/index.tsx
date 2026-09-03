@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { EventService } from '@/services/event.service';
 import { StudentProfileService } from '@/services/studentProfile.service';
 import { CandidateProfileModal } from '@/components/CandidateProfileModal';
@@ -8,17 +8,15 @@ import Layout from '@/components/layout';
 import { toast, Toaster } from 'react-hot-toast';
 import { motion } from 'framer-motion';
 import {
-  ArrowLeft, Search, Users, Building,
-  Mail, Send, CheckCircle2, ShieldCheck, GraduationCap,
+  Search, Users, Building,
+  Mail, Send, CheckCircle2, GraduationCap,
   Filter, RefreshCw
 } from 'lucide-react';
 
 export const CandidatesDirectoryPage: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>();
-  const navigate = useNavigate();
 
   const [isLoading, setIsLoading] = useState(true);
-  const [event, setEvent] = useState<any | null>(null);
   const [team, setTeam] = useState<any | null>(null);
   const [candidatesList, setCandidatesList] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -32,113 +30,6 @@ export const CandidatesDirectoryPage: React.FC = () => {
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [selectedCandidateForInvite, setSelectedCandidateForInvite] = useState<any | null>(null);
 
-  const fallbackCandidates = [
-    {
-      id: 'fa-1',
-      iam_user_id: 'usr-ananya-01',
-      display_name: 'Ananya Deshmukh',
-      name: 'Ananya Deshmukh',
-      email: 'ananya.deshmukh@institution.edu',
-      gender: 'FEMALE',
-      department: 'Artificial Intelligence & Data Science',
-      college_institution: 'National Institute of Technology & Engineering',
-      academic_year: 'Final Year (4th Year)',
-      technical_skills: ['Python', 'PyTorch', 'TensorFlow', 'LangChain', 'Computer Vision'],
-      bio: 'Deep learning researcher specializing in computer vision pipelines and multi-modal transformers for real-time edge applications.',
-    },
-    {
-      id: 'fa-2',
-      iam_user_id: 'usr-sneha-02',
-      display_name: 'Sneha Kulkarni',
-      name: 'Sneha Kulkarni',
-      email: 'sneha.kulkarni@institution.edu',
-      gender: 'FEMALE',
-      department: 'Design & Human-Computer Interaction',
-      college_institution: 'National Institute of Technology & Engineering',
-      academic_year: '3rd Year',
-      technical_skills: ['Figma', 'UI/UX Design', 'Design Systems', 'User Research', 'Prototyping'],
-      bio: 'Product designer passionate about crafting accessible, high-conversion user interfaces and micro-interactions.',
-    },
-    {
-      id: 'fa-3',
-      iam_user_id: 'usr-rahul-03',
-      display_name: 'Rahul Verma',
-      name: 'Rahul Verma',
-      email: 'rahul.verma@institution.edu',
-      gender: 'MALE',
-      department: 'Information Technology',
-      college_institution: 'National Institute of Technology & Engineering',
-      academic_year: 'Final Year (4th Year)',
-      technical_skills: ['React', 'Next.js', 'Tailwind CSS', 'TypeScript', 'Redux'],
-      bio: 'Frontend specialist experienced with high-performance responsive web applications and state management architectures.',
-    },
-    {
-      id: 'fa-4',
-      iam_user_id: 'usr-rohan-04',
-      display_name: 'Rohan Gupta',
-      name: 'Rohan Gupta',
-      email: 'rohan.gupta@institution.edu',
-      gender: 'MALE',
-      department: 'Electronics & Communication',
-      college_institution: 'National Institute of Technology & Engineering',
-      academic_year: '3rd Year',
-      technical_skills: ['Embedded C', 'IoT', 'Raspberry Pi', 'Arduino', 'Robotics'],
-      bio: 'Hardware engineer with experience building IoT telemetry nodes and embedded sensor systems for smart manufacturing.',
-    },
-    {
-      id: 'fa-5',
-      iam_user_id: 'usr-tanvi-05',
-      display_name: 'Tanvi Shah',
-      name: 'Tanvi Shah',
-      email: 'tanvi.shah@institution.edu',
-      gender: 'FEMALE',
-      department: 'Computer Science & Engineering',
-      college_institution: 'National Institute of Technology & Engineering',
-      academic_year: 'Final Year (4th Year)',
-      technical_skills: ['SQL', 'PostgreSQL', 'Data Engineering', 'Tableau', 'FastAPI'],
-      bio: 'Data engineer skilled in relational query optimization, automated ETL pipelines, and business intelligence dashboards.',
-    },
-    {
-      id: 'fa-6',
-      iam_user_id: 'usr-aditya-06',
-      display_name: 'Aditya Nair',
-      name: 'Aditya Nair',
-      email: 'aditya.nair@institution.edu',
-      gender: 'MALE',
-      department: 'Cloud Systems Engineering',
-      college_institution: 'National Institute of Technology & Engineering',
-      academic_year: 'Final Year (4th Year)',
-      technical_skills: ['Docker', 'Kubernetes', 'AWS', 'CI/CD', 'Linux Kernel'],
-      bio: 'DevOps engineer focused on automated deployment pipelines, container orchestration, and multi-region cloud resilience.',
-    },
-    {
-      id: 'fa-7',
-      iam_user_id: 'usr-kavya-07',
-      display_name: 'Kavya Reddy',
-      name: 'Kavya Reddy',
-      email: 'kavya.reddy@institution.edu',
-      gender: 'FEMALE',
-      department: 'Computer Science & Engineering',
-      college_institution: 'National Institute of Technology & Engineering',
-      academic_year: '3rd Year',
-      technical_skills: ['Golang', 'gRPC', 'Distributed Systems', 'PostgreSQL', 'Docker'],
-      bio: 'Backend developer focused on building low-latency microservices with high concurrent throughput.',
-    },
-    {
-      id: 'fa-8',
-      iam_user_id: 'usr-sid-08',
-      display_name: 'Siddharth Mehra',
-      name: 'Siddharth Mehra',
-      email: 'siddharth.mehra@institution.edu',
-      gender: 'MALE',
-      department: 'Information Security & Forensics',
-      college_institution: 'National Institute of Technology & Engineering',
-      academic_year: 'Final Year (4th Year)',
-      technical_skills: ['Penetration Testing', 'Cryptography', 'SIEM', 'Network Security', 'Python'],
-      bio: 'Security researcher with expertise in vulnerability assessment, cryptography protocols, and SIEM event correlation.',
-    },
-  ];
-
   useEffect(() => {
     loadData();
   }, [eventId]);
@@ -147,21 +38,19 @@ export const CandidatesDirectoryPage: React.FC = () => {
     if (!eventId) return;
     setIsLoading(true);
     try {
-      const [ev, t, agents] = await Promise.all([
+      const [, t, agents] = await Promise.all([
         EventService.getEventDetails(eventId).catch(() => null),
         EventService.getMyTeam(eventId).catch(() => null),
         StudentProfileService.getFreeAgents(eventId).catch(() => []),
       ]);
 
-      setEvent(ev);
       setTeam(t);
-      if (Array.isArray(agents) && agents.length > 0) {
-        setCandidatesList(agents);
-      } else {
-        setCandidatesList(fallbackCandidates);
-      }
+      const realCandidates = (Array.isArray(agents) ? agents : []).filter(
+        (c: any) => c.role !== 'mentor' && c.role !== 'faculty' && c.role !== 'industry_expert' && c.role !== 'faculty_coordinator' && !c.mentor_type
+      );
+      setCandidatesList(realCandidates);
     } catch {
-      setCandidatesList(fallbackCandidates);
+      setCandidatesList([]);
     } finally {
       setIsLoading(false);
     }
@@ -221,33 +110,6 @@ export const CandidatesDirectoryPage: React.FC = () => {
       <Toaster position="top-right" />
 
       <div className="w-full min-h-screen bg-[#FBF9F5] text-stone-900 font-sans pb-24">
-        {/* ══════════ TOP HEADER BAR ══════════ */}
-        <div className="w-full bg-white border-b border-[#D8CFBC] sticky top-0 z-30 shadow-2xs">
-          <div className="w-full px-4 sm:px-6 lg:px-10 py-3.5 flex items-center justify-between gap-4">
-            <button
-              type="button"
-              onClick={() => navigate(`/events/${eventId}`)}
-              className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#FAF6F0] hover:bg-[#EFECE6] border border-[#D8CFBC] text-xs font-black text-[#1B4332] transition-all cursor-pointer shadow-2xs"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Back to {event?.title || 'Governance Hub'}</span>
-            </button>
-
-            <div className="flex items-center gap-3">
-              {team && (
-                <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FAF6F0] text-stone-700 text-[11px] font-black border border-[#D8CFBC]">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#1B4332]" />
-                  Team: {team.name || 'InnovateX Bharat'}
-                </span>
-              )}
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E2ECE9] text-[#1B4332] text-[10px] font-black uppercase tracking-wider border border-[#1B4332]/20">
-                <Users className="w-3.5 h-3.5" />
-                Talent Marketplace
-              </span>
-            </div>
-          </div>
-        </div>
-
         {/* ══════════ MASTHEAD & SUMMARY ══════════ */}
         <div className="w-full px-4 sm:px-6 lg:px-10 pt-8 pb-6">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-[#D8CFBC]">
@@ -313,24 +175,24 @@ export const CandidatesDirectoryPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSelectedGender('FEMALE')}
-                  className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all cursor-pointer flex items-center gap-1 ${
+                  className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all cursor-pointer ${
                     selectedGender === 'FEMALE'
-                      ? 'bg-pink-700 text-white shadow-2xs'
-                      : 'text-pink-900 hover:bg-pink-100/50'
+                      ? 'bg-[#1B4332] text-white shadow-2xs'
+                      : 'text-[#8B7E74] hover:text-[#2D2522]'
                   }`}
                 >
-                  <span>♀ Female Candidates</span>
+                  Female
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedGender('MALE')}
                   className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all cursor-pointer ${
                     selectedGender === 'MALE'
-                      ? 'bg-stone-800 text-white shadow-2xs'
+                      ? 'bg-[#1B4332] text-white shadow-2xs'
                       : 'text-[#8B7E74] hover:text-[#2D2522]'
                   }`}
                 >
-                  ♂ Male
+                  Male
                 </button>
               </div>
             </div>
@@ -388,7 +250,6 @@ export const CandidatesDirectoryPage: React.FC = () => {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {filteredCandidates.map((candidate) => {
-                const isFemale = (candidate.gender || '').toUpperCase() === 'FEMALE';
                 const isInvited = invitedCandidateIds.has(candidate.id || candidate.email);
                 const skills: string[] = Array.isArray(candidate.technical_skills)
                   ? candidate.technical_skills
@@ -421,9 +282,9 @@ export const CandidatesDirectoryPage: React.FC = () => {
                           </div>
                         </div>
 
-                        {isFemale && (
-                          <span className="px-2 py-0.5 rounded-full bg-pink-100 text-pink-900 border border-pink-300 text-[9px] font-black uppercase shrink-0">
-                            ♀ Diversity
+                        {candidate.gender && (
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#FAF6F0] text-[#8B5A2B] border border-[#EADBCC] text-[10px] font-bold uppercase shrink-0">
+                            {(candidate.gender || '').toUpperCase() === 'FEMALE' ? 'Female' : (candidate.gender || '').toUpperCase() === 'MALE' ? 'Male' : candidate.gender}
                           </span>
                         )}
                       </div>
@@ -451,7 +312,7 @@ export const CandidatesDirectoryPage: React.FC = () => {
                               key={idx}
                               className="px-2 py-0.5 rounded-md bg-[#FAF9F6] border border-[#D8CFBC] text-[#1B4332] text-[10px] font-bold"
                             >
-                              ✦ {s}
+                              {s}
                             </span>
                           ))}
                           {skills.length > 4 && (
@@ -528,3 +389,5 @@ export const CandidatesDirectoryPage: React.FC = () => {
     </Layout>
   );
 };
+
+export default CandidatesDirectoryPage;

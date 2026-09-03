@@ -310,7 +310,7 @@ export const CreateTeamPage: React.FC = () => {
       }
 
       toast.success('Team Charter Created & Initialized Successfully!');
-      navigate(`/events/${eventId}`);
+      navigate(`/events/${eventId}/team-settings`);
     } catch (err: any) {
       console.error('Failed to create team:', err);
       toast.error(err?.response?.data?.message || 'Failed to create team. Please try again.');
@@ -947,7 +947,7 @@ export const CreateTeamPage: React.FC = () => {
               ) : (
                 <button
                   type="button"
-                  onClick={() => navigate(`/events/${eventId || ''}`)}
+                  onClick={() => navigate(eventId ? `/events/${eventId}/team-settings` : '/participant-dashboard')}
                   className="px-5 py-2.5 rounded-2xl bg-white hover:bg-gray-100 text-stone-600 text-xs font-bold border border-[#B8A790]/50 shadow-xs transition-all cursor-pointer"
                 >
                   Cancel

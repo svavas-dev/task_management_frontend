@@ -73,19 +73,30 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
   const { projectId } = useParams<{ projectId: string }>();
   const [projectName, setProjectName] = useState<string>("");
   const [profileName, setProfileName] = useState<string>("");
+  const [eventWorkspaceName, setEventWorkspaceName] = useState<string>("");
   const [showProjectModal, setShowProjectModal] = useState<boolean>(false);
+  const [modalTitle, setModalTitle] = useState<string>("");
   const [isCopied, setIsCopied] = useState<boolean>(false);
 
-  // Close modal on Escape key
+  // Close modal on Escape key and freeze background while modal is open
   useEffect(() => {
     if (!showProjectModal) return;
+
+    // Freeze background scrolling
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setShowProjectModal(false);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [showProjectModal]);
 
   useEffect(() => {
@@ -97,6 +108,32 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
       })
       .catch(() => {});
   }, []);
+
+  // Dynamically resolve Event name when inside an event workspace route
+  useEffect(() => {
+    if (location.pathname.startsWith("/events")) {
+      const match = location.pathname.match(/\/events\/([^\/]+)/);
+      const evId = match ? match[1] : null;
+      if (evId && evId !== "create") {
+        const cached = localStorage.getItem(`event_name_${evId}`) || localStorage.getItem("current_event_name");
+        if (cached) {
+          setEventWorkspaceName(cached);
+        }
+        import("@/services/event.service").then(({ EventService }) => {
+          EventService.getEventDetails(evId).then((ev: any) => {
+            if (ev && ev.name) {
+              setEventWorkspaceName(ev.name);
+              localStorage.setItem(`event_name_${evId}`, ev.name);
+            }
+          }).catch(() => {});
+        });
+      } else {
+        setEventWorkspaceName("");
+      }
+    } else {
+      setEventWorkspaceName("");
+    }
+  }, [location.pathname]);
 
   useEffect(() => {
     if (projectId) {
@@ -171,19 +208,52 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
     navigate("/my-calendar");
   };
 
-  const DESKTOP_NAME_LIMIT = 40;
-  const MOBILE_NAME_LIMIT = 24;
+  // Resolve active header context title & full modal name
+  let rawTitle = "My Workspace";
+  let fullContextName = "";
+  let isDynamicContext = false;
 
-  const isDesktopTruncated = Boolean(projectName && projectName.length > DESKTOP_NAME_LIMIT);
-  const isMobileTruncated = Boolean(projectName && projectName.length > MOBILE_NAME_LIMIT);
+  if (projectId) {
+    rawTitle = projectName || "Loading project...";
+    fullContextName = projectName;
+    isDynamicContext = true;
+  } else if (location.pathname.startsWith("/events")) {
+    const wsName = eventWorkspaceName ? `${eventWorkspaceName} Workspace` : "Event Workspace";
+    rawTitle = wsName;
+    fullContextName = eventWorkspaceName ? `${eventWorkspaceName} Workspace` : "Event Workspace";
+    isDynamicContext = true;
+  } else if (location.pathname === "/user-dashboard" || location.pathname === "/") {
+    rawTitle = `Welcome, ${profileName || "Innovator"}`;
+  } else if (location.pathname.startsWith("/profile")) {
+    rawTitle = "My Profile";
+  } else if (location.pathname.startsWith("/settings")) {
+    rawTitle = "Settings";
+  } else if (location.pathname.startsWith("/my-calendar")) {
+    rawTitle = "My Calendar";
+  } else if (location.pathname.startsWith("/notifications")) {
+    rawTitle = "Notifications";
+  }
+
+  const DESKTOP_NAME_LIMIT = 26;
+  const MOBILE_NAME_LIMIT = 18;
+
+  const isDesktopTruncated = Boolean(isDynamicContext && rawTitle && rawTitle.length > DESKTOP_NAME_LIMIT);
+  const isMobileTruncated = Boolean(isDynamicContext && rawTitle && rawTitle.length > MOBILE_NAME_LIMIT);
 
   const displayDesktopName = isDesktopTruncated
-    ? `${projectName.slice(0, DESKTOP_NAME_LIMIT).trim()}...`
-    : projectName;
+    ? `${rawTitle.slice(0, DESKTOP_NAME_LIMIT - 3).trim()}...`
+    : rawTitle;
 
   const displayMobileName = isMobileTruncated
-    ? `${projectName.slice(0, MOBILE_NAME_LIMIT).trim()}...`
-    : projectName;
+    ? `${rawTitle.slice(0, MOBILE_NAME_LIMIT - 3).trim()}...`
+    : rawTitle;
+
+  const openInfoModal = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setModalTitle(fullContextName || rawTitle);
+    setShowProjectModal(true);
+  };
 
   const renderInfoButton = () => (
     <div className="relative inline-flex items-center group ml-2 flex-shrink-0">
@@ -191,13 +261,9 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
         type="button"
         whileHover={{ scale: 1.15 }}
         whileTap={{ scale: 0.9 }}
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          setShowProjectModal(true);
-        }}
+        onClick={openInfoModal}
         className="p-1 rounded-full text-[#993300] hover:bg-[#993300]/15 transition-colors focus:outline-none focus:ring-2 focus:ring-[#993300]/30 cursor-pointer"
-        aria-label="View full project title"
+        aria-label="View full name"
       >
         <Info className="w-4 h-4 text-[#993300]" />
       </motion.button>
@@ -213,7 +279,7 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
               border: "1px solid rgba(153, 51, 0, 0.3)",
             }}
           >
-            <span>{projectName}</span>
+            <span>{fullContextName || rawTitle}</span>
           </div>
         </div>
       )}
@@ -243,63 +309,32 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
             
             {/* Desktop Left Section Title (>= 1280px) */}
             <div className="hidden xl:flex flex-col justify-center min-w-0">
-              {location.pathname === "/user-dashboard" || location.pathname === "/" ? (
-                <div className="flex flex-col justify-center">
-                  <h1
-                    className="text-xl font-black tracking-tight leading-tight"
-                    style={{
-                      color: colors.textPrimary,
-                      letterSpacing: "-0.015em",
-                    }}
-                  >
-                    Welcome back, {profileName || "Innovator"}
-                  </h1>
-                </div>
-              ) : projectId ? (
-                <div className="flex items-center">
-                  <h1
-                    onClick={() => {
-                      if (isDesktopTruncated) setShowProjectModal(true);
-                    }}
-                    className={`text-2xl font-black tracking-tight leading-tight ${
-                      isDesktopTruncated ? "cursor-pointer hover:opacity-85 transition-opacity" : ""
-                    }`}
-                    style={{
-                      color: colors.textPrimary,
-                      letterSpacing: "-0.015em",
-                    }}
-                  >
-                    {projectName ? displayDesktopName : "Loading project..."}
-                  </h1>
-                  {isDesktopTruncated && renderInfoButton()}
-                </div>
-              ) : (
+              <div className="flex items-center">
                 <h1
-                  className="text-2xl font-black tracking-tight leading-tight"
+                  onClick={(e) => {
+                    if (isDesktopTruncated) openInfoModal(e);
+                  }}
+                  className={`text-2xl font-black tracking-tight leading-tight ${
+                    isDesktopTruncated ? "cursor-pointer hover:opacity-85 transition-opacity" : ""
+                  }`}
                   style={{
                     color: colors.textPrimary,
                     letterSpacing: "-0.015em",
                   }}
+                  title={isDesktopTruncated ? (fullContextName || rawTitle) : undefined}
                 >
-                  {location.pathname.startsWith("/profile")
-                    ? "My Profile"
-                    : location.pathname.startsWith("/settings")
-                    ? "Settings"
-                    : location.pathname.startsWith("/my-calendar")
-                    ? "My Calendar"
-                    : location.pathname.startsWith("/notifications")
-                    ? "Notifications"
-                    : "My Workspace"}
+                  {displayDesktopName}
                 </h1>
-              )}
+                {isDesktopTruncated && renderInfoButton()}
+              </div>
             </div>
 
             {/* Mobile/Tablet Left Section Title (< 1280px) */}
             <div className="block xl:hidden flex flex-col justify-center min-w-0">
               <div className="flex items-center flex-wrap">
                 <h1
-                  onClick={() => {
-                    if (isMobileTruncated) setShowProjectModal(true);
+                  onClick={(e) => {
+                    if (isMobileTruncated) openInfoModal(e);
                   }}
                   className={`text-sm md:text-base font-bold tracking-tight leading-tight ${
                     isMobileTruncated ? "cursor-pointer hover:opacity-85 transition-opacity" : ""
@@ -308,22 +343,11 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
                     color: colors.textPrimary,
                     letterSpacing: "-0.01em",
                   }}
+                  title={isMobileTruncated ? (fullContextName || rawTitle) : undefined}
                 >
-                  {projectId 
-                    ? (projectName ? displayMobileName : "Loading project...") 
-                    : (location.pathname === "/user-dashboard" || location.pathname === "/"
-                        ? `Welcome, ${profileName || "Innovator"}`
-                        : (location.pathname.startsWith("/profile")
-                            ? "My Profile"
-                            : location.pathname.startsWith("/settings")
-                            ? "Settings"
-                            : location.pathname.startsWith("/my-calendar")
-                            ? "My Calendar"
-                            : location.pathname.startsWith("/notifications")
-                            ? "Notifications"
-                            : "My Workspace"))}
+                  {displayMobileName}
                 </h1>
-                {projectId && isMobileTruncated && renderInfoButton()}
+                {isMobileTruncated && renderInfoButton()}
               </div>
             </div>
           </div>
@@ -436,8 +460,10 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
                       <FolderGit2 className="w-5 h-5" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-bold text-[#2C1810]">Project Title</h3>
-                      <p className="text-xs text-[#7C5E42]">Complete official name of the project</p>
+                      <h3 className="text-lg font-bold text-[#2C1810]">
+                        {projectId ? "Project Title" : "Workspace Name"}
+                      </h3>
+                      <p className="text-xs text-[#7C5E42]">Complete official title</p>
                     </div>
                   </div>
 
@@ -451,10 +477,10 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
                   </button>
                 </div>
 
-                {/* Modal Body / Project Name Box */}
+                {/* Modal Body / Name Box */}
                 <div className="p-4 rounded-xl bg-white border border-[rgba(153,51,0,0.15)] shadow-inner mb-6">
                   <p className="text-base sm:text-lg font-semibold text-[#1B4332] leading-relaxed break-words select-text">
-                    {projectName}
+                    {modalTitle || projectName || eventWorkspaceName}
                   </p>
                 </div>
 
@@ -463,8 +489,9 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
                   <button
                     type="button"
                     onClick={() => {
-                      if (projectName) {
-                        navigator.clipboard.writeText(projectName);
+                      const textToCopy = modalTitle || projectName || eventWorkspaceName;
+                      if (textToCopy) {
+                        navigator.clipboard.writeText(textToCopy);
                         setIsCopied(true);
                         setTimeout(() => setIsCopied(false), 2000);
                       }

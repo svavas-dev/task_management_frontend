@@ -29,7 +29,7 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { toast, Toaster } from "react-hot-toast";
-import { getMyProfile } from "@/services/auth.service";
+import { getMyProfile, updateMyProfile } from "@/services/auth.service";
 import { StudentProfileService } from "@/services/studentProfile.service";
 import { ProfilePageSkeleton } from "@/components/skeleton";
 
@@ -581,8 +581,11 @@ export default function ProfilePage() {
         key_achievements: formData.key_achievements,
       };
 
-      // 1. Save primary profile in Event Management backend
+      // 1. Save profile in Event Management backend
       await StudentProfileService.updateProfile(profilePayload);
+      // 2. Also sync to IAM Auth backend
+      await updateMyProfile(profilePayload).catch(() => null);
+
       setIsRoleSaved(true);
 
       toast.success(
@@ -591,12 +594,16 @@ export default function ProfilePage() {
           : "Student Participant Profile saved successfully!"
       );
 
-      if (returnTo) {
-        const destination = decodeURIComponent(returnTo);
-        setTimeout(() => {
+      setTimeout(() => {
+        if (returnTo) {
+          const destination = decodeURIComponent(returnTo);
           navigate(destination, { replace: true });
-        }, 400);
-      }
+        } else if (profileMode === 'mentor') {
+          navigate('/mentor-dashboard', { replace: true });
+        } else {
+          navigate('/user-dashboard', { replace: true });
+        }
+      }, 500);
     } catch (err: any) {
       console.error("Error saving profile:", err);
       toast.error(err?.message || "Failed to save profile. Please try again.");

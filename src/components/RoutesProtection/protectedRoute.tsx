@@ -33,15 +33,16 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     }
   }, [auth.isAuthenticated]);
 
-  // If user has exactly one workspace and is trying to access dashboard, redirect
   useEffect(() => {
     const checkAndRedirect = async () => {
       const isMentorOrAdvisor = !!auth.isMentorOrAdvisor;
+      const isMentorDashboard = location.pathname === routes.mentorDashboard || location.pathname === '/mentor-dashboard';
+      const isUserDashboard = location.pathname === routes.dashboard;
+
       if (
         auth.isAuthenticated && 
         !auth.isLoading && 
-        !isMentorOrAdvisor &&
-        location.pathname === routes.dashboard &&
+        (isUserDashboard || isMentorDashboard) &&
         !hasCheckedRef.current
       ) {
         hasCheckedRef.current = true;
@@ -55,8 +56,15 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
           ]);
           
           const projects = projectsRes.data?.data || projectsRes.data || [];
-          const events = Array.isArray(eventsRes) ? eventsRes : [];
+          const rawEvents = Array.isArray(eventsRes) ? eventsRes : [];
           
+          const events = isMentorOrAdvisor || isMentorDashboard
+            ? rawEvents.filter((e: any) => {
+                const r = (e.role || '').toLowerCase();
+                return r.includes('mentor') || r.includes('advisor') || r.includes('manager') || r.includes('admin') || Boolean(e.role);
+              })
+            : rawEvents;
+
           const totalCount = projects.length + events.length;
           
           if (totalCount === 1) {
@@ -74,7 +82,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
               setSingleEventId(null);
             }
           } else {
-            // Total items >= 2 or 0: Stay on User Dashboard
+            // Total items >= 2 or 0: Stay on Dashboard
             setIsRedirecting(false);
             setSingleProjectId(null);
             setSingleEventId(null);

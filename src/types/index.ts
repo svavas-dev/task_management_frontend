@@ -204,6 +204,16 @@ export interface Team {
   created_at: string;
   updated_at: string;
   TeamMembers?: TeamMember[];
+  mentor_id?: string | null;
+  mentor_name?: string | null;
+  mentor_email?: string | null;
+  mentor_status?: 'seeking' | 'invited' | 'assigned' | 'declined' | string | null;
+  mentor_invitation?: any;
+  faculty_mentor?: any;
+  mentor?: any;
+  Challenge?: any;
+  ps_title?: string;
+  [key: string]: any;
 }
 
 export interface TeamMember {

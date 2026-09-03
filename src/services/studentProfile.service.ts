@@ -59,8 +59,40 @@ export const StudentProfileService = {
   },
 
   getProblemStatements: async (eventId: string) => {
-    const res = await eventApiClient.get(`/${eventId}/problem-statements?status=published`);
-    return res.data?.data || [];
+    try {
+      const res = await eventApiClient.get(`${eventId}/problem-statements?status=published`);
+      if (res.data?.data && Array.isArray(res.data.data) && res.data.data.length > 0) return res.data.data;
+      if (Array.isArray(res.data) && res.data.length > 0) return res.data;
+    } catch {}
+    try {
+      const res = await eventApiClient.get(`${eventId}/problem-statements`);
+      if (res.data?.data && Array.isArray(res.data.data) && res.data.data.length > 0) return res.data.data;
+      if (Array.isArray(res.data) && res.data.length > 0) return res.data;
+    } catch {}
+    try {
+      const res = await eventApiClient.get(`/events/${eventId}/problem-statements?status=published`);
+      if (res.data?.data && Array.isArray(res.data.data) && res.data.data.length > 0) return res.data.data;
+    } catch {}
+    try {
+      const res = await eventApiClient.get(`/events/${eventId}/problem-statements`);
+      return res.data?.data || res.data || [];
+    } catch {
+      return [];
+    }
+  },
+
+  getProblemStatementById: async (eventId: string, psId: string) => {
+    try {
+      const res = await eventApiClient.get(`/events/${eventId}/problem-statements/${psId}`);
+      if (res.data?.data) return res.data.data;
+    } catch {}
+    try {
+      const res = await eventApiClient.get(`${eventId}/problem-statements/${psId}`);
+      if (res.data?.data) return res.data.data;
+    } catch {}
+    // Fallback: search within the list
+    const all = await StudentProfileService.getProblemStatements(eventId);
+    return (all || []).find((p: any) => String(p.id) === String(psId) || String(p.ps_id) === String(psId)) || null;
   },
 
   getFreeAgents: async (eventId: string, params?: { keywords?: string; skills?: string; role?: string; q?: string }) => {

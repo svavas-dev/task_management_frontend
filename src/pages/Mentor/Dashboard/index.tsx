@@ -28,6 +28,7 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { subscribeRealtimeEvent, emitRealtimeEvent } from '@/utils/realtimeSync';
 import { useMentorProjects } from '@/hooks/useMentorProjects';
 import { EventService } from '@/services/event.service';
 import { getActiveBlockers } from '@/services/tms.service';
@@ -94,6 +95,12 @@ const GeneralMentorDashboard: React.FC<{
 
   React.useEffect(() => {
     loadInvitations();
+    const unsub = subscribeRealtimeEvent((event) => {
+      if (event.type === 'mentor:invited') {
+        loadInvitations();
+      }
+    });
+    return unsub;
   }, [loadInvitations]);
 
   const handleRequestToMentor = async (teamId: string) => {
@@ -118,6 +125,10 @@ const GeneralMentorDashboard: React.FC<{
       toast.success(`Successfully joined Team "${res.name || 'Project'}" as Mentor!`);
       setJoinCodeInput("");
       setShowJoinCodeModal(false);
+      emitRealtimeEvent({
+        type: 'mentor:accepted',
+        teamId: res.id || res.team_id
+      });
       if (onRefresh) onRefresh();
     } catch (err: any) {
       toast.error(err?.response?.data?.message || "Invalid invite code or team not found");
@@ -131,6 +142,10 @@ const GeneralMentorDashboard: React.FC<{
       const res = await EventService.respondToMentorshipInvitation(invId, action);
       toast.success(res?.message || (action === 'accept' ? 'Mentorship confirmed!' : 'Invitation declined'));
       setIncomingInvitations(prev => prev.filter(i => i.id !== invId));
+      emitRealtimeEvent({
+        type: action === 'accept' ? 'mentor:accepted' : 'mentor:declined',
+        invitationId: invId
+      });
       if (action === 'accept' && onRefresh) {
         onRefresh();
       }
@@ -1353,6 +1368,7 @@ interface MentorDashboardContentProps {
 
 const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ projectId }) => {
   const auth = useAuth();
+  const navigate = useNavigate();
   const { projects, events, loading, refreshProjects } = useMentorProjects("Functional Mentor");
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -1361,6 +1377,19 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
 
   // Sync selectedProjectId with search parameters from React Router
   const activeProjectId = projectId || searchParams.get("projectId") || selectedProjectId;
+
+  // If mentor has only one event and no standalone projects, directly open the event dashboard
+  React.useEffect(() => {
+    if (loading) return;
+    if (activeProjectId) return;
+
+    // Filter standalone PIS projects (exclude event team mappings)
+    const pisProjects = (projects || []).filter((p: any) => !p.lastActivity?.includes('Event: ') && p.userRole !== 'Faculty Advisor / Mentor');
+
+    if (events && events.length === 1 && events[0]?.id && pisProjects.length === 0) {
+      navigate(`/events/${events[0].id}`, { replace: true });
+    }
+  }, [loading, events, projects, activeProjectId, navigate]);
 
   // Inner workspace subview tab trigger
   const [subView, setSubView] = React.useState<"submissions" | "phases" | "chat" | "hours" | "charter">("submissions");

@@ -96,7 +96,7 @@ export const EventLandingPage: React.FC = () => {
           <div className="flex items-center justify-between border-b border-[#D8CFBC]/60 pb-5">
             <button
               type="button"
-              onClick={() => navigate(event?.id ? `/events/${event.id}` : '/participant-dashboard')}
+              onClick={() => navigate(event?.id ? `/events/${event.id}/team-settings` : '/participant-dashboard')}
               className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-[#FAF6F0] hover:bg-[#EFECE6] border border-[#D8CFBC] text-xs font-black text-[#1B4332] transition-all cursor-pointer shadow-2xs"
             >
               <ArrowLeft className="w-4 h-4" />

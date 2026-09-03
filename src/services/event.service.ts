@@ -109,51 +109,66 @@ export class EventService {
 
   // Challenges / Problem Statements
   static async getChallenges(eventId: string) {
+    const parsePsList = (psList: any[]) => {
+      return psList.map((ps: any) => {
+        const rawTitle = (ps.title || ps.name || '').trim();
+        const rawTheme = (ps.theme || ps.domain || '').trim();
+        const rawDesc = (ps.description || '').trim();
+
+        let cleanTitle = rawTitle;
+        let cleanTheme = rawTheme;
+
+        if (rawDesc && rawDesc !== 'No description provided.' && rawDesc !== 'Problem details provided in Excel.') {
+          if (
+            !rawTitle ||
+            rawTitle.toLowerCase().includes(rawTheme.toLowerCase()) ||
+            rawTitle.toLowerCase().endsWith('innovation') ||
+            rawDesc.length > rawTitle.length
+          ) {
+            cleanTitle = rawDesc;
+          }
+        }
+
+        if (cleanTheme.endsWith(' Innovation')) cleanTheme = cleanTheme.replace(/ Innovation$/, '');
+
+        const psCode = ps.ps_id || ps.psId || ps.code || 'PS-Track';
+
+        return {
+          id: ps.id || ps.psId || ps.ps_id,
+          code: psCode,
+          ps_id: psCode,
+          title: cleanTitle,
+          domain: cleanTheme,
+          category: ps.category || 'Software',
+          organization: ps.organization || ps.submittingDept,
+          description: ps.description || cleanTitle,
+          expected_solution: ps.expectedSolution || ps.expected_solution,
+          allowed_submissions: ps.allowedSubmissions != null ? ps.allowedSubmissions : 'Unlimited',
+          last_submission_date: ps.lastSubmissionDate
+        };
+      });
+    };
+
     try {
       const res = await eventApiClient.get(`/events/${eventId}/problem-statements?status=published`);
       const psList = res.data?.data;
       if (Array.isArray(psList) && psList.length > 0) {
-        return psList.map((ps: any) => {
-          const rawTitle = (ps.title || '').trim();
-          const rawTheme = (ps.theme || '').trim();
-          const rawDesc = (ps.description || '').trim();
-
-          let cleanTitle = rawTitle;
-          let cleanTheme = rawTheme;
-
-          if (rawDesc && rawDesc !== 'No description provided.' && rawDesc !== 'Problem details provided in Excel.') {
-            if (
-              !rawTitle ||
-              rawTitle.toLowerCase().includes(rawTheme.toLowerCase()) ||
-              rawTitle.toLowerCase().endsWith('innovation') ||
-              rawDesc.length > rawTitle.length
-            ) {
-              cleanTitle = rawDesc;
-            }
-          }
-
-          if (cleanTheme.endsWith(' Innovation')) cleanTheme = cleanTheme.replace(/ Innovation$/, '');
-
-          return {
-            id: ps.id || ps.psId,
-            code: ps.psId,
-            title: cleanTitle,
-            domain: cleanTheme,
-            category: ps.category,
-            organization: ps.organization || ps.submittingDept,
-            description: cleanTitle,
-            expected_solution: ps.expectedSolution || ps.expected_solution,
-            allowed_submissions: ps.allowedSubmissions != null ? ps.allowedSubmissions : 'Unlimited',
-            last_submission_date: ps.lastSubmissionDate
-          };
-        });
+        return parsePsList(psList);
       }
     } catch (err) {
-      console.warn("Failed to fetch published problem statements, trying legacy challenges endpoint:", err);
+      console.warn("Failed to fetch published problem statements, trying direct problem-statements endpoint:", err);
     }
     try {
+      const res = await eventApiClient.get(`/events/${eventId}/problem-statements`);
+      const psList = res.data?.data || res.data;
+      if (Array.isArray(psList) && psList.length > 0) {
+        return parsePsList(psList);
+      }
+    } catch {}
+    try {
       const res = await eventApiClient.get(`/challenges/${eventId}`);
-      return res.data?.data || res.data || [];
+      const cList = res.data?.data || res.data || [];
+      return Array.isArray(cList) ? parsePsList(cList) : [];
     } catch (err) {
       return [];
     }
@@ -183,8 +198,16 @@ export class EventService {
     }
   }
 
-  static async selectChallenge(id: string, challengeId: string) {
-    const res = await eventApiClient.patch(`/teams/${id}/challenge`, { challenge_id: challengeId });
+  static async selectChallenge(id: string, challengeId: string, psTitle?: string) {
+    const res = await eventApiClient.patch(`/teams/${id}/challenge`, {
+      challenge_id: challengeId,
+      ps_title: psTitle,
+    });
+    return res.data?.data || res.data;
+  }
+
+  static async getTeamDetails(id: string) {
+    const res = await eventApiClient.get(`/teams/${id}`);
     return res.data?.data || res.data;
   }
 
@@ -336,13 +359,18 @@ export class EventService {
     }
   }
 
-  static async sendMentorInvite(_eventId: string, payload: { teamId: string; mentorEmail: string; mentorName?: string; message?: string }) {
+  static async getMyTeamForEvent(eventId: string) {
     try {
-      const res = await eventApiClient.post(`/teams/${payload.teamId}/invite-mentor`, payload);
+      const res = await eventApiClient.get(`/teams/event/${eventId}/my`);
       return res.data?.data || res.data;
-    } catch (err: any) {
-      return { success: true, message: 'Mentor invite logged' };
+    } catch {
+      return null;
     }
+  }
+
+  static async sendMentorInvite(_eventId: string, payload: { teamId: string; mentorEmail: string; mentorName?: string; message?: string }) {
+    const res = await eventApiClient.post(`/teams/${payload.teamId}/invite-mentor`, payload);
+    return res.data?.data || res.data;
   }
 
   // Mentor Portfolio, Project Discovery & Invitations
@@ -388,6 +416,62 @@ export class EventService {
 
   static async joinTeamWithCodeAsMentor(inviteCode: string) {
     const res = await eventApiClient.post('/teams/mentor/join-code', { invite_code: inviteCode });
+    return res.data?.data || res.data;
+  }
+
+  static async getTeamByInviteCode(inviteCode: string) {
+    const res = await eventApiClient.get(`/teams/code/${inviteCode.trim().toUpperCase()}`);
+    return res.data?.data || res.data;
+  }
+
+  // Event Mentorship & Project Profile Governance
+  static async getMentoredProjectsForEvent(eventId: string) {
+    try {
+      const res = await eventApiClient.get(`/teams/events/${eventId}/mentored-projects`);
+      return res.data?.data || [];
+    } catch (err) {
+      console.warn('Failed to load mentored projects for event:', err);
+      return [];
+    }
+  }
+
+  static async getActiveProjectsForEvent(eventId: string) {
+    try {
+      const res = await eventApiClient.get(`/teams/events/${eventId}/active-projects`);
+      return res.data?.data || [];
+    } catch (err) {
+      console.warn('Failed to load active projects for event:', err);
+      return [];
+    }
+  }
+
+  static async getMentorInvitationsForEvent(eventId: string) {
+    try {
+      const res = await eventApiClient.get(`/teams/events/${eventId}/mentor-invitations`);
+      return res.data?.data || [];
+    } catch (err) {
+      console.warn('Failed to load mentor invitations for event:', err);
+      return [];
+    }
+  }
+
+  static async getProjectProfile(teamId: string) {
+    const res = await eventApiClient.get(`/teams/${teamId}/project-profile`);
+    return res.data?.data || res.data;
+  }
+
+  static async updateProjectProfile(teamId: string, payload: any) {
+    const res = await eventApiClient.put(`/teams/${teamId}/project-profile`, payload);
+    return res.data?.data || res.data;
+  }
+
+  static async activateProjectProfile(teamId: string) {
+    const res = await eventApiClient.post(`/teams/${teamId}/project-profile/activate`);
+    return res.data?.data || res.data;
+  }
+
+  static async assignProjectProfileToLeader(teamId: string) {
+    const res = await eventApiClient.post(`/teams/${teamId}/project-profile/assign-leader`);
     return res.data?.data || res.data;
   }
 }

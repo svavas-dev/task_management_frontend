@@ -31,6 +31,8 @@ interface InviteData {
     message: string;
     expiresAt: string;
     isExternal: boolean;
+    isEvent?: boolean;
+    rawRole?: string;
     project: {
       id: string;
       title: string;
@@ -221,6 +223,8 @@ function AcceptInvite() {
           message: `You've been invited as a ${pmData.roleLabel || pmData.role || "participant"}`,
           expiresAt: pmData.expiresAt || new Date(Date.now() + 864000000).toISOString(),
           isExternal: true,
+          isEvent: isEvent,
+          rawRole: pmData.role || "participant",
           project: {
             id: pmData.programId || pmData.enterpriseId || "enterprise",
             title: pmData.name || "Sthitih Event Access",
@@ -245,7 +249,7 @@ function AcceptInvite() {
         const payload = decodeJwtPayload(authToken);
         if (payload && (!payload.exp || Date.now() < payload.exp * 1000)) {
           isTokenValid = true;
-          if (payload.id || payload.userId || payload.sub) {
+          if (payload.id || payload.userId || payload.sub || payload.user_id || payload.email) {
             hasValidUser = true;
           }
         } else {

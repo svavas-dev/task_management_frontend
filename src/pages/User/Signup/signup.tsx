@@ -595,7 +595,24 @@ const handleSuccessfulRegistration = async (_response: any) => {
     setIsLoading(true);
 
     try {
-      const isInstQrToken = pendingInvite?.token && pendingInvite.token.startsWith("ey");
+      const isInstQrToken = Boolean(pendingInvite?.token && pendingInvite.token.startsWith("ey"));
+      const searchParams = new URLSearchParams(location.search);
+      const returnToParam = searchParams.get("returnTo");
+      const isEventInvite = Boolean(
+        (pendingInvite?.inviteData?.invite as any)?.isEvent ||
+        (returnToParam && returnToParam.includes("/accept-invite/")) ||
+        searchParams.get("eventId") ||
+        (pendingInvite?.inviteData?.invite?.role &&
+          (pendingInvite.inviteData.invite.role.includes("Student") ||
+           pendingInvite.inviteData.invite.role.includes("Faculty") ||
+           pendingInvite.inviteData.invite.role.includes("Mentor") ||
+           pendingInvite.inviteData.invite.role.includes("Participant")))
+      );
+
+      const rawRole = (pendingInvite?.inviteData?.invite as any)?.rawRole || pendingInvite?.inviteData?.invite?.role || "participant";
+      const isMentor = rawRole.toLowerCase().includes("mentor") || rawRole.toLowerCase().includes("faculty") || rawRole.toLowerCase().includes("advisor");
+      const normalizedRole = isMentor ? "mentor" : "participant";
+
       const response = await registerTeam({
         Firstname: firstName,
         firstname: firstName,
@@ -605,8 +622,8 @@ const handleSuccessfulRegistration = async (_response: any) => {
         email: email,
         username: username,
         password: password,
-        role: pendingInvite?.inviteData?.invite?.role || "participant",
-        invitationToken: isInstQrToken ? undefined : pendingInvite?.token,
+        role: isEventInvite ? normalizedRole : (pendingInvite?.inviteData?.invite?.role || "participant"),
+        invitationToken: (isInstQrToken || isEventInvite) ? undefined : pendingInvite?.token,
       });
 
       await handleSuccessfulRegistration(response);
@@ -616,9 +633,25 @@ const handleSuccessfulRegistration = async (_response: any) => {
       if (err && typeof err === "object") {
         if ("response" in err) {
           const axiosError = err as {
-            response?: { data?: { message?: string } };
+            response?: { status?: number; data?: { message?: string } };
           };
           errorMessage = axiosError.response?.data?.message || errorMessage;
+
+          // If account already exists on Central IAM, guide user to login
+          const isAlreadyRegistered = axiosError.response?.status === 409 ||
+            errorMessage.toLowerCase().includes("already") ||
+            errorMessage.toLowerCase().includes("exist");
+
+          if (isAlreadyRegistered) {
+            setRegisterError("An account with this email already exists. Redirecting to sign in...");
+            setTimeout(() => {
+              const searchParams = new URLSearchParams(location.search);
+              const returnToParam = searchParams.get("returnTo");
+              const destination = returnToParam || (pendingInvite?.token ? `/accept-invite/${pendingInvite.token}` : "/user-dashboard");
+              navigate(`/login?returnTo=${encodeURIComponent(destination)}&email=${encodeURIComponent(email)}`, { replace: true });
+            }, 1200);
+            return;
+          }
         } else if ("message" in err) {
           errorMessage = (err as Error).message;
         }

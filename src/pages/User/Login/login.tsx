@@ -514,6 +514,18 @@ const Login: React.FC = () => {
         }
       }
 
+      const searchParams = new URLSearchParams(location.search);
+      const returnToParam = searchParams.get("returnTo");
+      const isUserNotFound = errorMessage.toLowerCase().includes("user not found") || errorMessage.toLowerCase().includes("not found");
+
+      if (isUserNotFound && returnToParam) {
+        setLoginError("Account not found. Redirecting to sign up to complete your invitation...");
+        setTimeout(() => {
+          navigate(`/signup?returnTo=${encodeURIComponent(returnToParam)}&email=${encodeURIComponent(loginId)}`, { replace: true });
+        }, 1200);
+        return;
+      }
+
       setLoginError(errorMessage);
 
       if (otpSent) {
@@ -953,7 +965,11 @@ const Login: React.FC = () => {
               >
                 New to the ecosystem?{" "}
                 <Link
-                  to="/register"
+                  to={
+                    new URLSearchParams(location.search).get("returnTo")
+                      ? `/signup?returnTo=${encodeURIComponent(new URLSearchParams(location.search).get("returnTo")!)}&email=${encodeURIComponent(loginId)}`
+                      : "/signup"
+                  }
                   className="font-bold transition-all hover:underline"
                   style={{ color: colors.desertSaddle }}
                 >

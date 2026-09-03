@@ -105,7 +105,7 @@ export const JoinTeamPage: React.FC = () => {
       await EventService.joinTeam(codeToJoin.trim().toUpperCase());
       toast.success('Successfully enrolled into the team!');
       setIsCodeModalOpen(false);
-      navigate(`/events/${eventId || ''}`);
+      navigate(eventId ? `/events/${eventId}/team-settings` : '/participant-dashboard');
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Failed to join team via code');
     } finally {

@@ -42,13 +42,25 @@ const lazyWithRetry = (componentImport: () => Promise<any>) =>
       window.sessionStorage.getItem('page-has-been-force-refreshed') || 'false'
     );
     try {
-      const component = await componentImport();
+      const module = await componentImport();
       window.sessionStorage.setItem('page-has-been-force-refreshed', 'false');
-      return component;
+      if (module && module.default) {
+        return module;
+      }
+      if (module && typeof module === 'object') {
+        const componentKeys = Object.keys(module).filter(
+          (k) => typeof module[k] === 'function' || (typeof module[k] === 'object' && module[k] !== null)
+        );
+        if (componentKeys.length > 0) {
+          return { default: module[componentKeys[0]] };
+        }
+      }
+      return module;
     } catch (error: any) {
       if (!pageHasAlreadyBeenForceRefreshed) {
         window.sessionStorage.setItem('page-has-been-force-refreshed', 'true');
-        return window.location.reload();
+        window.location.reload();
+        return new Promise(() => {});
       }
       throw error;
     }
@@ -140,6 +152,10 @@ const ProblemStatementDetailPage = lazyWithRetry(() => import("@/pages/Participa
 const FacultyMentorsSelectPage = lazyWithRetry(() => import("@/pages/Participant/FacultyMentorsSelectPage"));
 const CandidatesDirectoryPage = lazyWithRetry(() => import("@/pages/Participant/CandidatesDirectoryPage"));
 const TeamProfilePage = lazyWithRetry(() => import("@/pages/Participant/TeamProfilePage"));
+const TeamDashboardPage = lazyWithRetry(() => import("@/pages/Participant/TeamDashboardPage"));
+const EventProjectsListPage = lazyWithRetry(() => import("@/pages/Participant/EventProjectsListPage"));
+const MentorProjectWorkspacePage = lazyWithRetry(() => import("@/pages/Participant/MentorProjectWorkspacePage"));
+const ProjectSpecificationPage = lazyWithRetry(() => import("@/pages/Participant/ProjectSpecificationPage"));
 const JobFeed = lazyWithRetry(() => import("@/pages/JobFeed/index"));
 
 const ProjectsRouteWrapper: React.FC = () => {
@@ -328,6 +344,36 @@ function App() {
                 }
               />
               <Route
+                path="/events/:eventId/projects"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <EventProjectsListPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/events/:eventId/projects/:projectId"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <MentorProjectWorkspacePage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/events/:eventId/projects/:projectId/specification"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <ProjectSpecificationPage />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/events/:eventId/mentors/select"
                 element={
                   <ProtectedRoute>
@@ -433,6 +479,26 @@ function App() {
                   <ProtectedRoute>
                     <Suspense fallback={<DashboardSkeleton />}>
                       <ParticipantDashboard />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/events/:eventId/team-settings"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <ParticipantDashboard />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/events/:eventId/team-dashboard"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <TeamDashboardPage />
                     </Suspense>
                   </ProtectedRoute>
                 }

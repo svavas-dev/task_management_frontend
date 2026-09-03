@@ -603,6 +603,16 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
                           <strong className="text-gray-900 truncate block">{verifiedCandidate.college_institution || 'Institution'}</strong>
                         </div>
                       </div>
+
+                      {Array.isArray(verifiedCandidate.skills || verifiedCandidate.technical_skills) && (verifiedCandidate.skills || verifiedCandidate.technical_skills).length > 0 && (
+                        <div className="pt-1.5 border-t border-[#D8CFBC]/50 flex flex-wrap gap-1">
+                          {(verifiedCandidate.skills || verifiedCandidate.technical_skills).map((s: string, idx: number) => (
+                            <span key={idx} className="px-2 py-0.5 rounded-md bg-[#FAF7F2] border border-[#D8CFBC] text-[#1B4332] text-[10px] font-bold">
+                              {s}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </motion.div>
                   )}
 

@@ -50,14 +50,26 @@ export const getTasksByStatus = (projectId: string, status: string) => {
 export const getTaskdropdown = (projectId: string) => {
   return tmsClient.get(`/tasks/project/${projectId}/dropdown`);
 };
-export const getPendingBlockers = (projectId: string) => {
-  return tmsClient.get(`/tasks/project/${projectId}/blockers/pending`);
+export const getPendingBlockers = async (projectId: string) => {
+  try {
+    return await tmsClient.get(`/tasks/project/${projectId}/blockers/pending`);
+  } catch {
+    return { data: { data: [] } };
+  }
 };
-export const getActiveBlockers = (projectId: string) => {
-  return tmsClient.get(`/tasks/project/${projectId}/blockers/active`);
+export const getActiveBlockers = async (projectId: string) => {
+  try {
+    return await tmsClient.get(`/tasks/project/${projectId}/blockers/active`);
+  } catch {
+    return { data: { data: [] } };
+  }
 };
-export const getBlockersummary = (projectId: string) => {
-  return tmsClient.get(`/tasks/project/${projectId}/blockers/summary`);
+export const getBlockersummary = async (projectId: string) => {
+  try {
+    return await tmsClient.get(`/tasks/project/${projectId}/blockers/summary`);
+  } catch {
+    return { data: { data: {} } };
+  }
 };
 
 export const getMemberPerformance = (projectId: string, userId: string) => {
