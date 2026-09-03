@@ -474,4 +474,26 @@ export class EventService {
     const res = await eventApiClient.post(`/teams/${teamId}/project-profile/assign-leader`);
     return res.data?.data || res.data;
   }
+
+  // Event Notices (Corkboard & Sticky Announcements)
+  static async getEventNotices(eventId: string) {
+    try {
+      const res = await eventApiClient.get(`/events/${eventId}/notices`);
+      return res.data?.data || res.data || [];
+    } catch (err) {
+      console.warn('Failed to load notices for event:', err);
+      return [];
+    }
+  }
+
+  // Confidential Encrypted Team Discussions
+  static async getTeamDiscussions(teamId: string) {
+    const res = await eventApiClient.get(`/teams/${teamId}/discussions`);
+    return res.data?.data || [];
+  }
+
+  static async sendTeamDiscussionMessage(teamId: string, text: string) {
+    const res = await eventApiClient.post(`/teams/${teamId}/discussions`, { text });
+    return res.data?.data || res.data;
+  }
 }

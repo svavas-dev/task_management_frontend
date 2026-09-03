@@ -3,9 +3,10 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import Layout from '@/components/layout';
 import { EventService } from '@/services/event.service';
+import { useAuth } from '@/hooks/useAuth';
 import { toast, Toaster } from 'react-hot-toast';
 import {
-  ArrowLeft, Search, Filter, KeyRound, Users, Target,
+  Search, KeyRound, Users, Target,
   CheckCircle2, ChevronRight, UserPlus, Clock, ExternalLink,
   Loader2, X
 } from 'lucide-react';
@@ -13,12 +14,13 @@ import {
 export const EventProjectsListPage: React.FC = () => {
   const navigate = useNavigate();
   const { eventId } = useParams<{ eventId: string }>();
+  const auth = useAuth();
+  const user: any = auth.user;
 
   const [eventDetails, setEventDetails] = useState<any | null>(null);
   const [projects, setProjects] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [selectedTrack, setSelectedTrack] = useState<string>('all');
   const [requestingTeamId, setRequestingTeamId] = useState<string | null>(null);
 
   // Join Using Code Modal State
@@ -27,6 +29,15 @@ export const EventProjectsListPage: React.FC = () => {
   const [isSearchingCode, setIsSearchingCode] = useState<boolean>(false);
   const [searchedTeam, setSearchedTeam] = useState<any | null>(null);
   const [codeSearchError, setCodeSearchError] = useState<string | null>(null);
+
+  const isMentor = Boolean(
+    user?.role === 'FACULTY' || 
+    user?.role === 'faculty' || 
+    user?.role === 'mentor' || 
+    user?.role === 'MENTOR' || 
+    user?.role === 'faculty_coordinator' ||
+    user?.mentor_type
+  );
 
   const loadData = async () => {
     if (!eventId) return;
@@ -50,31 +61,41 @@ export const EventProjectsListPage: React.FC = () => {
     loadData();
   }, [eventId]);
 
-  // Extract unique tracks
-  const tracks = useMemo(() => {
-    const set = new Set<string>();
-    projects.forEach((p) => {
-      const trk = p.Challenge?.track || p.track || 'General';
-      if (trk) set.add(trk);
-    });
-    return ['all', ...Array.from(set)];
-  }, [projects]);
-
-  // Filtered projects
-  const filteredProjects = useMemo(() => {
+  // Projects available for browsing: Mentors do not see projects they already mentor or are part of
+  const availableProjects = useMemo(() => {
     return projects.filter((p) => {
-      const q = searchQuery.toLowerCase().trim();
+      if (isMentor) {
+        if (p.is_mentored_by_me) return false;
+        if (user?.id && (p.mentor_id === user.id || p.mentorId === user.id)) return false;
+        if (user?.email && p.mentor_email && p.mentor_email.toLowerCase() === user.email.toLowerCase()) return false;
+        const members = Array.isArray(p.TeamMembers) ? p.TeamMembers : Array.isArray(p.members) ? p.members : [];
+        const isMember = members.some((m: any) => {
+          const mUserId = m.iam_user_id || m.User?.id || m.id;
+          const mEmail = m.User?.email || m.email;
+          return (
+            (user?.id && mUserId === user.id) ||
+            (user?.email && mEmail && mEmail.toLowerCase() === user.email.toLowerCase())
+          );
+        });
+        if (isMember) return false;
+      }
+      return true;
+    });
+  }, [projects, isMentor, user]);
+
+  // Filtered projects by search query
+  const filteredProjects = useMemo(() => {
+    if (!searchQuery.trim()) return availableProjects;
+    const q = searchQuery.toLowerCase().trim();
+    return availableProjects.filter((p) => {
       const name = (p.name || '').toLowerCase();
       const psTitle = (p.Challenge?.title || p.project_title || p.ps_title || '').toLowerCase();
       const track = (p.Challenge?.track || p.track || 'General').toLowerCase();
       const leaderName = (p.leader?.name || p.leader_name || '').toLowerCase();
 
-      const matchesSearch = !q || name.includes(q) || psTitle.includes(q) || track.includes(q) || leaderName.includes(q);
-      const matchesTrack = selectedTrack === 'all' || (p.Challenge?.track || p.track || 'General').toLowerCase() === selectedTrack.toLowerCase();
-
-      return matchesSearch && matchesTrack;
+      return name.includes(q) || psTitle.includes(q) || track.includes(q) || leaderName.includes(q);
     });
-  }, [projects, searchQuery, selectedTrack]);
+  }, [availableProjects, searchQuery]);
 
   // Request to mentor action
   const handleRequestToMentor = async (teamId: string, teamName: string) => {
@@ -129,49 +150,43 @@ export const EventProjectsListPage: React.FC = () => {
 
       <div className="w-full min-h-screen bg-[#FAF8F5] text-stone-900 font-sans pb-20">
         
-        {/* ══════════ UNIFIED TOP HEADER: HEADING + SEARCH + JOIN USING CODE IN SAME LINE ══════════ */}
-        <div className="w-full bg-white border-b border-[#E8DFD1] sticky top-0 z-30 shadow-2xs px-4 sm:px-6 lg:px-8 py-4">
-          <div className="w-full flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            
-            {/* LEFT: BACK + PAGE HEADING */}
-            <div className="flex items-center gap-3 shrink-0">
-              <button
-                type="button"
-                onClick={() => navigate(eventId ? `/events/${eventId}` : '/participant-dashboard')}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FAF8F5] hover:bg-[#FAF6F0] border border-[#D8CFBC] text-xs font-black text-stone-700 transition-all cursor-pointer shadow-2xs shrink-0"
-                title="Back to Overview"
-              >
-                <ArrowLeft className="w-4 h-4 text-[#1B4332]" />
-                <span className="hidden sm:inline">Back</span>
-              </button>
-
-              <div className="border-l border-stone-200 pl-3">
-                <h1 className="text-lg sm:text-xl font-black text-stone-900 tracking-tight flex items-center gap-2">
-                  <span>Event Projects Directory</span>
-                  <span className="px-2 py-0.5 rounded-full bg-[#E8F5E9] text-[#1B4332] text-xs font-black border border-[#C8E6C9]">
-                    {projects.length}
-                  </span>
-                </h1>
-                <span className="text-[11px] font-mono font-bold text-stone-500 block truncate max-w-xs">
-                  {eventDetails?.name || 'Event Projects'}
+        {/* ══════════ FULL VIEWPORT MAIN CONTENT ══════════ */}
+        <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+          {/* ══════════ BENTO CARD PAGE HEADER (EVENT MANAGER STYLE) ══════════ */}
+          <div className="bg-white border-2 border-[#D8CFBC] p-5 sm:p-6 rounded-3xl shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#1B4332]/10 text-[#1B4332] border border-[#1B4332]/25 text-[10px] font-black uppercase tracking-wider">
+                  PROJECT DIRECTORY
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-black uppercase">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  Active Event Registry
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#E8F5E9] text-[#1B4332] text-xs font-black border border-[#C8E6C9]">
+                  {availableProjects.length} {availableProjects.length === 1 ? 'Project' : 'Projects'}
                 </span>
               </div>
+              <h1 className="text-xl sm:text-2xl font-black text-[#1B4332] tracking-tight mt-1.5">
+                Event Projects Directory
+              </h1>
+              <p className="text-xs text-[#5C615E] font-semibold mt-1">
+                {eventDetails?.name ? `Active innovation projects and team charters for ${eventDetails.name}.` : 'Explore, review charters, and coordinate directly with registered student innovation teams.'}
+              </p>
             </div>
 
-            {/* MIDDLE: SEARCH BAR IN SAME LINE */}
-            <div className="relative flex-1 max-w-2xl">
-              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search projects by title, team name, problem statement, or track..."
-                className="w-full pl-10 pr-4 py-2.5 text-xs rounded-xl border border-[#D8CFBC] bg-[#FAF8F5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1B4332]/20 font-medium placeholder:text-stone-400"
-              />
-            </div>
-
-            {/* RIGHT: JOIN USING CODE BUTTON IN SAME LINE */}
-            <div className="flex items-center gap-3 shrink-0">
+            {/* RIGHT SIDE: SEARCH + JOIN USING CODE */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+              <div className="relative w-full sm:w-80">
+                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search by title, team, problem statement..."
+                  className="w-full pl-10 pr-4 py-2.5 text-xs rounded-xl border border-[#D8CFBC] bg-[#FAF8F5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1B4332]/20 font-medium placeholder:text-stone-400 shadow-2xs"
+                />
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -180,7 +195,7 @@ export const EventProjectsListPage: React.FC = () => {
                   setCodeSearchError(null);
                   setIsCodeModalOpen(true);
                 }}
-                className="px-4 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black transition-all cursor-pointer shadow-xs flex items-center gap-2 shrink-0"
+                className="px-4 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black transition-all cursor-pointer shadow-xs flex items-center justify-center gap-2 shrink-0"
               >
                 <KeyRound className="w-4 h-4 text-emerald-300" />
                 <span>Join Using Code</span>
@@ -188,34 +203,8 @@ export const EventProjectsListPage: React.FC = () => {
             </div>
           </div>
 
-          {/* TRACK FILTER PILLS */}
-          {tracks.length > 1 && (
-            <div className="flex items-center gap-2 overflow-x-auto pt-3 pb-1 scrollbar-none border-t border-stone-100 mt-3">
-              <span className="text-[11px] font-bold text-stone-400 shrink-0 mr-1 flex items-center gap-1">
-                <Filter className="w-3.5 h-3.5" /> Tracks:
-              </span>
-              {tracks.map((trk) => (
-                <button
-                  key={trk}
-                  type="button"
-                  onClick={() => setSelectedTrack(trk)}
-                  className={`px-3 py-1 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-                    selectedTrack === trk
-                      ? 'bg-[#1B4332] text-white shadow-xs'
-                      : 'bg-[#FAF6F0] text-stone-600 border border-[#E8DFD1] hover:border-stone-400'
-                  }`}
-                >
-                  {trk === 'all' ? 'All Tracks' : trk}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* ══════════ FULL VIEWPORT MAIN CONTENT ══════════ */}
-        <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
           <div className="flex items-center justify-between text-xs font-bold text-stone-500">
-            <span>Showing <strong className="text-[#1B4332]">{filteredProjects.length}</strong> of {projects.length} Projects</span>
+            <span>Showing <strong className="text-[#1B4332]">{filteredProjects.length}</strong> of {availableProjects.length} Projects</span>
           </div>
 
           {/* PROJECTS GRID */}
@@ -248,39 +237,40 @@ export const EventProjectsListPage: React.FC = () => {
                 return (
                   <div
                     key={proj.id}
-                    className="p-5 rounded-3xl bg-white border border-[#E8DFD1] hover:border-[#1B4332] transition-all shadow-xs flex flex-col justify-between space-y-4"
+                    className="p-5 rounded-3xl bg-white border border-[#E8DFD1] hover:border-[#1B4332] transition-all shadow-xs flex flex-col justify-between space-y-4 overflow-hidden"
                   >
                     <div className="space-y-3.5">
-                      {/* CARD TOP HEADER */}
-                      <div className="flex items-start justify-between gap-2 border-b border-stone-100 pb-3">
-                        <div>
+                      {/* CARD TOP HEADER: ALL TAGS CLEANLY INSIDE THE CARD BOX */}
+                      <div className="border-b border-stone-100 pb-3 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
                           <span className="px-2 py-0.5 rounded-md bg-[#FAF6F0] text-stone-600 border border-[#E8DFD1] text-[9px] font-mono font-bold">
                             CODE: {proj.invite_code || 'N/A'}
                           </span>
-                          <h3 className="text-base font-black text-stone-900 mt-1 line-clamp-1">
-                            {proj.name}
-                          </h3>
+
+                          {isMentoredByMe ? (
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#E8F5E9] text-[#1B4332] text-[10px] font-black uppercase tracking-wider border border-[#C8E6C9] flex items-center gap-1 shrink-0">
+                              <CheckCircle2 className="w-3 h-3 text-[#1B4332]" />
+                              <span>Your Team</span>
+                            </span>
+                          ) : hasPending ? (
+                            <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black uppercase tracking-wider border border-amber-300 flex items-center gap-1 shrink-0">
+                              <Clock className="w-3 h-3 text-amber-700" />
+                              <span>Pending</span>
+                            </span>
+                          ) : isAssigned ? (
+                            <span className="px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700 text-[10px] font-black uppercase tracking-wider border border-stone-200 shrink-0">
+                              Mentored
+                            </span>
+                          ) : (
+                            <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-900 text-[10px] font-black uppercase tracking-wider border border-blue-200 shrink-0">
+                              Open
+                            </span>
+                          )}
                         </div>
 
-                        {isMentoredByMe ? (
-                          <span className="px-2.5 py-1 rounded-full bg-[#E8F5E9] text-[#1B4332] text-[9px] font-black uppercase tracking-wider border border-[#C8E6C9] flex items-center gap-1 shrink-0">
-                            <CheckCircle2 className="w-3 h-3" />
-                            <span>Your Team</span>
-                          </span>
-                        ) : hasPending ? (
-                          <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-[9px] font-black uppercase tracking-wider border border-amber-300 flex items-center gap-1 shrink-0">
-                            <Clock className="w-3 h-3 text-amber-700" />
-                            <span>Pending</span>
-                          </span>
-                        ) : isAssigned ? (
-                          <span className="px-2.5 py-1 rounded-full bg-stone-100 text-stone-700 text-[9px] font-black uppercase tracking-wider border border-stone-200 shrink-0">
-                            Mentored
-                          </span>
-                        ) : (
-                          <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-900 text-[9px] font-black uppercase tracking-wider border border-blue-200 shrink-0">
-                            Open
-                          </span>
-                        )}
+                        <h3 className="text-base font-black text-stone-900 line-clamp-1">
+                          {proj.name}
+                        </h3>
                       </div>
 
                       {/* PROBLEM STATEMENT DOSSIER */}

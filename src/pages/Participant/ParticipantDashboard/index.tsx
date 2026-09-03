@@ -18,9 +18,9 @@ import {
   Folder, PlayCircle, Activity, History, GraduationCap,
   Rocket, HeartHandshake, AlertTriangle, CheckCheck, Compass,
   RefreshCw, Mail, FolderOpen, ChevronRight, Clock,
-  Bell
+  Bell, Pin, Paperclip, ExternalLink
 } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { subscribeRealtimeEvent, emitRealtimeEvent, connectLiveStream } from '@/utils/realtimeSync';
 import LeaderTasksTab from '@/pages/ProjectLeader/Dashboard/TasksTab/index';
 import ProjectMemberDashboard from '@/pages/ProjectMember/Dashboard/index';
@@ -139,97 +139,71 @@ const ParticipantDashboard: React.FC = () => {
   const setMentorTab = (tab: 'overview' | 'notices') => {
     setSearchParams({ tab });
   };
-  const [selectedDiscussionTeamId, setSelectedDiscussionTeamId] = useState<string>('');
-  const [_discussionMessages, setDiscussionMessages] = useState<any[]>([]);
+
   const [eventNotices, setEventNotices] = useState<any[]>([]);
-  const [_isLoadingNotices, setIsLoadingNotices] = useState<boolean>(false);
+  const [isLoadingNotices, setIsLoadingNotices] = useState<boolean>(false);
+  const [selectedNoticeModal, setSelectedNoticeModal] = useState<any | null>(null);
 
-  // Sync first mentored project to discussions tab
-  useEffect(() => {
-    if (!selectedDiscussionTeamId && mentoredProjects.length > 0) {
-      setSelectedDiscussionTeamId(mentoredProjects[0].id);
-    }
-  }, [mentoredProjects, selectedDiscussionTeamId]);
+  // Safe date and time formatters for notice board
+  const formatNoticeDate = (item: any) => {
+    if (!item) return 'Recent';
+    const raw = item.created_at || item.createdAt;
+    if (!raw) return item.date || 'Recent';
+    const d = new Date(raw);
+    return isNaN(d.getTime()) ? (item.date || 'Recent') : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  };
 
-  // Load discussion messages from localStorage
-  useEffect(() => {
-    if (!selectedDiscussionTeamId) return;
-    try {
-      const stored = localStorage.getItem(`sthiti_discussions_${selectedDiscussionTeamId}`);
-      if (stored) {
-        setDiscussionMessages(JSON.parse(stored));
-      } else {
-        const activeProj = mentoredProjects.find(p => p.id === selectedDiscussionTeamId);
-        const initial = [
-          {
-            id: 'init_msg_1',
-            teamId: selectedDiscussionTeamId,
-            senderId: 'system',
-            senderName: 'Event Governance Bot',
-            senderRole: 'system',
-            senderRoleLabel: 'EVENT GOVERNANCE',
-            content: `Team discussion thread initialized for "${activeProj?.name || 'Project Team'}". This channel is designated strictly for text-only coordination between the Faculty Mentor and student team members.`,
-            createdAt: new Date().toISOString()
-          }
-        ];
-        setDiscussionMessages(initial);
-        localStorage.setItem(`sthiti_discussions_${selectedDiscussionTeamId}`, JSON.stringify(initial));
-      }
-    } catch {}
-  }, [selectedDiscussionTeamId, mentoredProjects]);
+  const formatNoticeTime = (item: any) => {
+    if (!item) return '';
+    const raw = item.created_at || item.createdAt;
+    if (!raw) return '';
+    const d = new Date(raw);
+    return isNaN(d.getTime()) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  };
 
-  // Load official notices from event & QA broadcast threads
+  // Fetch real event notices from backend
+  const targetEvtId = eventId || selectedEvent?.id;
   useEffect(() => {
-    if (!selectedEvent?.id) return;
+    if (!targetEvtId) return;
+    let isMounted = true;
     const fetchNotices = async () => {
       setIsLoadingNotices(true);
       try {
-        const threads = await EventService.getThreads(selectedEvent.id).catch(() => []);
-        const defaultNotices = [
-          {
-            id: 'notice_1',
-            title: 'Official Event Kickoff & Charter Submissions Open',
-            category: 'OFFICIAL ANNOUNCEMENT',
-            sender: 'Event Organizing Directorate',
-            date: selectedEvent.start_date ? new Date(selectedEvent.start_date).toLocaleDateString() : 'Active Phase',
-            content: `Welcome faculty mentors and student teams to ${selectedEvent.name}. Mentors are advised to review assigned project charters and ensure problem statement alignment within the designated sprint timeframe.`
-          },
-          {
-            id: 'notice_2',
-            title: 'Evaluation Rubric & Milestone Assessment Guidelines',
-            category: 'EVALUATION GUIDELINES',
-            sender: 'Academic & Industry Review Committee',
-            date: selectedEvent.end_date ? new Date(selectedEvent.end_date).toLocaleDateString() : 'Phase 2',
-            content: 'Please ensure that prototype code repositories, technical architecture diagrams, and testing logs are validated directly inside the project workspace before final review rounds.'
-          },
-          {
-            id: 'notice_3',
-            title: 'Faculty Mentorship Code Freeze Notice',
-            category: 'SCHEDULE UPDATE',
-            sender: 'Central Operations Desk',
-            date: selectedEvent.end_date ? new Date(selectedEvent.end_date).toLocaleDateString() : 'Sprint Deadline',
-            content: 'All charter updates and problem statement finalizations must be locked before the milestone submission deadline. Automated verification will run across all repositories.'
-          }
-        ];
-
-        const threadNotices = Array.isArray(threads) ? threads.map((t: any) => ({
-          id: t.id,
-          title: t.title,
-          category: t.category || 'EVENT NOTICE',
-          sender: t.author?.display_name || t.author?.name || 'Event Coordinator',
-          date: t.created_at ? new Date(t.created_at).toLocaleDateString() : 'Recent',
-          content: t.content
-        })) : [];
-
-        setEventNotices([...threadNotices, ...defaultNotices]);
-      } catch {
+        const notices = await EventService.getEventNotices(targetEvtId);
+        if (isMounted) {
+          setEventNotices(Array.isArray(notices) ? notices : []);
+        }
+      } catch (err) {
+        console.warn('Failed to load event notices:', err);
+        if (isMounted) setEventNotices([]);
       } finally {
-        setIsLoadingNotices(false);
+        if (isMounted) setIsLoadingNotices(false);
       }
     };
-
     fetchNotices();
-  }, [selectedEvent]);
+    return () => { isMounted = false; };
+  }, [targetEvtId]);
+
+  // Modal ESC key listener and background scroll freeze
+  useEffect(() => {
+    if (!selectedNoticeModal) return;
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedNoticeModal(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = originalOverflow || '';
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [selectedNoticeModal]);
+
+
+
 
   const handleFetchInvites = async (silent = false) => {
     if (!selectedEvent?.id) return;
@@ -613,12 +587,6 @@ const ParticipantDashboard: React.FC = () => {
 
     // 1. Cross-tab BroadcastChannel listener (0ms instant cross-tab sync)
     const unsubRealtime = subscribeRealtimeEvent((event) => {
-      if (event.type === 'team:message' && event.data?.teamId) {
-        setDiscussionMessages((prev) => {
-          if (prev.some((m: any) => m.id === event.data.message?.id)) return prev;
-          return [...prev, event.data.message];
-        });
-      }
       if (event.eventId && event.eventId !== currentEventId) return;
       syncEventData();
     });
@@ -1878,331 +1846,444 @@ const ParticipantDashboard: React.FC = () => {
 
               {/* ══════════════ TAB 1: OVERVIEW ══════════════ */}
               {mentorTab === 'overview' && (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                  {/* LEFT / MAIN COLUMN: ALLOTTED PROJECTS (8 Cols) */}
-                  <div className="lg:col-span-8 space-y-6">
-                    <div className="flex items-center justify-between border-b border-[#E8DFD1] pb-3">
-                      <div>
-                        <h3 className="text-base font-black text-stone-900 flex items-center gap-2">
-                          <FolderOpen className="w-4 h-4 text-[#1B4332]" />
-                          <span>Allotted Project Workspaces</span>
-                          <span className="px-2 py-0.5 rounded-full bg-[#E8F5E9] text-[#1B4332] border border-[#C8E6C9] text-[10px] font-black">
-                            {mentoredProjects.length}
-                          </span>
-                        </h3>
-                        <p className="text-xs text-stone-500 font-medium mt-0.5">
-                          Active engineering workspaces where you are officially allotted as faculty mentor.
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/events/${selectedEvent.id}/projects`)}
-                        className="text-xs font-black text-[#1B4332] hover:underline cursor-pointer flex items-center gap-1 shrink-0"
-                      >
-                        <span>Browse All Projects</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
+                <div className="w-full space-y-6">
+                  <div className="flex items-center justify-between border-b border-[#E8DFD1] pb-3">
+                    <div>
+                      <h3 className="text-base font-black text-stone-900 flex items-center gap-2">
+                        <FolderOpen className="w-4 h-4 text-[#1B4332]" />
+                        <span>Allotted Project Workspaces</span>
+                        <span className="px-2 py-0.5 rounded-full bg-[#E8F5E9] text-[#1B4332] border border-[#C8E6C9] text-[10px] font-black">
+                          {mentoredProjects.length}
+                        </span>
+                      </h3>
+                      <p className="text-xs text-stone-500 font-medium mt-0.5">
+                        Active engineering workspaces where you are officially allotted as faculty mentor.
+                      </p>
                     </div>
 
-                    {mentoredProjects.length === 0 ? (
-                      <div className="p-8 text-center bg-white rounded-3xl border border-[#E8DFD1] space-y-3 shadow-xs">
-                        <div className="w-12 h-12 rounded-2xl bg-[#FAF8F5] border border-[#E8DFD1] text-stone-400 flex items-center justify-center mx-auto">
-                          <FolderOpen className="w-6 h-6 text-stone-400" />
-                        </div>
-                        <h4 className="text-sm font-black text-stone-900">No Projects Allotted Yet</h4>
-                        <p className="text-xs text-stone-500 max-w-md mx-auto">
-                          You are not yet allotted to a team in this event. Explore event projects to send mentorship requests or check pending team invitations.
-                        </p>
-                        <div className="flex items-center justify-center gap-3 pt-2">
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/events/${selectedEvent.id}/projects`)}
-                            className="px-4 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
-                          >
-                            <Compass className="w-4 h-4 text-emerald-300" />
-                            <span>Discover Projects in Event</span>
-                          </button>
-                        </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/events/${selectedEvent.id}/projects`)}
+                      className="text-xs font-black text-[#1B4332] hover:underline cursor-pointer flex items-center gap-1 shrink-0"
+                    >
+                      <span>Browse All Projects</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {mentoredProjects.length === 0 ? (
+                    <div className="p-8 text-center bg-white rounded-3xl border border-[#E8DFD1] space-y-3 shadow-xs">
+                      <div className="w-12 h-12 rounded-2xl bg-[#FAF8F5] border border-[#E8DFD1] text-stone-400 flex items-center justify-center mx-auto">
+                        <FolderOpen className="w-6 h-6 text-stone-400" />
                       </div>
-                    ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                        {mentoredProjects.map((proj: any, idx: number) => {
-                          const status = proj.project_profile_status || 'draft';
-                          const isCharterActive = status === 'active';
-                          const isAssignedLeader = status === 'assigned_to_leader';
+                      <h4 className="text-sm font-black text-stone-900">No Projects Allotted Yet</h4>
+                      <p className="text-xs text-stone-500 max-w-md mx-auto">
+                        You are not yet allotted to a team in this event. Explore event projects to send mentorship requests or check pending team invitations.
+                      </p>
+                      <div className="flex items-center justify-center gap-3 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/events/${selectedEvent.id}/projects`)}
+                          className="px-4 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
+                        >
+                          <Compass className="w-4 h-4 text-emerald-300" />
+                          <span>Discover Projects in Event</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                      {mentoredProjects.map((proj: any, idx: number) => {
+                        const status = proj.project_profile_status || 'draft';
+                        const isCharterActive = status === 'active';
+                        const isAssignedLeader = status === 'assigned_to_leader';
 
-                          // Problem Statement Title
-                          const challengeTitle =
-                            proj.Challenge?.title ||
-                            proj.project_title ||
-                            proj.ps_title ||
-                            'Selected Problem Statement';
+                        // Problem Statement Title
+                        const challengeTitle =
+                          proj.Challenge?.title ||
+                          proj.project_title ||
+                          proj.ps_title ||
+                          'Selected Problem Statement';
 
-                          const allMembers: any[] = Array.isArray(proj.TeamMembers) ? proj.TeamMembers : [];
-                          
-                          // Exclude the mentor from the student team roster
-                          const studentMembers = allMembers.filter((tm: any) => {
-                            const isMentorTm =
-                              tm.role === 'mentor' ||
-                              tm.role === 'advisor' ||
-                              tm.User?.role === 'faculty' ||
-                              tm.User?.role === 'mentor' ||
-                              tm.User?.role === 'industry_expert' ||
-                              Boolean(tm.User?.mentor_type) ||
-                              (proj.mentor_id && (tm.iam_user_id === proj.mentor_id || tm.User?.id === proj.mentor_id)) ||
-                              (proj.mentor_email && tm.User?.email && tm.User.email.toLowerCase() === proj.mentor_email.toLowerCase()) ||
-                              (user?.id && (tm.iam_user_id === user.id || tm.User?.id === user.id)) ||
-                              (user?.email && tm.User?.email && tm.User.email.toLowerCase() === user.email.toLowerCase());
-                            return !isMentorTm;
-                          });
+                        const allMembers: any[] = Array.isArray(proj.TeamMembers) ? proj.TeamMembers : [];
+                        
+                        // Exclude the mentor from the student team roster
+                        const studentMembers = allMembers.filter((tm: any) => {
+                          const isMentorTm =
+                            tm.role === 'mentor' ||
+                            tm.role === 'advisor' ||
+                            tm.User?.role === 'faculty' ||
+                            tm.User?.role === 'mentor' ||
+                            tm.User?.role === 'industry_expert' ||
+                            Boolean(tm.User?.mentor_type) ||
+                            (proj.mentor_id && (tm.iam_user_id === proj.mentor_id || tm.User?.id === proj.mentor_id)) ||
+                            (proj.mentor_email && tm.User?.email && tm.User.email.toLowerCase() === proj.mentor_email.toLowerCase()) ||
+                            (user?.id && (tm.iam_user_id === user.id || tm.User?.id === user.id)) ||
+                            (user?.email && tm.User?.email && tm.User.email.toLowerCase() === user.email.toLowerCase());
+                          return !isMentorTm;
+                        });
 
-                          return (
-                            <div
-                              key={proj.id || idx}
-                              onClick={() => navigate(`/events/${selectedEvent.id}/projects/${proj.id}`)}
-                              className="p-5 rounded-3xl bg-white border border-[#E8DFD1] hover:border-[#1B4332] hover:shadow-md transition-all cursor-pointer flex flex-col justify-between space-y-4 group"
-                            >
-                              <div className="space-y-3">
-                                {/* CARD TOP HEADER */}
-                                <div className="flex items-start justify-between gap-2 border-b border-stone-100 pb-2.5">
-                                  <span
-                                    className={`px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${
-                                      isCharterActive
-                                        ? 'bg-[#E8F5E9] text-[#1B4332] border border-[#C8E6C9]'
-                                        : isAssignedLeader
-                                        ? 'bg-blue-100 text-blue-900 border border-blue-300'
-                                        : 'bg-amber-100 text-amber-900 border border-amber-300'
-                                    }`}
-                                  >
-                                    {isCharterActive ? 'Active Charter' : isAssignedLeader ? 'Assigned to Lead' : 'Draft / Formation'}
-                                  </span>
-                                  <span className="px-2 py-0.5 rounded-md bg-[#FAF6F0] text-stone-500 border border-[#E8DFD1] text-[10px] font-mono font-bold">
-                                    Code: {proj.invite_code || 'N/A'}
-                                  </span>
-                                </div>
+                        return (
+                          <div
+                            key={proj.id || idx}
+                            onClick={() => navigate(`/events/${selectedEvent.id}/projects/${proj.id}`)}
+                            className="p-5 rounded-3xl bg-white border border-[#E8DFD1] hover:border-[#1B4332] hover:shadow-md transition-all cursor-pointer flex flex-col justify-between space-y-4 group"
+                          >
+                            <div className="space-y-3">
+                              {/* CARD TOP HEADER */}
+                              <div className="flex items-start justify-between gap-2 border-b border-stone-100 pb-2.5">
+                                <span
+                                  className={`px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${
+                                    isCharterActive
+                                      ? 'bg-[#E8F5E9] text-[#1B4332] border border-[#C8E6C9]'
+                                      : isAssignedLeader
+                                      ? 'bg-blue-50 text-blue-800 border border-blue-200'
+                                      : 'bg-amber-50 text-amber-800 border border-amber-200'
+                                  }`}
+                                >
+                                  {isCharterActive ? 'Active Charter' : isAssignedLeader ? 'Assigned to Lead' : 'Draft / Formation'}
+                                </span>
 
-                                {/* TEAM / PROJECT TITLE */}
-                                <div>
-                                  <h4 className="text-base font-black text-stone-900 group-hover:text-[#1B4332] transition-colors line-clamp-1">
-                                    {proj.name || 'Project Team'}
-                                  </h4>
-                                </div>
+                                <span className="text-[10px] font-mono text-stone-400 font-bold uppercase">
+                                  Code: {proj.invite_code || 'N/A'}
+                                </span>
+                              </div>
 
-                                {/* TARGET PROBLEM STATEMENT */}
-                                <div className="p-3 rounded-2xl bg-[#FAF8F5] border border-[#E8DFD1] space-y-1">
+                              {/* PROJECT NAME & TITLE */}
+                              <div>
+                                <h4 className="text-sm font-black text-stone-900 group-hover:text-[#1B4332] transition-colors line-clamp-1">
+                                  {proj.name}
+                                </h4>
+
+                                <div className="mt-2 p-2.5 rounded-xl bg-[#FAF8F5] border border-[#E8DFD1] space-y-1">
                                   <div className="flex items-center justify-between text-[9px] font-black uppercase tracking-wider text-stone-400">
                                     <span>Problem Statement</span>
-                                    <span className="text-[#1B4332] font-bold">
-                                      {proj.Challenge?.track || 'General Track'}
-                                    </span>
+                                    <span className="text-[#1B4332]">{proj.Challenge?.category || 'General'}</span>
                                   </div>
-                                  <p className="text-xs font-black text-stone-900 line-clamp-2 leading-snug">
+                                  <p className="text-xs font-bold text-stone-800 line-clamp-2 leading-snug">
                                     {challengeTitle}
                                   </p>
                                 </div>
+                              </div>
 
-                                {/* STUDENT TEAM ROSTER */}
-                                <div className="space-y-1 pt-1">
-                                  <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-stone-400">
-                                    <span>Student Members ({studentMembers.length})</span>
-                                  </div>
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {studentMembers.length === 0 ? (
-                                      <span className="text-xs text-stone-400 italic">No members yet</span>
-                                    ) : (
-                                      studentMembers.map((tm: any, tmIdx: number) => {
-                                        const uName = tm.User?.display_name || tm.User?.name || 'Student';
-                                        const isLead = tm.is_leader;
-                                        return (
-                                          <span
-                                            key={tmIdx}
-                                            className="px-2 py-0.5 rounded-lg bg-white border border-[#D8CFBC] text-[11px] font-bold text-stone-700 flex items-center gap-1 shadow-2xs"
-                                          >
-                                            <span className={`w-1.5 h-1.5 rounded-full ${isLead ? 'bg-emerald-500' : 'bg-stone-400'}`} />
-                                            <span>{uName}</span>
-                                            {isLead && <span className="text-[8px] font-black uppercase text-[#1B4332]">(Leader)</span>}
-                                          </span>
-                                        );
-                                      })
-                                    )}
-                                  </div>
+                              {/* STUDENT TEAM ROSTER */}
+                              <div className="space-y-1 pt-1">
+                                <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-stone-400">
+                                  <span>Student Members ({studentMembers.length})</span>
+                                </div>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {studentMembers.length === 0 ? (
+                                    <span className="text-xs text-stone-400 italic">No members yet</span>
+                                  ) : (
+                                    studentMembers.map((tm: any, tmIdx: number) => {
+                                      const uName = tm.User?.display_name || tm.User?.name || 'Student';
+                                      const isLead = tm.is_leader;
+                                      return (
+                                        <span
+                                          key={tmIdx}
+                                          className="px-2 py-0.5 rounded-lg bg-white border border-[#D8CFBC] text-[11px] font-bold text-stone-700 flex items-center gap-1 shadow-2xs"
+                                        >
+                                          <span className={`w-1.5 h-1.5 rounded-full ${isLead ? 'bg-emerald-500' : 'bg-stone-400'}`} />
+                                          <span>{uName}</span>
+                                          {isLead && <span className="text-[8px] font-black uppercase text-[#1B4332]">(Leader)</span>}
+                                        </span>
+                                      );
+                                    })
+                                  )}
                                 </div>
                               </div>
-
-                              {/* CARD BOTTOM: OPEN WORKSPACE BUTTON */}
-                              <div className="pt-2 border-t border-stone-100">
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    navigate(`/events/${selectedEvent.id}/projects/${proj.id}`);
-                                  }}
-                                  className="w-full py-2.5 rounded-xl bg-[#1B4332] group-hover:bg-[#123124] text-white text-xs font-black transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
-                                >
-                                  <span>Open Workspace</span>
-                                  <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-                                </button>
-                              </div>
                             </div>
+
+                            {/* CARD BOTTOM: OPEN WORKSPACE BUTTON */}
+                            <div className="pt-2 border-t border-stone-100">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  navigate(`/events/${selectedEvent.id}/projects/${proj.id}`);
+                                }}
+                                className="w-full py-2.5 rounded-xl bg-[#1B4332] group-hover:bg-[#123124] text-white text-xs font-black transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
+                              >
+                                <span>Open Workspace</span>
+                                <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ══════════════ TAB 2: NOTICE BOARD (STICKY CORKBOARD CANVAS) ══════════════ */}
+              {mentorTab === 'notices' && (
+                <div className="space-y-6">
+                  {/* Top Notice Board Header */}
+                  <div className="p-6 rounded-3xl bg-white border border-[#E8DFD1] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="px-3 py-0.5 rounded-full bg-[#E2ECE9] text-[#1B4332] border border-[#2D6A4F]/30 text-[10px] font-black uppercase tracking-wider">
+                          Official Board
+                        </span>
+                        <span className="text-xs text-stone-400 font-bold">•</span>
+                        <span className="text-xs font-bold text-stone-500">Live Circulars & Announcements</span>
+                      </div>
+                      <h3 className="text-xl font-black text-stone-900 flex items-center gap-2">
+                        <Pin className="w-5 h-5 text-[#8B5A2B]" />
+                        <span>Event Notice Board</span>
+                        <span className="px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-800 text-xs font-bold">
+                          {eventNotices.length} Notices
+                        </span>
+                      </h3>
+                      <p className="text-xs text-stone-500 font-medium mt-1">
+                        Official announcements, circulars, and assessment guidelines broadcast by event organizers. Click any note to view full details and attachments.
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setMentorTab('overview')}
+                      className="px-4 py-2.5 rounded-xl bg-[#FAF8F5] hover:bg-[#FAF6F0] border border-[#D8CFBC] text-xs font-black text-stone-800 transition-all cursor-pointer shrink-0"
+                    >
+                      ← Back to Overview
+                    </button>
+                  </div>
+
+                  {/* Corkboard Canvas */}
+                  <div 
+                    className="w-full min-h-[560px] rounded-3xl p-6 sm:p-10 relative overflow-hidden shadow-2xl border-8 border-[#8B5A2B]"
+                    style={{
+                      backgroundColor: '#D9C8A9',
+                      backgroundImage: `
+                        radial-gradient(#B89E72 2px, transparent 2px),
+                        radial-gradient(#8C734B 1px, transparent 1px)
+                      `,
+                      backgroundSize: '24px 24px, 12px 12px',
+                      boxShadow: 'inset 0 0 40px rgba(74, 43, 14, 0.45), 0 20px 30px -10px rgba(0,0,0,0.3)',
+                    }}
+                  >
+                    <div className="absolute inset-0 pointer-events-none rounded-2xl border-4 border-black/15 shadow-inner" />
+
+                    {isLoadingNotices ? (
+                      <div className="flex flex-col items-center justify-center py-24 text-center">
+                        <div className="w-10 h-10 border-4 border-[#8B5A2B] border-t-transparent rounded-full animate-spin mb-3" />
+                        <span className="text-sm font-black text-[#5A3A1B] uppercase tracking-wider">
+                          Loading notices from board...
+                        </span>
+                      </div>
+                    ) : eventNotices.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center py-24 text-center max-w-md mx-auto">
+                        <div className="w-16 h-16 rounded-full bg-white/80 border-2 border-[#8B5A2B]/40 flex items-center justify-center text-2xl mb-3 shadow-lg">
+                          📌
+                        </div>
+                        <h3 className="text-base font-black text-[#4A2E14] uppercase tracking-wider">Notice Board is Clear</h3>
+                        <p className="text-xs text-[#5A3A1B] font-semibold mt-1">
+                          No announcements have been pinned by organizers for this event yet. Check back soon for updates.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-7 relative z-10 items-start">
+                        {eventNotices.map((notice, idx) => {
+                          const noteColor = notice.color || (['yellow', 'blue', 'green', 'pink', 'purple', 'amber'][idx % 6]);
+                          const colorMap: Record<string, { bg: string; text: string; border: string; badge: string; pinBg: string }> = {
+                            yellow: { bg: 'bg-[#FFF9C4]', text: 'text-[#4A3B00]', border: 'border-[#FFF176]', badge: 'bg-[#FFF176] text-[#4A3B00]', pinBg: 'bg-red-500' },
+                            blue: { bg: 'bg-[#E1F5FE]', text: 'text-[#01579B]', border: 'border-[#B3E5FC]', badge: 'bg-[#B3E5FC] text-[#01579B]', pinBg: 'bg-blue-600' },
+                            green: { bg: 'bg-[#E8F5E9]', text: 'text-[#1B5E20]', border: 'border-[#C8E6C9]', badge: 'bg-[#C8E6C9] text-[#1B5E20]', pinBg: 'bg-emerald-600' },
+                            pink: { bg: 'bg-[#FCE4EC]', text: 'text-[#880E4F]', border: 'border-[#F8BBD0]', badge: 'bg-[#F8BBD0] text-[#880E4F]', pinBg: 'bg-rose-500' },
+                            purple: { bg: 'bg-[#F3E5F5]', text: 'text-[#4A148C]', border: 'border-[#E1BEE7]', badge: 'bg-[#E1BEE7] text-[#4A148C]', pinBg: 'bg-purple-600' },
+                            amber: { bg: 'bg-[#FFF3E0]', text: 'text-[#E65100]', border: 'border-[#FFE0B2]', badge: 'bg-[#FFE0B2] text-[#E65100]', pinBg: 'bg-amber-600' },
+                          };
+                          const theme = colorMap[noteColor] || colorMap.yellow;
+                          const rot = notice.rotation ?? (idx % 2 === 0 ? 1 : -1.5);
+                          const author = notice.author_name || notice.sender || 'Event Organizers';
+                          const dateStr = formatNoticeDate(notice);
+
+                          return (
+                            <motion.div
+                              key={notice.id || idx}
+                              whileHover={{ scale: 1.04, y: -6, zIndex: 30 }}
+                              transition={{ duration: 0.2 }}
+                              style={{ transform: `rotate(${rot}deg)` }}
+                              onClick={() => setSelectedNoticeModal(notice)}
+                              className={`relative p-5 rounded-2xl border-2 ${theme.border} ${theme.bg} shadow-lg hover:shadow-2xl cursor-pointer transition-shadow flex flex-col justify-between min-h-[250px] group`}
+                            >
+                              {/* 3D Pushpin Top */}
+                              <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center drop-shadow-md">
+                                <div className={`w-4 h-4 rounded-full ${theme.pinBg} border-2 border-black/30 shadow-inner flex items-center justify-center`}>
+                                  <div className="w-1.5 h-1.5 rounded-full bg-white/80" />
+                                </div>
+                                <div className="w-1 h-2 bg-gradient-to-b from-gray-400 to-gray-800 shadow-xs" />
+                              </div>
+
+                              <div>
+                                <div className="flex items-center justify-between gap-2 pt-1 mb-2.5">
+                                  <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider border border-black/10 ${theme.badge}`}>
+                                    {notice.category || 'NOTICE'}
+                                  </span>
+
+                                  <div className="flex items-center gap-1.5">
+                                    {notice.is_pinned && (
+                                      <span className="text-[9px] font-black text-red-700 bg-red-100/80 px-1.5 py-0.2 rounded border border-red-300">
+                                        📌 PINNED
+                                      </span>
+                                    )}
+                                    <span className="text-[10px] font-bold text-gray-500">
+                                      {dateStr}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <h4 className={`text-sm sm:text-base font-black ${theme.text} tracking-tight leading-snug line-clamp-2 mb-2`}>
+                                  {notice.title}
+                                </h4>
+
+                                <p className="text-xs text-gray-800 font-medium leading-relaxed line-clamp-3 mb-4">
+                                  {notice.content}
+                                </p>
+                              </div>
+
+                              <div className="pt-3 border-t border-black/10 flex items-center justify-between gap-2">
+                                <span className="text-[10px] font-semibold text-gray-600 truncate">
+                                  By {author}
+                                </span>
+
+                                {notice.attachments && notice.attachments.length > 0 && (
+                                  <span className="text-gray-700 flex items-center gap-1 bg-white/70 px-2 py-0.5 rounded-md border border-gray-300 shadow-2xs text-[10px] font-black shrink-0">
+                                    <Paperclip className="w-3 h-3 text-[#1B4332]" />
+                                    <span>{notice.attachments.length}</span>
+                                  </span>
+                                )}
+                              </div>
+                            </motion.div>
                           );
                         })}
                       </div>
                     )}
                   </div>
 
-                  {/* RIGHT COLUMN: GLIMPSE PANELS (4 Cols) */}
-                  <div className="lg:col-span-4 space-y-6">
-                    {/* GLIMPSE 1: NOTICE BOARD GLIMPSE */}
-                    <div className="p-5 rounded-3xl bg-white border border-[#E8DFD1] shadow-xs space-y-4">
-                      <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-                        <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-xl bg-[#FAF6F0] border border-[#E8DFD1] flex items-center justify-center text-[#8B5A2B]">
-                            <Bell className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <h4 className="text-xs font-black uppercase tracking-wider text-stone-800">
-                              Notice Board
-                            </h4>
-                            <span className="text-[10px] text-stone-400 font-medium">Organizer Circulars</span>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => setMentorTab('notices')}
-                          className="text-xs font-black text-[#1B4332] hover:underline cursor-pointer"
-                        >
-                          View Details →
-                        </button>
-                      </div>
-
-                      <div className="space-y-2.5">
-                        {eventNotices.slice(0, 2).map((notice) => (
-                          <div
-                            key={notice.id}
-                            onClick={() => setMentorTab('notices')}
-                            className="p-3 rounded-2xl bg-[#FAF8F5] border border-[#E8DFD1] hover:border-[#1B4332] transition-all cursor-pointer space-y-1"
-                          >
-                            <div className="flex items-center justify-between text-[9px] font-black uppercase">
-                              <span className="text-[#1B4332]">{notice.category}</span>
-                              <span className="text-stone-400">{notice.date}</span>
-                            </div>
-                            <h5 className="text-xs font-bold text-stone-900 line-clamp-1">
-                              {notice.title}
-                            </h5>
-                            <p className="text-[11px] text-stone-500 line-clamp-2 leading-relaxed">
-                              {notice.content}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => setMentorTab('notices')}
-                        className="w-full py-2 rounded-xl bg-[#FAF8F5] hover:bg-[#FAF6F0] border border-[#D8CFBC] text-xs font-black text-stone-800 transition-all cursor-pointer text-center"
-                      >
-                        Open Notice Board
-                      </button>
-                    </div>
-
-
-
-                    {/* GLIMPSE 3: EVENT GOVERNANCE & TIMELINE */}
-                    <div className="p-5 rounded-3xl bg-[#FAF6F0] border border-[#E8DFD1] shadow-2xs space-y-3">
-                      <div className="flex items-center gap-2">
-                        <ShieldCheck className="w-4 h-4 text-[#1B4332]" />
-                        <h4 className="text-xs font-black uppercase tracking-wider text-stone-900">
-                          Mentorship Governance Standing
-                        </h4>
-                      </div>
-                      <div className="space-y-2 text-xs text-stone-600">
-                        <div className="flex items-center justify-between">
-                          <span>Event Mode:</span>
-                          <strong className="text-stone-900 uppercase">{selectedEvent.event_mode || 'Hybrid'}</strong>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span>Milestone Check:</span>
-                          <span className="px-2 py-0.5 rounded bg-[#E8F5E9] text-[#1B4332] font-black text-[10px]">
-                            In Progress
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span>Review Phase:</span>
-                          <strong className="text-stone-900">Phase 1 Architecture</strong>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ══════════════ TAB 2: NOTICE BOARD ══════════════ */}
-              {mentorTab === 'notices' && (
-                <div className="space-y-6">
-                  <div className="p-6 rounded-3xl bg-white border border-[#E8DFD1] shadow-xs space-y-2">
-                    <div className="flex items-center justify-between flex-wrap gap-3">
-                      <div>
-                        <h3 className="text-xl font-black text-stone-900 flex items-center gap-2">
-                          <Bell className="w-5 h-5 text-[#1B4332]" />
-                          <span>Official Event Notice Board</span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-800 text-xs font-bold">
-                            {eventNotices.length} Notices
-                          </span>
-                        </h3>
-                        <p className="text-xs text-stone-500 font-medium mt-1">
-                          All official notices, operational circulars, and assessment guidelines broadcast by event organizers.
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => setMentorTab('overview')}
-                        className="px-4 py-2 rounded-xl bg-[#FAF8F5] hover:bg-[#FAF6F0] border border-[#D8CFBC] text-xs font-black text-stone-800 transition-all cursor-pointer"
-                      >
-                        ← Back to Overview
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-4">
-                    {eventNotices.map((notice) => (
-                      <div
-                        key={notice.id}
-                        className="p-6 rounded-3xl bg-white border border-[#E8DFD1] shadow-xs space-y-3"
-                      >
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-100 pb-3">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="px-2.5 py-1 rounded-md bg-[#E8F5E9] text-[#1B4332] border border-[#C8E6C9] text-[10px] font-black uppercase tracking-wider">
-                              {notice.category}
-                            </span>
-                            <span className="text-xs text-stone-500 font-medium">
-                              Issued by: <strong>{notice.sender}</strong>
-                            </span>
-                          </div>
-
-                          <span className="text-xs font-mono font-bold text-stone-400">
-                            {notice.date}
-                          </span>
-                        </div>
-
-                        <h4 className="text-base font-black text-stone-900">
-                          {notice.title}
-                        </h4>
-
-                        <p className="text-xs text-stone-700 font-medium leading-relaxed whitespace-pre-line">
-                          {notice.content}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
                 </div>
               )}
             </div>
 
-        </div>
-      </Layout>
+          </div>
+
+          {/* Interactive Notice Detail Modal - Root Level Portal */}
+          {createPortal(
+            <AnimatePresence>
+              {selectedNoticeModal && (
+                <div 
+                  className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fadeIn"
+                  onClick={() => setSelectedNoticeModal(null)}
+                >
+                  <motion.div
+                    initial={{ scale: 0.95, opacity: 0, y: 10 }}
+                    animate={{ scale: 1, opacity: 1, y: 0 }}
+                    exit={{ scale: 0.95, opacity: 0, y: 10 }}
+                    onClick={(e) => e.stopPropagation()}
+                    className="max-w-2xl w-full rounded-3xl border-4 border-[#D8CFBC] bg-white p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto space-y-6 relative"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap mb-2">
+                          <span className="px-3 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-[#E8F5E9] text-[#1B4332] border border-[#C8E6C9]">
+                            {selectedNoticeModal.category || 'NOTICE'}
+                          </span>
+                          {selectedNoticeModal.is_pinned && (
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-red-100 text-red-800 border border-red-300">
+                              📌 PINNED NOTICE
+                            </span>
+                          )}
+                        </div>
+                        <h2 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">
+                          {selectedNoticeModal.title}
+                        </h2>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedNoticeModal(null)}
+                        className="p-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 transition-colors cursor-pointer shrink-0"
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs text-gray-600 font-semibold border-y border-stone-100 py-3">
+                      <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 rounded-full bg-[#1B4332] text-white flex items-center justify-center font-black text-xs">
+                          {(selectedNoticeModal.author_name || selectedNoticeModal.sender || 'E')[0]}
+                        </div>
+                        <div>
+                          <span className="font-black text-gray-900 block">
+                            {selectedNoticeModal.author_name || selectedNoticeModal.sender || 'Event Management'}
+                          </span>
+                          <span className="text-[10px] text-gray-500 block">
+                            {selectedNoticeModal.author_role || 'Organizing Committee'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <span className="block font-bold text-gray-700">
+                          {formatNoticeDate(selectedNoticeModal)}
+                        </span>
+                        <span className="text-[10px] text-gray-500">
+                          {formatNoticeTime(selectedNoticeModal)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="bg-[#FAF8F5] p-5 sm:p-6 rounded-2xl border border-[#E8DFD1] text-xs sm:text-sm text-gray-800 leading-relaxed font-medium whitespace-pre-wrap shadow-2xs">
+                      {selectedNoticeModal.content}
+                    </div>
+
+                    {selectedNoticeModal.attachments && selectedNoticeModal.attachments.length > 0 && (
+                      <div className="space-y-3 pt-2">
+                        <h4 className="text-xs font-black uppercase tracking-wider text-gray-900 flex items-center gap-1.5">
+                          <Paperclip className="w-4 h-4 text-[#1B4332]" />
+                          <span>Attached Documents & Resources ({selectedNoticeModal.attachments.length})</span>
+                        </h4>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {selectedNoticeModal.attachments.map((file: any, idx: number) => (
+                            <a
+                              key={idx}
+                              href={file.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="p-3.5 bg-white rounded-2xl border border-stone-200 hover:border-[#1B4332] hover:bg-[#FAF8F5] transition-all flex items-center justify-between gap-3 group shadow-2xs"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-8 h-8 rounded-xl bg-[#E2ECE9] text-[#1B4332] flex items-center justify-center shrink-0">
+                                  <Paperclip className="w-4 h-4" />
+                                </div>
+                                <span className="text-xs font-bold text-gray-900 group-hover:text-[#1B4332] truncate">
+                                  {file.name}
+                                </span>
+                              </div>
+                              <ExternalLink className="w-4 h-4 text-gray-400 group-hover:text-[#1B4332] shrink-0" />
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-end pt-4 border-t border-stone-100">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedNoticeModal(null)}
+                        className="px-6 py-2.5 bg-[#1B4332] hover:bg-[#123023] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-md cursor-pointer"
+                      >
+                        Close
+                      </button>
+                    </div>
+                  </motion.div>
+                </div>
+              )}
+            </AnimatePresence>,
+            document.body
+          )}
+        </Layout>
     );
   }
 

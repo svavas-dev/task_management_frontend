@@ -28,6 +28,8 @@ export const TeamProfilePage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [appliedSuccess, setAppliedSuccess] = useState<boolean>(false);
   const [submittedAppId, setSubmittedAppId] = useState<string | null>(null);
+  const [hasRequestedMentorship, setHasRequestedMentorship] = useState<boolean>(false);
+  const [isRequestingMentorship, setIsRequestingMentorship] = useState<boolean>(false);
 
   useEffect(() => {
     if (user) {
@@ -48,10 +50,43 @@ export const TeamProfilePage: React.FC = () => {
       if (!eventId || !teamId) return;
       setLoading(true);
       try {
-        const data = await EventService.getTeamPublicProfile(eventId, teamId);
-        setTeamProfile(data);
-        if (data?.open_vacancies && data.open_vacancies.length > 0) {
-          setRoleTitle(data.open_vacancies[0].role_title);
+        const [data, details] = await Promise.all([
+          EventService.getTeamPublicProfile(eventId, teamId).catch(() => null),
+          EventService.getTeamDetails(teamId).catch(() => null),
+        ]);
+
+        const raw = data || details;
+        if (!raw) {
+          setTeamProfile(null);
+          return;
+        }
+
+        const resolvedPs =
+          data?.challenge ||
+          details?.challenge ||
+          details?.Challenge ||
+          details?.problem_statement ||
+          (data?.project_title || details?.project_title
+            ? {
+                title: data?.project_title || details?.project_title,
+                description: data?.project_description || details?.project_description || '',
+                domain: 'General Engineering',
+                track: 'General Track',
+                ps_id: data?.challenge_id || details?.challenge_id || details?.ps_id || 'PS-LOCKED',
+                submitting_entity: 'Event Hackathon',
+              }
+            : null);
+
+        const merged = {
+          ...details,
+          ...data,
+          challenge: resolvedPs,
+          open_vacancies: data?.open_vacancies || details?.open_vacancies || [],
+        };
+
+        setTeamProfile(merged);
+        if (merged?.open_vacancies && merged.open_vacancies.length > 0) {
+          setRoleTitle(merged.open_vacancies[0].role_title);
         }
       } catch (err) {
         console.error('Failed to load team profile:', err);
@@ -142,12 +177,20 @@ export const TeamProfilePage: React.FC = () => {
   }
 
   const team = teamProfile;
-  const challenge = team?.challenge || team?.Challenge || (team?.project_title ? {
-    title: team.project_title,
-    description: team.project_description || '',
-    domain: 'General',
-    ps_id: team.challenge_id || 'PS-LOCKED'
-  } : null);
+  const challenge =
+    team?.challenge ||
+    team?.Challenge ||
+    team?.problem_statement ||
+    (team?.project_title
+      ? {
+          title: team.project_title,
+          description: team.project_description || '',
+          domain: 'General Engineering',
+          track: 'General Track',
+          ps_id: team.challenge_id || team.ps_id || 'PS-LOCKED',
+          submitting_entity: 'Event Hackathon',
+        }
+      : null);
   const vacancies = team?.open_vacancies || [];
   const isMentor = Boolean(
     user?.role === 'FACULTY' || 
@@ -157,8 +200,6 @@ export const TeamProfilePage: React.FC = () => {
     user?.role === 'faculty_coordinator' ||
     user?.mentor_type
   );
-  const [hasRequestedMentorship, setHasRequestedMentorship] = useState(false);
-  const [isRequestingMentorship, setIsRequestingMentorship] = useState(false);
 
   const handleMentorRequest = async () => {
     if (!team?.id) return;
@@ -182,7 +223,7 @@ export const TeamProfilePage: React.FC = () => {
         
         {/* ══════════ TOP HEADER BAR ══════════ */}
         <div className="w-full bg-white border-b border-[#D8CFBC] sticky top-0 z-30 shadow-2xs">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
+          <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-12 py-3.5 flex items-center justify-between gap-4">
             <button
               type="button"
               onClick={() => navigate(-1)}
@@ -201,8 +242,8 @@ export const TeamProfilePage: React.FC = () => {
           </div>
         </div>
 
-        {/* ══════════ MAIN CONTENT CONTAINER ══════════ */}
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+        {/* ══════════ MAIN CONTENT CONTAINER (FULL VIEWPORT) ══════════ */}
+        <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-12 pt-6 space-y-6">
           
           {/* ══════════ 1. TEAM HERO HEADER CARD ══════════ */}
           <div className="bg-white border border-[#D8CFBC] rounded-3xl p-6 sm:p-8 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -263,10 +304,10 @@ export const TeamProfilePage: React.FC = () => {
           </div>
 
           {/* ══════════ 2. TWO-COLUMN LAYOUT: TEAM DETAILS & APPLICATION FORM ══════════ */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             
-            {/* ──────── LEFT COLUMN: TEAM DOSSIER (7 COLS) ──────── */}
-            <div className="lg:col-span-7 space-y-6">
+            {/* ──────── LEFT COLUMN: TEAM DOSSIER (8 COLS) ──────── */}
+            <div className="lg:col-span-8 space-y-6">
               
               {/* Problem Statement Card */}
               <div className="bg-white border border-[#D8CFBC] rounded-3xl p-6 shadow-xs space-y-3">
@@ -375,8 +416,8 @@ export const TeamProfilePage: React.FC = () => {
 
             </div>
 
-            {/* ──────── RIGHT COLUMN: CANDIDATE APPLICATION / MENTORSHIP DESK (5 COLS) ──────── */}
-            <div className="lg:col-span-5 bg-white border-2 border-[#1B4332] rounded-3xl p-6 sm:p-7 shadow-lg space-y-5 sticky top-20">
+            {/* ──────── RIGHT COLUMN: CANDIDATE APPLICATION / MENTORSHIP DESK (4 COLS) ──────── */}
+            <div className="lg:col-span-4 bg-white border-2 border-[#1B4332] rounded-3xl p-6 sm:p-7 shadow-lg space-y-5 sticky top-20">
               
               {isMentor ? (
                 <div className="space-y-4">
