@@ -31,6 +31,7 @@ export default defineConfig({
         ]
       },
       workbox: {
+        navigateFallback: null,
         cleanupOutdatedCaches: true,
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,ico,png,svg,woff2}'],

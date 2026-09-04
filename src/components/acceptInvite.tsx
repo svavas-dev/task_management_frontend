@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { toast } from "react-hot-toast";
 import { getInvitationByToken, getMyMemberships, acceptInvitation, claimQRCodeToken } from "@/services/program.service";
 import { EventService } from "@/services/event.service";
 import { getMyProfile } from "@/services/auth.service";
@@ -374,6 +375,11 @@ function AcceptInvite() {
             console.error("EventService.acceptInvitation error:", e);
             return null;
           });
+        }
+
+        if (!res) {
+          toast.error("Could not claim invitation. The server may be busy, please try again.");
+          return;
         }
 
         const claimedEventId = res?.membership?.eventId || res?.data?.membership?.eventId || eventInviteMeta?.eventId || (inviteData as any)?.programId;

@@ -187,14 +187,21 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     } catch (error: any) {
       console.info("Notice: PIS projects lookup resolved with fallback (gracefully proceeding):", error?.message || error);
       
+      // CRITICAL FIX: Retain user's actual role from authUser if API lookup experienced network lag or 429
+      const userRole = (authUser?.role || "").toLowerCase().trim();
+      const isMentorFromRole = Boolean(
+        userRole.includes("mentor") || 
+        userRole.includes("advisor") || 
+        userRole.includes("faculty")
+      );
+
       if (isMounted.current) {
-        setIsMentorOrAdvisor(false);
-        setIsNormalUser(true);
+        setIsMentorOrAdvisor(isMentorFromRole);
+        setIsNormalUser(!isMentorFromRole);
         setMentorDashboardPath("/mentor-dashboard");
-        setUserProjectsCount(0);
       }
 
-      return { isMentorOrAdvisor: false, isNormalUser: true };
+      return { isMentorOrAdvisor: isMentorFromRole, isNormalUser: !isMentorFromRole };
     }
   }, [logout]);
 

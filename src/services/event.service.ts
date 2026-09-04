@@ -58,44 +58,77 @@ export class EventService {
     }
   }
 
-  static async getEvents() {
-    try {
-      const memRes = await eventApiClient.get("/events/my-memberships").catch(() => null);
-      const memberships = memRes?.data?.memberships || memRes?.data || [];
+  private static inFlightGetEvents: Promise<any[]> | null = null;
+  private static cachedEventsData: { data: any[]; expires: number } | null = null;
 
-      if (!Array.isArray(memberships) || memberships.length === 0) {
+  static async getEvents() {
+    // 1. Check in-memory 5-second cache to prevent rapid duplicate fetches
+    if (this.cachedEventsData && Date.now() < this.cachedEventsData.expires) {
+      return this.cachedEventsData.data;
+    }
+
+    // 2. Return pending in-flight promise if multiple components mount simultaneously
+    if (this.inFlightGetEvents) {
+      return this.inFlightGetEvents;
+    }
+
+    this.inFlightGetEvents = (async () => {
+      try {
+        const memRes = await eventApiClient.get("/events/my-memberships").catch(() => null);
+        const memberships = memRes?.data?.memberships || memRes?.data || [];
+
+        if (!Array.isArray(memberships) || memberships.length === 0) {
+          return [];
+        }
+
+        // Check if memberships are already hydrated with full event details from backend
+        const isHydrated = memberships.some((m: any) => m.name && m.name !== 'Institution Workspace');
+        if (isHydrated) {
+          return memberships.map((m: any) => ({
+            ...m,
+            id: m.eventId || m.id,
+            name: m.eventName || m.name || 'Hackathon / Event',
+            role: m.role || 'participant',
+          }));
+        }
+
+        // Fallback: fetch all events only if memberships were not hydrated
+        const eventsRes = await eventApiClient.get("/events").catch(() => null);
+        const allEvents: any[] = eventsRes?.data?.data || eventsRes?.data || [];
+
+        const memberRoleMap = new Map(memberships.map((m: any) => [m.eventId || m.event_id, m.role]));
+        const matchedEvents = allEvents
+          .filter((e: any) => memberRoleMap.has(e.id))
+          .map((e: any) => ({
+            ...e,
+            role: memberRoleMap.get(e.id) || e.role || 'participant'
+          }));
+        
+        if (matchedEvents.length > 0) {
+          return matchedEvents;
+        }
+
+        return memberships.map((m: any) => ({
+          id: m.eventId || m.event_id,
+          name: m.eventName || m.event_name || 'Hackathon / Event',
+          description: `Active role: ${m.role || 'participant'}`,
+          role: m.role || 'participant',
+          type: 'Hackathon',
+          event_mode: 'hybrid',
+          start_date: new Date().toISOString()
+        }));
+      } catch (err: any) {
+        console.error("Failed to fetch events from backend:", err);
         return [];
       }
+    })().then((res) => {
+      this.cachedEventsData = { data: res, expires: Date.now() + 5000 };
+      return res;
+    }).finally(() => {
+      this.inFlightGetEvents = null;
+    });
 
-      const eventsRes = await eventApiClient.get("/events").catch(() => null);
-      const allEvents: any[] = eventsRes?.data?.data || eventsRes?.data || [];
-
-      const memberRoleMap = new Map(memberships.map((m: any) => [m.eventId || m.event_id, m.role]));
-      const matchedEvents = allEvents
-        .filter((e: any) => memberRoleMap.has(e.id))
-        .map((e: any) => ({
-          ...e,
-          role: memberRoleMap.get(e.id) || e.role || 'participant'
-        }));
-      
-      if (matchedEvents.length > 0) {
-        return matchedEvents;
-      }
-
-      const fallbackEvts = memberships.map((m: any) => ({
-        id: m.eventId || m.event_id,
-        name: m.eventName || m.event_name || 'Hackathon / Event',
-        description: `Active role: ${m.role || 'participant'}`,
-        role: m.role || 'participant',
-        type: 'Hackathon',
-        event_mode: 'hybrid',
-        start_date: new Date().toISOString()
-      }));
-      return fallbackEvts;
-    } catch (err: any) {
-      console.error("Failed to fetch events from backend:", err);
-      return [];
-    }
+    return this.inFlightGetEvents;
   }
 
   static async getMyEvents() {

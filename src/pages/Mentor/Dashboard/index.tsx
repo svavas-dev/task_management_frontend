@@ -1368,7 +1368,6 @@ interface MentorDashboardContentProps {
 
 const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ projectId }) => {
   const auth = useAuth();
-  const navigate = useNavigate();
   const { projects, events, loading, refreshProjects } = useMentorProjects("Functional Mentor");
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -1378,7 +1377,7 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
   // Sync selectedProjectId with search parameters from React Router
   const activeProjectId = projectId || searchParams.get("projectId") || selectedProjectId;
 
-  // If mentor has only one event and no standalone projects, directly open the event dashboard
+  // If mentor has only one event and no standalone projects, select it in the mentor workspace
   React.useEffect(() => {
     if (loading) return;
     if (activeProjectId) return;
@@ -1387,9 +1386,10 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
     const pisProjects = (projects || []).filter((p: any) => !p.lastActivity?.includes('Event: ') && p.userRole !== 'Faculty Advisor / Mentor');
 
     if (events && events.length === 1 && events[0]?.id && pisProjects.length === 0) {
-      navigate(`/events/${events[0].id}`, { replace: true });
+      // Keep mentor on Mentor Dashboard with the event workspace active, without redirecting to student team creation
+      setSelectedProjectId(events[0].id);
     }
-  }, [loading, events, projects, activeProjectId, navigate]);
+  }, [loading, events, projects, activeProjectId]);
 
   // Inner workspace subview tab trigger
   const [subView, setSubView] = React.useState<"submissions" | "phases" | "chat" | "hours" | "charter">("submissions");
