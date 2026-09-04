@@ -18,7 +18,7 @@ import {
   Folder, PlayCircle, Activity, History, GraduationCap,
   Rocket, HeartHandshake, AlertTriangle, CheckCheck, Compass,
   RefreshCw, Mail, FolderOpen, ChevronRight, Clock,
-  Bell, Pin, Paperclip, ExternalLink
+  Bell, Pin, Paperclip, ExternalLink, Sparkles
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { subscribeRealtimeEvent, emitRealtimeEvent, connectLiveStream } from '@/utils/realtimeSync';
@@ -268,6 +268,33 @@ const ParticipantDashboard: React.FC = () => {
       }
     } catch (err: any) {
       toast.error('Failed to decline invitation');
+    }
+  };
+
+  const handleRespondToMentorRequest = async (requestId: string, action: 'accept' | 'decline') => {
+    if (!team?.id) return;
+    try {
+      const res = await EventService.respondToTeamMentorRequest(team.id, requestId, action);
+      if (action === 'accept') {
+        toast.success(res?.message || 'Faculty Mentor accepted and assigned to your team!');
+      } else {
+        toast.success('Mentorship application declined.');
+      }
+      if (selectedEvent?.id) {
+        const fresh = await EventService.getMyTeam(selectedEvent.id);
+        if (fresh) {
+          setTeam(fresh);
+          if (fresh.mentor_name || fresh.mentor_id) {
+            setOnboardedMentor({
+              name: fresh.mentor_name || 'Faculty Mentor',
+              email: fresh.mentor_email,
+              title: 'Faculty Mentor'
+            });
+          }
+        }
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || `Failed to ${action} mentorship request`);
     }
   };
 
@@ -1153,22 +1180,26 @@ const ParticipantDashboard: React.FC = () => {
     ((team as any)?.mentor_status === 'declined' || (team as any)?.mentor_invitation?.status === 'revoked') && !isMentorAssigned
   );
 
-  // MANDATORY PROFILE COMPLETION GATEWAY (Redirects to /profile page for students only)
+  // MANDATORY PROFILE COMPLETION GATEWAY (Students and Mentors must complete profile before entering workspace)
   const isProfileComplete = Boolean(
-    isMentorUser || (
-      studentProfile && (
-        studentProfile.is_profile_complete ||
-        (studentProfile.display_name && studentProfile.department && studentProfile.academic_year && studentProfile.gender && (studentProfile.technical_skills?.length || studentProfile.skills?.length))
+    studentProfile && (
+      studentProfile.is_profile_complete ||
+      (
+        studentProfile.display_name &&
+        studentProfile.department &&
+        studentProfile.gender &&
+        (isMentorUser ? Boolean(studentProfile.mentor_type || studentProfile.designation || studentProfile.mentorship_areas?.length) : Boolean(studentProfile.academic_year)) &&
+        (studentProfile.technical_skills?.length || studentProfile.skills?.length || studentProfile.mentorship_areas?.length)
       )
     )
   );
 
   useEffect(() => {
-    if (!isInitializing && !isProfileComplete && !isMentorUser) {
+    if (!isInitializing && !isProfileComplete) {
       const returnUrl = encodeURIComponent(location.pathname + location.search);
       navigate(`/profile?returnTo=${returnUrl}&needProfile=true`, { replace: true });
     }
-  }, [isInitializing, isProfileComplete, isMentorUser, location.pathname, location.search, navigate]);
+  }, [isInitializing, isProfileComplete, location.pathname, location.search, navigate]);
 
   if (isInitializing) {
     return (
@@ -1184,7 +1215,7 @@ const ParticipantDashboard: React.FC = () => {
     );
   }
 
-  if (!isProfileComplete && !isMentorUser) {
+  if (!isProfileComplete) {
     return (
       <Layout>
         <Toaster position="top-right" />
@@ -1192,7 +1223,7 @@ const ParticipantDashboard: React.FC = () => {
           <div className="flex flex-col items-center gap-3 text-stone-600">
             <div className="w-10 h-10 border-4 border-[#1B4332] border-t-transparent rounded-full animate-spin" />
             <span className="text-xs font-bold uppercase tracking-wider text-[#1B4332]">Redirecting to Profile Setup...</span>
-            <span className="text-[11px] text-gray-500 font-medium">Please complete your institutional profile before accessing the event dashboard.</span>
+            <span className="text-[11px] text-gray-500 font-medium">Please complete your profile before accessing the event dashboard.</span>
           </div>
         </div>
       </Layout>
@@ -3076,6 +3107,54 @@ const ParticipantDashboard: React.FC = () => {
                     <span>All Mentors →</span>
                   </button>
                 </div>
+
+                {/* Incoming Mentorship Applications (Mentors applying to guide this team) */}
+                {team?.mentor_requests && team.mentor_requests.length > 0 && !isMentorAssigned && (
+                  <div className="p-4 rounded-2xl bg-indigo-50/90 border border-indigo-200 space-y-3 shadow-2xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold text-xs text-indigo-950 flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                        <span>Incoming Mentor Requests ({team.mentor_requests.length})</span>
+                      </span>
+                      <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-indigo-200 text-indigo-900">
+                        Action Required
+                      </span>
+                    </div>
+                    <div className="space-y-2">
+                      {team.mentor_requests.map((req: any) => (
+                        <div key={req.id} className="p-3 bg-white rounded-xl border border-indigo-100 shadow-xs space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <p className="font-bold text-xs text-stone-900">{req.name || req.mentor?.display_name || req.email}</p>
+                              <p className="text-[10px] text-stone-500">{req.mentor?.department || req.mentor?.designation || req.email}</p>
+                            </div>
+                          </div>
+                          {req.message && (
+                            <p className="text-[11px] text-stone-600 italic bg-stone-50 p-2 rounded-lg border border-stone-100">
+                              "{req.message}"
+                            </p>
+                          )}
+                          <div className="flex gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => handleRespondToMentorRequest(req.id, 'accept')}
+                              className="flex-1 py-1.5 bg-[#1B4332] hover:bg-[#2D6A4F] text-white rounded-lg text-[10px] font-bold transition-all shadow-xs cursor-pointer"
+                            >
+                              Accept as Mentor
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRespondToMentorRequest(req.id, 'decline')}
+                              className="py-1.5 px-3 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-lg text-[10px] font-bold transition-all cursor-pointer"
+                            >
+                              Decline
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* 1. Mentor Assigned & Active */}
                 {isMentorAssigned ? (

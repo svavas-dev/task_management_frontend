@@ -32,6 +32,7 @@ import { subscribeRealtimeEvent, emitRealtimeEvent } from '@/utils/realtimeSync'
 import { useMentorProjects } from '@/hooks/useMentorProjects';
 import { EventService } from '@/services/event.service';
 import { getActiveBlockers } from '@/services/tms.service';
+import { StudentProfileService } from '@/services/studentProfile.service';
 
 interface CalendarReminder {
   id: string;
@@ -92,6 +93,14 @@ const GeneralMentorDashboard: React.FC<{
       setLoadingDiscover(false);
     }
   }, []);
+
+  React.useEffect(() => {
+    StudentProfileService.getProfile().then((prof) => {
+      if (prof && !prof.is_profile_complete) {
+        navigate('/profile?returnTo=/mentor-dashboard&needProfile=true', { replace: true });
+      }
+    }).catch(() => {});
+  }, [navigate]);
 
   React.useEffect(() => {
     loadInvitations();

@@ -432,6 +432,21 @@ export class EventService {
     return res.data;
   }
 
+  static async getTeamMentorRequests(teamId: string) {
+    try {
+      const res = await eventApiClient.get(`/teams/${teamId}/mentor-requests`);
+      return res.data?.data || [];
+    } catch (err) {
+      console.warn('Failed to load team mentor requests:', err);
+      return [];
+    }
+  }
+
+  static async respondToTeamMentorRequest(teamId: string, requestId: string, action: 'accept' | 'decline') {
+    const res = await eventApiClient.post(`/teams/${teamId}/mentor-requests/${requestId}/respond`, { action });
+    return res.data;
+  }
+
   static async getMentorInvitations() {
     try {
       const res = await eventApiClient.get('/teams/mentor/invitations');
