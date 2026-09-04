@@ -21,7 +21,8 @@ apiClient.interceptors.request.use((config) => {
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error?.response?.status === 401 || error?.response?.status === 403) {
+    const url = String(error?.config?.url || '');
+    if ((error?.response?.status === 401 || error?.response?.status === 403) && (url.includes('/auth/me') || url.includes('/auth/verify'))) {
       localStorage.removeItem("accessToken");
       localStorage.removeItem("user");
       window.dispatchEvent(new Event("auth:unauthorized"));

@@ -342,14 +342,9 @@ const Login: React.FC = () => {
     _user: any,
     memberships: any[] = []
   ) => {
-    console.log("=== LOGIN FLOW: handlePostLoginRedirect ===");
-    console.log("1. Received memberships from OTP verify:", memberships);
-
     const params = new URLSearchParams(location.search);
     const returnTo = params.get("returnTo");
     const inviteToken = params.get("invite");
-    console.log("2. URL returnTo parameter is:", returnTo);
-    console.log("2b. URL inviteToken parameter is:", inviteToken);
 
     let finalMemberships = memberships;
 
@@ -357,36 +352,28 @@ const Login: React.FC = () => {
     // the frontend must explicitly call acceptInvitation and then fetch the updated memberships!
     if (inviteToken) {
       try {
-        console.log("3c. Found invite token in URL! Calling acceptInvitation...");
         await acceptInvitation(inviteToken, _user.id);
-        console.log("4c. Successfully accepted invitation!");
         
         // Since the user is now in a new program, we MUST fetch updated memberships
         const res = await getMyMemberships();
         finalMemberships = res.memberships || [];
-        console.log("5c. Refetched memberships post-invite:", finalMemberships);
       } catch (err) {
         console.error("Failed to accept invite during login. Proceeding anyway...", err);
       }
     }
 
     if (returnTo) {
-      console.log("3a. Found returnTo, redirecting:", returnTo);
       navigate(returnTo, { replace: true });
       return;
     }
 
-    console.log("3b. No returnTo found. Checking location.state.from:", location.state?.from);
     if (location.state?.from) {
-      console.log("4a. Found location.state.from, redirecting:", location.state.from);
       navigate(location.state.from, {
         replace: true,
       });
-
       return;
     }
 
-    console.log("4b. No routing overrides found. Proceeding to set global context.");
     // Set memberships in global context first
     setMemberships(finalMemberships);
 
@@ -413,18 +400,14 @@ const Login: React.FC = () => {
       const isEnterprise = firstMem && isEnterpriseRole(firstMem.role) && !firstMem.eventId;
 
       if (hasMentorMem && !hasNormalMem) {
-        console.log("5d. Mentor / Faculty user routing to /mentor-dashboard");
         localStorage.setItem("activeView", "mentor");
         navigate("/mentor-dashboard", { replace: true });
       } else if (isEnterprise && finalMemberships.length === 1) {
-        console.log("5b. 1 enterprise membership. Setting active and routing to /enterprise");
         setActiveMembership(firstMem);
         navigate("/enterprise", { replace: true });
       } else if (hasEnterpriseMem && finalMemberships.length > 1) {
-        console.log("5c. Multiple enterprise memberships. Routing to /select-enterprise");
         navigate("/select-enterprise", { replace: true });
       } else {
-        console.log("5a. Event participant / B2C user routing to /user-dashboard");
         localStorage.setItem("activeView", "student");
         navigate("/user-dashboard", { replace: true });
       }

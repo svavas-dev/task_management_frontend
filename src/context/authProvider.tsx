@@ -322,7 +322,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (storedToken) {
         const payload = decodeJwtPayload(storedToken);
         if (!payload || (payload.exp && Date.now() >= payload.exp * 1000)) {
-          console.warn("⚠️ [AUTH-PROVIDER] Stale, corrupt, or expired JWT token found. Purging session.");
           logout();
           if (isMounted.current) {
             setIsLoading(false);

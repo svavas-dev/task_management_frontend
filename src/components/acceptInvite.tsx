@@ -128,9 +128,6 @@ function AcceptInvite() {
 
   const checkInviteAndUser = async () => {
     try {
-      console.log("=== ACCEPT INVITE FLOW: checkInviteAndUser ===");
-      console.log("1. Fetching invite details for token:", token);
-      
       let pmData: any = null;
       let isInstQr = false;
       let isEvent = false;
@@ -149,7 +146,6 @@ function AcceptInvite() {
               programId: payload.event_id,
               name: `Sthitih Event (${payload.role === 'mentor' || payload.role === 'faculty' ? 'Faculty Advisor / Mentor' : 'Participant'})`,
             };
-            console.log("📌 Institution QR Token parsed successfully:", pmData);
           }
         } catch (e) {
           console.warn("Token decoding fallback to backend API:", e);
@@ -180,10 +176,9 @@ function AcceptInvite() {
               name: eventTitle,
               existingUser: eventVerifyRes.existingUser,
             };
-            console.log("📌 Event Invitation verified successfully:", pmData);
           }
         } catch (eventErr) {
-          console.log("Event verification notice:", eventErr);
+          // Event verification failed, continue with fallback
         }
       }
 
@@ -201,7 +196,6 @@ function AcceptInvite() {
           name: `Sthitih Event Platform (${roleName})`,
           existingUser: false,
         };
-        console.log("📌 Event Invitation resolved from URL params:", pmData);
       }
 
       setIsEventInvite(isEvent);
@@ -212,7 +206,6 @@ function AcceptInvite() {
         pmData = rawData.data || rawData; // Extract if wrapped in { success, data }
       }
       
-      console.log("2. Received invite data:", pmData);
       const mappedInviteData: InviteData = {
         valid: true,
         invite: {
@@ -241,7 +234,6 @@ function AcceptInvite() {
       setInviteData(mappedInviteData);
 
       const authToken = localStorage.getItem("accessToken");
-      console.log("3. Checking authToken:", !!authToken);
 
       let isTokenValid = false;
       let hasValidUser = Boolean(auth.user?.id);
@@ -254,7 +246,6 @@ function AcceptInvite() {
             hasValidUser = true;
           }
         } else {
-          console.warn("Stale/expired accessToken detected in acceptInvite. Cleaning up.");
           localStorage.removeItem("accessToken");
           localStorage.removeItem("user");
           hasValidUser = false;
@@ -262,12 +253,10 @@ function AcceptInvite() {
       }
 
       if (authToken && isTokenValid && hasValidUser) {
-        console.log("4. User is authenticated, showing accept UI");
         setLoading(false);
         return;
       }
 
-      console.log("4. User is NOT authenticated, redirecting to login/signup with returnTo param");
       const currentQuery = window.location.search || "";
       const returnUrl = `/accept-invite/${token}${currentQuery}`;
       const inviteEmail = mappedInviteData.invite.email || "";
@@ -275,7 +264,6 @@ function AcceptInvite() {
       const recipientName = mappedInviteData.invite.recipientName || "";
 
       if (mappedInviteData.invite.existingUser === false) {
-        console.log("5. User does not exist, routing to signup with invite context");
         const pendingInvitePayload = {
           token: token,
           inviteData: mappedInviteData,
@@ -299,7 +287,6 @@ function AcceptInvite() {
           }
         );
       } else {
-        console.log("5. User exists or pending, routing to login");
         navigate(`/login?returnTo=${encodeURIComponent(returnUrl)}&email=${encodeURIComponent(inviteEmail)}`, {
           replace: true
         });
@@ -314,10 +301,8 @@ function AcceptInvite() {
 
   const handleAcceptAndRedirect = async () => {
     try {
-      console.log("=== ACCEPT INVITE FLOW: handleAcceptAndRedirect ===");
       setIsAccepting(true);
       
-      console.log("1. Resolving IAM User ID from context, storage, or token");
       let iamUserId = auth.user?.id;
       if (!iamUserId) {
         try {
@@ -349,10 +334,7 @@ function AcceptInvite() {
         }
       }
 
-      console.log("Resolved IAM User ID for invite acceptance:", iamUserId);
-
       if (!iamUserId) {
-        console.warn("⚠️ No user ID resolvable from session. Redirecting to login.");
         const currentQuery = window.location.search || "";
         const returnUrl = `/accept-invite/${token}${currentQuery}`;
         navigate(`/login?returnTo=${encodeURIComponent(returnUrl)}`, {
@@ -365,7 +347,6 @@ function AcceptInvite() {
       let redirectPath = "/user-dashboard";
 
       if (isEventInvite || (token && token.startsWith("ey")) || queryEventId) {
-        console.log("2. Claiming Event invitation token on backend...");
         let res: any = null;
 
         if (token && token.startsWith("ey")) {
@@ -383,11 +364,11 @@ function AcceptInvite() {
         }
 
         const claimedEventId = res?.membership?.eventId || res?.data?.membership?.eventId || eventInviteMeta?.eventId || (inviteData as any)?.programId;
-        const newAccessToken = res?.accessToken || res?.data?.accessToken;
-
-        if (newAccessToken) {
-          console.log("🔑 Storing updated access token with claimed role:", role);
+        const existingToken = localStorage.getItem("accessToken");
+        if (!existingToken && newAccessToken) {
           localStorage.setItem("accessToken", newAccessToken);
+        }
+        if (newAccessToken) {
           try {
             const base64Url = newAccessToken.split(".")[1];
             if (base64Url) {
@@ -423,7 +404,6 @@ function AcceptInvite() {
         } else {
           localStorage.setItem("activeView", "student");
         }
-        console.log(`🎯 [ACCEPT-EVENT-INVITE-SUCCESS] Claimed ${role} registration for event ${claimedEventId || ''}. Routing to ${redirectPath}.`);
         
         setTimeout(() => {
           navigate(redirectPath, {
@@ -436,14 +416,11 @@ function AcceptInvite() {
         return;
       } else {
         if (token) {
-          console.log("2. Calling acceptInvitation API with token and iamUserId:", iamUserId);
           await acceptInvitation(token!, iamUserId);
-          console.log("3. Successfully accepted invite");
         }
 
         // 1. Fetch updated memberships from backend
         try {
-          console.log("4. Fetching updated memberships");
           const membershipsData = await getMyMemberships();
           
           let membershipsArray = [];
@@ -457,21 +434,16 @@ function AcceptInvite() {
             membershipsArray = membershipsData.data;
           }
           
-          console.log("5. Received memberships array:", membershipsArray);
-          
           // 2. Set them in global context
           setMemberships(membershipsArray);
 
           // 3. Determine redirect path
           if (membershipsArray.length === 1) {
-            console.log("6a. Exactly 1 membership. Setting active and redirecting to /enterprise");
             setActiveMembership(membershipsArray[0]);
             redirectPath = "/enterprise";
           } else if (membershipsArray.length > 1) {
-            console.log("6b. Multiple memberships. Redirecting to /select-enterprise");
             redirectPath = "/select-enterprise";
           } else {
-            console.log("6c. 0 memberships returned. Fallback to /user-dashboard");
             redirectPath = "/user-dashboard";
           }
         } catch (err) {
@@ -479,8 +451,6 @@ function AcceptInvite() {
           redirectPath = "/user-dashboard"; // fallback
         }
       }
-
-      console.log("7. Final redirect path resolved to:", redirectPath);
 
       // Check profile completeness if they are a mentor/advisor
       const inviteRole = inviteData?.invite?.role || "";
@@ -504,7 +474,6 @@ function AcceptInvite() {
           );
           
           if (!isComplete) {
-            console.log("8. Mentor profile incomplete. Redirecting to completion form.");
             setPendingRedirectPath(redirectPath);
             setShowCompletionForm(true);
             setIsAccepting(false);
@@ -521,7 +490,6 @@ function AcceptInvite() {
 
       // Delay navigation to let React context flush before EnterpriseLayout mounts
       setTimeout(() => {
-        console.log(`7. Final redirect path resolved to: ${redirectPath}`);
         navigate(redirectPath, {
           replace: true,
           state: {

@@ -20,9 +20,7 @@ pisClient.interceptors.request.use((config) => {
 pisClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error?.response?.status === 401 || error?.response?.status === 403) {
-      console.warn(`⚠️ [PIS-CLIENT] 401/403 response for ${error.config?.url}. Suppressing global logout to allow multi-service co-existence.`);
-    }
+    // Suppress global logout for PIS to allow multi-service co-existence
     return Promise.reject(error);
   }
 );

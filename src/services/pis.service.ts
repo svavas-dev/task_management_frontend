@@ -70,8 +70,30 @@ export const sendProjectRequest = (payload: {
   return pisClient.post(`/requests/requests/send`, payload);
 };
 
-export const getMyProjectRequests = () => {
-  return pisClient.get(`/requests/requests/myrequests`);
+let isPisUnauthorizedSession = false;
+
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key === "accessToken") {
+      isPisUnauthorizedSession = false;
+    }
+  });
+  window.addEventListener("auth:unauthorized", () => {
+    isPisUnauthorizedSession = false;
+  });
+}
+
+export const getMyProjectRequests = async () => {
+  if (isPisUnauthorizedSession) return { data: { requests: [], data: [] } };
+  try {
+    return await pisClient.get(`/requests/requests/myrequests`);
+  } catch (err: any) {
+    if (err?.response?.status === 401 || err?.response?.status === 403) {
+      isPisUnauthorizedSession = true;
+      return { data: { requests: [], data: [] } };
+    }
+    throw err;
+  }
 };
 
 export const respondToProjectRequest = (payload: {
@@ -81,8 +103,17 @@ export const respondToProjectRequest = (payload: {
   return pisClient.post(`/requests/requests/respond`, payload);
 };
 
-export const getReceivedProjectRequests = () => {
-  return pisClient.get(`/requests/requests/myrequests`);
+export const getReceivedProjectRequests = async () => {
+  if (isPisUnauthorizedSession) return { data: { requests: [], data: [] } };
+  try {
+    return await pisClient.get(`/requests/requests/myrequests`);
+  } catch (err: any) {
+    if (err?.response?.status === 401 || err?.response?.status === 403) {
+      isPisUnauthorizedSession = true;
+      return { data: { requests: [], data: [] } };
+    }
+    throw err;
+  }
 };
 export const validateInvite = (token: string) => {
   return pisClient.get(`/invites/validate`, {
@@ -105,10 +136,17 @@ export const acceptExternalInvite = (
  * Get received project invites
  * GET /api/requests/invites/received
  */
-export const getReceivedProjectInvites = () => {
-  return pisClient.get(
-    `/requests/invites/received`
-  );
+export const getReceivedProjectInvites = async () => {
+  if (isPisUnauthorizedSession) return { data: { invites: [], data: [] } };
+  try {
+    return await pisClient.get(`/requests/invites/received`);
+  } catch (err: any) {
+    if (err?.response?.status === 401 || err?.response?.status === 403) {
+      isPisUnauthorizedSession = true;
+      return { data: { invites: [], data: [] } };
+    }
+    throw err;
+  }
 };
 
 /**
