@@ -364,6 +364,7 @@ function AcceptInvite() {
         }
 
         const claimedEventId = res?.membership?.eventId || res?.data?.membership?.eventId || eventInviteMeta?.eventId || (inviteData as any)?.programId;
+        const newAccessToken = res?.token || res?.accessToken || res?.data?.accessToken || res?.data?.token;
         const existingToken = localStorage.getItem("accessToken");
         if (!existingToken && newAccessToken) {
           localStorage.setItem("accessToken", newAccessToken);
