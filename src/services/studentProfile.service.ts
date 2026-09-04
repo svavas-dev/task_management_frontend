@@ -59,16 +59,28 @@ export const StudentProfileService = {
   },
 
   getProblemStatements: async (eventId: string) => {
+    const dedupe = (list: any[]) => {
+      const seen = new Set<string>();
+      return (list || []).filter((item: any) => {
+        const codeKey = (item.psId || item.ps_id || item.code || '').trim().toUpperCase();
+        const titleKey = (item.title || item.name || '').trim().toLowerCase();
+        const key = codeKey ? `code::${codeKey}` : `title::${titleKey}`;
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    };
+
     try {
       const cleanEventId = String(eventId).replace(/^\/+/, '');
       const res = await eventApiClient.get(`/${cleanEventId}/problem-statements?status=published`);
-      if (res.data?.data && Array.isArray(res.data.data) && res.data.data.length > 0) return res.data.data;
-      if (Array.isArray(res.data) && res.data.length > 0) return res.data;
+      if (res.data?.data && Array.isArray(res.data.data) && res.data.data.length > 0) return dedupe(res.data.data);
+      if (Array.isArray(res.data) && res.data.length > 0) return dedupe(res.data);
     } catch {}
     try {
       const cleanEventId = String(eventId).replace(/^\/+/, '');
       const res = await eventApiClient.get(`/${cleanEventId}/problem-statements`);
-      return res.data?.data || res.data || [];
+      return dedupe(res.data?.data || res.data || []);
     } catch {
       return [];
     }

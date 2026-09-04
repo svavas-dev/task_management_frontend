@@ -38,9 +38,17 @@ export const ProblemStatementsSelectPage: React.FC = () => {
       setTeam(t);
 
       const combined = (data && data.length > 0) ? data : challenges;
-      const publishedOnly = (combined || []).filter((ps: any) => 
-        ps.status === 'published' || ps.status === 'approved' || ps.is_published === true || !ps.status
-      );
+      const seen = new Set<string>();
+      const publishedOnly = (combined || []).filter((ps: any) => {
+        const isPub = ps.status === 'published' || ps.status === 'approved' || ps.is_published === true || !ps.status;
+        if (!isPub) return false;
+        const codeKey = (ps.ps_id || ps.psId || ps.code || '').trim().toUpperCase();
+        const titleKey = (ps.title || ps.name || '').trim().toLowerCase();
+        const key = codeKey ? `code::${codeKey}` : `title::${titleKey}`;
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
       setProblemStatements(publishedOnly);
     } catch (err) {
       console.error('Failed to fetch published problem statements:', err);

@@ -143,7 +143,17 @@ export class EventService {
   // Challenges / Problem Statements
   static async getChallenges(eventId: string) {
     const parsePsList = (psList: any[]) => {
-      return psList.map((ps: any) => {
+      const seen = new Set<string>();
+      const deduplicated = psList.filter((ps: any) => {
+        const psCode = (ps.ps_id || ps.psId || ps.code || '').trim().toUpperCase();
+        const psTitle = (ps.title || ps.name || '').trim().toLowerCase();
+        const key = psCode ? `code::${psCode}` : `title::${psTitle}`;
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+
+      return deduplicated.map((ps: any) => {
         const rawTitle = (ps.title || ps.name || '').trim();
         const rawTheme = (ps.theme || ps.domain || '').trim();
         const rawDesc = (ps.description || '').trim();
