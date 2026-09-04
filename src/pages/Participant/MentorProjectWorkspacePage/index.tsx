@@ -233,6 +233,9 @@ export const MentorProjectWorkspacePage: React.FC = () => {
 
   const responsibilities = profileData?.responsibilities || projectData?.responsibilities || '';
 
+  // Hackathon Workspace Lock: workspace is locked until hackathon officially commences
+  const isWorkspaceLocked = true;
+
   return (
     <Layout>
       <Toaster position="top-right" />
@@ -247,7 +250,45 @@ export const MentorProjectWorkspacePage: React.FC = () => {
         />
       )}
 
-      {currentTab === 'discussions' ? (
+      {/* FULL-PAGE LOCK OVERLAY WHEN WORKSPACE IS LOCKED */}
+      {isWorkspaceLocked && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-stone-950/40 backdrop-blur-xl">
+          <div className="max-w-md w-full bg-white/95 backdrop-blur-2xl rounded-3xl border-2 border-[#D8CFBC] shadow-2xl p-8 sm:p-9 text-center space-y-6 animate-in fade-in zoom-in duration-200">
+            <div className="relative mx-auto w-20 h-20 rounded-3xl bg-gradient-to-tr from-amber-600 via-amber-500 to-amber-400 text-white flex items-center justify-center shadow-xl shadow-amber-500/30">
+              <div className="absolute -inset-2 rounded-3xl bg-amber-400/30 animate-pulse" />
+              <Lock className="w-10 h-10 relative z-10" />
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-black uppercase tracking-wider shadow-2xs">
+                <ShieldCheck className="w-3.5 h-3.5 text-amber-700" />
+                <span>Allotted Mentor Workspace</span>
+              </div>
+              <h2 className="text-2xl font-black text-stone-900 tracking-tight">
+                Hackathon Workspace Will Open Soon
+              </h2>
+              <p className="text-xs sm:text-sm text-stone-600 font-medium leading-relaxed max-w-sm mx-auto">
+                You are officially allotted as Faculty Advisor for Team <span className="font-bold text-stone-900">"{projectData?.name || 'this team'}"</span>. Active workspace execution, milestone evaluations, team discussions, and deliverables will unlock once the hackathon officially commences.
+              </p>
+            </div>
+
+            <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => navigate(eventId ? `/events/${eventId}` : '/mentor-dashboard')}
+                className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black transition-all cursor-pointer shadow-md inline-flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98]"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back to Event Hub</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* BACKGROUND CONTENT: HEAVILY BLURRED & NON-INTERACTIVE WHEN LOCKED */}
+      <div className={isWorkspaceLocked ? "filter blur-xl opacity-25 pointer-events-none select-none user-select-none overflow-hidden max-h-[calc(100vh-4.5rem)]" : ""}>
+        {currentTab === 'discussions' ? (
         /* ══════════════ TAB 2: TEAM DISCUSSIONS (END-TO-END ENCRYPTED & CONFIDENTIAL) ══════════════ */
         <div className="w-full h-[calc(100vh-4rem)] flex flex-col bg-[#FAF8F5] p-2 sm:p-4">
           <div className="w-full flex-1 flex flex-col bg-white border-2 border-[#D8CFBC] rounded-3xl shadow-xs overflow-hidden">
@@ -419,33 +460,6 @@ export const MentorProjectWorkspacePage: React.FC = () => {
         /* ══════════════ TAB 1: PROJECT PROFILE (COMPLETE DOSSIER & SPECIFICATION) ══════════════ */
         <div className="w-full min-h-screen bg-[#FAF8F5] text-stone-900 font-sans pb-20">
           <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
-            {/* HACKATHON WORKSPACE LOCK BANNER */}
-            <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-transparent border-2 border-amber-300/70 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-md">
-                  <Lock className="w-6 h-6" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <h3 className="text-base sm:text-lg font-black text-stone-900">
-                      Hackathon Workspace Will Open Soon
-                    </h3>
-                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-                      <span>Allotted Mentor Workspace</span>
-                    </span>
-                  </div>
-                  <p className="text-xs text-stone-600 font-medium mt-1 max-w-2xl leading-relaxed">
-                    You are officially allotted as Faculty Advisor for Team "{projectData?.name || 'this team'}". Active workspace execution, milestone evaluations, and submissions will unlock once the hackathon officially commences.
-                  </p>
-                </div>
-              </div>
-              <div className="px-3.5 py-2 rounded-2xl bg-amber-100/80 border border-amber-300 text-amber-950 text-xs font-black shrink-0 flex items-center gap-2 shadow-2xs">
-                <Lock className="w-4 h-4 text-amber-800" />
-                <span>Workspace Locked</span>
-              </div>
-            </div>
-
             {/* ══════════ BENTO CARD PAGE HEADER ══════════ */}
             <div className="bg-white border-2 border-[#D8CFBC] p-5 sm:p-6 rounded-3xl shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div>
@@ -815,6 +829,7 @@ export const MentorProjectWorkspacePage: React.FC = () => {
           </div>
         </div>
       )}
+      </div>
     </Layout>
   );
 };
