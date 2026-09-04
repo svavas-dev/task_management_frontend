@@ -18,7 +18,7 @@ import {
   Folder, PlayCircle, Activity, History, GraduationCap,
   Rocket, HeartHandshake, AlertTriangle, CheckCheck, Compass,
   RefreshCw, Mail, FolderOpen, ChevronRight, Clock,
-  Bell, Pin, Paperclip, ExternalLink, Sparkles
+  Bell, Pin, Paperclip, ExternalLink, Sparkles, Lock
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { subscribeRealtimeEvent, emitRealtimeEvent, connectLiveStream } from '@/utils/realtimeSync';
@@ -112,6 +112,7 @@ const ParticipantDashboard: React.FC = () => {
   const [mentoredProjects, setMentoredProjects] = useState<any[]>([]);
   const [activeProjects, setActiveProjects] = useState<any[]>([]);
   const [mentorInvitations, setMentorInvitations] = useState<any[]>([]);
+  const [teamMentorRequests, setTeamMentorRequests] = useState<any[]>([]);
   const [isInvitationsModalOpen, setIsInvitationsModalOpen] = useState<boolean>(false);
   const [isFetchingInvites, setIsFetchingInvites] = useState<boolean>(false);
 
@@ -292,6 +293,10 @@ const ParticipantDashboard: React.FC = () => {
             });
           }
         }
+      }
+      if (team?.id) {
+        const freshReqs = await EventService.getTeamMentorRequests(team.id).catch(() => []);
+        setTeamMentorRequests(freshReqs || []);
       }
     } catch (err: any) {
       toast.error(err?.response?.data?.message || `Failed to ${action} mentorship request`);
@@ -523,6 +528,13 @@ const ParticipantDashboard: React.FC = () => {
         } else {
           setOnboardedMentor(null);
         }
+        if (liveTeam.id) {
+          EventService.getTeamMentorRequests(liveTeam.id)
+            .then((reqs) => setTeamMentorRequests(reqs || []))
+            .catch(() => setTeamMentorRequests([]));
+        } else {
+          setTeamMentorRequests([]);
+        }
       } else {
         setTeam(null);
         setTeamMembers([]);
@@ -530,6 +542,7 @@ const ParticipantDashboard: React.FC = () => {
         setSubRepo('');
         setSubPitch('');
         setOnboardedMentor(null);
+        setTeamMentorRequests([]);
       }
     } catch (err) {
       console.error(err);
@@ -612,6 +625,15 @@ const ParticipantDashboard: React.FC = () => {
           } else if (freshTeam.mentor_status === 'invited') {
             setOnboardedMentor(null);
           }
+
+          if (freshTeam.id) {
+            const freshMentorReqs = await EventService.getTeamMentorRequests(freshTeam.id).catch(() => []);
+            setTeamMentorRequests(freshMentorReqs || []);
+          } else {
+            setTeamMentorRequests([]);
+          }
+        } else {
+          setTeamMentorRequests([]);
         }
 
         setMentoredProjects(freshMentored || []);
@@ -1965,17 +1987,24 @@ const ParticipantDashboard: React.FC = () => {
                             <div className="space-y-3">
                               {/* CARD TOP HEADER */}
                               <div className="flex items-start justify-between gap-2 border-b border-stone-100 pb-2.5">
-                                <span
-                                  className={`px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${
-                                    isCharterActive
-                                      ? 'bg-[#E8F5E9] text-[#1B4332] border border-[#C8E6C9]'
-                                      : isAssignedLeader
-                                      ? 'bg-blue-50 text-blue-800 border border-blue-200'
-                                      : 'bg-amber-50 text-amber-800 border border-amber-200'
-                                  }`}
-                                >
-                                  {isCharterActive ? 'Active Charter' : isAssignedLeader ? 'Assigned to Lead' : 'Draft / Formation'}
-                                </span>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span
+                                    className={`px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${
+                                      isCharterActive
+                                        ? 'bg-[#E8F5E9] text-[#1B4332] border border-[#C8E6C9]'
+                                        : isAssignedLeader
+                                        ? 'bg-blue-50 text-blue-800 border border-blue-200'
+                                        : 'bg-amber-50 text-amber-800 border border-amber-200'
+                                    }`}
+                                  >
+                                    {isCharterActive ? 'Active Charter' : isAssignedLeader ? 'Assigned to Lead' : 'Draft / Formation'}
+                                  </span>
+
+                                  <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-black uppercase flex items-center gap-1">
+                                    <Lock className="w-2.5 h-2.5" />
+                                    <span>Opens Soon</span>
+                                  </span>
+                                </div>
 
                                 <span className="text-[10px] font-mono text-stone-400 font-bold uppercase">
                                   Code: {proj.invite_code || 'N/A'}
@@ -2037,7 +2066,8 @@ const ParticipantDashboard: React.FC = () => {
                                 }}
                                 className="w-full py-2.5 rounded-xl bg-[#1B4332] group-hover:bg-[#123124] text-white text-xs font-black transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
                               >
-                                <span>Open Workspace</span>
+                                <Lock className="w-3.5 h-3.5 text-amber-300" />
+                                <span>Workspace Opens Soon</span>
                                 <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                               </button>
                             </div>
@@ -3388,7 +3418,9 @@ const ParticipantDashboard: React.FC = () => {
   }
 
   // 2. IF ALL TEAM FORMATION & GOVERNANCE CRITERIA ARE FULLY MET:
-  // Unlock full Hackathon Team Workspace with Task Manager, Prototype/Docs, Updates, etc.
+  // Workspace is currently locked until event officially commences
+  const isWorkspaceLocked = true;
+
   return (
     <Layout>
       <Toaster position="top-right" />
@@ -3396,13 +3428,40 @@ const ParticipantDashboard: React.FC = () => {
         {/* TAB 1: ACTIVE TEAM WORKSPACE */}
         {activeTab === 'team' && (
           <div className="space-y-6">
+            {/* HACKATHON WORKSPACE LOCK BANNER */}
+            <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-transparent border-2 border-amber-300/70 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-md">
+                  <Lock className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <h3 className="text-base sm:text-lg font-black text-stone-900">
+                      Hackathon Workspace Will Open Soon
+                    </h3>
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+                      <span>Governance Verified</span>
+                    </span>
+                  </div>
+                  <p className="text-xs text-stone-600 font-medium mt-1 max-w-2xl leading-relaxed">
+                    All team formation and governance criteria have been verified! The active hackathon execution workspace (task management, prototype repositories, and submissions) will open once the hackathon officially commences.
+                  </p>
+                </div>
+              </div>
+              <div className="px-3.5 py-2 rounded-2xl bg-amber-100/80 border border-amber-300 text-amber-950 text-xs font-black shrink-0 flex items-center gap-2 shadow-2xs">
+                <Lock className="w-4 h-4 text-amber-800" />
+                <span>Workspace Locked</span>
+              </div>
+            </div>
+
             {/* WORKSPACE SUB-NAVBAR FOR 13 HACKATHON WORKSPACE FEATURES */}
                 <div className="flex items-center gap-2 bg-white p-2 rounded-2xl border border-[#E8DFD1] shadow-sm overflow-x-auto">
                   {[
-                    { id: 'overview', label: '1. Overview, PS & Mentor', icon: FileText },
-                    { id: 'plan_tasks', label: '2. Tasks', icon: CheckSquare },
-                    { id: 'prototype_docs', label: '3. Prototype & Documents', icon: Folder },
-                    { id: 'updates_feedback', label: '4. Updates, Feedback & Submissions', icon: Activity },
+                    { id: 'overview', label: '1. Overview, PS & Mentor', icon: FileText, locked: false },
+                    { id: 'plan_tasks', label: '2. Tasks', icon: CheckSquare, locked: true },
+                    { id: 'prototype_docs', label: '3. Prototype & Documents', icon: Folder, locked: true },
+                    { id: 'updates_feedback', label: '4. Updates, Feedback & Submissions', icon: Activity, locked: true },
                   ].map((subTab) => {
                     const Icon = subTab.icon;
                     const isActive = workspaceSubTab === subTab.id;
@@ -3411,7 +3470,7 @@ const ParticipantDashboard: React.FC = () => {
                         key={subTab.id}
                         type="button"
                         onClick={() => setWorkspaceSubTab(subTab.id as any)}
-                        className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black transition-all shrink-0 ${
+                        className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black transition-all shrink-0 cursor-pointer ${
                           isActive
                             ? 'bg-[#1B4332] text-white shadow-md'
                             : 'bg-[#FAF8F5] text-stone-700 border border-stone-200 hover:bg-stone-100'
@@ -3419,6 +3478,9 @@ const ParticipantDashboard: React.FC = () => {
                       >
                         <Icon className="w-4 h-4" />
                         <span>{subTab.label}</span>
+                        {subTab.locked && (
+                          <Lock className={`w-3 h-3 ${isActive ? 'text-amber-300' : 'text-stone-400'}`} />
+                        )}
                       </button>
                     );
                   })}
@@ -3550,24 +3612,143 @@ const ParticipantDashboard: React.FC = () => {
 
                       {/* 3. MENTOR CARD */}
                       <div className="p-6 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm space-y-4">
-                        <h3 className="text-sm font-bold text-stone-900 flex items-center gap-2 border-b border-stone-100 pb-3">
-                          <UserCheck className="w-4 h-4 text-[#2D6A4F]" />
-                          <span>Assigned Mentor & Guidance</span>
+                        <h3 className="text-sm font-bold text-stone-900 flex items-center justify-between border-b border-stone-100 pb-3">
+                          <span className="flex items-center gap-2">
+                            <UserCheck className="w-4 h-4 text-[#2D6A4F]" />
+                            <span>Assigned Mentor & Guidance</span>
+                          </span>
+                          {(team.mentor_status === 'assigned' || team.mentor_id || onboardedMentor) ? (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[9px] font-black uppercase">
+                              Allotted
+                            </span>
+                          ) : team.mentor_status === 'invited' ? (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-black uppercase">
+                              Invited
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 border border-stone-300 text-[9px] font-black uppercase">
+                              Unassigned
+                            </span>
+                          )}
                         </h3>
 
-                        <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2 text-xs">
-                          <span className="font-bold text-emerald-950 block text-sm">Dr. A. Sharma</span>
-                          <span className="text-emerald-800 text-[11px] block">Senior Faculty Advisor & Technical Evaluation Lead</span>
-                          <span className="text-stone-600 text-[10px] block mt-1">Email: mentor.sharma@institution.edu</span>
+                        {(team.mentor_status === 'assigned' || team.mentor_id || onboardedMentor) ? (
+                          <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2 text-xs">
+                            <span className="font-bold text-emerald-950 block text-sm">
+                              {team.mentor_name || onboardedMentor?.name || (team as any).mentor?.display_name || 'Faculty Advisor'}
+                            </span>
+                            <span className="text-emerald-800 text-[11px] block">
+                              {(team as any).mentor?.department || 'Senior Faculty Advisor & Technical Evaluation Lead'}
+                            </span>
+                            {(team.mentor_email || onboardedMentor?.email || (team as any).mentor?.email) && (
+                              <span className="text-stone-600 text-[10px] block mt-1">
+                                Email: {team.mentor_email || onboardedMentor?.email || (team as any).mentor?.email}
+                              </span>
+                            )}
 
-                          <button
-                            type="button"
-                            onClick={() => toast.success('Sent direct request to mentor for review!')}
-                            className="w-full mt-2 py-2 bg-[#2D6A4F] hover:bg-[#1B4332] text-white text-xs font-bold rounded-xl shadow-sm transition-colors"
-                          >
-                            Request Mentor Feedback
-                          </button>
-                        </div>
+                            <button
+                              type="button"
+                              onClick={() => toast.success('Sent direct request to mentor for review!')}
+                              className="w-full mt-2 py-2 bg-[#2D6A4F] hover:bg-[#1B4332] text-white text-xs font-bold rounded-xl shadow-sm transition-colors cursor-pointer"
+                            >
+                              Request Mentor Feedback
+                            </button>
+                          </div>
+                        ) : team.mentor_status === 'invited' ? (
+                          <div className="p-4 rounded-xl bg-amber-50/80 border border-amber-300 space-y-2 text-xs">
+                            <span className="font-bold text-amber-950 block text-sm">
+                              {team.mentor_name || 'Faculty Advisor'}
+                            </span>
+                            <span className="text-amber-800 text-[11px] block">
+                              Mentorship Invitation Dispatched • Awaiting Faculty Acceptance
+                            </span>
+                            {team.mentor_email && (
+                              <span className="text-stone-600 text-[10px] block mt-1">
+                                Sent to: {team.mentor_email}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setIsFacultyModalOpen(true)}
+                              className="w-full mt-2 py-2 bg-[#FAF8F5] hover:bg-[#FAF6F0] border border-[#D8CFBC] text-stone-700 text-xs font-bold rounded-xl shadow-2xs transition-colors cursor-pointer"
+                            >
+                              Browse Other Mentors
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="p-4 rounded-xl bg-[#FAF8F5] border border-[#E8DFD1] space-y-2 text-xs text-center">
+                            <p className="text-stone-600 font-medium">
+                              No faculty mentor allotted to this project yet.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => setIsFacultyModalOpen(true)}
+                              className="w-full py-2 bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer"
+                            >
+                              Find & Invite Faculty Mentor
+                            </button>
+                          </div>
+                        )}
+
+                        {/* INCOMING MENTORSHIP APPLICATIONS */}
+                        {teamMentorRequests.length > 0 && (
+                          <div className="pt-2 border-t border-stone-100 space-y-2.5">
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold text-xs text-stone-900 flex items-center gap-1.5">
+                                <UserCheck className="w-3.5 h-3.5 text-amber-600" />
+                                <span>Mentorship Applications</span>
+                              </span>
+                              <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[9px] font-black">
+                                {teamMentorRequests.length}
+                              </span>
+                            </div>
+
+                            <div className="space-y-2">
+                              {teamMentorRequests.map((req: any) => (
+                                <div key={req.id} className="p-3 bg-amber-50/70 rounded-xl border border-amber-200 space-y-1.5 text-xs">
+                                  <div className="flex items-start justify-between gap-1">
+                                    <div>
+                                      <span className="font-bold text-amber-950 block text-[11px]">
+                                        {req.mentor?.display_name || req.name || 'Faculty Mentor'}
+                                      </span>
+                                      <span className="text-stone-500 text-[10px] block">
+                                        {req.mentor?.email || req.email}
+                                      </span>
+                                    </div>
+                                    {req.mentor?.department && (
+                                      <span className="text-[9px] font-mono bg-white px-1.5 py-0.5 rounded border border-amber-200 text-stone-600">
+                                        {req.mentor.department}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {req.message && (
+                                    <p className="text-stone-600 text-[10px] italic bg-white/80 p-1.5 rounded border border-amber-100 line-clamp-2">
+                                      "{req.message}"
+                                    </p>
+                                  )}
+
+                                  <div className="flex items-center gap-2 pt-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRespondToMentorRequest(req.id, 'accept')}
+                                      className="flex-1 py-1.5 rounded-lg bg-[#1B4332] hover:bg-[#123124] text-white text-[11px] font-bold transition-all cursor-pointer shadow-2xs"
+                                    >
+                                      Accept
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRespondToMentorRequest(req.id, 'decline')}
+                                      className="px-2.5 py-1.5 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-700 text-[11px] font-bold transition-all cursor-pointer"
+                                    >
+                                      Decline
+                                    </button>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       {/* TEAM RULE VERIFICATION CARD */}
@@ -3650,8 +3831,37 @@ const ParticipantDashboard: React.FC = () => {
                   </div>
                 )}
 
+                {/* LOCKED STATE FOR ACTIVE EXECUTION SUB-TABS (PLAN_TASKS, PROTOTYPE_DOCS, UPDATES_FEEDBACK) */}
+                {isWorkspaceLocked && workspaceSubTab !== 'overview' && (
+                  <div className="p-8 sm:p-14 text-center bg-white rounded-3xl border border-[#E8DFD1] shadow-xs space-y-4 max-w-2xl mx-auto my-8">
+                    <div className="w-16 h-16 rounded-3xl bg-amber-50 border-2 border-amber-200 text-amber-600 flex items-center justify-center mx-auto shadow-sm">
+                      <Lock className="w-8 h-8" />
+                    </div>
+                    <h3 className="text-xl font-black text-stone-900">
+                      Hackathon Workspace Will Open Soon
+                    </h3>
+                    <p className="text-xs text-stone-600 max-w-md mx-auto leading-relaxed font-medium">
+                      All team formation and governance criteria have been verified! This execution module ({
+                        workspaceSubTab === 'plan_tasks' ? 'Task Planning & Sprints' :
+                        workspaceSubTab === 'prototype_docs' ? 'Prototype & Documents' :
+                        'Updates, Feedback & Submissions'
+                      }) is currently locked and will activate automatically once the hackathon officially commences.
+                    </p>
+                    <div className="pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setWorkspaceSubTab('overview')}
+                        className="px-5 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black cursor-pointer shadow-xs transition-all inline-flex items-center gap-2"
+                      >
+                        <span>View Overview & Mentor</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {/* SUB-TAB 2: EXACT TASK MANAGER COMPONENTS FROM PROJECT LEADER & MEMBER DASHBOARDS */}
-                {workspaceSubTab === 'plan_tasks' && (() => {
+                {!isWorkspaceLocked && workspaceSubTab === 'plan_tasks' && (() => {
                   const isLeader = Boolean(
                     team && (
                       (team as any).leader_id === user?.id ||
@@ -3675,7 +3885,7 @@ const ParticipantDashboard: React.FC = () => {
                 })()}
 
                 {/* SUB-TAB 3: PROTOTYPE & FILES/DOCUMENTS */}
-                {workspaceSubTab === 'prototype_docs' && (
+                {!isWorkspaceLocked && workspaceSubTab === 'prototype_docs' && (
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                     {/* 10. PROTOTYPE INFORMATION (6 cols) */}
                     <div className="lg:col-span-6 space-y-6">
@@ -3768,7 +3978,7 @@ const ParticipantDashboard: React.FC = () => {
                 )}
 
                 {/* SUB-TAB 4: PROGRESS UPDATES, MENTOR COMMENTS & SUBMISSION HISTORY */}
-                {workspaceSubTab === 'updates_feedback' && (
+                {!isWorkspaceLocked && workspaceSubTab === 'updates_feedback' && (
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                     {/* 11. PROGRESS UPDATES & 12. MENTOR COMMENTS (6 cols) */}
                     <div className="lg:col-span-6 space-y-6">
