@@ -415,7 +415,9 @@ function AcceptInvite() {
         await EventService.getEvents().catch(() => []);
 
         const isMentor = isMentorRole(role);
-        redirectPath = isMentor ? "/mentor-dashboard" : "/user-dashboard";
+        redirectPath = claimedEventId 
+          ? `/events/${claimedEventId}` 
+          : (isMentor ? "/mentor-dashboard" : "/user-dashboard");
         if (isMentor) {
           localStorage.setItem("activeView", "mentor");
         } else {

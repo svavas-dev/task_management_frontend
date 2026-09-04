@@ -30,25 +30,6 @@ const ParticipantDashboard: React.FC = () => {
   const user: any = auth.user;
   const navigate = useNavigate();
   const { eventId } = useParams<{ eventId?: string }>();
-  const isMentorUser = Boolean(
-    user?.role === 'FACULTY' || 
-    user?.role === 'faculty' || 
-    user?.role === 'MENTOR' || 
-    user?.role === 'mentor' || 
-    user?.role === 'ORGANIZER_ADMIN' || 
-    user?.role === 'ORG_ADMIN' || 
-    user?.role === 'faculty_coordinator' || 
-    user?.role === 'industry_expert' ||
-    Boolean(user?.mentor_type)
-  );
-  const location = useLocation();
-
-  // If student participant navigates to /events/:eventId directly, sync route to /events/:eventId/team-settings
-  useEffect(() => {
-    if (eventId && !isMentorUser && (location.pathname === `/events/${eventId}` || location.pathname === `/events/${eventId}/`)) {
-      navigate(`/events/${eventId}/team-settings`, { replace: true });
-    }
-  }, [eventId, isMentorUser, location.pathname, navigate]);
 
   // Loading & Charter Creation States
   const [isInitializing, setIsInitializing] = useState<boolean>(true);
@@ -64,6 +45,34 @@ const ParticipantDashboard: React.FC = () => {
   const [activeTab, _setActiveTab] = useState<'team' | 'matchmaker' | 'qa' | 'settings'>('team');
   const [_events, setEvents] = useState<Event[]>([]);
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
+
+  const isMentorUser = useMemo(() => {
+    const role = (user?.role || '').toLowerCase();
+    const eventRole = ((selectedEvent as any)?.role || '').toLowerCase();
+    return Boolean(
+      role.includes('mentor') || 
+      role.includes('faculty') || 
+      role.includes('advisor') || 
+      role.includes('coordinator') || 
+      role === 'organizer_admin' || 
+      role === 'org_admin' || 
+      role === 'industry_expert' ||
+      Boolean(user?.mentor_type) ||
+      auth.isMentorOrAdvisor ||
+      eventRole.includes('mentor') ||
+      eventRole.includes('faculty') ||
+      eventRole.includes('advisor') ||
+      localStorage.getItem("activeView") === "mentor"
+    );
+  }, [user?.role, user?.mentor_type, (selectedEvent as any)?.role, auth.isMentorOrAdvisor]);
+  const location = useLocation();
+
+  // If student participant navigates to /events/:eventId directly, sync route to /events/:eventId/team-settings
+  useEffect(() => {
+    if (eventId && !isInitializing && !isMentorUser && (location.pathname === `/events/${eventId}` || location.pathname === `/events/${eventId}/`)) {
+      navigate(`/events/${eventId}/team-settings`, { replace: true });
+    }
+  }, [eventId, isInitializing, isMentorUser, location.pathname, navigate]);
 
   const [team, setTeam] = useState<Team | null>(null);
   const [teamMembers, setTeamMembers] = useState<any[]>([]);
@@ -406,6 +415,7 @@ const ParticipantDashboard: React.FC = () => {
         setSelectedEvent({ 
           ...event, 
           ...fullEvent, 
+          role: (event as any)?.role || (fullEvent as any)?.role,
           guidelines: parsedGuidelines,
           registration_fields: parsedRegFields,
           min_team_size: parsedGuidelines?.min_team_size ?? (fullEvent as any).min_team_size,
@@ -649,34 +659,24 @@ const ParticipantDashboard: React.FC = () => {
 
   const fetchRegisteredEvents = async () => {
     try {
-      if (eventId) {
-        try {
-          const directEvent = await EventService.getEventDetails(eventId);
-          if (directEvent && directEvent.id) {
-            setEvents([directEvent]);
-            await handleSelectEvent(directEvent);
-            return;
-          }
-        } catch (e) {
-          console.warn('Could not fetch direct event details:', e);
-        }
-      }
-
-      const data = await EventService.getEvents();
+      // 1. Fetch user's event memberships first to get their membership role (mentor, faculty, etc.)
+      const data = await EventService.getEvents().catch(() => []);
       if (data && data.length > 0) {
         setEvents(data);
         if (eventId) {
           const found = data.find((e: Event) => e.id === eventId);
           if (found) {
             await handleSelectEvent(found);
-          } else {
-            const ev = await EventService.getEventDetails(eventId).catch(() => null);
-            await handleSelectEvent(ev || data[0]);
+            return;
           }
         } else {
           await handleSelectEvent(data[0]);
+          return;
         }
-      } else if (eventId) {
+      }
+
+      // 2. Fallback to direct event details if not found in memberships list
+      if (eventId) {
         const ev = await EventService.getEventDetails(eventId).catch(() => null);
         if (ev) {
           setEvents([ev]);
@@ -1153,20 +1153,22 @@ const ParticipantDashboard: React.FC = () => {
     ((team as any)?.mentor_status === 'declined' || (team as any)?.mentor_invitation?.status === 'revoked') && !isMentorAssigned
   );
 
-  // MANDATORY PROFILE COMPLETION GATEWAY (Redirects to /profile page)
+  // MANDATORY PROFILE COMPLETION GATEWAY (Redirects to /profile page for students only)
   const isProfileComplete = Boolean(
-    studentProfile && (
-      studentProfile.is_profile_complete ||
-      (studentProfile.display_name && studentProfile.department && studentProfile.academic_year && studentProfile.gender && (studentProfile.technical_skills?.length || studentProfile.skills?.length))
+    isMentorUser || (
+      studentProfile && (
+        studentProfile.is_profile_complete ||
+        (studentProfile.display_name && studentProfile.department && studentProfile.academic_year && studentProfile.gender && (studentProfile.technical_skills?.length || studentProfile.skills?.length))
+      )
     )
   );
 
   useEffect(() => {
-    if (!isInitializing && !isProfileComplete) {
+    if (!isInitializing && !isProfileComplete && !isMentorUser) {
       const returnUrl = encodeURIComponent(location.pathname + location.search);
       navigate(`/profile?returnTo=${returnUrl}&needProfile=true`, { replace: true });
     }
-  }, [isInitializing, isProfileComplete, location.pathname, location.search, navigate]);
+  }, [isInitializing, isProfileComplete, isMentorUser, location.pathname, location.search, navigate]);
 
   if (isInitializing) {
     return (
@@ -1182,7 +1184,7 @@ const ParticipantDashboard: React.FC = () => {
     );
   }
 
-  if (!isProfileComplete) {
+  if (!isProfileComplete && !isMentorUser) {
     return (
       <Layout>
         <Toaster position="top-right" />

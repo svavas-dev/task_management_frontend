@@ -30,8 +30,11 @@ export default defineConfig({
                 ]
             },
             workbox: {
+                navigateFallback: null,
+                cleanupOutdatedCaches: true,
                 maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-                globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+                globPatterns: ['**/*.{js,css,ico,png,svg,woff2}'],
+                globIgnores: ['**/valley_of_death*.png'],
                 runtimeCaching: [
                     {
                         urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -92,14 +95,29 @@ export default defineConfig({
     },
     build: {
         outDir: 'dist',
-        sourcemap: true,
+        sourcemap: false,
         chunkSizeWarningLimit: 1000,
         rollupOptions: {
             output: {
-                // ❌ REMOVED manualChunks (THIS WAS BREAKING REACT)
                 chunkFileNames: 'assets/[name]-[hash].js',
                 entryFileNames: 'assets/[name]-[hash].js',
                 assetFileNames: 'assets/[name]-[hash].[ext]',
+                manualChunks: function (id) {
+                    if (id.includes('node_modules')) {
+                        if (id.includes('@mui') || id.includes('@emotion')) {
+                            return 'vendor-mui';
+                        }
+                        if (id.includes('chart.js') || id.includes('react-chartjs-2') || id.includes('recharts')) {
+                            return 'vendor-charts';
+                        }
+                        if (id.includes('framer-motion') || id.includes('lucide-react')) {
+                            return 'vendor-motion';
+                        }
+                        if (id.includes('@dnd-kit')) {
+                            return 'vendor-dnd';
+                        }
+                    }
+                },
             },
         },
     },
