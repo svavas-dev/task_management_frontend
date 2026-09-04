@@ -56,6 +56,11 @@ const queryClient = new QueryClient({
   },
 });
 
+// Automatically reload the page if a new deployment caused dynamic chunks to change
+window.addEventListener('vite:preloadError', () => {
+  window.location.reload();
+});
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
