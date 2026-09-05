@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     VitePWA({
@@ -69,6 +69,10 @@ export default defineConfig({
     })
   ],
 
+  esbuild: {
+    drop: mode === 'production' ? ['console', 'debugger'] : [],
+  },
+
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -129,4 +133,4 @@ export default defineConfig({
   optimizeDeps: {
     include: ['react', 'react-dom', 'framer-motion'], // ✅ IMPORTANT FIX
   },
-});
+}));

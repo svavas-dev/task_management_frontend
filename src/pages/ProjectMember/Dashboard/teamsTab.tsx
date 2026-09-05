@@ -22,6 +22,7 @@ import {
 import { getProjectTeamMembers } from "@/services/pis.service";
 import { getProfileByUserId } from "@/services/auth.service";
 import { TeamMemberSkeleton, ProfilePageSkeleton } from "@/components/skeleton";
+import { sanitizeExternalUrl } from "@/utils/urlUtils";
 
 // Clean premium theme matching other tabs
 const colors = {
@@ -448,7 +449,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
                         <div className="flex flex-wrap gap-2 pt-3 border-t border-gray-100">
                           {selectedMemberProfile.links.linkedin && (
                             <a
-                              href={selectedMemberProfile.links.linkedin}
+                              href={sanitizeExternalUrl(selectedMemberProfile.links.linkedin)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-blue-200 text-blue-700 bg-blue-50 hover:bg-blue-100 transition-all"
@@ -459,7 +460,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
                           )}
                           {selectedMemberProfile.links.github && (
                             <a
-                              href={selectedMemberProfile.links.github}
+                              href={sanitizeExternalUrl(selectedMemberProfile.links.github)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-300 text-gray-750 bg-gray-50 hover:bg-gray-100 transition-all"
@@ -470,7 +471,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
                           )}
                           {selectedMemberProfile.links.portfolio && (
                             <a
-                              href={selectedMemberProfile.links.portfolio}
+                              href={sanitizeExternalUrl(selectedMemberProfile.links.portfolio)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-orange-200 text-orange-700 bg-orange-50 hover:bg-orange-100 transition-all"
@@ -481,7 +482,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
                           )}
                           {selectedMemberProfile.links.twitter && (
                             <a
-                              href={selectedMemberProfile.links.twitter}
+                              href={sanitizeExternalUrl(selectedMemberProfile.links.twitter)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-sky-200 text-sky-700 bg-sky-50 hover:bg-sky-100 transition-all"
@@ -497,7 +498,7 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
                       {selectedMemberProfile.links?.resume && (
                         <div className="pt-3 border-t border-gray-100">
                           <a
-                            href={selectedMemberProfile.links.resume}
+                            href={sanitizeExternalUrl(selectedMemberProfile.links.resume)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold border border-orange-200 text-orange-700 bg-orange-50 hover:bg-orange-100 transition-all shadow-sm"

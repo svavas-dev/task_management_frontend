@@ -23,6 +23,7 @@ import { EventService } from '@/services/event.service';
 import { StudentProfileService } from '@/services/studentProfile.service';
 import { toast, Toaster } from 'react-hot-toast';
 import { emitRealtimeEvent } from '@/utils/realtimeSync';
+import { sanitizeExternalUrl } from '@/utils/urlUtils';
 
 export const FacultyMentorsSelectPage: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>();
@@ -402,7 +403,7 @@ export const FacultyMentorsSelectPage: React.FC = () => {
                             </div>
                             {mentor.linkedin_url && (
                               <a
-                                href={mentor.linkedin_url.startsWith('http') ? mentor.linkedin_url : `https://${mentor.linkedin_url}`}
+                                href={sanitizeExternalUrl(mentor.linkedin_url)}
                                 target="_blank"
                                 rel="noreferrer"
                                 onClick={(e) => e.stopPropagation()}

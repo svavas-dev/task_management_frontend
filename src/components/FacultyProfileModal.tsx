@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { StudentProfileService } from '@/services/studentProfile.service';
 import { getProfileByUserId } from '@/services/auth.service';
+import { sanitizeExternalUrl } from '@/utils/urlUtils';
 
 interface FacultyProfileModalProps {
   isOpen: boolean;
@@ -422,7 +423,7 @@ export const FacultyProfileModal: React.FC<FacultyProfileModalProps> = ({
                     <div className="flex flex-wrap gap-2 text-xs">
                       {linkedin && (
                         <a
-                          href={linkedin.startsWith('http') ? linkedin : `https://${linkedin}`}
+                          href={sanitizeExternalUrl(linkedin)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="px-3 py-1.5 rounded-xl bg-[#FAF7F2] hover:bg-[#E2ECE9] border border-[#D8CFBC] text-[#1B4332] font-bold flex items-center gap-1.5 transition-colors"
@@ -434,7 +435,7 @@ export const FacultyProfileModal: React.FC<FacultyProfileModalProps> = ({
                       )}
                       {portfolio && (
                         <a
-                          href={portfolio.startsWith('http') ? portfolio : `https://${portfolio}`}
+                          href={sanitizeExternalUrl(portfolio)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="px-3 py-1.5 rounded-xl bg-[#FAF7F2] hover:bg-[#E2ECE9] border border-[#D8CFBC] text-[#1B4332] font-bold flex items-center gap-1.5 transition-colors"
@@ -446,7 +447,7 @@ export const FacultyProfileModal: React.FC<FacultyProfileModalProps> = ({
                       )}
                       {resume && (
                         <a
-                          href={resume.startsWith('http') ? resume : `https://${resume}`}
+                          href={sanitizeExternalUrl(resume)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="px-3 py-1.5 rounded-xl bg-[#FAF7F2] hover:bg-[#E2ECE9] border border-[#D8CFBC] text-[#1B4332] font-bold flex items-center gap-1.5 transition-colors"
