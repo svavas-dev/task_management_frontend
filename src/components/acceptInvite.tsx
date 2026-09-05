@@ -162,7 +162,7 @@ function AcceptInvite() {
           if (eventVerifyRes && (eventVerifyRes.eventId || eventVerifyRes.eventName)) {
             isEvent = true;
             setEventInviteMeta(eventVerifyRes);
-            const resolvedRole = eventVerifyRes.role || queryRole || "participant";
+            const resolvedRole = eventVerifyRes.role || queryRole || (eventVerifyRes.category === 'MENTORSHIP_AND_ADVISORY' ? 'mentor' : 'participant');
             const roleName = (resolvedRole === 'mentor' || resolvedRole === 'faculty') ? 'Faculty Advisor / Mentor' : 'Student Participant';
             const eventTitle = eventVerifyRes.eventName || "Sthitih Event";
             pmData = {
@@ -387,10 +387,11 @@ function AcceptInvite() {
 
         const claimedEventId = res?.membership?.eventId || res?.data?.membership?.eventId || eventInviteMeta?.eventId || (inviteData as any)?.programId;
         const newAccessToken = res?.token || res?.accessToken || res?.data?.accessToken || res?.data?.token;
-        const existingToken = localStorage.getItem("accessToken");
-        if (!existingToken && newAccessToken) {
-          localStorage.setItem("accessToken", newAccessToken);
+        if (newAccessToken) {
+          auth.setToken(newAccessToken);
         }
+
+        let updatedUser: any = null;
         if (newAccessToken) {
           try {
             const base64Url = newAccessToken.split(".")[1];
@@ -403,16 +404,26 @@ function AcceptInvite() {
                   .join("")
               );
               const payload = JSON.parse(jsonPayload);
-              const updatedUser = {
+              updatedUser = {
                 id: payload.id || payload.userId || payload.sub || iamUserId,
-                email: payload.email || "",
-                name: payload.name || payload.username || payload.display_name || null,
-                role: payload.role || role || null,
-                category: payload.category || null,
+                email: payload.email || auth.user?.email || "",
+                name: payload.name || payload.username || payload.display_name || auth.user?.name || null,
+                role: payload.role || role || auth.user?.role || null,
+                category: payload.category || auth.user?.category || null,
               };
-              localStorage.setItem("user", JSON.stringify(updatedUser));
             }
           } catch (e) {}
+        }
+
+        if (!updatedUser && auth.user) {
+          updatedUser = {
+            ...auth.user,
+            role: role || auth.user.role,
+          };
+        }
+
+        if (updatedUser) {
+          auth.setUser(updatedUser);
         }
 
         // Fetch events to ensure local state is updated
@@ -422,11 +433,13 @@ function AcceptInvite() {
         redirectPath = claimedEventId 
           ? `/events/${claimedEventId}` 
           : (isMentor ? "/mentor-dashboard" : "/user-dashboard");
-        if (isMentor) {
-          localStorage.setItem("activeView", "mentor");
-        } else {
-          localStorage.setItem("activeView", "student");
-        }
+        
+        auth.setActiveView(isMentor ? "mentor" : "student");
+        try {
+          if (auth.refreshRolesAndProjects) {
+            await auth.refreshRolesAndProjects();
+          }
+        } catch (_) {}
         
         try {
           sessionStorage.removeItem("pendingInvite");
@@ -473,11 +486,13 @@ function AcceptInvite() {
           } else if (membershipsArray.length > 1) {
             redirectPath = "/select-enterprise";
           } else {
-            redirectPath = "/user-dashboard";
+            const isMentor = isMentorRole(role || inviteData?.invite?.role);
+            redirectPath = isMentor ? "/mentor-dashboard" : "/user-dashboard";
           }
         } catch (err) {
           console.error("Failed to fetch memberships post-accept", err);
-          redirectPath = "/user-dashboard"; // fallback
+          const isMentor = isMentorRole(role || inviteData?.invite?.role);
+          redirectPath = isMentor ? "/mentor-dashboard" : "/user-dashboard"; // fallback
         }
       }
 
@@ -555,7 +570,10 @@ function AcceptInvite() {
         },
       });
     } else {
-      navigate("/");
+      const isMentor = isMentorRole(inviteData?.invite?.role || auth.user?.role || "");
+      navigate(isMentor ? "/mentor-dashboard" : "/user-dashboard", {
+        replace: true,
+      });
     }
   };
 

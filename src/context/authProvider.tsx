@@ -40,6 +40,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return localStorage.getItem("accessToken");
   });
 
+  const [activeView, setActiveViewState] = useState<"student" | "mentor">(() => {
+    try {
+      const stored = localStorage.getItem("activeView");
+      if (stored === "mentor" || stored === "student") return stored;
+      const storedUser = localStorage.getItem("user");
+      if (storedUser) {
+        const u = JSON.parse(storedUser);
+        const r = (u.role || "").toLowerCase();
+        if (r.includes("mentor") || r.includes("faculty") || r.includes("advisor")) return "mentor";
+      }
+    } catch {}
+    return "student";
+  });
+
   const [isLoading, setIsLoading] = useState(true);
   const [userProjectsCount, setUserProjectsCount] = useState<number | null>(null);
   const [isMentorOrAdvisor, setIsMentorOrAdvisor] = useState<boolean | null>(null);
@@ -58,10 +72,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     setTokenState(null);
     setUserState(null);
+    setActiveViewState("student");
     setUserProjectsCount(null);
     setIsMentorOrAdvisor(null);
     setIsNormalUser(null);
     setMentorDashboardPath("/mentor-dashboard");
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("sthitih:auth-update", { detail: { user: null, token: null, activeView: "student" } }));
+    }
 
     if (refreshTimeoutRef.current) {
       clearTimeout(refreshTimeoutRef.current);
@@ -69,18 +88,35 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }, []);
 
-  // 🔹 Set user with localStorage sync
+  // 🔹 Reactive activeView setter with storage sync & event dispatch
+  const setActiveView = useCallback((newView: "student" | "mentor") => {
+    localStorage.setItem("activeView", newView);
+    setActiveViewState(newView);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("sthitih:auth-update", { detail: { activeView: newView } }));
+    }
+  }, []);
+
+  // 🔹 Set user with localStorage sync & event dispatch
   const setUser = useCallback((newUser: User | null) => {
     if (newUser) {
       localStorage.setItem("user", JSON.stringify(newUser));
+      const r = (newUser.role || "").toLowerCase();
+      if (r.includes("mentor") || r.includes("faculty") || r.includes("advisor")) {
+        localStorage.setItem("activeView", "mentor");
+        setActiveViewState("mentor");
+      }
     } else {
       localStorage.removeItem("user");
     }
 
     setUserState(newUser);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("sthitih:auth-update", { detail: { user: newUser } }));
+    }
   }, []);
 
-  // 🔹 Set token with localStorage sync
+  // 🔹 Set token with localStorage sync & event dispatch
   const setToken = useCallback((newToken: string | null) => {
     if (newToken) {
       localStorage.setItem("accessToken", newToken);
@@ -89,6 +125,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     setTokenState(newToken);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("sthitih:auth-update", { detail: { token: newToken } }));
+    }
   }, []);
 
   // 🔹 Function to fetch projects, roles and check states
@@ -277,6 +316,21 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     window.addEventListener("auth:unauthorized", handleUnauthorized);
 
+    const handleAuthUpdate = (e: any) => {
+      if (!isMounted.current) return;
+      if (e?.detail?.user !== undefined) {
+        setUserState(e.detail.user);
+      }
+      if (e?.detail?.token !== undefined) {
+        setTokenState(e.detail.token);
+      }
+      if (e?.detail?.activeView !== undefined) {
+        setActiveViewState(e.detail.activeView);
+      }
+    };
+
+    window.addEventListener("sthitih:auth-update", handleAuthUpdate);
+
     const checkAuth = async () => {
       // 1. Check for incoming auth token via query params (e.g. from invite accept redirect)
       let incomingToken: string | null = null;
@@ -369,6 +423,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return () => {
       isMounted.current = false;
       window.removeEventListener("auth:unauthorized", handleUnauthorized);
+      window.removeEventListener("sthitih:auth-update", handleAuthUpdate);
 
       if (refreshTimeoutRef.current) {
         clearTimeout(refreshTimeoutRef.current);
@@ -422,6 +477,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     isMentorOrAdvisor,
     isNormalUser,
     mentorDashboardPath,
+    activeView,
+    setActiveView,
     setUser,
     setToken,
     login,

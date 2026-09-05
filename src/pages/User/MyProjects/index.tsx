@@ -11,6 +11,7 @@ import { useProjectData } from "@/hooks/useProjectData";
 import ProjectCard from "@/pages/User/MyProjects/projectCard";
 import EmptyState from "@/pages/User/MyProjects/emptyState";
 import { ProjectsPageSkeleton } from "@/components/skeleton";
+import { useAuth } from "@/hooks/useAuth";
 
 type WorkspaceItem = 
   | { type: "project"; data: DashboardProject }
@@ -18,7 +19,7 @@ type WorkspaceItem =
 
 const MyProjects: React.FC = () => {
   const navigate = useNavigate();
-  const activeView = localStorage.getItem("activeView") || "student";
+  const { activeView } = useAuth();
 
   // State
   const [projects, setProjects] = useState<DashboardProject[]>([]);

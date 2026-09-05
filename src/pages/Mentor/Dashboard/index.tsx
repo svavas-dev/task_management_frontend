@@ -180,6 +180,7 @@ const GeneralMentorDashboard: React.FC<{
 
   React.useEffect(() => {
     localStorage.setItem("activeView", "mentor");
+    window.dispatchEvent(new CustomEvent("sthitih:auth-update", { detail: { activeView: "mentor" } }));
   }, []);
 
   const today = new Date();

@@ -148,23 +148,47 @@ const INDUSTRY_SECTORS = [
 ];
 
 export default function ProfilePage() {
-  const { user } = useAuth();
+  const { user, isMentorOrAdvisor, activeView } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const returnTo = searchParams.get("returnTo");
   const needProfile = searchParams.get("needProfile") === "true";
+  const queryRole = searchParams.get("role");
 
-  // Check if role is mentor / faculty / coordinator / event convener
+  // Multi-layered mentor check to prevent any accidental participant view or hard-refresh requirement
+  const storedActiveView = (() => {
+    try {
+      return localStorage.getItem("activeView");
+    } catch (_) {
+      return null;
+    }
+  })();
+
+  const userRole = (user?.role || "").toLowerCase();
+  const isMentorRoleMatch = Boolean(
+    userRole === 'mentor' ||
+    userRole === 'faculty' ||
+    userRole === 'faculty_coordinator' ||
+    userRole === 'industry_expert' ||
+    userRole === 'event_manager' ||
+    userRole === 'event_chair' ||
+    userRole === 'event_convenor' ||
+    userRole === 'convenor' ||
+    userRole.includes('mentor') ||
+    userRole.includes('advisor')
+  );
+
+  const [backendRoleIsMentor, setBackendRoleIsMentor] = useState(false);
+
   const isMentor = Boolean(
-    user?.role === 'mentor' ||
-    user?.role === 'FACULTY' ||
-    user?.role === 'MENTOR' ||
-    user?.role === 'faculty_coordinator' ||
-    user?.role === 'industry_expert' ||
-    user?.role === 'event_manager' ||
-    user?.role === 'event_chair' ||
-    user?.role === 'event_convenor' ||
-    user?.role === 'convenor'
+    isMentorRoleMatch ||
+    isMentorOrAdvisor ||
+    activeView === 'mentor' ||
+    storedActiveView === 'mentor' ||
+    backendRoleIsMentor ||
+    queryRole === 'mentor' ||
+    queryRole === 'faculty' ||
+    (queryRole && queryRole.toLowerCase().includes('mentor'))
   );
 
   const [loading, setLoading] = useState(true);
@@ -310,12 +334,15 @@ export default function ProfilePage() {
       if (merged.mentor_type) {
         setMentorType(merged.mentor_type === 'industry' ? 'industry' : 'faculty');
         setIsRoleSaved(true);
+        setBackendRoleIsMentor(true);
       } else if (merged.company_name || merged.industry_sector) {
         setMentorType('industry');
         setIsRoleSaved(true);
+        setBackendRoleIsMentor(true);
       } else if (merged.highest_qualification) {
         setMentorType('faculty');
         setIsRoleSaved(true);
+        setBackendRoleIsMentor(true);
       }
 
       setFormData({

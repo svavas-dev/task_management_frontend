@@ -359,7 +359,7 @@ const Header: React.FC<HeaderProps> = ({ onToggleMobileMenu }) => {
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => {
-                  localStorage.setItem("activeView", "mentor");
+                  auth.setActiveView("mentor");
                   navigate(auth.mentorDashboardPath);
                 }}
                 className="flex items-center gap-2 px-3 py-1.5 mr-2 rounded-xl text-xs font-bold transition-all duration-200"

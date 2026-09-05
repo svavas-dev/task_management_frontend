@@ -340,11 +340,76 @@ const Register: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Form state
-  const [firstName, setFirstName] = useState("");
-  const [middleName, setMiddleName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [email, setEmail] = useState("");
+  // Helper to extract initial invite data synchronously without waiting for useEffect
+  const getInitialInviteState = () => {
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      const queryToken = searchParams.get("token");
+      const queryRole = searchParams.get("role");
+      const queryEmail = searchParams.get("email");
+      const returnTo = searchParams.get("returnTo");
+
+      if (queryToken && queryToken.startsWith("ey")) {
+        return {
+          token: queryToken,
+          returnUrl: returnTo || `/accept-invite/${queryToken}${window.location.search}`,
+          inviteData: {
+            invite: {
+              role: queryRole || (queryRole?.toLowerCase().includes("mentor") ? "Faculty Advisor / Mentor" : "Student Participant"),
+              type: "institution_qr",
+            },
+          },
+        };
+      }
+
+      let resolvedToken = queryToken;
+      if (!resolvedToken && returnTo && returnTo.includes("/accept-invite/")) {
+        const match = returnTo.match(/\/accept-invite\/([a-zA-Z0-9_-]+)/);
+        if (match && match[1]) {
+          resolvedToken = match[1];
+        }
+      }
+
+      const stored = sessionStorage.getItem("pendingInvite") || localStorage.getItem("pendingInvite");
+      if (stored) {
+        return JSON.parse(stored);
+      }
+
+      if (resolvedToken) {
+        const isMentor = queryRole === 'mentor' || queryRole === 'faculty' || queryRole?.toLowerCase().includes('mentor');
+        const roleLabel = isMentor ? 'Faculty Advisor / Mentor' : 'Student Participant';
+        return {
+          token: resolvedToken,
+          returnUrl: returnTo || `/accept-invite/${resolvedToken}${window.location.search}`,
+          inviteData: {
+            invite: {
+              email: queryEmail || "",
+              role: roleLabel,
+              project: {
+                title: "Sthitih Event Platform",
+              },
+            },
+          },
+        };
+      }
+    } catch (_) {}
+    return null;
+  };
+
+  const initialInvite = getInitialInviteState();
+  const initialParams = new URLSearchParams(window.location.search);
+  const initialEmail = initialParams.get("email") || initialInvite?.inviteData?.invite?.email || "";
+  const initialName = initialParams.get("name") || initialInvite?.inviteData?.invite?.recipientName || "";
+  const nameParts = initialName.trim().split(/\s+/).filter(Boolean);
+  const initialFirst = nameParts[0] || "";
+  const initialMiddle = nameParts.length >= 3 ? nameParts.slice(1, -1).join(" ") : "";
+  const initialLast = nameParts.length >= 2 ? nameParts[nameParts.length - 1] : "";
+
+  // Form state - lazy initialized to avoid empty render or hard-refresh requirement
+  const [firstName, setFirstName] = useState(() => initialFirst);
+  const [middleName, setMiddleName] = useState(() => initialMiddle);
+  const [lastName, setLastName] = useState(() => initialLast);
+  const [email, setEmail] = useState(() => initialEmail);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -359,7 +424,7 @@ const Register: React.FC = () => {
   const [pendingInvite, setPendingInvite] = useState<{
     token: string;
     inviteData: any;
-  } | null>(null);
+  } | null>(() => initialInvite);
 
   // Validation errors
   const [errors, setErrors] = useState<{
@@ -625,7 +690,8 @@ const handleSuccessfulRegistration = async (_response: any) => {
            pendingInvite.inviteData.invite.role.includes("Participant")))
       );
 
-      const rawRole = (pendingInvite?.inviteData?.invite as any)?.rawRole || pendingInvite?.inviteData?.invite?.role || "participant";
+      const queryRole = searchParams.get("role") || "";
+      const rawRole = (pendingInvite?.inviteData?.invite as any)?.rawRole || pendingInvite?.inviteData?.invite?.role || queryRole || "participant";
       const isMentor = rawRole.toLowerCase().includes("mentor") || rawRole.toLowerCase().includes("faculty") || rawRole.toLowerCase().includes("advisor");
       const normalizedRole = isMentor ? "mentor" : "participant";
 

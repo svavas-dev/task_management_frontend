@@ -28,6 +28,8 @@ export interface AuthContextType {
   isMentorOrAdvisor: boolean | null;
   isNormalUser: boolean | null;
   mentorDashboardPath: string;
+  activeView: "student" | "mentor";
+  setActiveView: (view: "student" | "mentor") => void;
   setUser: (user: User | null) => void;
   setToken: (token: string | null) => void;
   login: (token: string, userData: UserDataFromAPI) => Promise<{ isMentorOrAdvisor: boolean; isNormalUser: boolean }>;

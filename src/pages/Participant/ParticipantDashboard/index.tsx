@@ -59,12 +59,13 @@ const ParticipantDashboard: React.FC = () => {
       role === 'industry_expert' ||
       Boolean(user?.mentor_type) ||
       auth.isMentorOrAdvisor ||
+      auth.activeView === "mentor" ||
       eventRole.includes('mentor') ||
       eventRole.includes('faculty') ||
       eventRole.includes('advisor') ||
       localStorage.getItem("activeView") === "mentor"
     );
-  }, [user?.role, user?.mentor_type, (selectedEvent as any)?.role, auth.isMentorOrAdvisor]);
+  }, [user?.role, user?.mentor_type, (selectedEvent as any)?.role, auth.isMentorOrAdvisor, auth.activeView]);
   const location = useLocation();
 
   // If student participant navigates to /events/:eventId directly, sync route to /events/:eventId/team-settings

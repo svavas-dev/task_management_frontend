@@ -19,11 +19,11 @@ const Unauthorized: React.FC = () => {
 
   const handleGoToDashboard = () => {
     // Navigate to the appropriate dashboard based on user roles
-    if (auth.isMentorOrAdvisor && !auth.isNormalUser) {
-      localStorage.setItem("activeView", "mentor");
+    if (auth.isMentorOrAdvisor) {
+      auth.setActiveView("mentor");
       navigate(auth.mentorDashboardPath, { replace: true });
     } else {
-      localStorage.setItem("activeView", "student");
+      auth.setActiveView("student");
       navigate("/user-dashboard", { replace: true });
     }
   };

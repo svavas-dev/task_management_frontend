@@ -62,7 +62,7 @@ const MentorAdvisorHeader: React.FC<MentorAdvisorHeaderProps> = ({ onToggleMobil
   
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, isNormalUser } = useAuth();
+  const { user, isNormalUser, setActiveView } = useAuth();
   const [profileName, setProfileName] = useState<string>("");
 
   useEffect(() => {
@@ -214,7 +214,7 @@ const MentorAdvisorHeader: React.FC<MentorAdvisorHeaderProps> = ({ onToggleMobil
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => {
-                  localStorage.setItem("activeView", "student");
+                  setActiveView("student");
                   navigate("/user-dashboard");
                 }}
                 className="flex items-center gap-2 px-3 py-1.5 mr-2 rounded-xl text-xs font-bold transition-all duration-200"

@@ -193,6 +193,17 @@ export const formRoutes = {
 /**
  * Resolves the user dashboard route based on their role
  */
-export const getDashboardRouteByRole = (_role: string | null, _category?: string | null): string => {
+export const getDashboardRouteByRole = (role: string | null, category?: string | null): string => {
+  if (category && category.toUpperCase().trim() === "MENTORSHIP_AND_ADVISORY") {
+    return "/mentor-dashboard";
+  }
+  if (!role) return "/user-dashboard";
+  const lower = role.toLowerCase().trim();
+  if (lower.includes("mentor") || lower.includes("faculty") || lower.includes("advisor") || lower.includes("expert")) {
+    return "/mentor-dashboard";
+  }
+  if (["moderator", "program_manager", "coordinator", "enterprise_admin", "client_admin"].includes(lower)) {
+    return "/enterprise";
+  }
   return "/user-dashboard";
 };

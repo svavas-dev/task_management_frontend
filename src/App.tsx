@@ -14,6 +14,7 @@ import { AuthProvider } from "@/context/authProvider";
 import { EnterpriseProvider } from "@/context/EnterpriseContext";
 import Layout from "@/components/layout";
 import { routes } from "@/config/routes";
+import { useAuth } from "@/hooks/useAuth";
 import ProtectedRoute from "@/components/RoutesProtection/protectedRoute";
 import PublicOnlyRoute from "@/components/RoutesProtection/publicOnlyRoute";
 import MentorAdvisorLayout from "@/components/mentorAdvisorLayout";
@@ -159,7 +160,7 @@ const ProjectSpecificationPage = lazyWithRetry(() => import("@/pages/Participant
 const JobFeed = lazyWithRetry(() => import("@/pages/JobFeed/index"));
 
 const ProjectsRouteWrapper: React.FC = () => {
-  const activeView = localStorage.getItem("activeView") || "student";
+  const { activeView } = useAuth();
   const ChosenLayout = activeView === "mentor" ? MentorAdvisorLayout : Layout;
   return (
     <ChosenLayout>

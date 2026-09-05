@@ -427,15 +427,16 @@ const Login: React.FC = () => {
         return ["mentor", "faculty", "advisor", "industry_mentor", "technical_mentor"].includes(normalized) || normalized.includes("mentor") || normalized.includes("advisor");
       };
 
+      const userRole = (authContext.user?.role || "").toLowerCase().trim();
+      const isUserMentor = isMentorRole(userRole) || authContext.isMentorOrAdvisor;
       const hasMentorMem = finalMemberships.some((m: any) => isMentorRole(m.role));
       const hasEnterpriseMem = finalMemberships.some((m: any) => isEnterpriseRole(m.role) && !m.eventId);
-      const hasNormalMem = finalMemberships.some((m: any) => !isMentorRole(m.role) && !isEnterpriseRole(m.role));
 
       const firstMem = finalMemberships[0];
       const isEnterprise = firstMem && isEnterpriseRole(firstMem.role) && !firstMem.eventId;
 
-      if (hasMentorMem && !hasNormalMem) {
-        localStorage.setItem("activeView", "mentor");
+      if (hasMentorMem || isUserMentor) {
+        authContext.setActiveView("mentor");
         navigate("/mentor-dashboard", { replace: true });
       } else if (isEnterprise && finalMemberships.length === 1) {
         setActiveMembership(firstMem);
@@ -443,7 +444,7 @@ const Login: React.FC = () => {
       } else if (hasEnterpriseMem && finalMemberships.length > 1) {
         navigate("/select-enterprise", { replace: true });
       } else {
-        localStorage.setItem("activeView", "student");
+        authContext.setActiveView("student");
         navigate("/user-dashboard", { replace: true });
       }
     }, 10);
