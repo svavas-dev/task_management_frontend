@@ -134,17 +134,36 @@ function AcceptInvite() {
 
       if (token && token.startsWith("ey")) {
         try {
-          const payload = JSON.parse(atob(token.split(".")[1]));
-          if (payload && (payload.type === "institution_qr" || payload.event_id)) {
+          const payload = decodeJwtPayload(token);
+          if (payload && (payload.type === "institution_qr" || payload.event_id || payload.role)) {
             isInstQr = true;
             isEvent = true;
+            const eventId = payload.event_id || queryEventId;
+            const role = payload.role || queryRole || "participant";
+            const isMentor = role === 'mentor' || role === 'faculty' || role.toLowerCase().includes('mentor');
+            const roleLabel = isMentor ? 'Faculty Advisor / Mentor' : 'Student Participant';
+
+            let eventTitle = `Sthitih Event (${roleLabel})`;
+            if (eventId) {
+              try {
+                const eventData = await EventService.getEventDetails(eventId);
+                if (eventData && (eventData.title || eventData.name)) {
+                  eventTitle = eventData.title || eventData.name;
+                }
+              } catch (evErr) {
+                console.warn("Could not fetch event details for QR:", evErr);
+              }
+            }
+
             pmData = {
-              invitationId: payload.event_id || "inst_qr",
+              invitationId: eventId || "inst_qr",
               email: auth.user?.email || "",
-              role: payload.role || "participant",
+              role: role,
+              roleLabel: roleLabel,
               expiresAt: payload.exp ? new Date(payload.exp * 1000).toISOString() : new Date(Date.now() + 864000000).toISOString(),
-              programId: payload.event_id,
-              name: `Sthitih Event (${payload.role === 'mentor' || payload.role === 'faculty' ? 'Faculty Advisor / Mentor' : 'Participant'})`,
+              programId: eventId,
+              name: eventTitle,
+              existingUser: Boolean(auth.user?.id),
             };
           }
         } catch (e) {
@@ -340,16 +359,8 @@ function AcceptInvite() {
         const storedToken = localStorage.getItem("accessToken");
         if (storedToken) {
           try {
-            const base64Url = storedToken.split(".")[1];
-            if (base64Url) {
-              const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
-              const jsonPayload = decodeURIComponent(
-                atob(base64)
-                  .split("")
-                  .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
-                  .join("")
-              );
-              const payload = JSON.parse(jsonPayload);
+            const payload = decodeJwtPayload(storedToken);
+            if (payload) {
               iamUserId = payload.id || payload.userId || payload.sub;
             }
           } catch (e) {}
@@ -394,16 +405,8 @@ function AcceptInvite() {
         let updatedUser: any = null;
         if (newAccessToken) {
           try {
-            const base64Url = newAccessToken.split(".")[1];
-            if (base64Url) {
-              const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
-              const jsonPayload = decodeURIComponent(
-                atob(base64)
-                  .split("")
-                  .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
-                  .join("")
-              );
-              const payload = JSON.parse(jsonPayload);
+            const payload = decodeJwtPayload(newAccessToken);
+            if (payload) {
               updatedUser = {
                 id: payload.id || payload.userId || payload.sub || iamUserId,
                 email: payload.email || auth.user?.email || "",

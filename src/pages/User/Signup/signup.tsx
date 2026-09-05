@@ -470,7 +470,7 @@ const Register: React.FC = () => {
     // 2. Token resolution from ?token or from ?returnTo=/accept-invite/<token>
     let resolvedToken = queryToken;
     if (!resolvedToken && returnTo && returnTo.includes("/accept-invite/")) {
-      const match = returnTo.match(/\/accept-invite\/([a-zA-Z0-9_-]+)/);
+      const match = returnTo.match(/\/accept-invite\/([a-zA-Z0-9_.-]+)/);
       if (match && match[1]) {
         resolvedToken = match[1];
       }
