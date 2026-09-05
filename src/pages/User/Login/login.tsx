@@ -322,6 +322,12 @@ const Login: React.FC = () => {
     if (emailParam) {
       setLoginId(emailParam.trim());
     }
+    const returnToParam = params.get("returnTo") || location.state?.from;
+    if (returnToParam) {
+      try {
+        sessionStorage.setItem("postLoginReturnTo", returnToParam);
+      } catch (_) {}
+    }
   }, [location]);
 
   // UI State
@@ -343,7 +349,12 @@ const Login: React.FC = () => {
     memberships: any[] = []
   ) => {
     const params = new URLSearchParams(location.search);
-    const returnTo = params.get("returnTo");
+    let returnTo = params.get("returnTo") || location.state?.from;
+    if (!returnTo) {
+      try {
+        returnTo = sessionStorage.getItem("postLoginReturnTo");
+      } catch (_) {}
+    }
     const inviteToken = params.get("invite");
 
     let finalMemberships = memberships;
@@ -363,9 +374,33 @@ const Login: React.FC = () => {
     }
 
     if (returnTo) {
+      try {
+        if (returnTo.includes("%2F") || returnTo.includes("%2f")) {
+          returnTo = decodeURIComponent(returnTo);
+        }
+      } catch (_) {}
+      try {
+        sessionStorage.removeItem("postLoginReturnTo");
+      } catch (_) {}
       navigate(returnTo, { replace: true });
       return;
     }
+
+    // Fallback: check pendingInvite from storage
+    try {
+      const pendingInviteStr = sessionStorage.getItem("pendingInvite") || localStorage.getItem("pendingInvite");
+      if (pendingInviteStr) {
+        const parsed = JSON.parse(pendingInviteStr);
+        if (parsed?.returnUrl) {
+          navigate(parsed.returnUrl, { replace: true });
+          return;
+        }
+        if (parsed?.token) {
+          navigate(`/accept-invite/${parsed.token}`, { replace: true });
+          return;
+        }
+      }
+    } catch (_) {}
 
     if (location.state?.from) {
       navigate(location.state.from, {

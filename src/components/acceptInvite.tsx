@@ -266,12 +266,14 @@ function AcceptInvite() {
       if (mappedInviteData.invite.existingUser === false) {
         const pendingInvitePayload = {
           token: token,
+          returnUrl: returnUrl,
           inviteData: mappedInviteData,
         };
         try {
           sessionStorage.setItem("pendingInvite", JSON.stringify(pendingInvitePayload));
+          localStorage.setItem("pendingInvite", JSON.stringify(pendingInvitePayload));
         } catch (e) {
-          console.warn("Could not save pendingInvite to sessionStorage:", e);
+          console.warn("Could not save pendingInvite to storage:", e);
         }
 
         navigate(
@@ -280,6 +282,7 @@ function AcceptInvite() {
             replace: true,
             state: {
               inviteToken: token,
+              returnUrl: returnUrl,
               inviteData: mappedInviteData,
               email: inviteEmail,
               name: recipientName,
@@ -287,8 +290,27 @@ function AcceptInvite() {
           }
         );
       } else {
+        const pendingInvitePayload = {
+          token: token,
+          returnUrl: returnUrl,
+          inviteData: mappedInviteData,
+        };
+        try {
+          sessionStorage.setItem("pendingInvite", JSON.stringify(pendingInvitePayload));
+          localStorage.setItem("pendingInvite", JSON.stringify(pendingInvitePayload));
+        } catch (e) {
+          console.warn("Could not save pendingInvite to storage:", e);
+        }
+
         navigate(`/login?returnTo=${encodeURIComponent(returnUrl)}&email=${encodeURIComponent(inviteEmail)}`, {
-          replace: true
+          replace: true,
+          state: {
+            from: returnUrl,
+            inviteToken: token,
+            returnUrl: returnUrl,
+            inviteData: mappedInviteData,
+            email: inviteEmail,
+          }
         });
       }
       
@@ -406,6 +428,12 @@ function AcceptInvite() {
           localStorage.setItem("activeView", "student");
         }
         
+        try {
+          sessionStorage.removeItem("pendingInvite");
+          localStorage.removeItem("pendingInvite");
+          sessionStorage.removeItem("postLoginReturnTo");
+        } catch (_) {}
+
         setTimeout(() => {
           navigate(redirectPath, {
             replace: true,
@@ -489,6 +517,12 @@ function AcceptInvite() {
         }
       }
 
+      try {
+        sessionStorage.removeItem("pendingInvite");
+        localStorage.removeItem("pendingInvite");
+        sessionStorage.removeItem("postLoginReturnTo");
+      } catch (_) {}
+
       // Delay navigation to let React context flush before EnterpriseLayout mounts
       setTimeout(() => {
         navigate(redirectPath, {
@@ -507,6 +541,12 @@ function AcceptInvite() {
   };
 
   const handleProfileComplete = () => {
+    try {
+      sessionStorage.removeItem("pendingInvite");
+      localStorage.removeItem("pendingInvite");
+      sessionStorage.removeItem("postLoginReturnTo");
+    } catch (_) {}
+
     if (pendingRedirectPath) {
       navigate(pendingRedirectPath, {
         replace: true,

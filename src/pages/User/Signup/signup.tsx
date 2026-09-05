@@ -386,6 +386,7 @@ const Register: React.FC = () => {
     if (queryToken && queryToken.startsWith("ey")) {
       const inviteData = {
         token: queryToken,
+        returnUrl: returnTo || `/accept-invite/${queryToken}${location.search}`,
         inviteData: {
           invite: {
             role: queryRole || "participant",
@@ -393,7 +394,10 @@ const Register: React.FC = () => {
           },
         },
       };
-      sessionStorage.setItem("pendingInvite", JSON.stringify(inviteData));
+      try {
+        sessionStorage.setItem("pendingInvite", JSON.stringify(inviteData));
+        localStorage.setItem("pendingInvite", JSON.stringify(inviteData));
+      } catch {}
       setPendingInvite(inviteData);
       return;
     }
@@ -407,8 +411,11 @@ const Register: React.FC = () => {
       }
     }
 
-    // 3. Resolve pending invite from sessionStorage, router state, or URL fallback
-    const storedInviteStr = sessionStorage.getItem("pendingInvite");
+    // 3. Resolve pending invite from sessionStorage, localStorage, router state, or URL fallback
+    let storedInviteStr: string | null = null;
+    try {
+      storedInviteStr = sessionStorage.getItem("pendingInvite") || localStorage.getItem("pendingInvite");
+    } catch (_) {}
     const stateInvite = location.state;
     let resolvedInvite: any = null;
 
@@ -422,10 +429,12 @@ const Register: React.FC = () => {
     } else if (stateInvite?.inviteToken) {
       resolvedInvite = {
         token: stateInvite.inviteToken,
+        returnUrl: stateInvite.returnUrl || returnTo || `/accept-invite/${stateInvite.inviteToken}`,
         inviteData: stateInvite.inviteData,
       };
       try {
         sessionStorage.setItem("pendingInvite", JSON.stringify(resolvedInvite));
+        localStorage.setItem("pendingInvite", JSON.stringify(resolvedInvite));
       } catch {}
       setPendingInvite(resolvedInvite);
     } else if (resolvedToken) {
@@ -433,6 +442,7 @@ const Register: React.FC = () => {
       const roleLabel = isMentor ? 'Faculty Advisor / Mentor' : 'Student Participant';
       resolvedInvite = {
         token: resolvedToken,
+        returnUrl: returnTo || `/accept-invite/${resolvedToken}${location.search}`,
         inviteData: {
           invite: {
             email: queryEmail || "",
@@ -444,6 +454,10 @@ const Register: React.FC = () => {
         },
       };
       setPendingInvite(resolvedInvite);
+      try {
+        sessionStorage.setItem("pendingInvite", JSON.stringify(resolvedInvite));
+        localStorage.setItem("pendingInvite", JSON.stringify(resolvedInvite));
+      } catch {}
     }
 
     // 4. Pre-fill Email safely
@@ -514,34 +528,36 @@ const Register: React.FC = () => {
   // Handle successful registration and auto-login
 const handleSuccessfulRegistration = async (_response: any) => {
   try {
+    const searchParams = new URLSearchParams(location.search);
+    const returnTo = searchParams.get("returnTo");
+    const destination = returnTo || (pendingInvite as any)?.returnUrl || (pendingInvite?.token ? `/accept-invite/${pendingInvite.token}` : null);
 
     // ==============================
     // INVITE FLOW
     // ==============================
 
-    if (pendingInvite?.token) {
+    if (destination || pendingInvite?.token) {
 
-      const inviteToken = pendingInvite.token;
+      const inviteToken = pendingInvite?.token || "";
+      const finalDestination = destination || `/accept-invite/${inviteToken}`;
 
       setSuccessMessage(
         "Account created successfully! Please login to continue."
       );
 
+      try {
+        sessionStorage.setItem("postLoginReturnTo", finalDestination);
+      } catch (_) {}
+
       setTimeout(() => {
-
-        const searchParams = new URLSearchParams(location.search);
-        const returnTo = searchParams.get("returnTo");
-        const destination = returnTo || `/accept-invite/${inviteToken}`;
-
-        navigate(`/login?returnTo=${encodeURIComponent(destination)}&email=${encodeURIComponent(email)}`, {
+        navigate(`/login?returnTo=${encodeURIComponent(finalDestination)}&email=${encodeURIComponent(email)}`, {
           replace: true,
           state: {
-            from: destination,
+            from: finalDestination,
             inviteToken: inviteToken,
             email: email,
           },
         });
-
       }, 1500);
 
       return;
