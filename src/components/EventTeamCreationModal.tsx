@@ -60,6 +60,16 @@ export const EventTeamCreationModal: React.FC<EventTeamCreationModalProps> = ({
   const [newInviteeGender, setNewInviteeGender] = useState<'FEMALE' | 'MALE' | 'OTHER'>('FEMALE');
   const [newActionType, setNewActionType] = useState<'invite_email' | 'post_job_feed'>('invite_email');
 
+  const [userGender, setUserGender] = useState<string>(currentUser?.gender || '');
+
+  useEffect(() => {
+    if (!userGender) {
+      StudentProfileService.getProfile().then((prof) => {
+        if (prof?.gender) setUserGender(prof.gender);
+      }).catch(() => {});
+    }
+  }, [currentUser]);
+
   // Governance Policy Modal State
   const [showViolationModal, setShowViolationModal] = useState<boolean>(false);
   const [violationList, setViolationList] = useState<string[]>([]);
@@ -151,11 +161,16 @@ export const EventTeamCreationModal: React.FC<EventTeamCreationModalProps> = ({
     const minFemaleCount = eventGovernancePolicy?.min_female_count || 1;
 
     if (requireFemale) {
-      const leaderGender = currentUser?.gender?.toUpperCase() || 'MALE';
-      let femaleCount = leaderGender === 'FEMALE' ? 1 : 0;
+      const isFemale = (val: any) => {
+        if (!val) return false;
+        const s = String(val).trim().toUpperCase();
+        return s === 'FEMALE' || s === 'F' || s === 'WOMAN' || s === 'GIRL' || s.startsWith('SHE');
+      };
+      const leaderIsFemale = isFemale(userGender || currentUser?.gender || (currentUser as any)?.studentProfile?.gender);
+      let femaleCount = leaderIsFemale ? 1 : 0;
 
       emailInvites.forEach((r) => {
-        if (r.inviteeGender === 'FEMALE') femaleCount++;
+        if (isFemale(r.inviteeGender)) femaleCount++;
       });
 
       if (femaleCount < minFemaleCount) {

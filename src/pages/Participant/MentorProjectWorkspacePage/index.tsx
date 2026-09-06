@@ -480,8 +480,8 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                     <Lock className="w-3 h-3 text-amber-700" />
                     <span>Opens Soon</span>
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#FAF6F0] text-stone-700 border border-[#E8DFD1] text-[10px] font-mono font-black uppercase tracking-wider">
-                    CODE: {projectData?.invite_code || 'N/A'}
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#FAF6F0] text-stone-700 border border-[#E8DFD1] text-[10px] font-bold uppercase tracking-wider">
+                    ADVISORY WORKSPACE
                   </span>
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${

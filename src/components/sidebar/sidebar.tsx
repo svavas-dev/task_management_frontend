@@ -451,6 +451,8 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(({ variant = "des
       href: routes.messages,
       icon: MessageSquare,
       activePaths: [routes.messages, routes.conversation],
+      badge: "PAID",
+      isPaidFeature: true,
     },
     {
       name: "Form Builder",
@@ -463,6 +465,8 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(({ variant = "des
         "/forms/share/",
         "/forms/",
       ],
+      badge: "PAID",
+      isPaidFeature: true,
     },
   ];
 
@@ -755,6 +759,11 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(({ variant = "des
               >
                 <Icon className="w-5 h-5" />
                 <span>{item.name}</span>
+                {(item as any).badge && (
+                  <span className="ml-auto px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
+                    {(item as any).badge}
+                  </span>
+                )}
               </NavLink>
             );
           })}
@@ -1106,10 +1115,15 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(({ variant = "des
                     {({ isActive: linkActive }) => {
                       const active = linkActive || isActive;
                       return (
-                        <Icon 
-                          className="w-5 h-5" 
-                          strokeWidth={active ? 3 : 2.4}
-                        />
+                        <div className="relative flex items-center justify-center">
+                          <Icon 
+                            className="w-5 h-5" 
+                            strokeWidth={active ? 3 : 2.4}
+                          />
+                          {(item as any).isPaidFeature && (
+                            <span className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white" />
+                          )}
+                        </div>
                       );
                     }}
                   </NavLink>
@@ -1300,6 +1314,8 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(({ variant = "des
             >
               {tooltipVisible === "user"
                 ? user?.name || "Profile"
+                : (tooltipVisible === "Messages" || tooltipVisible === "Form Builder")
+                ? `${tooltipVisible} (Paid Feature)`
                 : tooltipVisible}
             </motion.div>
           )}

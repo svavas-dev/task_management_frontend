@@ -243,8 +243,8 @@ export const EventProjectsListPage: React.FC = () => {
                       {/* CARD TOP HEADER: ALL TAGS CLEANLY INSIDE THE CARD BOX */}
                       <div className="border-b border-stone-100 pb-3 space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="px-2 py-0.5 rounded-md bg-[#FAF6F0] text-stone-600 border border-[#E8DFD1] text-[9px] font-mono font-bold">
-                            CODE: {proj.invite_code || 'N/A'}
+                          <span className="px-2 py-0.5 rounded-md bg-[#FAF6F0] text-stone-600 border border-[#E8DFD1] text-[9px] font-bold uppercase tracking-wider">
+                            PROJECT
                           </span>
 
                           {isMentoredByMe ? (

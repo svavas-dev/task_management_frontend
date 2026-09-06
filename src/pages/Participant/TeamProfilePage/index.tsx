@@ -302,8 +302,8 @@ export const TeamProfilePage: React.FC = () => {
 
               <div className="space-y-1.5 min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-md bg-[#FAF6F0] border border-[#D8CFBC] font-mono font-black text-xs text-[#1B4332]">
-                    CODE: {team.invite_code}
+                  <span className="px-2.5 py-0.5 rounded-md bg-[#FAF6F0] border border-[#D8CFBC] font-bold text-xs text-[#1B4332]">
+                    Team Profile
                   </span>
                   <span className="px-2.5 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-900 font-bold text-[10px] uppercase">
                     Recruitment Active
@@ -515,8 +515,8 @@ export const TeamProfilePage: React.FC = () => {
                       <strong className="text-stone-900">{team.created_at ? new Date(team.created_at).toLocaleDateString() : 'Active Phase'}</strong>
                     </div>
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-stone-600">Invite Code:</span>
-                      <span className="font-mono font-bold text-stone-900">{team.invite_code}</span>
+                      <span className="font-bold text-stone-600">Roster Status:</span>
+                      <span className="font-bold text-[#1B4332]">Open for Applications</span>
                     </div>
                   </div>
 

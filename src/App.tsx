@@ -20,6 +20,7 @@ import PublicOnlyRoute from "@/components/RoutesProtection/publicOnlyRoute";
 import MentorAdvisorLayout from "@/components/mentorAdvisorLayout";
 import SelectEnterprise from "@/pages/User/Login/SelectEnterprise";
 import EnterpriseLayout from "@/pages/User/Dashboard/EnterpriseLayout";
+import { PaidFeatureLockOverlay } from "@/components/PaidFeatureLockOverlay";
 import {
 
 
@@ -844,11 +845,13 @@ function App() {
                 path="/forms"
                 element={
                   <ProtectedRoute>
-                    <Layout>
-                      <Suspense fallback={<TableSkeleton />}>
-                        <FormBuilderDashboardPage />
-                      </Suspense>
-                    </Layout>
+                    <PaidFeatureLockOverlay feature="formBuilder">
+                      <Layout>
+                        <Suspense fallback={<TableSkeleton />}>
+                          <FormBuilderDashboardPage />
+                        </Suspense>
+                      </Layout>
+                    </PaidFeatureLockOverlay>
                   </ProtectedRoute>
                 }
               />
@@ -857,9 +860,11 @@ function App() {
                 path="/forms/create"
                 element={
                   <ProtectedRoute>
-                    <Suspense fallback={<TableSkeleton />}>
-                      <FormBuilderPage />
-                    </Suspense>
+                    <PaidFeatureLockOverlay feature="formBuilder">
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormBuilderPage />
+                      </Suspense>
+                    </PaidFeatureLockOverlay>
                   </ProtectedRoute>
                 }
               />
@@ -868,9 +873,11 @@ function App() {
                 path="/builder/:id"
                 element={
                   <ProtectedRoute>
-                    <Suspense fallback={<TableSkeleton />}>
-                      <FormBuilderPage />
-                    </Suspense>
+                    <PaidFeatureLockOverlay feature="formBuilder">
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormBuilderPage />
+                      </Suspense>
+                    </PaidFeatureLockOverlay>
                   </ProtectedRoute>
                 }
               />
@@ -879,9 +886,11 @@ function App() {
                 path="/forms/builder/:id"
                 element={
                   <ProtectedRoute>
-                    <Suspense fallback={<TableSkeleton />}>
-                      <FormBuilderPage />
-                    </Suspense>
+                    <PaidFeatureLockOverlay feature="formBuilder">
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormBuilderPage />
+                      </Suspense>
+                    </PaidFeatureLockOverlay>
                   </ProtectedRoute>
                 }
               />
@@ -890,9 +899,11 @@ function App() {
                 path="/forms/edit/:id"
                 element={
                   <ProtectedRoute>
-                    <Suspense fallback={<TableSkeleton />}>
-                      <FormBuilderPage />
-                    </Suspense>
+                    <PaidFeatureLockOverlay feature="formBuilder">
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormBuilderPage />
+                      </Suspense>
+                    </PaidFeatureLockOverlay>
                   </ProtectedRoute>
                 }
               />
@@ -901,9 +912,11 @@ function App() {
                 path="/forms/:id/responses"
                 element={
                   <ProtectedRoute>
-                    <Suspense fallback={<TableSkeleton />}>
-                      <ResponsesPage />
-                    </Suspense>
+                    <PaidFeatureLockOverlay feature="formBuilder">
+                      <Suspense fallback={<TableSkeleton />}>
+                        <ResponsesPage />
+                      </Suspense>
+                    </PaidFeatureLockOverlay>
                   </ProtectedRoute>
                 }
               />
@@ -911,9 +924,11 @@ function App() {
                 path="/forms/responses/:id"
                 element={
                   <ProtectedRoute>
-                    <Suspense fallback={<TableSkeleton />}>
-                      <ResponsesPage />
-                    </Suspense>
+                    <PaidFeatureLockOverlay feature="formBuilder">
+                      <Suspense fallback={<TableSkeleton />}>
+                        <ResponsesPage />
+                      </Suspense>
+                    </PaidFeatureLockOverlay>
                   </ProtectedRoute>
                 }
               />
@@ -922,9 +937,11 @@ function App() {
                 path="/forms/:id/settings"
                 element={
                   <ProtectedRoute>
-                    <Suspense fallback={<TableSkeleton />}>
-                      <FormSettingsPage />
-                    </Suspense>
+                    <PaidFeatureLockOverlay feature="formBuilder">
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormSettingsPage />
+                      </Suspense>
+                    </PaidFeatureLockOverlay>
                   </ProtectedRoute>
                 }
               />
@@ -932,9 +949,11 @@ function App() {
                 path="/forms/settings/:id"
                 element={
                   <ProtectedRoute>
-                    <Suspense fallback={<TableSkeleton />}>
-                      <FormSettingsPage />
-                    </Suspense>
+                    <PaidFeatureLockOverlay feature="formBuilder">
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormSettingsPage />
+                      </Suspense>
+                    </PaidFeatureLockOverlay>
                   </ProtectedRoute>
                 }
               />
@@ -943,9 +962,11 @@ function App() {
                 path="/forms/:id/analytics"
                 element={
                   <ProtectedRoute>
-                    <Suspense fallback={<TableSkeleton />}>
-                      <FormAnalyticsPage />
-                    </Suspense>
+                    <PaidFeatureLockOverlay feature="formBuilder">
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormAnalyticsPage />
+                      </Suspense>
+                    </PaidFeatureLockOverlay>
                   </ProtectedRoute>
                 }
               />
@@ -953,9 +974,11 @@ function App() {
                 path="/forms/analytics/:id"
                 element={
                   <ProtectedRoute>
-                    <Suspense fallback={<TableSkeleton />}>
-                      <FormAnalyticsPage />
-                    </Suspense>
+                    <PaidFeatureLockOverlay feature="formBuilder">
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormAnalyticsPage />
+                      </Suspense>
+                    </PaidFeatureLockOverlay>
                   </ProtectedRoute>
                 }
               />
@@ -1111,9 +1134,11 @@ function App() {
                 path={routes.messages}
                 element={
                   <ProtectedRoute>
-                    <Suspense fallback={<DashboardSkeleton />}>
-                      <MessagesPage />
-                    </Suspense>
+                    <PaidFeatureLockOverlay feature="chatroom">
+                      <Suspense fallback={<DashboardSkeleton />}>
+                        <MessagesPage />
+                      </Suspense>
+                    </PaidFeatureLockOverlay>
                   </ProtectedRoute>
                 }
               >
@@ -1140,9 +1165,11 @@ function App() {
                 path={routes.projectForms}
                 element={
                   <ProtectedRoute>
-                    <Layout>
-                      <FormsTabWrapper />
-                    </Layout>
+                    <PaidFeatureLockOverlay feature="formBuilder">
+                      <Layout>
+                        <FormsTabWrapper />
+                      </Layout>
+                    </PaidFeatureLockOverlay>
                   </ProtectedRoute>
                 }
               />
@@ -1152,11 +1179,13 @@ function App() {
                 path={routes.formBuilder}
                 element={
                   <ProtectedRoute>
-                    <Layout>
-                      <Suspense fallback={<TableSkeleton />}>
-                        <FormBuilderDashboardPage />
-                      </Suspense>
-                    </Layout>
+                    <PaidFeatureLockOverlay feature="formBuilder">
+                      <Layout>
+                        <Suspense fallback={<TableSkeleton />}>
+                          <FormBuilderDashboardPage />
+                        </Suspense>
+                      </Layout>
+                    </PaidFeatureLockOverlay>
                   </ProtectedRoute>
                 }
               />
@@ -1165,9 +1194,11 @@ function App() {
                 path={routes.formCreate}
                 element={
                   <ProtectedRoute>
-                    <Suspense fallback={<TableSkeleton />}>
-                      <FormBuilderPage />
-                    </Suspense>
+                    <PaidFeatureLockOverlay feature="formBuilder">
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormBuilderPage />
+                      </Suspense>
+                    </PaidFeatureLockOverlay>
                   </ProtectedRoute>
                 }
               />
@@ -1176,9 +1207,11 @@ function App() {
                 path={routes.formEdit}
                 element={
                   <ProtectedRoute>
-                    <Suspense fallback={<TableSkeleton />}>
-                      <FormBuilderPage />
-                    </Suspense>
+                    <PaidFeatureLockOverlay feature="formBuilder">
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormBuilderPage />
+                      </Suspense>
+                    </PaidFeatureLockOverlay>
                   </ProtectedRoute>
                 }
               />
@@ -1187,9 +1220,11 @@ function App() {
                 path={routes.builderNew}
                 element={
                   <ProtectedRoute>
-                    <Suspense fallback={<TableSkeleton />}>
-                      <FormBuilderPage />
-                    </Suspense>
+                    <PaidFeatureLockOverlay feature="formBuilder">
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormBuilderPage />
+                      </Suspense>
+                    </PaidFeatureLockOverlay>
                   </ProtectedRoute>
                 }
               />
@@ -1198,9 +1233,11 @@ function App() {
                 path={routes.builderEdit}
                 element={
                   <ProtectedRoute>
-                    <Suspense fallback={<TableSkeleton />}>
-                      <FormBuilderPage />
-                    </Suspense>
+                    <PaidFeatureLockOverlay feature="formBuilder">
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormBuilderPage />
+                      </Suspense>
+                    </PaidFeatureLockOverlay>
                   </ProtectedRoute>
                 }
               />
@@ -1209,9 +1246,11 @@ function App() {
                 path={routes.formAnalytics}
                 element={
                   <ProtectedRoute>
-                    <Suspense fallback={<TableSkeleton />}>
-                      <FormAnalyticsPage />
-                    </Suspense>
+                    <PaidFeatureLockOverlay feature="formBuilder">
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormAnalyticsPage />
+                      </Suspense>
+                    </PaidFeatureLockOverlay>
                   </ProtectedRoute>
                 }
               />
@@ -1220,9 +1259,11 @@ function App() {
                 path={routes.formResponses}
                 element={
                   <ProtectedRoute>
-                    <Suspense fallback={<TableSkeleton />}>
-                      <ResponsesPage />
-                    </Suspense>
+                    <PaidFeatureLockOverlay feature="formBuilder">
+                      <Suspense fallback={<TableSkeleton />}>
+                        <ResponsesPage />
+                      </Suspense>
+                    </PaidFeatureLockOverlay>
                   </ProtectedRoute>
                 }
               />
@@ -1231,9 +1272,11 @@ function App() {
                 path={routes.formSettings}
                 element={
                   <ProtectedRoute>
-                    <Suspense fallback={<TableSkeleton />}>
-                      <FormSettingsPage />
-                    </Suspense>
+                    <PaidFeatureLockOverlay feature="formBuilder">
+                      <Suspense fallback={<TableSkeleton />}>
+                        <FormSettingsPage />
+                      </Suspense>
+                    </PaidFeatureLockOverlay>
                   </ProtectedRoute>
                 }
               />

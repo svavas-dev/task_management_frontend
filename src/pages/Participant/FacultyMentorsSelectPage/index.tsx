@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { useAuth } from '@/hooks/useAuth';
 import {
   Search,
   UserCheck,
@@ -28,10 +29,21 @@ import { sanitizeExternalUrl } from '@/utils/urlUtils';
 export const FacultyMentorsSelectPage: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [isLoading, setIsLoading] = useState(true);
   const [mentorsList, setMentorsList] = useState<any[]>([]);
   const [userTeam, setUserTeam] = useState<any | null>(null);
+
+  const isCurrentUserLeader = useMemo(() => {
+    if (!userTeam || !user?.id) return false;
+    if (userTeam.leader_id === user.id || userTeam.leader_iam_id === user.id || userTeam.created_by === user.id) return true;
+    const currentMember = userTeam.TeamMembers?.find((m: any) => 
+      m.iam_user_id === user.id || m.user_id === user.id || m.User?.id === user.id || (m.User?.email && user.email && m.User.email.toLowerCase() === user.email.toLowerCase())
+    );
+    return Boolean(currentMember?.is_leader || currentMember?.role === 'leader' || currentMember?.role === 'TEAM_LEADER');
+  }, [userTeam, user]);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDept, setSelectedDept] = useState('ALL');
 
@@ -122,6 +134,11 @@ export const FacultyMentorsSelectPage: React.FC = () => {
 
   // Handle Invite Faculty Mentor Card
   const handleInviteMentor = async (mentor: any) => {
+    if (!isCurrentUserLeader) {
+      toast.error('Only the team leader has permission to send mentorship invitations.');
+      return;
+    }
+
     if (!mentor?.email) {
       toast.error('Mentor email address is required.');
       return;
@@ -456,14 +473,20 @@ export const FacultyMentorsSelectPage: React.FC = () => {
                         >
                           View Profile
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleInviteMentor(mentor)}
-                          className="flex-1 py-2 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black shadow-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer hover:scale-105 active:scale-95"
-                        >
-                          <UserCheck className="w-3.5 h-3.5" />
-                          <span>Onboard Advisor</span>
-                        </button>
+                        {isCurrentUserLeader ? (
+                          <button
+                            type="button"
+                            onClick={() => handleInviteMentor(mentor)}
+                            className="flex-1 py-2 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black shadow-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer hover:scale-105 active:scale-95"
+                          >
+                            <UserCheck className="w-3.5 h-3.5" />
+                            <span>Onboard Advisor</span>
+                          </button>
+                        ) : (
+                          <div className="flex-1 py-2 rounded-xl bg-stone-100 text-stone-400 text-[11px] font-bold flex items-center justify-center gap-1 border border-stone-200">
+                            <span>Leader Action Only</span>
+                          </div>
+                        )}
                       </div>
                     </motion.div>
                   );
@@ -555,18 +578,24 @@ export const FacultyMentorsSelectPage: React.FC = () => {
                   />
                 </div>
 
-                <button
-                  type="button"
-                  disabled={!verifiedFaculty}
-                  onClick={() => {
-                    if (!verifiedFaculty) return;
-                    handleInviteMentor(verifiedFaculty);
-                  }}
-                  className="w-full py-3 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black shadow-md transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Send Formal Mentorship Invitation</span>
-                </button>
+                {isCurrentUserLeader ? (
+                  <button
+                    type="button"
+                    disabled={!verifiedFaculty}
+                    onClick={() => {
+                      if (!verifiedFaculty) return;
+                      handleInviteMentor(verifiedFaculty);
+                    }}
+                    className="w-full py-3 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black shadow-md transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Send Formal Mentorship Invitation</span>
+                  </button>
+                ) : (
+                  <div className="w-full py-2.5 rounded-xl bg-[#FAF6F0] text-stone-500 text-xs font-bold text-center border border-[#E8DFD1]">
+                    Only team leaders can send mentorship invitations (Read-Only)
+                  </div>
+                )}
               </div>
             </div>
 
@@ -589,9 +618,9 @@ export const FacultyMentorsSelectPage: React.FC = () => {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         faculty={selectedFacultyForModal}
-        onOnboard={(fac) => {
+        onOnboard={isCurrentUserLeader ? (fac) => {
           handleInviteMentor(fac);
-        }}
+        } : undefined}
         actionButtonLabel="Send Mentorship Invitation"
       />
     </Layout>

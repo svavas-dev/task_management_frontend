@@ -124,7 +124,6 @@ export const JoinTeamPage: React.FC = () => {
       role_title: post.role_title,
       team_id: post.team_id || post.Team?.id,
       team_name: post.Team?.name || 'Recruiting Team',
-      invite_code: post.Team?.invite_code,
       poster_name: post.poster?.display_name || 'Team Leader',
       required_skills: post.required_skills || [],
       eligibility: post.eligibility,
@@ -143,7 +142,6 @@ export const JoinTeamPage: React.FC = () => {
         role_title: 'Team Contributor / Open Spot',
         team_id: team.id,
         team_name: team.name,
-        invite_code: team.invite_code,
         poster_name: team.TeamMembers?.[0]?.User?.display_name || 'Team Leader',
         required_skills: team.skills_required || [],
         eligibility: team.aim_scope || 'Actively seeking members to complete roster.',
@@ -314,15 +312,9 @@ export const JoinTeamPage: React.FC = () => {
 
                   {/* Footer Action */}
                   <div className="pt-3 border-t border-[#D8CFBC]/60 flex items-center justify-between gap-2">
-                    {post.invite_code ? (
-                      <span className="text-[10px] font-mono font-bold text-stone-500">
-                        CODE: {post.invite_code}
-                      </span>
-                    ) : (
-                      <span className="text-[10px] font-bold text-stone-400">
-                        Event Team
-                      </span>
-                    )}
+                    <span className="text-[10px] font-bold text-stone-500 uppercase tracking-wider">
+                      Recruitment Opening
+                    </span>
 
                     <button
                       type="button"

@@ -16,7 +16,7 @@ interface FacultyProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
   faculty: any | null;
-  onOnboard: (faculty: any) => void;
+  onOnboard?: (faculty: any) => void;
   actionButtonLabel?: string;
 }
 

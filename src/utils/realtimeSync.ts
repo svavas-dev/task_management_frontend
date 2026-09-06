@@ -97,6 +97,8 @@ export function connectLiveStream(
   try {
     eventSource = new EventSource(url);
 
+    eventSource.onopen = () => {};
+
     eventSource.onmessage = (messageEvent) => {
       try {
         const data = JSON.parse(messageEvent.data) as RealtimeSyncEvent;
@@ -110,7 +112,12 @@ export function connectLiveStream(
     };
 
     eventSource.onerror = () => {
-      // Stream reconnection is handled automatically by the browser EventSource
+      // In deployed/proxy environments, close the stream immediately on error
+      // to prevent the browser's native EventSource from endlessly re-requesting the stream.
+      try {
+        eventSource?.close();
+      } catch {}
+      eventSource = null;
     };
   } catch (err) {
     console.warn('EventSource initialization warning:', err);

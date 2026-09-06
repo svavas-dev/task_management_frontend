@@ -117,7 +117,10 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
               }`
             }
           >
-            <MessageSquare className="w-5 h-5 mb-0.5" />
+            <div className="relative">
+              <MessageSquare className="w-5 h-5 mb-0.5" />
+              <span className="absolute -top-0.5 -right-1 w-1.5 h-1.5 rounded-full bg-amber-500" />
+            </div>
             <span className="text-[10px]">Messages</span>
           </NavLink>
 
@@ -129,7 +132,10 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
               }`
             }
           >
-            <FileText className="w-5 h-5 mb-0.5" />
+            <div className="relative">
+              <FileText className="w-5 h-5 mb-0.5" />
+              <span className="absolute -top-0.5 -right-1 w-1.5 h-1.5 rounded-full bg-amber-500" />
+            </div>
             <span className="text-[10px]">Forms</span>
           </NavLink>
 

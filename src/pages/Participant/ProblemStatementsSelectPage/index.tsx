@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '@/hooks/useAuth';
 import { StudentProfileService } from '@/services/studentProfile.service';
 import { EventService } from '@/services/event.service';
 import Layout from '@/components/layout';
@@ -14,12 +15,22 @@ import {
 export const ProblemStatementsSelectPage: React.FC = () => {
   const navigate = useNavigate();
   const { eventId } = useParams<{ eventId?: string }>();
+  const { user } = useAuth();
 
   const [team, setTeam] = useState<any | null>(null);
   const [problemStatements, setProblemStatements] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedDomain, setSelectedDomain] = useState<string>('all');
+
+  const isCurrentUserLeader = useMemo(() => {
+    if (!team || !user) return true;
+    if (team.leader_id === user.id || team.leader_iam_id === user.id || team.created_by === user.id) return true;
+    const currentMember = team.TeamMembers?.find((m: any) => 
+      m.iam_user_id === user.id || m.user_id === user.id || m.User?.id === user.id || (m.User?.email && user.email && m.User.email.toLowerCase() === user.email.toLowerCase())
+    );
+    return Boolean(currentMember?.is_leader || currentMember?.role === 'leader' || currentMember?.role === 'TEAM_LEADER');
+  }, [team, user]);
 
   useEffect(() => {
     fetchProblemStatements();
@@ -59,6 +70,11 @@ export const ProblemStatementsSelectPage: React.FC = () => {
   };
 
   const handleSelectPS = async (ps: any) => {
+    if (team && !isCurrentUserLeader) {
+      toast.error('Only the team leader can select or modify the team problem statement.');
+      return;
+    }
+
     // Check if team charter is locked
     if ((team as any)?.is_locked || (team as any)?.status === 'locked') {
       toast.error('Team charter is finalized and locked. Problem statement cannot be modified.');
@@ -284,31 +300,32 @@ export const ProblemStatementsSelectPage: React.FC = () => {
                         <ArrowRight className="w-3.5 h-3.5" />
                       </span>
 
-                      <button
-                        type="button"
-                        disabled={isSelected}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleSelectPS(ps);
-                        }}
-                        className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider shadow-2xs transition-all cursor-pointer flex items-center gap-1.5 ${
-                          isSelected
-                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 cursor-default'
-                            : 'bg-[#1B4332] hover:bg-[#123124] text-white'
-                        }`}
-                      >
-                        {isSelected ? (
-                          <>
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Active</span>
-                          </>
-                        ) : (
-                          <>
-                            <Check className="w-3.5 h-3.5" />
-                            <span>Select</span>
-                          </>
-                        )}
-                      </button>
+                      {isSelected ? (
+                        <button
+                          type="button"
+                          disabled
+                          className="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider shadow-2xs transition-all bg-emerald-100 text-emerald-800 border border-emerald-300 cursor-default flex items-center gap-1.5"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Active</span>
+                        </button>
+                      ) : team && !isCurrentUserLeader ? (
+                        <span className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-stone-100 text-stone-400 border border-stone-200">
+                          Leader Only
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleSelectPS(ps);
+                          }}
+                          className="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider shadow-2xs transition-all cursor-pointer flex items-center gap-1.5 bg-[#1B4332] hover:bg-[#123124] text-white"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Select</span>
+                        </button>
+                      )}
                     </div>
                   </motion.div>
                 );

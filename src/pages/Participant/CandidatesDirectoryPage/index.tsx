@@ -7,6 +7,7 @@ import { RoleVacancyInviteModal } from '@/components/RoleVacancyInviteModal';
 import Layout from '@/components/layout';
 import { toast, Toaster } from 'react-hot-toast';
 import { motion } from 'framer-motion';
+import { useAuth } from '@/hooks/useAuth';
 import {
   Search, Users, Building,
   Mail, Send, CheckCircle2, GraduationCap,
@@ -15,9 +16,25 @@ import {
 
 export const CandidatesDirectoryPage: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>();
+  const { user } = useAuth();
 
   const [isLoading, setIsLoading] = useState(true);
   const [team, setTeam] = useState<any | null>(null);
+
+  const isCurrentUserLeader = useMemo(() => {
+    if (!team || !user?.id) return false;
+    if ((team as any).leader_id === user.id || (team as any).leader_iam_id === user.id || (team as any).created_by === user.id) {
+      return true;
+    }
+    const currentMember = team.TeamMembers?.find((m: any) => 
+      m.iam_user_id === user.id || 
+      m.user_id === user.id || 
+      m.User?.id === user.id ||
+      (m.User?.email && user.email && m.User.email.toLowerCase() === user.email.toLowerCase())
+    );
+    return Boolean(currentMember?.is_leader || currentMember?.role === 'leader' || currentMember?.role === 'TEAM_LEADER');
+  }, [team, user]);
+
   const [candidatesList, setCandidatesList] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDept, setSelectedDept] = useState('ALL');
@@ -93,11 +110,19 @@ export const CandidatesDirectoryPage: React.FC = () => {
   };
 
   const handleInitiateInvite = (candidate: any) => {
+    if (!isCurrentUserLeader) {
+      toast.error('Only the team leader has permission to dispatch team invitations.');
+      return;
+    }
     setSelectedCandidateForInvite(candidate);
     setIsInviteModalOpen(true);
   };
 
   const handleDirectQuickInvite = (candidate: any) => {
+    if (!isCurrentUserLeader) {
+      toast.error('Only the team leader has permission to dispatch team invitations.');
+      return;
+    }
     setInvitedCandidateIds((prev) => new Set([...prev, candidate.id || candidate.email]));
     toast.success(`Invitation & Notification dispatched to ${candidate.display_name || candidate.name}!`, {
       icon: '✉️',
@@ -130,17 +155,19 @@ export const CandidatesDirectoryPage: React.FC = () => {
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedCandidateForInvite(null);
-                setIsInviteModalOpen(true);
-              }}
-              className="px-5 py-3 rounded-2xl bg-linear-to-r from-[#2D6A4F] to-[#1B4332] hover:from-[#1B4332] hover:to-[#123124] text-white text-xs font-black shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer shrink-0"
-            >
-              <Send className="w-4 h-4" />
-              <span>Invite via Email / Post Vacancy</span>
-            </button>
+            {isCurrentUserLeader && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCandidateForInvite(null);
+                  setIsInviteModalOpen(true);
+                }}
+                className="px-5 py-3 rounded-2xl bg-linear-to-r from-[#2D6A4F] to-[#1B4332] hover:from-[#1B4332] hover:to-[#123124] text-white text-xs font-black shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer shrink-0"
+              >
+                <Send className="w-4 h-4" />
+                <span>Invite via Email / Post Vacancy</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -344,7 +371,7 @@ export const CandidatesDirectoryPage: React.FC = () => {
                           <CheckCircle2 className="w-3.5 h-3.5 text-amber-700" />
                           <span>Invited</span>
                         </span>
-                      ) : (
+                      ) : isCurrentUserLeader ? (
                         <button
                           type="button"
                           onClick={() => {
@@ -355,6 +382,10 @@ export const CandidatesDirectoryPage: React.FC = () => {
                           <Send className="w-3 h-3" />
                           <span>Invite to Team</span>
                         </button>
+                      ) : (
+                        <span className="flex-1 py-2 rounded-xl bg-stone-100 border border-stone-200 text-stone-500 text-[11px] font-bold text-center">
+                          Leader Action Only
+                        </span>
                       )}
                     </div>
                   </motion.div>
@@ -369,7 +400,7 @@ export const CandidatesDirectoryPage: React.FC = () => {
           isOpen={isProfileModalOpen}
           onClose={() => setIsProfileModalOpen(false)}
           candidate={selectedCandidateForProfile}
-          onInvite={(cand) => handleInitiateInvite(cand)}
+          onInvite={isCurrentUserLeader ? (cand) => handleInitiateInvite(cand) : undefined}
         />
 
         {/* ══════════ RECRUITMENT INVITE MODAL ══════════ */}
