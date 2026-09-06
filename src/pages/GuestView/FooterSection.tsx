@@ -27,7 +27,7 @@ const FooterSection: React.FC = () => {
       <div className="max-w-[1800px] mx-auto px-6 sm:px-10 lg:px-16 pt-20 pb-12 text-left">
         {/* Filled Footer Columns Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 mb-12">
-          
+
           {/* Column 1: Sthitih Logo & Socials */}
           <div className="lg:col-span-2 flex flex-col items-center lg:items-start justify-start">
             <div className="flex flex-col items-center w-full max-w-[230px]">
@@ -38,7 +38,7 @@ const FooterSection: React.FC = () => {
                   className="h-14 sm:h-16 w-auto object-contain brightness-0 invert"
                 />
               </div>
-              
+
               {/* Subtle faint horizontal line */}
               <div className="w-full border-t border-[#FAF9F6]/15 mb-4" />
 
@@ -110,7 +110,7 @@ const FooterSection: React.FC = () => {
             <ul className="space-y-2 text-sm font-medium text-[#FAF9F6]/80">
               <li className="flex items-center gap-2">
                 <Mail size={12} className="text-[#BFB09C]" />
-                <span>support@sthitih.com</span>
+                <span>services@sthitih.com.com</span>
               </li>
               <li className="flex items-center gap-2">
                 <MapPin size={12} className="text-[#BFB09C]" />

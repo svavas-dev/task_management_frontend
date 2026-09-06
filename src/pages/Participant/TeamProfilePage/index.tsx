@@ -88,6 +88,24 @@ export const TeamProfilePage: React.FC = () => {
         if (merged?.open_vacancies && merged.open_vacancies.length > 0) {
           setRoleTitle(merged.open_vacancies[0].role_title);
         }
+
+        // Check if current user has already applied to this team
+        const rawApps = Array.isArray(merged.meta_data?.applications) 
+          ? merged.meta_data.applications 
+          : (Array.isArray(details?.meta_data?.applications) ? details.meta_data.applications : []);
+
+        if (user && rawApps.length > 0) {
+          const userEmail = (user.email || '').toLowerCase().trim();
+          const userId = user.id;
+          const myApp = rawApps.find((a: any) => 
+            (userEmail && (a.applicant_email || a.email || '').toLowerCase().trim() === userEmail) ||
+            (userId && a.iam_user_id === userId)
+          );
+          if (myApp) {
+            setAppliedSuccess(true);
+            setSubmittedAppId(myApp.id || `APP-${Math.floor(100000 + Math.random() * 900000)}`);
+          }
+        }
       } catch (err) {
         console.error('Failed to load team profile:', err);
         toast.error('Failed to load team profile');
@@ -96,7 +114,7 @@ export const TeamProfilePage: React.FC = () => {
       }
     };
     fetchProfile();
-  }, [eventId, teamId]);
+  }, [eventId, teamId, user]);
 
   const handleAddSkill = () => {
     const trimmed = skillInput.trim();

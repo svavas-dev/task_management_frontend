@@ -506,7 +506,7 @@ const NotificationsPage: React.FC = () => {
         inviteId: "",
         projectId: "",
         projectName: "System",
-        invitedBy: { id: "system", name: "System", email: "system@sthitih.com" },
+        invitedBy: { id: "system", name: "Sthitih", email: "services@sthitih.com" },
         status: {
           read: false,
           pinned: true,

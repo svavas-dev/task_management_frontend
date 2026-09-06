@@ -159,9 +159,12 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
       setVerifiedCandidate(null);
 
       const res = await EventService.verifyParticipantEmail(eventId, trimmed);
-      if (res && res.verified && res.participant) {
-        setVerifiedCandidate(res.participant);
-        toast.success(`Verified: ${res.participant.name} (${res.participant.department || 'Student'})`);
+      const isVerified = (res && res.exists && res.user) || (res && res.verified && (res.participant || res.user));
+      const candidate = res?.user || res?.participant;
+
+      if (isVerified && candidate) {
+        setVerifiedCandidate(candidate);
+        toast.success(`Verified: ${candidate.name} (${candidate.department || 'Student'})`);
       } else {
         setVerificationError(
           res?.message || 'Email not found in event registration dataset. Please ensure the student is registered.'
@@ -251,8 +254,10 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
           event_id: eventId,
           team_id: teamId,
           role_title: customRole.trim(),
+          required_skills: vacancySkills,
           skills: vacancySkills,
           description: vacancyDescription.trim() || inviteMessage.trim() || undefined,
+          eligibility: vacancyDescription.trim() || undefined,
         };
 
         await StudentProfileService.createJobPost(payload);

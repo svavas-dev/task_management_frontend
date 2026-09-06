@@ -158,7 +158,7 @@ export default function GrievancePortal() {
             <Mail className="w-4 h-4 text-[#1F5A43]" />
             <div>
               <span className="font-semibold text-[#2A2B27] block">Official Email</span>
-              grievance@sthitih.com
+              services@sthitih.com
             </div>
           </div>
           <div className="flex items-center gap-2.5 p-3 rounded-xl bg-[#FBF9F4] border border-[#EBE2D5]">

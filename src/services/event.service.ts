@@ -349,6 +349,11 @@ export class EventService {
     return res.data?.data || res.data;
   }
 
+  static async respondToTeamApplication(eventId: string, teamId: string, applicationId: string, action: 'accept' | 'reject') {
+    const res = await eventApiClient.post(`/events/${eventId}/teams/${teamId}/applications/${applicationId}/respond`, { action });
+    return res.data?.data || res.data;
+  }
+
   // Marketing & Registration Dataset Verification
   static async verifyParticipantEmail(eventId: string, email: string) {
     try {

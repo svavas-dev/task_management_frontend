@@ -92,9 +92,11 @@ export const FacultyMentorsSelectPage: React.FC = () => {
       setVerifiedFaculty(null);
 
       const res = await EventService.verifyMentorEmail(eventId || '', trimmed);
-      if (res && res.verified && res.mentor) {
-        setVerifiedFaculty(res.mentor);
-        toast.success(`Verified: ${res.mentor.name} (${res.mentor.department || 'Faculty Advisor'})`);
+      const isVerified = (res && res.exists && res.user) || (res && res.verified && (res.mentor || res.user));
+      const faculty = res?.user || res?.mentor;
+      if (isVerified && faculty) {
+        setVerifiedFaculty(faculty);
+        toast.success(`Verified: ${faculty.name} (${faculty.department || 'Faculty Advisor'})`);
       } else {
         // Allow onboarding as custom faculty mentor
         setVerifiedFaculty({
