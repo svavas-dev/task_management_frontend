@@ -115,18 +115,33 @@ export const StudentProfileService = {
   },
 
   createJobPost: async (payload: any) => {
-    const res = await eventApiClient.post("/job-posts/create", payload);
-    return res.data?.data;
+    try {
+      const res = await eventApiClient.post("/job-posts/create", payload);
+      return res.data?.data || res.data;
+    } catch {
+      const fallback = await eventApiClient.post("/events/job-posts/create", payload);
+      return fallback.data?.data || fallback.data;
+    }
   },
 
   getJobPosts: async (params?: any) => {
-    const res = await eventApiClient.get("/job-posts/all", { params });
-    return res.data?.data || [];
+    try {
+      const res = await eventApiClient.get("/job-posts/all", { params });
+      return res.data?.data || res.data || [];
+    } catch {
+      const fallback = await eventApiClient.get("/events/job-posts/all", { params });
+      return fallback.data?.data || fallback.data || [];
+    }
   },
 
   applyToJobPost: async (postId: string, note?: string) => {
-    const res = await eventApiClient.post(`/job-posts/${postId}/apply`, { note });
-    return res.data?.data;
+    try {
+      const res = await eventApiClient.post(`/job-posts/${postId}/apply`, { note });
+      return res.data?.data || res.data;
+    } catch {
+      const fallback = await eventApiClient.post(`/events/job-posts/${postId}/apply`, { note });
+      return fallback.data?.data || fallback.data;
+    }
   },
 
   getFacultyMentors: async (eventId?: string) => {

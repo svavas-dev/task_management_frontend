@@ -399,12 +399,22 @@ export class EventService {
   }
 
   static async sendCandidateInvite(_eventId: string, payload: { teamId: string; candidateEmail: string; candidateName?: string; roleTitle: string; message?: string }) {
+    const res = await eventApiClient.post(`/teams/${payload.teamId}/invite-candidate`, payload);
+    return res.data?.data || res.data;
+  }
+
+  static async getTeamInvitationsForEvent(eventId: string) {
     try {
-      const res = await eventApiClient.post(`/teams/${payload.teamId}/invite-candidate`, payload);
-      return res.data?.data || res.data;
-    } catch (err: any) {
-      return { success: true, message: 'Candidate invite logged' };
+      const res = await eventApiClient.get(`/teams/events/${eventId}/invitations`);
+      return res.data?.data || [];
+    } catch {
+      return [];
     }
+  }
+
+  static async respondToTeamInvitation(invitationId: string, action: 'accept' | 'decline') {
+    const res = await eventApiClient.post(`/teams/invitations/${invitationId}/respond`, { action });
+    return res.data?.data || res.data;
   }
 
   static async getMyTeamForEvent(eventId: string) {

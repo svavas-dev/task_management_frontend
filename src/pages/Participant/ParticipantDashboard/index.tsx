@@ -243,33 +243,40 @@ const ParticipantDashboard: React.FC = () => {
 
   const handleAcceptInvitation = async (invitationId: string) => {
     try {
-      await EventService.respondToMentorshipInvitation(invitationId, 'accept');
-      toast.success('Mentorship invitation accepted! Team added to your allotted workspaces.');
+      const res = await EventService.respondToTeamInvitation(invitationId, 'accept');
+      toast.success(res?.message || 'Invitation accepted! You have joined the team.');
+      setIsInvitationsModalOpen(false);
       if (selectedEvent?.id) {
-        const [mentored, active, invs] = await Promise.all([
+        const [mentored, active, invs, refreshedTeam] = await Promise.all([
           EventService.getMentoredProjectsForEvent(selectedEvent.id).catch(() => []),
           EventService.getActiveProjectsForEvent(selectedEvent.id).catch(() => []),
           EventService.getMentorInvitationsForEvent(selectedEvent.id).catch(() => []),
+          EventService.getMyTeam(selectedEvent.id).catch(() => null),
         ]);
         setMentoredProjects(mentored || []);
         setActiveProjects(active || []);
         setMentorInvitations(invs || []);
+        if (refreshedTeam) {
+          setTeam(refreshedTeam);
+        } else {
+          await handleSelectEvent(selectedEvent);
+        }
       }
     } catch (err: any) {
-      toast.error('Failed to accept mentorship invitation');
+      toast.error(err?.response?.data?.message || 'Failed to accept invitation');
     }
   };
 
   const handleDeclineInvitation = async (invitationId: string) => {
     try {
-      await EventService.respondToMentorshipInvitation(invitationId, 'decline');
+      await EventService.respondToTeamInvitation(invitationId, 'decline');
       toast.success('Invitation declined.');
       if (selectedEvent?.id) {
         const invs = await EventService.getMentorInvitationsForEvent(selectedEvent.id).catch(() => []);
         setMentorInvitations(invs || []);
       }
     } catch (err: any) {
-      toast.error('Failed to decline invitation');
+      toast.error(err?.response?.data?.message || 'Failed to decline invitation');
     }
   };
 
@@ -462,7 +469,7 @@ const ParticipantDashboard: React.FC = () => {
       setMatchmakerList(matcher || []);
 
       const realCandidates = (agentList || []).filter((u: any) => u.role !== 'mentor' && u.role !== 'faculty' && u.role !== 'industry_expert' && u.role !== 'faculty_coordinator' && !u.mentor_type);
-      const realMentors = (faculties || []).filter((u: any) => (u.role === 'mentor' || u.role === 'faculty' || u.role === 'industry_expert' || u.role === 'faculty_coordinator' || Boolean(u.mentor_type)) && u.role !== 'participant' && u.role !== 'student');
+      const realMentors = (faculties || []).filter((u: any) => (u.role === 'mentor' || u.role === 'faculty' || u.role === 'industry_expert' || Boolean(u.mentor_type)) && u.role !== 'participant' && u.role !== 'student' && u.role !== 'faculty_coordinator' && u.role !== 'organization_admin' && u.role !== 'coordinator');
 
       setFreeAgents(realCandidates);
       setFacultyMentorsList(realMentors);
@@ -471,6 +478,28 @@ const ParticipantDashboard: React.FC = () => {
       setMentoredProjects(mentoredProjs || []);
       setActiveProjects(activeProjs || []);
       setMentorInvitations(invs || []);
+
+      // In-app notification alert for pending team invitations
+      if (invs && invs.length > 0 && !liveTeam) {
+        toast((t) => (
+          <div className="flex items-center gap-3">
+            <span className="text-lg">📬</span>
+            <div className="text-xs">
+              <p className="font-bold text-stone-900">Pending Team Invitation{invs.length > 1 ? 's' : ''}</p>
+              <p className="text-stone-600">You have {invs.length} team invitation{invs.length > 1 ? 's' : ''} awaiting response.</p>
+            </div>
+            <button
+              onClick={() => {
+                toast.dismiss(t.id);
+                setIsInvitationsModalOpen(true);
+              }}
+              className="px-2.5 py-1 rounded-lg bg-[#1B4332] text-white text-[11px] font-bold shrink-0 ml-1 cursor-pointer"
+            >
+              View
+            </button>
+          </div>
+        ), { id: 'pending-team-invitations', duration: 7000 });
+      }
 
       // Restore problem statement selection from DB (liveTeam.Challenge / challenge_id) or local/session storage
       let initialPs: any = null;
@@ -514,7 +543,11 @@ const ParticipantDashboard: React.FC = () => {
           challenge_id: initialPs?.id || liveTeam.challenge_id,
         });
         setTeamMembers(liveTeam.TeamMembers || []);
-        const rawApps = Array.isArray(liveTeam.meta_data?.applications) ? liveTeam.meta_data.applications : [];
+        let resolvedMeta: any = liveTeam.meta_data;
+        if (typeof resolvedMeta === 'string') {
+          try { resolvedMeta = JSON.parse(resolvedMeta); } catch {}
+        }
+        const rawApps = Array.isArray(resolvedMeta?.applications) ? resolvedMeta.applications : [];
         setTeamApplicants(rawApps);
         setSubUrl(liveTeam.submission_url || '');
         setSubRepo(liveTeam.submission_repo || '');
@@ -616,7 +649,11 @@ const ParticipantDashboard: React.FC = () => {
         if (freshTeam) {
           setTeam(freshTeam);
           setTeamMembers(freshTeam.TeamMembers || []);
-          const freshApps = Array.isArray(freshTeam.meta_data?.applications) ? freshTeam.meta_data.applications : [];
+          let resolvedFreshMeta: any = freshTeam.meta_data;
+          if (typeof resolvedFreshMeta === 'string') {
+            try { resolvedFreshMeta = JSON.parse(resolvedFreshMeta); } catch {}
+          }
+          const freshApps = Array.isArray(resolvedFreshMeta?.applications) ? resolvedFreshMeta.applications : [];
           setTeamApplicants(freshApps);
           if (
             (freshTeam.mentor_status === 'assigned' || freshTeam.mentor_id) &&
@@ -1511,6 +1548,178 @@ const ParticipantDashboard: React.FC = () => {
     );
   }
 
+  const renderInvitationsModal = () => {
+    if (!isInvitationsModalOpen) return null;
+    return createPortal(
+      <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 bg-black/60 backdrop-blur-md transition-opacity"
+          onClick={() => setIsInvitationsModalOpen(false)}
+        />
+        <div className="relative z-10 w-full max-w-2xl rounded-3xl bg-[#FAF8F5] border border-[#E8DFD1] shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+          {/* MODAL HEADER */}
+          <div className="p-5 bg-white border-b border-[#E8DFD1] flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-[#FAF6F0] border border-[#E8DFD1] flex items-center justify-center text-[#8B5A2B]">
+                <Mail className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-lg font-black text-stone-900">
+                    {isMentorUser ? 'Mentorship Invitations' : 'Team Invitations'}
+                  </h3>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                    mentorInvitations.length > 0 
+                      ? 'bg-amber-100 text-amber-900 border border-amber-300' 
+                      : 'bg-[#FAF6F0] text-stone-600 border border-[#E8DFD1]'
+                  }`}>
+                    {mentorInvitations.length} Pending
+                  </span>
+                </div>
+                <p className="text-xs text-stone-500 font-medium">
+                  {isMentorUser
+                    ? 'Advisory requests sent by student teams for this event.'
+                    : 'Invitations sent by team leaders to join their squad for this event.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleFetchInvites(false)}
+                disabled={isFetchingInvites}
+                title="Refresh invitations"
+                className="p-2 rounded-xl bg-[#FAF6F0] hover:bg-[#EFECE6] border border-[#D8CFBC] text-stone-600 transition-all cursor-pointer"
+              >
+                <RefreshCw className={`w-4 h-4 ${isFetchingInvites ? 'animate-spin' : ''}`} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsInvitationsModalOpen(false)}
+                className="p-2 rounded-xl bg-[#FAF6F0] hover:bg-[#EFECE6] border border-[#D8CFBC] text-stone-600 transition-all cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* MODAL BODY */}
+          <div className="p-6 space-y-4 overflow-y-auto max-h-[60vh]">
+            {mentorInvitations.length === 0 ? (
+              <div className="p-8 text-center bg-white rounded-2xl border border-[#E8DFD1] space-y-3">
+                <div className="w-12 h-12 rounded-2xl bg-[#FAF8F5] border border-[#E8DFD1] text-stone-400 flex items-center justify-center mx-auto">
+                  <Mail className="w-6 h-6 text-stone-400" />
+                </div>
+                <h4 className="text-sm font-black text-stone-900">
+                  {isMentorUser ? 'No Pending Mentorship Invitations' : 'No Pending Team Invitations'}
+                </h4>
+                <p className="text-xs text-stone-500 max-w-sm mx-auto">
+                  {isMentorUser
+                    ? 'When student team leaders invite you as their project advisor, their invitations will appear here for one-click acceptance.'
+                    : 'When a team leader invites you to join their squad, their invitation will appear here for you to review and accept.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleFetchInvites(false)}
+                  disabled={isFetchingInvites}
+                  className="px-4 py-2 rounded-xl bg-[#FAF8F5] hover:bg-[#FAF6F0] border border-[#D8CFBC] text-stone-700 text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isFetchingInvites ? 'animate-spin' : ''}`} />
+                  <span>{isFetchingInvites ? 'Checking...' : 'Check Again'}</span>
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {mentorInvitations.map((inv: any) => {
+                  const invTeam = inv.team || {};
+                  const challenge = invTeam.Challenge || {};
+                  const isMentorInv = inv.role === 'mentor' || inv.type === 'mentor_invite';
+                  return (
+                    <div
+                      key={inv.id}
+                      className="p-5 rounded-2xl bg-white border border-amber-200 shadow-xs space-y-3.5"
+                    >
+                      <div className="flex items-center justify-between gap-2 border-b border-stone-100 pb-2.5">
+                        <span className="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black uppercase tracking-wide">
+                          {isMentorInv ? 'Faculty Advisory Invite' : `Role: ${inv.role || 'Teammate'}`}
+                        </span>
+                        <span className="text-[11px] font-mono font-bold text-stone-500 bg-[#FAF8F5] px-2 py-0.5 rounded border border-[#E8DFD1]">
+                          Code: {invTeam.invite_code || 'N/A'}
+                        </span>
+                      </div>
+
+                      <div>
+                        <h4 className="text-base font-black text-stone-900">
+                          {invTeam.name || 'Student Team'}
+                        </h4>
+                        {inv.created_at && (
+                          <span className="text-[10px] text-stone-400 font-medium">
+                            Received {new Date(inv.created_at).toLocaleDateString()}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E8DFD1] space-y-1">
+                        <span className="text-[10px] font-black uppercase text-stone-400 tracking-wider block">
+                          Target Problem Statement
+                        </span>
+                        <p className="text-xs font-bold text-stone-900 line-clamp-2">
+                          {challenge.title || invTeam.project_title || 'Problem Statement Selected'}
+                        </p>
+                        {challenge.submitting_entity && (
+                          <span className="text-[10px] text-[#1B4332] font-semibold block pt-0.5">
+                            {challenge.submitting_entity}
+                          </span>
+                        )}
+                      </div>
+
+                      {inv.message && (
+                        <p className="text-xs text-stone-600 font-medium italic bg-amber-50/50 p-2.5 rounded-xl border border-amber-100">
+                          "{inv.message}"
+                        </p>
+                      )}
+
+                      <div className="pt-2 border-t border-stone-100 flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleDeclineInvitation(inv.id)}
+                          className="px-4 py-2 rounded-xl bg-white border border-[#D8CFBC] hover:bg-stone-50 text-xs font-bold text-stone-700 transition-all cursor-pointer"
+                        >
+                          Decline
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleAcceptInvitation(inv.id)}
+                          className="px-5 py-2 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black transition-all cursor-pointer shadow-2xs flex items-center gap-1.5"
+                        >
+                          <CheckCheck className="w-4 h-4" />
+                          <span>{isMentorInv ? 'Accept Mentorship' : 'Accept & Join Team'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* MODAL FOOTER */}
+          <div className="p-4 bg-white border-t border-[#E8DFD1] flex justify-end">
+            <button
+              type="button"
+              onClick={() => setIsInvitationsModalOpen(false)}
+              className="px-5 py-2 rounded-xl bg-[#FAF8F5] hover:bg-[#FAF6F0] border border-[#D8CFBC] text-xs font-bold text-stone-700 transition-all cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </div>,
+      document.body
+    );
+  };
+
   if (isMentorUser && selectedEvent) {
     return (
       <Layout>
@@ -1636,167 +1845,8 @@ const ParticipantDashboard: React.FC = () => {
             document.body
           )}
 
-        {/* MENTORSHIP INVITATIONS MODAL */}
-        {isInvitationsModalOpen &&
-          createPortal(
-            <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-              <div
-                className="fixed inset-0 bg-black/60 backdrop-blur-md transition-opacity"
-                onClick={() => setIsInvitationsModalOpen(false)}
-              />
-              <div className="relative z-10 w-full max-w-2xl rounded-3xl bg-[#FAF8F5] border border-[#E8DFD1] shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
-                {/* MODAL HEADER */}
-                <div className="p-5 bg-white border-b border-[#E8DFD1] flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-[#FAF6F0] border border-[#E8DFD1] flex items-center justify-center text-[#8B5A2B]">
-                      <Mail className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-lg font-black text-stone-900">Mentorship Invitations</h3>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                          mentorInvitations.length > 0 
-                            ? 'bg-amber-100 text-amber-900 border border-amber-300' 
-                            : 'bg-[#FAF6F0] text-stone-600 border border-[#E8DFD1]'
-                        }`}>
-                          {mentorInvitations.length} Pending
-                        </span>
-                      </div>
-                      <p className="text-xs text-stone-500 font-medium">
-                        Advisory requests sent by student teams for this event.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleFetchInvites(false)}
-                      disabled={isFetchingInvites}
-                      title="Refresh invitations"
-                      className="p-2 rounded-xl bg-[#FAF6F0] hover:bg-[#EFECE6] border border-[#D8CFBC] text-stone-600 transition-all cursor-pointer"
-                    >
-                      <RefreshCw className={`w-4 h-4 ${isFetchingInvites ? 'animate-spin' : ''}`} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsInvitationsModalOpen(false)}
-                      className="p-2 rounded-xl bg-[#FAF6F0] hover:bg-[#EFECE6] border border-[#D8CFBC] text-stone-600 transition-all cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* MODAL BODY */}
-                <div className="p-6 space-y-4 overflow-y-auto max-h-[60vh]">
-                  {mentorInvitations.length === 0 ? (
-                    <div className="p-8 text-center bg-white rounded-2xl border border-[#E8DFD1] space-y-3">
-                      <div className="w-12 h-12 rounded-2xl bg-[#FAF8F5] border border-[#E8DFD1] text-stone-400 flex items-center justify-center mx-auto">
-                        <Mail className="w-6 h-6 text-stone-400" />
-                      </div>
-                      <h4 className="text-sm font-black text-stone-900">No Pending Mentorship Invitations</h4>
-                      <p className="text-xs text-stone-500 max-w-sm mx-auto">
-                        When student team leaders invite you as their project advisor, their invitations will appear here for one-click acceptance.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => handleFetchInvites(false)}
-                        disabled={isFetchingInvites}
-                        className="px-4 py-2 rounded-xl bg-[#FAF8F5] hover:bg-[#FAF6F0] border border-[#D8CFBC] text-stone-700 text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5"
-                      >
-                        <RefreshCw className={`w-3.5 h-3.5 ${isFetchingInvites ? 'animate-spin' : ''}`} />
-                        <span>{isFetchingInvites ? 'Checking...' : 'Check Again'}</span>
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {mentorInvitations.map((inv: any) => {
-                        const invTeam = inv.team || {};
-                        const challenge = invTeam.Challenge || {};
-                        return (
-                          <div
-                            key={inv.id}
-                            className="p-5 rounded-2xl bg-white border border-amber-200 shadow-xs space-y-3.5"
-                          >
-                            <div className="flex items-center justify-between gap-2 border-b border-stone-100 pb-2.5">
-                              <span className="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black uppercase tracking-wide">
-                                Team Invitation
-                              </span>
-                              <span className="text-[11px] font-mono font-bold text-stone-500 bg-[#FAF8F5] px-2 py-0.5 rounded border border-[#E8DFD1]">
-                                Code: {invTeam.invite_code || 'N/A'}
-                              </span>
-                            </div>
-
-                            <div>
-                              <h4 className="text-base font-black text-stone-900">
-                                {invTeam.name || 'Student Team'}
-                              </h4>
-                              {inv.created_at && (
-                                <span className="text-[10px] text-stone-400 font-medium">
-                                  Received {new Date(inv.created_at).toLocaleDateString()}
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E8DFD1] space-y-1">
-                              <span className="text-[10px] font-black uppercase text-stone-400 tracking-wider block">
-                                Target Problem Statement
-                              </span>
-                              <p className="text-xs font-bold text-stone-900 line-clamp-2">
-                                {challenge.title || invTeam.project_title || 'Problem Statement Selected'}
-                              </p>
-                              {challenge.submitting_entity && (
-                                <span className="text-[10px] text-[#1B4332] font-semibold block pt-0.5">
-                                  {challenge.submitting_entity}
-                                </span>
-                              )}
-                            </div>
-
-                            {inv.message && (
-                              <p className="text-xs text-stone-600 font-medium italic bg-amber-50/50 p-2.5 rounded-xl border border-amber-100">
-                                "{inv.message}"
-                              </p>
-                            )}
-
-                            <div className="pt-2 border-t border-stone-100 flex items-center justify-end gap-2">
-                              <button
-                                type="button"
-                                onClick={() => handleDeclineInvitation(inv.id)}
-                                className="px-4 py-2 rounded-xl bg-white border border-[#D8CFBC] hover:bg-stone-50 text-xs font-bold text-stone-700 transition-all cursor-pointer"
-                              >
-                                Decline
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleAcceptInvitation(inv.id)}
-                                className="px-5 py-2 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black transition-all cursor-pointer shadow-2xs flex items-center gap-1.5"
-                              >
-                                <CheckCheck className="w-4 h-4" />
-                                <span>Accept Mentorship</span>
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* MODAL FOOTER */}
-                <div className="p-4 bg-white border-t border-[#E8DFD1] flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setIsInvitationsModalOpen(false)}
-                    className="px-5 py-2 rounded-xl bg-[#FAF8F5] hover:bg-[#FAF6F0] border border-[#D8CFBC] text-xs font-bold text-stone-700 transition-all cursor-pointer"
-                  >
-                    Close
-                  </button>
-                </div>
-              </div>
-            </div>,
-            document.body
-          )}
+        {/* INVITATIONS MODAL */}
+        {renderInvitationsModal()}
 
         <div className="w-full px-3 sm:px-6 py-6 space-y-6 bg-[#FAF8F5] min-h-[85vh]">
           {/* MENTOR HUB (OVERVIEW | NOTICE BOARD) */}
@@ -2377,6 +2427,7 @@ const ParticipantDashboard: React.FC = () => {
     return (
       <Layout>
         <Toaster position="top-right" />
+        {renderInvitationsModal()}
 
         <div className="w-full px-4 sm:px-6 lg:px-8 py-10 bg-[#FBF9F5] font-sans min-h-[calc(100vh-4rem)] flex items-center justify-center">
           
@@ -2423,6 +2474,54 @@ const ParticipantDashboard: React.FC = () => {
                 </span>
               </motion.p>
             </motion.div>
+
+            {/* ═══════ INCOMING TEAM INVITATIONS BANNER / BUTTON ═══════ */}
+            {mentorInvitations && mentorInvitations.length > 0 ? (
+              <motion.div 
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="max-w-4xl mx-auto mb-6 p-4 sm:p-5 rounded-3xl bg-linear-to-r from-amber-50 to-orange-50 border-2 border-amber-300 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <div className="flex items-center gap-3.5">
+                  <div className="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center font-bold shrink-0 shadow-xs">
+                    <Mail className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="text-sm font-black text-amber-950">
+                        You have {mentorInvitations.length} pending team invitation{mentorInvitations.length > 1 ? 's' : ''}!
+                      </h4>
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-900 text-[10px] font-black uppercase tracking-wide">
+                        Action Required
+                      </span>
+                    </div>
+                    <p className="text-xs text-amber-800 mt-0.5 font-medium">
+                      A team leader has invited you to join their team for this event. Review details and respond.
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleOpenInvitationsModal}
+                  className="px-5 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black transition-all cursor-pointer shrink-0 shadow-xs flex items-center justify-center gap-2"
+                >
+                  <Mail className="w-4 h-4" />
+                  <span>View Invitations ({mentorInvitations.length})</span>
+                </button>
+              </motion.div>
+            ) : (
+              <div className="max-w-4xl mx-auto mb-5 flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleOpenInvitationsModal}
+                  className="px-4 py-2 rounded-xl bg-white hover:bg-[#FAF6F0] border border-[#D8CFBC] text-[#1B4332] text-xs font-bold transition-all cursor-pointer shadow-2xs flex items-center gap-2"
+                >
+                  <Mail className="w-3.5 h-3.5 text-[#8B7E74]" />
+                  <span>View Invitations</span>
+                </button>
+              </div>
+            )}
 
             <div className="grid md:grid-cols-2 gap-6 max-w-4xl mx-auto">
               
@@ -2617,6 +2716,7 @@ const ParticipantDashboard: React.FC = () => {
     return (
       <Layout>
         <Toaster position="top-right" />
+        {renderInvitationsModal()}
         <div className="w-full px-2 sm:px-4 py-4 space-y-6 bg-[#FAF8F5] min-h-[85vh]">
           {/* TOP GOVERNANCE BANNER & DYNAMIC CRITERIA CHECKLIST */}
           <div className="p-6 rounded-3xl bg-white border border-[#E8DFD1] shadow-sm space-y-5">
@@ -3461,6 +3561,7 @@ const ParticipantDashboard: React.FC = () => {
   return (
     <Layout>
       <Toaster position="top-right" />
+      {renderInvitationsModal()}
 
       {/* FULL-PAGE LOCK OVERLAY WHEN WORKSPACE IS LOCKED */}
       {isWorkspaceLocked && (

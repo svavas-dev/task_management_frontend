@@ -59,7 +59,8 @@ export const FacultyMentorsSelectPage: React.FC = () => {
             EventService.getMyTeamForEvent(eventId).catch(() => null),
           ]);
           const filteredMentors = (Array.isArray(mentors) ? mentors : []).filter(
-            (m: any) => (m.role === 'mentor' || m.role === 'faculty' || m.role === 'industry_expert' || m.role === 'faculty_coordinator' || Boolean(m.mentor_type)) && m.role !== 'participant' && m.role !== 'student'
+            (m: any) => (m.role === 'mentor' || m.role === 'faculty' || m.role === 'industry_expert' || Boolean(m.mentor_type)) &&
+              m.role !== 'participant' && m.role !== 'student' && m.role !== 'faculty_coordinator' && m.role !== 'organization_admin' && m.role !== 'coordinator'
           );
           setMentorsList(filteredMentors);
           if (teamData) setUserTeam(teamData);

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { EventService } from '@/services/event.service';
 import Layout from '@/components/layout';
@@ -30,6 +30,8 @@ export const TeamProfilePage: React.FC = () => {
   const [submittedAppId, setSubmittedAppId] = useState<string | null>(null);
   const [hasRequestedMentorship, setHasRequestedMentorship] = useState<boolean>(false);
   const [isRequestingMentorship, setIsRequestingMentorship] = useState<boolean>(false);
+
+  const [searchParams] = useSearchParams();
 
   useEffect(() => {
     if (user) {
@@ -81,18 +83,28 @@ export const TeamProfilePage: React.FC = () => {
           ...details,
           ...data,
           challenge: resolvedPs,
-          open_vacancies: data?.open_vacancies || details?.open_vacancies || [],
+          open_vacancies: (data?.open_vacancies && data.open_vacancies.length > 0)
+            ? data.open_vacancies
+            : (details?.open_vacancies || []),
+          meta_data: data?.meta_data || details?.meta_data || null,
         };
 
         setTeamProfile(merged);
-        if (merged?.open_vacancies && merged.open_vacancies.length > 0) {
+
+        // Pre-select role if specified in URL query param ?role=... or fallback to first vacancy
+        const urlRole = searchParams.get('role');
+        if (urlRole) {
+          setRoleTitle(decodeURIComponent(urlRole));
+        } else if (merged?.open_vacancies && merged.open_vacancies.length > 0) {
           setRoleTitle(merged.open_vacancies[0].role_title);
         }
 
         // Check if current user has already applied to this team
         const rawApps = Array.isArray(merged.meta_data?.applications) 
           ? merged.meta_data.applications 
-          : (Array.isArray(details?.meta_data?.applications) ? details.meta_data.applications : []);
+          : (Array.isArray(details?.meta_data?.applications) 
+              ? details.meta_data.applications 
+              : (Array.isArray(data?.meta_data?.applications) ? data.meta_data.applications : []));
 
         if (user && rawApps.length > 0) {
           const userEmail = (user.email || '').toLowerCase().trim();
@@ -114,7 +126,7 @@ export const TeamProfilePage: React.FC = () => {
       }
     };
     fetchProfile();
-  }, [eventId, teamId, user]);
+  }, [eventId, teamId, user, searchParams]);
 
   const handleAddSkill = () => {
     const trimmed = skillInput.trim();
@@ -148,7 +160,25 @@ export const TeamProfilePage: React.FC = () => {
 
       const res = await EventService.submitTeamApplication(eventId, teamId, payload);
       setAppliedSuccess(true);
-      setSubmittedAppId(res?.application?.id || `APP-${Math.floor(100000 + Math.random() * 900000)}`);
+      const newAppId = res?.application?.id || `APP-${Math.floor(100000 + Math.random() * 900000)}`;
+      setSubmittedAppId(newAppId);
+
+      // Immediately reflect application in local state so UI is reactive
+      if (res?.application) {
+        setTeamProfile((prev: any) => {
+          if (!prev) return prev;
+          const currentMeta = prev.meta_data || {};
+          const currentApps = Array.isArray(currentMeta.applications) ? [...currentMeta.applications] : [];
+          return {
+            ...prev,
+            meta_data: {
+              ...currentMeta,
+              applications: [res.application, ...currentApps]
+            }
+          };
+        });
+      }
+
       toast.success('Your application has been delivered to the Team Leader!');
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Failed to submit application');
@@ -376,32 +406,52 @@ export const TeamProfilePage: React.FC = () => {
                   </div>
 
                   <div className="space-y-3">
-                    {vacancies.map((v: any, index: number) => (
-                      <div key={v.id || index} className="p-4 rounded-2xl bg-[#FAF6F0] border border-[#D8CFBC] space-y-2">
-                        <div className="flex items-center justify-between">
-                          <h4 className="text-xs font-black text-stone-900 uppercase">
-                            {v.role_title}
-                          </h4>
-                          <span className="text-[10px] font-black uppercase text-[#1B4332] bg-[#E2ECE9] px-2 py-0.5 rounded">
-                            ● OPEN
-                          </span>
-                        </div>
-                        {v.required_skills && v.required_skills.length > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            {v.required_skills.map((s: string, idx: number) => (
-                              <span key={idx} className="px-2 py-0.5 rounded bg-white border border-[#D8CFBC] text-[9px] font-bold text-stone-700">
-                                {s}
-                              </span>
-                            ))}
+                    {vacancies.map((v: any, index: number) => {
+                      const isSelected = roleTitle === v.role_title;
+                      return (
+                        <div
+                          key={v.id || index}
+                          onClick={() => {
+                            setRoleTitle(v.role_title);
+                            if (Array.isArray(v.required_skills) && v.required_skills.length > 0) {
+                              setSkillsList((prev) => Array.from(new Set([...prev, ...v.required_skills])));
+                            }
+                            const formEl = document.getElementById('application-form-desk');
+                            if (formEl) {
+                              formEl.scrollIntoView({ behavior: 'smooth' });
+                            }
+                          }}
+                          className={`p-4 rounded-2xl border transition-all cursor-pointer space-y-2 ${
+                            isSelected
+                              ? 'bg-[#E2ECE9] border-[#1B4332] shadow-sm ring-2 ring-[#1B4332]/20'
+                              : 'bg-[#FAF6F0] border-[#D8CFBC] hover:border-[#1B4332] hover:bg-[#F4EFE6]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <h4 className="text-xs font-black text-stone-900 uppercase">
+                              {v.role_title}
+                            </h4>
+                            <span className="text-[10px] font-black uppercase text-[#1B4332] bg-white border border-[#1B4332]/30 px-2 py-0.5 rounded">
+                              {isSelected ? '✓ SELECTED' : '● CLICK TO APPLY'}
+                            </span>
                           </div>
-                        )}
-                        {v.eligibility && (
-                          <p className="text-[11px] text-stone-500 font-medium">
-                            Eligibility: {v.eligibility}
-                          </p>
-                        )}
-                      </div>
-                    ))}
+                          {v.required_skills && v.required_skills.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {v.required_skills.map((s: string, idx: number) => (
+                                <span key={idx} className="px-2 py-0.5 rounded bg-white border border-[#D8CFBC] text-[9px] font-bold text-stone-700">
+                                  {s}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {v.eligibility && (
+                            <p className="text-[11px] text-stone-500 font-medium">
+                              Eligibility: {v.eligibility}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -435,7 +485,7 @@ export const TeamProfilePage: React.FC = () => {
             </div>
 
             {/* ──────── RIGHT COLUMN: CANDIDATE APPLICATION / MENTORSHIP DESK (4 COLS) ──────── */}
-            <div className="lg:col-span-4 bg-white border-2 border-[#1B4332] rounded-3xl p-6 sm:p-7 shadow-lg space-y-5 sticky top-20">
+            <div id="application-form-desk" className="lg:col-span-4 bg-white border-2 border-[#1B4332] rounded-3xl p-6 sm:p-7 shadow-lg space-y-5 sticky top-20">
               
               {isMentor ? (
                 <div className="space-y-4">

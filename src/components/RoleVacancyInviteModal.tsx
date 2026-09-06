@@ -17,6 +17,7 @@ import {
 import { EventService } from '@/services/event.service';
 import { StudentProfileService } from '@/services/studentProfile.service';
 import { toast } from 'react-hot-toast';
+import { emitRealtimeEvent } from '@/utils/realtimeSync';
 
 // Exact Task Management Charter-aligned warm brown / beige / green theme colors
 const modalColors = {
@@ -69,7 +70,6 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
   maxTeamSize = 5,
   isMaxCapacityReached = false,
   prefillCandidate,
-  onMemberAdded,
   onVacancyPublished,
   onInviteSuccess,
 }) => {
@@ -221,27 +221,35 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
           return;
         }
 
-        const candidateUserId = verifiedCandidate.user_id || verifiedCandidate.id;
         const candidateEmail = verifiedCandidate.email;
 
-        // Execute real API call to save directly into team_members table in MySQL
-        const savedMember = await EventService.addTeamMember(teamId, {
-          userId: candidateUserId,
-          email: candidateEmail,
-          role: customRole.trim(),
+        // Execute real API call to dispatch team candidate invitation (pending status)
+        await EventService.sendCandidateInvite(eventId || '', {
+          teamId,
+          candidateEmail: candidateEmail,
+          candidateName: verifiedCandidate.name || candidateEmail.split('@')[0],
+          roleTitle: customRole.trim(),
+          message: `Invitation to join Team as ${customRole.trim()}`,
         });
 
-        if (onMemberAdded && savedMember) {
-          onMemberAdded(savedMember);
-        }
         if (onInviteSuccess) {
           onInviteSuccess();
         }
 
-        toast.success(`Successfully added ${verifiedCandidate.name} as ${customRole.trim()}!`);
+        try {
+          emitRealtimeEvent({
+            type: 'team:invitation_sent',
+            eventId: eventId,
+            teamId: teamId,
+            email: candidateEmail,
+            role: customRole.trim(),
+          });
+        } catch {}
+
+        toast.success(`Invitation sent to ${verifiedCandidate.name}! Awaiting candidate acceptance on their dashboard.`);
         onClose();
       } catch (err: any) {
-        const errorMsg = err?.response?.data?.error || err?.response?.data?.message || err?.message || 'Failed to add team member';
+        const errorMsg = err?.response?.data?.error || err?.response?.data?.message || err?.message || 'Failed to send invitation';
         toast.error(errorMsg);
       } finally {
         setIsSubmitting(false);

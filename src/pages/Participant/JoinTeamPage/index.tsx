@@ -328,7 +328,8 @@ export const JoinTeamPage: React.FC = () => {
                       type="button"
                       onClick={() => {
                         if (post.team_id) {
-                          navigate(`/events/${eventId || 'global'}/teams/${post.team_id}`);
+                          const roleQuery = post.role_title ? `?role=${encodeURIComponent(post.role_title)}` : '';
+                          navigate(`/events/${eventId || 'global'}/teams/${post.team_id}${roleQuery}`);
                         } else {
                           toast.error('Team profile unavailable.');
                         }
