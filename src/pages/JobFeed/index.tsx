@@ -69,8 +69,14 @@ const JobFeed: React.FC = () => {
   const [isSubmittingApp, setIsSubmittingApp] = useState<boolean>(false);
 
   useEffect(() => {
+    const inviteToken = searchParams.get('inviteToken');
+    if (inviteToken) {
+      const section = searchParams.get('section') || 'event';
+      navigate(`/participant-dashboard?section=${section}&inviteToken=${inviteToken}&openInvites=true`, { replace: true });
+      return;
+    }
     fetchEventJobPosts();
-  }, []);
+  }, [searchParams, navigate]);
 
   const fetchEventJobPosts = async () => {
     try {

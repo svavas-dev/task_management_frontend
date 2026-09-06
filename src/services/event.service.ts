@@ -472,9 +472,10 @@ export class EventService {
     return res.data;
   }
 
-  static async getMentorInvitations() {
+  static async getMentorInvitations(token?: string) {
     try {
-      const res = await eventApiClient.get('/teams/mentor/invitations');
+      const url = token ? `/teams/mentor/invitations?token=${encodeURIComponent(token)}` : '/teams/mentor/invitations';
+      const res = await eventApiClient.get(url);
       return res.data?.data || [];
     } catch (err) {
       console.warn('Failed to load mentor invitations:', err);
@@ -518,9 +519,10 @@ export class EventService {
     }
   }
 
-  static async getMentorInvitationsForEvent(eventId: string) {
+  static async getMentorInvitationsForEvent(eventId: string, token?: string) {
     try {
-      const res = await eventApiClient.get(`/teams/events/${eventId}/mentor-invitations`);
+      const url = token ? `/teams/events/${eventId}/mentor-invitations?token=${encodeURIComponent(token)}` : `/teams/events/${eventId}/mentor-invitations`;
+      const res = await eventApiClient.get(url);
       return res.data?.data || [];
     } catch (err) {
       console.warn('Failed to load mentor invitations for event:', err);

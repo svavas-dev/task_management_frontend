@@ -237,24 +237,40 @@ const ParticipantDashboard: React.FC = () => {
 
 
   const handleFetchInvites = async (silent = false) => {
-    if (!selectedEvent?.id) return;
+    const tokenParam = searchParams.get('inviteToken') || undefined;
     setIsFetchingInvites(true);
     try {
-      const invs = await EventService.getMentorInvitationsForEvent(selectedEvent.id);
+      let invs: any[] = [];
+      if (selectedEvent?.id) {
+        invs = await EventService.getMentorInvitationsForEvent(selectedEvent.id, tokenParam);
+      } else {
+        invs = await EventService.getMentorInvitations(tokenParam);
+      }
       setMentorInvitations(invs || []);
       if (!silent) {
         if (invs && invs.length > 0) {
-          toast.success(`Found ${invs.length} pending mentorship invitation(s)!`);
+          toast.success(`Found ${invs.length} pending team/mentorship invitation(s)!`);
         } else {
-          toast('No pending invitations found for this event.', { icon: 'ℹ️' });
+          toast('No pending invitations found.', { icon: 'ℹ️' });
         }
       }
     } catch (err: any) {
-      if (!silent) toast.error('Failed to fetch mentorship invitations');
+      if (!silent) toast.error('Failed to fetch invitations');
     } finally {
       setIsFetchingInvites(false);
     }
   };
+
+  // Auto-open invitations modal when arriving via email invite link or openInvites=true
+  useEffect(() => {
+    const hasInviteToken = searchParams.get('inviteToken');
+    const hasOpenInvites = searchParams.get('openInvites') === 'true';
+
+    if (hasInviteToken || hasOpenInvites) {
+      setIsInvitationsModalOpen(true);
+      handleFetchInvites(true);
+    }
+  }, [searchParams, selectedEvent?.id]);
 
   const handleOpenInvitationsModal = () => {
     setIsInvitationsModalOpen(true);
@@ -281,6 +297,8 @@ const ParticipantDashboard: React.FC = () => {
         } else {
           await handleSelectEvent(selectedEvent);
         }
+      } else {
+        await fetchRegisteredEvents();
       }
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Failed to accept invitation');
@@ -293,6 +311,9 @@ const ParticipantDashboard: React.FC = () => {
       toast.success('Invitation declined.');
       if (selectedEvent?.id) {
         const invs = await EventService.getMentorInvitationsForEvent(selectedEvent.id).catch(() => []);
+        setMentorInvitations(invs || []);
+      } else {
+        const invs = await EventService.getMentorInvitations().catch(() => []);
         setMentorInvitations(invs || []);
       }
     } catch (err: any) {
@@ -1036,21 +1057,20 @@ const ParticipantDashboard: React.FC = () => {
       6
     );
     const mandatoryFemale = Boolean(
-      guidelines.mandatory_female_member ?? 
-      guidelines.require_female_member ?? 
-      guidelines.requireFemaleMember ?? 
-      (Number(guidelines.min_female_count) > 0) ??
-      (Number(guidelines.minFemaleCount) > 0) ??
-      (selectedEvent as any).mandatory_female_member ?? 
-      (selectedEvent as any).require_female_member ?? 
-      (selectedEvent as any).requireFemaleMember ?? 
-      (Number((selectedEvent as any).min_female_count) > 0) ??
-      (Number((selectedEvent as any).minFemaleCount) > 0) ??
-      regFields.mandatory_female_member ?? 
-      regFields.require_female_member ?? 
-      regFields.requireFemaleMember ?? 
-      (Number(regFields.min_female_count) > 0) ??
-      false
+      guidelines.mandatory_female_member || 
+      guidelines.require_female_member || 
+      guidelines.requireFemaleMember || 
+      (Number(guidelines.min_female_count) > 0) ||
+      (Number(guidelines.minFemaleCount) > 0) ||
+      (selectedEvent as any).mandatory_female_member || 
+      (selectedEvent as any).require_female_member || 
+      (selectedEvent as any).requireFemaleMember || 
+      (Number((selectedEvent as any).min_female_count) > 0) ||
+      (Number((selectedEvent as any).minFemaleCount) > 0) ||
+      regFields.mandatory_female_member || 
+      regFields.require_female_member || 
+      regFields.requireFemaleMember || 
+      (Number(regFields.min_female_count) > 0)
     );
     const requireSpoc = Boolean(
       guidelines.require_spoc_approval ?? 
