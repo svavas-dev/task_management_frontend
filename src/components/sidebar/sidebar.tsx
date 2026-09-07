@@ -34,6 +34,7 @@ import { getChannels } from "@/services/chat.service";
 import { useAuth } from "@/hooks/useAuth";
 import CreateProjectModal from "@/pages/User/Dashboard/CreateProjectModal/createProjectModal";
 import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/joinProjectModal";
+import { PaidFeatureModal, PaidFeatureType } from "@/components/PaidFeatureLockOverlay";
 
 interface Project {
   id: string;
@@ -232,6 +233,7 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(({ variant = "des
   }, [variant, loadNotifications]);
 
   // Project creation/join states
+  const [paidFeatureModal, setPaidFeatureModal] = useState<PaidFeatureType | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showJoinModal, setShowJoinModal] = useState(false);
   const [teamName, setTeamName] = useState("");
@@ -924,9 +926,9 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(({ variant = "des
         <div className="px-3 py-3 border-t space-y-2 flex-shrink-0" style={{ borderColor: colors.divider }}>
           <button
             onClick={() => {
-              setShowJoinModal(true);
+              setPaidFeatureModal('joinProject');
             }}
-            className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-medium transition-all hover:bg-black/5 text-left"
+            className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-medium transition-all hover:bg-black/5 text-left cursor-pointer"
             style={{ color: colors.textPrimary }}
           >
             <UserPlus className="w-5 h-5" style={{ color: colors.primary }} />
@@ -934,9 +936,9 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(({ variant = "des
           </button>
           <button
             onClick={() => {
-              setShowCreateModal(true);
+              setPaidFeatureModal('createProject');
             }}
-            className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-medium transition-all hover:bg-black/5 text-left"
+            className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-medium transition-all hover:bg-black/5 text-left cursor-pointer"
             style={{ color: colors.textPrimary }}
           >
             <FolderPlus className="w-5 h-5" style={{ color: colors.primary }} />
@@ -1120,9 +1122,6 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(({ variant = "des
                             className="w-5 h-5" 
                             strokeWidth={active ? 3 : 2.4}
                           />
-                          {(item as any).isPaidFeature && (
-                            <span className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white" />
-                          )}
                         </div>
                       );
                     }}
@@ -1156,8 +1155,8 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(({ variant = "des
               onMouseLeave={handleTooltipMouseLeave}
             >
               <button
-                onClick={() => setShowJoinModal(true)}
-                className="flex items-center justify-center w-full px-3 py-3 rounded-xl transition-all duration-200 group"
+                onClick={() => setPaidFeatureModal('joinProject')}
+                className="flex items-center justify-center w-full px-3 py-3 rounded-xl transition-all duration-200 group cursor-pointer"
                 style={{
                   backgroundColor: "transparent",
                   color: colors.textPrimary,
@@ -1202,8 +1201,8 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(({ variant = "des
               onMouseLeave={handleTooltipMouseLeave}
             >
               <button
-                onClick={() => setShowCreateModal(true)}
-                className="flex items-center justify-center w-full px-3 py-3 rounded-xl transition-all duration-200 group"
+                onClick={() => setPaidFeatureModal('createProject')}
+                className="flex items-center justify-center w-full px-3 py-3 rounded-xl transition-all duration-200 group cursor-pointer"
                 style={{
                   backgroundColor: "transparent",
                   color: colors.textPrimary,
@@ -1551,6 +1550,12 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(({ variant = "des
       </AnimatePresence>
 
       {/* Modals */}
+      <PaidFeatureModal
+        isOpen={Boolean(paidFeatureModal)}
+        onClose={() => setPaidFeatureModal(null)}
+        feature={paidFeatureModal || 'createProject'}
+      />
+
       <CreateProjectModal
         isOpen={showCreateModal}
         onClose={() => setShowCreateModal(false)}

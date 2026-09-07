@@ -13,17 +13,20 @@ import Layout from '@/components/layout';
 import { toast, Toaster } from 'react-hot-toast';
 import { 
   Users, Layers, MessageSquare, Check, UserPlus,
-  Send, HelpCircle, Code, Plus, X, ArrowRight, UserCheck,
+  Send, HelpCircle, Plus, X, ArrowRight, UserCheck,
   Search, ShieldCheck, Target, FileText, CheckSquare,
-  Folder, PlayCircle, Activity, History, GraduationCap,
+  History, GraduationCap,
   Rocket, HeartHandshake, AlertTriangle, CheckCheck, Compass,
   RefreshCw, Mail, FolderOpen, ChevronRight, Clock,
-  Bell, Pin, Paperclip, ExternalLink, Lock, ArrowLeft
+  Bell, Pin, Paperclip, ExternalLink, Lock, Briefcase,
+  Sparkles, Loader2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { subscribeRealtimeEvent, emitRealtimeEvent, connectLiveStream } from '@/utils/realtimeSync';
 import LeaderTasksTab from '@/pages/ProjectLeader/Dashboard/TasksTab/index';
 import ProjectMemberDashboard from '@/pages/ProjectMember/Dashboard/index';
+import { ProblemEnquiryCanvas } from '@/components/ProblemEnquiryCanvas';
+import NoticeBoardView from '@/components/NoticeBoard/NoticeBoardView';
 
 const isFemaleGender = (val: any) => {
   if (!val) return false;
@@ -83,20 +86,89 @@ const ParticipantDashboard: React.FC = () => {
 
   const [team, setTeam] = useState<Team | null>(null);
   const [teamMembers, setTeamMembers] = useState<any[]>([]);
+  const [showTeamSizeActionModal, setShowTeamSizeActionModal] = useState<boolean>(false);
+
+  const isMentorMember = (m: any) => {
+    if (!m) return false;
+    // The team leader is a student competitor, NEVER a mentor!
+    if (
+      m.is_leader ||
+      m.role === 'team_leader' ||
+      m.role === 'leader' ||
+      m.role === 'TEAM_LEADER' ||
+      (team?.leader_id && (m.iam_user_id === team.leader_id || m.user_id === team.leader_id || m.User?.id === team.leader_id || m.id === team.leader_id)) ||
+      (team?.leader_iam_id && (m.iam_user_id === team.leader_iam_id || m.user_id === team.leader_iam_id || m.User?.id === team.leader_iam_id)) ||
+      (team?.created_by && (m.iam_user_id === team.created_by || m.user_id === team.created_by || m.User?.id === team.created_by))
+    ) {
+      return false;
+    }
+    return (
+      m.role === 'mentor' ||
+      m.role === 'advisor' ||
+      m.role === 'faculty_mentor' ||
+      m.User?.role === 'faculty' ||
+      m.User?.role === 'mentor' ||
+      m.User?.role === 'industry_expert' ||
+      Boolean(m.User?.mentor_type) ||
+      Boolean(m.mentor_type) ||
+      (team?.mentor_id && (m.iam_user_id === team.mentor_id || m.User?.id === team.mentor_id || m.user_id === team.mentor_id)) ||
+      (team?.mentor_email && m.User?.email && m.User.email.toLowerCase() === team.mentor_email.toLowerCase())
+    );
+  };
 
   const isCurrentUserLeader = useMemo(() => {
-    if (!team || !user?.id) return false;
-    if ((team as any).leader_id === user.id || (team as any).leader_iam_id === user.id || (team as any).created_by === user.id) {
+    if (!team) return false;
+    if (user?.role === 'team_leader') return true;
+    if (user?.id && ((team as any).leader_id === user.id || (team as any).leader_iam_id === user.id || (team as any).created_by === user.id)) {
       return true;
     }
     const currentMember = teamMembers.find((m: any) => 
-      m.iam_user_id === user.id || 
-      m.user_id === user.id || 
-      m.User?.id === user.id ||
-      (m.User?.email && user.email && m.User.email.toLowerCase() === user.email.toLowerCase())
+      (user?.id && (m.iam_user_id === user.id || m.user_id === user.id || m.User?.id === user.id)) ||
+      (m.User?.email && user?.email && m.User.email.toLowerCase() === user.email.toLowerCase())
     );
     return Boolean(currentMember?.is_leader || currentMember?.role === 'leader' || currentMember?.role === 'TEAM_LEADER');
-  }, [team, user?.id, user?.email, teamMembers]);
+  }, [team, user?.id, user?.role, user?.email, teamMembers]);
+
+  // Ensure the team leader is explicitly included in the team roster for member counting and UI display
+  const allTeamMembers = useMemo(() => {
+    if (!team) return teamMembers;
+    const hasLeader = teamMembers.some((m: any) => 
+      m.is_leader || 
+      m.role === 'team_leader' || 
+      m.role === 'leader' ||
+      m.role === 'TEAM_LEADER' ||
+      (team.leader_id && (m.iam_user_id === team.leader_id || m.user_id === team.leader_id || m.User?.id === team.leader_id || m.id === team.leader_id)) ||
+      (team.leader_iam_id && (m.iam_user_id === team.leader_iam_id || m.user_id === team.leader_iam_id || m.User?.id === team.leader_iam_id)) ||
+      (team.created_by && (m.iam_user_id === team.created_by || m.user_id === team.created_by || m.User?.id === team.created_by))
+    );
+
+    if (hasLeader) {
+      return teamMembers;
+    }
+
+    const leaderUser = (team as any).Leader || (team as any).leader || (team as any).User || (isCurrentUserLeader ? user : null);
+    const leaderMember = {
+      id: `leader-${team.leader_id || (team as any).leader_iam_id || (team as any).created_by || 'lead'}`,
+      iam_user_id: team.leader_id || (team as any).leader_iam_id || (team as any).created_by || leaderUser?.id,
+      user_id: team.leader_id || (team as any).leader_iam_id || (team as any).created_by || leaderUser?.id,
+      is_leader: true,
+      role: 'team_leader',
+      User: leaderUser ? {
+        id: leaderUser.id || team.leader_id,
+        name: leaderUser.display_name || leaderUser.name || (team as any).leader_name || 'Team Leader',
+        display_name: leaderUser.display_name || leaderUser.name || (team as any).leader_name || 'Team Leader',
+        email: leaderUser.email || (team as any).leader_email || '',
+        gender: leaderUser.gender || (studentProfile as any)?.gender || '',
+      } : {
+        id: team.leader_id,
+        name: (team as any).leader_name || 'Team Leader',
+        display_name: (team as any).leader_name || 'Team Leader',
+        email: (team as any).leader_email || '',
+        gender: '',
+      }
+    };
+    return [leaderMember, ...teamMembers];
+  }, [team, teamMembers, isCurrentUserLeader, user, studentProfile]);
   const [eventChallenges, setEventChallenges] = useState<any[]>([]);
   const [matchmakerList, setMatchmakerList] = useState<any[]>([]);
   const [incompleteTeams, setIncompleteTeams] = useState<any[]>([]);
@@ -110,20 +182,18 @@ const ParticipantDashboard: React.FC = () => {
   const [subUrl, setSubUrl] = useState('');
   const [subRepo, setSubRepo] = useState('');
   const [subPitch, setSubPitch] = useState('');
-
-  // 13 HACKATHON WORKSPACE FEATURES STATE
-  const [workspaceSubTab, setWorkspaceSubTab] = useState<'overview' | 'plan_tasks' | 'prototype_docs' | 'updates_feedback'>('overview');
-
-  // Prototype, Files & Logs (PURE REAL API DATA - NO HARDCODED DUMMY FALLBACKS)
-  const [prototypeUrl, setPrototypeUrl] = useState('');
   const [prototypeDemoVideo, setPrototypeDemoVideo] = useState('');
   const [prototypeCredentials, setPrototypeCredentials] = useState('');
 
-  const [filesList, setFilesList] = useState<any[]>([]);
-  const [progressUpdates, setProgressUpdates] = useState<any[]>([]);
-  const [newProgressText, setNewProgressText] = useState('');
-  const [mentorComments] = useState<any[]>([]);
-  const [submissionHistory] = useState<any[]>([]);
+  // 4 STREAMLINED HACKATHON WORKSPACE TABS
+  const [workspaceSubTab, setWorkspaceSubTab] = useState<'tasks' | 'problem_canvas' | 'submissions_discussions' | 'notice_board'>('tasks');
+
+  // Team & Mentor Discussions State (Scoped by team_id primary key)
+  const [teamDiscussions, setTeamDiscussions] = useState<any[]>([]);
+  const [isDiscussionsLoading, setIsDiscussionsLoading] = useState<boolean>(false);
+  const [newDiscussionText, setNewDiscussionText] = useState<string>('');
+  const [isSendingDiscussion, setIsSendingDiscussion] = useState<boolean>(false);
+  const discussionBottomRef = React.useRef<HTMLDivElement>(null);
 
   // Choice Page / Join Team State
   const [joinCodeInput, setJoinCodeInput] = useState('');
@@ -133,7 +203,7 @@ const ParticipantDashboard: React.FC = () => {
   const [mentoredProjects, setMentoredProjects] = useState<any[]>([]);
   const [activeProjects, setActiveProjects] = useState<any[]>([]);
   const [mentorInvitations, setMentorInvitations] = useState<any[]>([]);
-  const [teamMentorRequests, setTeamMentorRequests] = useState<any[]>([]);
+  const [_teamMentorRequests, setTeamMentorRequests] = useState<any[]>([]);
   const [isInvitationsModalOpen, setIsInvitationsModalOpen] = useState<boolean>(false);
   const [isFetchingInvites, setIsFetchingInvites] = useState<boolean>(false);
 
@@ -703,12 +773,7 @@ const ParticipantDashboard: React.FC = () => {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  // Vacancy Posting State (Team Leader)
-  const [roleTitle, setRoleTitle] = useState('');
-  const [roleSkills, setRoleSkills] = useState('');
-  const [roleEligibility, setRoleEligibility] = useState('');
-  const [rolePreference, setRolePreference] = useState('');
-  const [isPublishingVacancy, setIsPublishingVacancy] = useState(false);
+
 
   // Zero-Refresh Real-time Synchronization Engine (BroadcastChannel + SSE + Heartbeat)
   useEffect(() => {
@@ -889,6 +954,52 @@ const ParticipantDashboard: React.FC = () => {
     }
   };
 
+  // Load Team Discussions (Scoped strictly by team_id primary key)
+  const loadTeamDiscussions = async (silent = false) => {
+    if (!team?.id) return;
+    try {
+      if (!silent) setIsDiscussionsLoading(true);
+      const msgs = await EventService.getTeamDiscussions(team.id);
+      if (Array.isArray(msgs)) {
+        setTeamDiscussions(msgs);
+      }
+    } catch (err) {
+      if (!silent) console.warn('Failed to load team discussions:', err);
+    } finally {
+      if (!silent) setIsDiscussionsLoading(false);
+    }
+  };
+
+  const handleSendTeamDiscussion = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!newDiscussionText.trim() || isSendingDiscussion || !team?.id) return;
+    const textToSend = newDiscussionText.trim();
+    setNewDiscussionText('');
+    setIsSendingDiscussion(true);
+
+    try {
+      await EventService.sendTeamDiscussionMessage(team.id, textToSend);
+      await loadTeamDiscussions(true);
+      setTimeout(() => {
+        discussionBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+      }, 100);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to send message');
+    } finally {
+      setIsSendingDiscussion(false);
+    }
+  };
+
+  useEffect(() => {
+    if (workspaceSubTab === 'submissions_discussions' && team?.id) {
+      loadTeamDiscussions();
+      const interval = setInterval(() => {
+        loadTeamDiscussions(true);
+      }, 4000);
+      return () => clearInterval(interval);
+    }
+  }, [workspaceSubTab, team?.id]);
+
   const handleCreateThread = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedEvent) return;
@@ -935,37 +1046,7 @@ const ParticipantDashboard: React.FC = () => {
     }
   };
 
-  const handlePublishVacancy = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedEvent || !team) return;
-    if (!roleTitle.trim()) {
-      toast.error('Role title is required for publishing a vacancy');
-      return;
-    }
 
-    setIsPublishingVacancy(true);
-    try {
-      const skillsArray = roleSkills.split(',').map(s => s.trim()).filter(Boolean);
-      await StudentProfileService.createJobPost({
-        event_id: selectedEvent.id,
-        team_id: team.id,
-        post_type: 'event',
-        role_title: roleTitle.trim(),
-        required_skills: skillsArray,
-        eligibility: roleEligibility.trim(),
-        preference: rolePreference.trim(),
-      });
-      toast.success(`Role vacancy "${roleTitle}" published live to College Job Feed!`);
-      setRoleTitle('');
-      setRoleSkills('');
-      setRoleEligibility('');
-      setRolePreference('');
-    } catch (err) {
-      toast.error('Failed to publish vacancy post.');
-    } finally {
-      setIsPublishingVacancy(false);
-    }
-  };
 
   // TEAM FORMATION & ONBOARDING CRITERIA STATES
   const [selectedPS, setSelectedPS] = useState<any | null>(null);
@@ -1079,22 +1160,24 @@ const ParticipantDashboard: React.FC = () => {
       false
     );
     
-    const currentSize = teamMembers.length;
+    const studentMembers = allTeamMembers.filter((m: any) => !isMentorMember(m));
+    const activeMentors = allTeamMembers.filter((m: any) => isMentorMember(m));
+    const currentSize = studentMembers.length;
     const isOverCapacity = currentSize > maxSize;
     const isMaxCapacityReached = currentSize >= maxSize;
     const teamSizeOk = currentSize >= minSize && currentSize <= maxSize;
 
     const errors: string[] = [];
 
-    // 1. Team size validation
+    // 1. Team size validation (Strictly student competitors, excluding mentors)
     if (currentSize < minSize) {
-      errors.push(`Team has ${currentSize} member(s). Minimum required by institution: ${minSize}. Need ${minSize - currentSize} more.`);
+      errors.push(`Team has ${currentSize} student member(s). Minimum required by institution: ${minSize}. Need ${minSize - currentSize} more.`);
     } else if (currentSize > maxSize) {
-      errors.push(`Team has ${currentSize} members which exceeds the maximum limit of ${maxSize} members.`);
+      errors.push(`Team has ${currentSize} student members which exceeds the maximum limit of ${maxSize} members.`);
     }
 
     // 2. Mandatory female member inclusion check
-    const hasFemaleMember = teamMembers.some((m: any) => {
+    const hasFemaleMember = studentMembers.some((m: any) => {
       const memberGender = m.gender || m.User?.gender || m.user?.gender || m.gender_type || m.form_responses?.gender || m.form_responses?.Gender;
       if (isFemaleGender(memberGender)) return true;
 
@@ -1121,7 +1204,7 @@ const ParticipantDashboard: React.FC = () => {
         (team as any)?.leader_id === user?.id || 
         (team as any)?.leader_iam_id === user?.id || 
         (team as any)?.created_by === user?.id ||
-        teamMembers.some((m: any) => (
+        studentMembers.some((m: any) => (
           (user?.id && (m.user_id === user.id || m.iam_user_id === user.id || m.User?.id === user.id)) ||
           (user?.email && m.User?.email && m.User.email.toLowerCase() === user.email.toLowerCase())
         ))
@@ -1147,26 +1230,98 @@ const ParticipantDashboard: React.FC = () => {
       errors.push(`No Problem Statement selected & locked for team charter.`);
     }
 
-    // 4. Faculty mentor onboarding check
-    const isMentorAssigned = Boolean(
+    // 4. Faculty mentor onboarding & custom governance allocation check
+    const mentorPolicy = guidelines.mentor_allocation_policy || {};
+    const isCustomMentorPolicy = Boolean(mentorPolicy.enabled);
+    const mentorMode = mentorPolicy.mode || 'exact';
+    const requiredExactMentors = Number(mentorPolicy.exact_count) || 2;
+    const minRequiredMentors = Number(mentorPolicy.min_mentors) || 2;
+    const maxPermittedMentors = Number(mentorPolicy.max_mentors) || 4;
+
+    const isSingleMentorAssigned = Boolean(
       (team as any)?.mentor_status === 'assigned' ||
       (team as any)?.mentor_id ||
       (onboardedMentor && (team as any)?.mentor_status !== 'invited' && (team as any)?.mentor_status !== 'declined')
     );
     const isMentorInvited = Boolean(
-      ((team as any)?.mentor_status === 'invited' || (team as any)?.mentor_invitation?.status === 'pending') && !isMentorAssigned
+      ((team as any)?.mentor_status === 'invited' || (team as any)?.mentor_invitation?.status === 'pending') && !isSingleMentorAssigned
     );
     const isMentorDeclined = Boolean(
-      ((team as any)?.mentor_status === 'declined' || (team as any)?.mentor_invitation?.status === 'revoked') && !isMentorAssigned
+      ((team as any)?.mentor_status === 'declined' || (team as any)?.mentor_invitation?.status === 'revoked') && !isSingleMentorAssigned
     );
-    const mentorOk = isMentorAssigned;
-    if (!mentorOk) {
-      if (isMentorInvited) {
-        errors.push(`Faculty Mentor invitation sent to ${(team as any)?.mentor_name || 'mentor'}. Awaiting acceptance.`);
-      } else if (isMentorDeclined) {
-        errors.push(`Faculty Mentor invitation was declined. Please invite another mentor.`);
-      } else {
-        errors.push(`Faculty Mentor not onboarded yet.`);
+
+    const assignedMentorCount = Math.max(
+      activeMentors.length,
+      isSingleMentorAssigned ? 1 : 0
+    );
+
+    let mentorOk = isSingleMentorAssigned;
+    let mentorValueText = '';
+    let mentorSubText = '';
+    let mentorStatusText = '';
+
+    if (!isCustomMentorPolicy) {
+      // Default rule: max 1 mentor per team
+      mentorOk = isSingleMentorAssigned;
+      mentorValueText = isSingleMentorAssigned
+        ? ((team as any)?.mentor_name || onboardedMentor?.name || activeMentors[0]?.User?.display_name || activeMentors[0]?.User?.name || 'Assigned')
+        : isMentorInvited
+          ? `Invited: ${(team as any)?.mentor_name || 'Pending'}`
+          : isMentorDeclined
+            ? 'Invite Declined'
+            : 'Not Onboarded';
+      mentorSubText = isSingleMentorAssigned
+        ? 'Faculty Mentorship • Active'
+        : isMentorInvited
+          ? 'Awaiting Faculty Acceptance'
+          : isMentorDeclined
+            ? 'Mentor Declined Request'
+            : 'Faculty Mentorship (Max 1)';
+      mentorStatusText = mentorOk
+        ? 'Faculty mentor assigned & active.'
+        : isMentorInvited
+          ? 'Invitation sent. Waiting for faculty acceptance.'
+          : isMentorDeclined
+            ? 'Mentor declined request. Please invite another mentor.'
+            : 'Onboard a faculty mentor to guide team execution.';
+
+      if (!mentorOk) {
+        if (isMentorInvited) {
+          errors.push(`Faculty Mentor invitation sent to ${(team as any)?.mentor_name || 'mentor'}. Awaiting acceptance.`);
+        } else if (isMentorDeclined) {
+          errors.push(`Faculty Mentor invitation was declined. Please invite another mentor.`);
+        } else {
+          errors.push(`Faculty Mentor not onboarded yet.`);
+        }
+      }
+    } else if (mentorMode === 'exact') {
+      mentorOk = assignedMentorCount >= requiredExactMentors;
+      mentorValueText = `${assignedMentorCount} / ${requiredExactMentors} Mentors`;
+      mentorSubText = `Requires exactly ${requiredExactMentors} mentors per team`;
+      mentorStatusText = mentorOk
+        ? `All ${requiredExactMentors} required mentors assigned & active.`
+        : `Need ${requiredExactMentors - assignedMentorCount} more mentor(s) to fulfill governance quota.`;
+
+      if (!mentorOk) {
+        errors.push(`Team requires ${requiredExactMentors} faculty mentors. Currently has ${assignedMentorCount}.`);
+      }
+    } else {
+      // Range mode
+      mentorOk = assignedMentorCount >= minRequiredMentors && assignedMentorCount <= maxPermittedMentors;
+      mentorValueText = `${assignedMentorCount} / ${minRequiredMentors} Mentors`;
+      mentorSubText = `Permitted Range: ${minRequiredMentors}–${maxPermittedMentors} Mentors`;
+      mentorStatusText = assignedMentorCount > maxPermittedMentors
+        ? `⚠️ Exceeds maximum permitted mentors (${maxPermittedMentors} max)`
+        : mentorOk
+        ? `Mentor range requirement satisfied (${minRequiredMentors}–${maxPermittedMentors} active).`
+        : `Need ${minRequiredMentors - assignedMentorCount} more mentor(s) to meet minimum.`;
+
+      if (!mentorOk) {
+        if (assignedMentorCount < minRequiredMentors) {
+          errors.push(`Team requires at least ${minRequiredMentors} faculty mentors. Currently has ${assignedMentorCount}.`);
+        } else if (assignedMentorCount > maxPermittedMentors) {
+          errors.push(`Team exceeds maximum mentor limit of ${maxPermittedMentors}. Currently has ${assignedMentorCount}.`);
+        }
       }
     }
 
@@ -1213,28 +1368,10 @@ const ParticipantDashboard: React.FC = () => {
         id: 'faculty_mentor',
         number: 3,
         title: '3. FACULTY MENTOR',
-        value: isMentorAssigned
-          ? ((team as any)?.mentor_name || onboardedMentor?.name || 'Assigned')
-          : isMentorInvited
-            ? `Invited: ${(team as any)?.mentor_name || 'Pending'}`
-            : isMentorDeclined
-              ? 'Invite Declined'
-              : 'Not Onboarded',
-        subText: isMentorAssigned
-          ? 'Faculty Mentorship • Active'
-          : isMentorInvited
-            ? 'Awaiting Faculty Acceptance'
-            : isMentorDeclined
-              ? 'Mentor Declined Request'
-              : 'Faculty Mentorship',
+        value: mentorValueText,
+        subText: mentorSubText,
         satisfied: mentorOk,
-        statusText: mentorOk
-          ? 'Faculty mentor assigned & active.'
-          : isMentorInvited
-            ? 'Invitation sent. Waiting for faculty acceptance.'
-            : isMentorDeclined
-              ? 'Mentor declined request. Please invite another mentor.'
-              : 'Onboard a faculty mentor to guide team execution.',
+        statusText: mentorStatusText,
         icon: UserCheck,
       },
       ...(mandatoryFemale ? [{
@@ -2815,9 +2952,12 @@ const ParticipantDashboard: React.FC = () => {
 
   const teamConstraints = checkTeamConstraints();
 
-  // 1. IF TEAM FORMATION & ONBOARDING CRITERIA ARE NOT YET MET:
+  // Hackathon Workspace Lock: while team formation is in-progress, workspace is strictly locked
+  const isWorkspaceLocked = true;
+
+  // 1. IF TEAM FORMATION & ONBOARDING CRITERIA ARE NOT YET MET OR WORKSPACE IS LOCKED:
   // Render the Team Formation & Governance Hub where Leader views potential members, posts vacancies, accepts/rejects applications, locks PS & onboards mentor
-  if (!teamConstraints.passed) {
+  if (isWorkspaceLocked || !teamConstraints.passed) {
     return (
       <Layout>
         <Toaster position="top-right" />
@@ -2827,14 +2967,14 @@ const ParticipantDashboard: React.FC = () => {
           <div className="p-6 rounded-3xl bg-white border border-[#E8DFD1] shadow-sm space-y-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-stone-100 pb-4">
               <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black uppercase tracking-wider">
-                  Team Formation & Onboarding Activity In-Progress
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-2 max-w-full">
+                  <span className="px-2.5 sm:px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[9px] sm:text-[10px] font-black uppercase tracking-wider inline-block">
+                    Team Formation & Onboarding Activity In-Progress
                   </span>
-                  <span className="text-xs font-mono font-bold text-stone-500">
+                  <span className="text-[11px] sm:text-xs font-mono font-bold text-stone-700 bg-[#FAF6F0] px-2 py-0.5 rounded border border-stone-200 inline-block">
                     Team: {team.name} {isCurrentUserLeader && `(${team.invite_code})`}
                   </span>
-                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                  <span className={`px-2 sm:px-2.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider inline-block ${
                     isCurrentUserLeader 
                       ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' 
                       : 'bg-blue-100 text-blue-900 border border-blue-200'
@@ -2870,38 +3010,72 @@ const ParticipantDashboard: React.FC = () => {
                 )}
 
                 {isCurrentUserLeader && (
-                  <button
-                    type="button"
-                    onClick={() => setIsInviteModalOpen(true)}
-                    className="px-4 py-3 rounded-2xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black shadow-xs flex items-center gap-2 transition-all cursor-pointer"
-                  >
-                    <UserPlus className="w-4 h-4" />
-                    <span>Recruit Candidate</span>
-                  </button>
+                  !teamConstraints.isMaxCapacityReached ? (
+                    <button
+                      type="button"
+                      onClick={() => setIsInviteModalOpen(true)}
+                      className="px-4 py-3 rounded-2xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black shadow-xs flex items-center gap-2 transition-all cursor-pointer"
+                    >
+                      <UserPlus className="w-4 h-4" />
+                      <span>Recruit Candidate</span>
+                    </button>
+                  ) : (
+                    <div className="px-4 py-3 rounded-2xl bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-xs">
+                      <Check className="w-4 h-4 text-emerald-700 stroke-[3]" />
+                      <span>Team Full ({teamConstraints.currentSize}/{teamConstraints.maxSize})</span>
+                    </div>
+                  )
                 )}
               </div>
             </div>
 
             {/* DYNAMIC CRITERIA CHECKLIST STATUS CARDS */}
             <div className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 ${
-              teamConstraints.criteriaList.length >= 4 ? 'lg:grid-cols-4' : ''
+              teamConstraints.criteriaList.length >= 5
+                ? 'xl:grid-cols-5 lg:grid-cols-4'
+                : teamConstraints.criteriaList.length === 4
+                ? 'lg:grid-cols-4'
+                : 'lg:grid-cols-3'
             } gap-4 pt-1`}>
               {teamConstraints.criteriaList.map((crit) => {
                 const IconComp = crit.icon;
+                const isPending = !crit.satisfied;
+
+                let handleCardClick: (() => void) | undefined = undefined;
+                if (isPending) {
+                  if (crit.id === 'team_size') {
+                    handleCardClick = () => setShowTeamSizeActionModal(true);
+                  } else if (crit.id === 'ps_selection') {
+                    handleCardClick = () => navigate(`/events/${selectedEvent.id}/problem-statements/select`);
+                  } else if (crit.id === 'faculty_mentor') {
+                    handleCardClick = () => navigate(`/events/${selectedEvent.id}/mentors/select`);
+                  }
+                }
+
+                const isClickable = Boolean(handleCardClick);
+
                 return (
                   <div
                     key={crit.id}
-                    className={`p-4 rounded-2xl border ${
+                    onClick={handleCardClick}
+                    role={isClickable ? 'button' : undefined}
+                    tabIndex={isClickable ? 0 : undefined}
+                    onKeyDown={isClickable ? (e) => { if (e.key === 'Enter' || e.key === ' ') handleCardClick?.(); } : undefined}
+                    className={`p-4 rounded-2xl border transition-all select-none ${
                       crit.isError
                         ? 'bg-rose-50/70 border-rose-300'
                         : crit.satisfied
-                        ? 'bg-emerald-50/60 border-emerald-300'
+                        ? 'bg-emerald-50/60 border-emerald-300 cursor-default'
                         : 'bg-amber-50/60 border-amber-300'
+                    } ${
+                      isClickable
+                        ? 'cursor-pointer hover:shadow-md hover:border-[#1B4332] hover:bg-amber-100/40 hover:scale-[1.01] active:scale-[0.99] group'
+                        : ''
                     } space-y-1.5`}
                   >
                     <div className="flex justify-between items-center gap-2">
                       <span className="text-xs font-black uppercase tracking-wider text-stone-700 flex items-center gap-1.5 truncate">
-                        <IconComp className="w-4 h-4 text-[#2D6A4F] shrink-0" />
+                        <IconComp className={`w-4 h-4 text-[#2D6A4F] shrink-0 ${isClickable ? 'group-hover:scale-110 transition-transform' : ''}`} />
                         <span className="truncate">{crit.title}</span>
                       </span>
                       <span
@@ -2916,8 +3090,13 @@ const ParticipantDashboard: React.FC = () => {
                         {crit.isError ? 'Exceeded' : crit.satisfied ? 'Satisfied' : 'Pending'}
                       </span>
                     </div>
-                    <div className="text-base font-black text-stone-900 truncate">
-                      {crit.value}
+                    <div className="text-base font-black text-stone-900 truncate flex items-center justify-between">
+                      <span className="truncate">{crit.value}</span>
+                      {isClickable && (
+                        <span className="text-[10px] font-bold text-[#1B4332] opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-0.5">
+                          Action →
+                        </span>
+                      )}
                     </div>
                     <p className="text-[11px] text-stone-600 font-medium line-clamp-2">
                       {crit.statusText}
@@ -3065,8 +3244,8 @@ const ParticipantDashboard: React.FC = () => {
                 </div>
               )}
 
-              {/* SECTION 2: RECOMMENDED MEMBER PROFILES (KEYWORD / SKILL MATCHING) */}
-              {(!teamConstraints.teamSizeOk || !teamConstraints.femaleMemberOk || jobPostsList.length > 0) && (
+              {/* SECTION 2: RECOMMENDED MEMBER PROFILES (LEADER-ONLY) */}
+              {isCurrentUserLeader && (!teamConstraints.teamSizeOk || !teamConstraints.femaleMemberOk || jobPostsList.length > 0) && (
                 <div className="p-6 rounded-3xl bg-white border border-[#E8DFD1] shadow-sm space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 pb-3">
                     <div>
@@ -3153,23 +3332,14 @@ const ParticipantDashboard: React.FC = () => {
                               >
                                 View Profile
                               </button>
-                              {isCurrentUserLeader && (
+                              {isCurrentUserLeader && !teamConstraints.isMaxCapacityReached && (
                                 <button
                                   type="button"
-                                  disabled={teamConstraints.isMaxCapacityReached}
                                   onClick={() => {
-                                    if (teamConstraints.isMaxCapacityReached) {
-                                      toast.error(`Cannot invite: Team has reached maximum capacity of ${teamConstraints.maxSize} members.`);
-                                      return;
-                                    }
                                     setPrefillInviteCandidate(agent);
                                     setIsInviteModalOpen(true);
                                   }}
-                                  className={`flex-1 py-1.5 rounded-lg text-[10px] font-black shadow-xs flex items-center justify-center gap-1 transition-all ${
-                                    teamConstraints.isMaxCapacityReached
-                                      ? 'bg-stone-200 text-stone-400 border border-stone-300 cursor-not-allowed'
-                                      : 'bg-[#1B4332] hover:bg-[#123124] text-white cursor-pointer'
-                                  }`}
+                                  className="flex-1 py-1.5 rounded-lg text-[10px] font-black shadow-xs flex items-center justify-center gap-1 transition-all bg-[#1B4332] hover:bg-[#123124] text-white cursor-pointer"
                                 >
                                   <UserPlus className="w-3 h-3" />
                                   <span>Invite to Team</span>
@@ -3184,101 +3354,98 @@ const ParticipantDashboard: React.FC = () => {
                 </div>
               )}
 
-              {/* SECTION 3: INCOMING CANDIDATE APPLICATIONS REVIEW */}
-              <div className="p-6 rounded-3xl bg-white border border-[#E8DFD1] shadow-sm space-y-4">
-                <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-                  <h3 className="text-base font-black text-stone-900 flex items-center gap-2">
-                    <FileText className="w-5 h-5 text-[#1B4332]" />
-                    <span>Incoming Candidate Applications ({teamApplicants.filter(a => (a.status || '').toLowerCase() === 'pending').length})</span>
-                  </h3>
-                  {isCurrentUserLeader && (
-                    <button
-                      type="button"
-                      onClick={() => setIsInviteModalOpen(true)}
-                      className="text-xs font-bold text-[#1B4332] hover:underline cursor-pointer"
-                    >
-                      Post Vacancy
-                    </button>
-                  )}
-                </div>
+              {/* SECTION 3: INCOMING CANDIDATE APPLICATIONS REVIEW (LEADER-ONLY) */}
+              {isCurrentUserLeader && (
+                <div className="p-6 rounded-3xl bg-white border border-[#E8DFD1] shadow-sm space-y-4">
+                  <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+                    <h3 className="text-base font-black text-stone-900 flex items-center gap-2">
+                      <FileText className="w-5 h-5 text-[#1B4332]" />
+                      <span>Incoming Candidate Applications ({teamApplicants.filter(a => (a.status || '').toLowerCase() === 'pending').length})</span>
+                    </h3>
+                    {!teamConstraints.isMaxCapacityReached && (
+                      <button
+                        type="button"
+                        onClick={() => setIsInviteModalOpen(true)}
+                        className="text-xs font-bold text-[#1B4332] hover:underline cursor-pointer"
+                      >
+                        Post Vacancy
+                      </button>
+                    )}
+                  </div>
 
-                <div className="space-y-3">
-                  {teamApplicants.filter(a => (a.status || '').toLowerCase() === 'pending').length === 0 ? (
-                    <p className="text-xs text-stone-400 italic text-center py-5 bg-[#FAF6F0] rounded-2xl border border-[#E8DFD1]">
-                      No pending applicant requests at this moment. Post role vacancies to receive applications.
-                    </p>
-                  ) : (
-                    teamApplicants.filter(a => (a.status || '').toLowerCase() === 'pending').map((app) => {
-                      const candidateName = app.applicant_name || app.name || 'Candidate Applicant';
-                      const candidateEmail = app.applicant_email || app.email || '';
-                      const candidateRole = app.role_title || app.role || 'Team Member';
-                      const candidateSkills = Array.isArray(app.skills) ? app.skills : [];
-                      const candidateMessage = app.message || '';
+                  <div className="space-y-3">
+                    {teamApplicants.filter(a => (a.status || '').toLowerCase() === 'pending').length === 0 ? (
+                      <p className="text-xs text-stone-400 italic text-center py-5 bg-[#FAF6F0] rounded-2xl border border-[#E8DFD1]">
+                        No pending applicant requests at this moment. Post role vacancies to receive applications.
+                      </p>
+                    ) : (
+                      teamApplicants.filter(a => (a.status || '').toLowerCase() === 'pending').map((app) => {
+                        const candidateName = app.applicant_name || app.name || 'Candidate Applicant';
+                        const candidateEmail = app.applicant_email || app.email || '';
+                        const candidateRole = app.role_title || app.role || 'Team Member';
+                        const candidateSkills = Array.isArray(app.skills) ? app.skills : [];
+                        const candidateMessage = app.message || '';
 
-                      return (
-                        <div
-                          key={app.id}
-                          className="p-4 rounded-2xl bg-[#FAF6F0] border border-[#E8DFD1] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                        >
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-2">
-                              <h5 className="font-extrabold text-xs text-stone-900">{candidateName}</h5>
-                              <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-900 text-[9px] font-black uppercase">
-                                {candidateRole}
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-stone-500">{candidateEmail}{app.department ? ` • ${app.department}` : ''}</p>
-                            {candidateMessage && (
-                              <p className="text-[11px] text-stone-700 italic bg-white/70 p-2 rounded-lg border border-stone-200 mt-1 max-w-xl">
-                                "{candidateMessage}"
-                              </p>
-                            )}
-                            {candidateSkills.length > 0 && (
-                              <div className="flex flex-wrap gap-1 mt-1.5">
-                                {candidateSkills.map((s: string) => (
-                                  <span key={s} className="px-2 py-0.5 rounded bg-white text-stone-700 text-[9px] font-bold border border-stone-200">
-                                    {s}
-                                  </span>
-                                ))}
+                        return (
+                          <div
+                            key={app.id}
+                            className="p-4 rounded-2xl bg-[#FAF6F0] border border-[#E8DFD1] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                          >
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <h5 className="font-extrabold text-xs text-stone-900">{candidateName}</h5>
+                                <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-900 text-[9px] font-black uppercase">
+                                  {candidateRole}
+                                </span>
                               </div>
-                            )}
-                          </div>
+                              <p className="text-[11px] text-stone-500">{candidateEmail}{app.department ? ` • ${app.department}` : ''}</p>
+                              {candidateMessage && (
+                                <p className="text-[11px] text-stone-700 italic bg-white/70 p-2 rounded-lg border border-stone-200 mt-1 max-w-xl">
+                                  "{candidateMessage}"
+                                </p>
+                              )}
+                              {candidateSkills.length > 0 && (
+                                <div className="flex flex-wrap gap-1 mt-1.5">
+                                  {candidateSkills.map((s: string) => (
+                                    <span key={s} className="px-2 py-0.5 rounded bg-white text-stone-700 text-[9px] font-bold border border-stone-200">
+                                      {s}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
-                            {isCurrentUserLeader ? (
-                              <>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                disabled={isProcessingApplicant === app.id}
+                                onClick={() => handleRespondCandidateApplication(app.id, 'reject')}
+                                className="px-3.5 py-1.5 rounded-xl border border-stone-300 hover:bg-stone-100 text-stone-700 text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+                              >
+                                Decline
+                              </button>
+                              {!teamConstraints.isMaxCapacityReached ? (
                                 <button
                                   type="button"
                                   disabled={isProcessingApplicant === app.id}
                                   onClick={() => handleRespondCandidateApplication(app.id, 'accept')}
-                                  className="px-3 py-1.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-bold transition-all flex items-center gap-1 cursor-pointer disabled:opacity-50 shadow-2xs"
+                                  className="px-4 py-1.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black transition-all cursor-pointer shadow-2xs disabled:opacity-50"
                                 >
-                                  <Check className="w-3.5 h-3.5" />
-                                  <span>Accept</span>
+                                  Accept & Join Team
                                 </button>
-                                <button
-                                  type="button"
-                                  disabled={isProcessingApplicant === app.id}
-                                  onClick={() => handleRespondCandidateApplication(app.id, 'reject')}
-                                  className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-rose-50 text-stone-600 hover:text-rose-700 text-xs font-bold transition-all border border-stone-200 cursor-pointer disabled:opacity-50"
-                                >
-                                  <X className="w-3.5 h-3.5" />
-                                  <span>Decline</span>
-                                </button>
-                              </>
-                            ) : (
-                              <span className="px-3 py-1 rounded-full bg-stone-100 text-stone-500 text-[10px] font-bold border border-stone-200 flex items-center gap-1">
-                                <Clock className="w-3 h-3 text-stone-400" />
-                                <span>Pending Leader Review</span>
-                              </span>
-                            )}
+                              ) : (
+                                <span className="px-3 py-1.5 rounded-xl bg-stone-200 text-stone-500 text-[10px] font-bold">
+                                  Team Full
+                                </span>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })
-                  )}
+                        );
+                      })
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {/* RIGHT COLUMN (4 cols): Active Team Roster & Faculty Mentor Section */}
@@ -3289,7 +3456,7 @@ const ParticipantDashboard: React.FC = () => {
                 <div className="flex items-center justify-between border-b border-stone-100 pb-3">
                   <h3 className="text-sm font-bold text-stone-900 flex items-center gap-2">
                     <Users className="w-4 h-4 text-[#1B4332]" />
-                    <span>Current Team ({teamMembers.length})</span>
+                    <span>Current Team ({allTeamMembers.filter(m => !isMentorMember(m)).length}{allTeamMembers.filter(isMentorMember).length > 0 ? ` + ${allTeamMembers.filter(isMentorMember).length} Mentor` : ''})</span>
                   </h3>
                   <span className="text-[10px] font-mono font-bold bg-[#FAF6F0] px-2 py-0.5 rounded text-stone-700 border border-stone-200">
                     Code: {isCurrentUserLeader ? team.invite_code : '••••••'}
@@ -3297,16 +3464,9 @@ const ParticipantDashboard: React.FC = () => {
                 </div>
 
                 <div className="space-y-2.5">
-                  {teamMembers.map((m, idx) => {
-                    const isLeader = m.is_leader;
-                    const isMentor = m.role === 'mentor' || 
-                      m.role === 'advisor' ||
-                      m.User?.role === 'faculty' || 
-                      m.User?.role === 'mentor' || 
-                      m.User?.role === 'industry_expert' ||
-                      Boolean(m.User?.mentor_type) ||
-                      (team?.mentor_id && (m.iam_user_id === team.mentor_id || m.User?.id === team.mentor_id)) ||
-                      (team?.mentor_email && m.User?.email && m.User.email.toLowerCase() === team.mentor_email.toLowerCase());
+                  {allTeamMembers.map((m, idx) => {
+                    const isLeader = m.is_leader || m.role === 'team_leader' || m.role === 'leader';
+                    const isMentor = isMentorMember(m);
 
                     const mentorLabel = m.User?.mentor_type === 'industry' || m.User?.role === 'industry_expert'
                       ? 'Industry Mentor'
@@ -3351,17 +3511,24 @@ const ParticipantDashboard: React.FC = () => {
                 </div>
 
                 {isCurrentUserLeader && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPrefillInviteCandidate(null);
-                      setIsInviteModalOpen(true);
-                    }}
-                    className="w-full py-2.5 rounded-xl border border-dashed border-[#1B4332] text-[#1B4332] hover:bg-[#1B4332]/5 text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add Member via Email</span>
-                  </button>
+                  !teamConstraints.isMaxCapacityReached ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPrefillInviteCandidate(null);
+                        setIsInviteModalOpen(true);
+                      }}
+                      className="w-full py-2.5 rounded-xl border border-dashed border-[#1B4332] text-[#1B4332] hover:bg-[#1B4332]/5 text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Member via Email</span>
+                    </button>
+                  ) : (
+                    <div className="w-full py-2.5 rounded-xl bg-stone-100 border border-stone-200 text-stone-500 text-xs font-bold text-center flex items-center justify-center gap-1.5">
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Team Roster Full ({teamConstraints.currentSize}/{teamConstraints.maxSize} Members)</span>
+                    </div>
+                  )
                 )}
               </div>
 
@@ -3680,7 +3847,7 @@ const ParticipantDashboard: React.FC = () => {
           }}
           eventId={selectedEvent.id}
           teamId={team.id}
-          currentTeamSize={teamMembers.length}
+          currentTeamSize={teamConstraints.currentSize}
           maxTeamSize={teamConstraints.maxSize}
           isMaxCapacityReached={teamConstraints.isMaxCapacityReached}
           prefillCandidate={prefillInviteCandidate}
@@ -3691,735 +3858,476 @@ const ParticipantDashboard: React.FC = () => {
             setJobPostsList([...jobPostsList, newVacancy]);
           }}
         />
+
+        {/* TEAM SIZE REQUIREMENT ACTION MODAL */}
+        <AnimatePresence>
+          {showTeamSizeActionModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/40 backdrop-blur-xs">
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 10 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 10 }}
+                className="bg-white rounded-3xl border-2 border-[#D8CFBC] shadow-2xl p-6 max-w-md w-full space-y-5"
+              >
+                <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+                  <div className="flex items-center gap-2">
+                    <div className="w-9 h-9 rounded-xl bg-[#1B4332]/10 text-[#1B4332] flex items-center justify-center">
+                      <Users className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-black text-stone-900 uppercase tracking-wide">
+                        Recruit Team Members
+                      </h3>
+                      <p className="text-xs text-stone-500 font-medium">
+                        Select how you want to discover or invite teammates
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowTeamSizeActionModal(false)}
+                    className="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 flex items-center justify-center cursor-pointer transition-colors"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <p className="text-xs text-stone-600 leading-relaxed">
+                  Your team currently has <strong className="text-stone-900 font-black">{teamConstraints.currentSize}</strong> of <strong className="text-stone-900 font-black">{teamConstraints.minSize}</strong> required members. You can directly invite candidates via their registered email, or explore the live opportunity feed.
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowTeamSizeActionModal(false);
+                      setPrefillInviteCandidate(null);
+                      setIsInviteModalOpen(true);
+                    }}
+                    className="p-4 rounded-2xl border-2 border-[#1B4332] bg-[#1B4332] hover:bg-[#123124] text-white flex flex-col items-center text-center gap-2 transition-all cursor-pointer shadow-xs active:scale-[0.98]"
+                  >
+                    <UserPlus className="w-5 h-5" />
+                    <span className="text-xs font-black uppercase tracking-wider">Invite Member</span>
+                    <span className="text-[10px] text-white/80 font-medium">Direct email invitation</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowTeamSizeActionModal(false);
+                      navigate('/job-feed');
+                    }}
+                    className="p-4 rounded-2xl border-2 border-[#C9BDAB] bg-[#FAF7F2] hover:bg-white text-[#1B4332] flex flex-col items-center text-center gap-2 transition-all cursor-pointer shadow-2xs active:scale-[0.98]"
+                  >
+                    <Briefcase className="w-5 h-5 text-[#993300]" />
+                    <span className="text-xs font-black uppercase tracking-wider">Job Feed</span>
+                    <span className="text-[10px] text-stone-500 font-medium">Browse opportunity feed</span>
+                  </button>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
       </Layout>
     );
   }
 
   // 2. IF ALL TEAM FORMATION & GOVERNANCE CRITERIA ARE FULLY MET:
-  // Workspace is currently locked until event officially commences
-  const isWorkspaceLocked = true;
+  // Workspace is officially unlocked!
+  const activeProjectId = (team as any)?.id || selectedEvent?.id || eventId || '';
 
   return (
     <Layout>
       <Toaster position="top-right" />
       {renderInvitationsModal()}
 
-      {/* FULL-PAGE LOCK OVERLAY WHEN WORKSPACE IS LOCKED */}
-      {isWorkspaceLocked && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-stone-950/40 backdrop-blur-xl">
-          <div className="max-w-md w-full bg-white/95 backdrop-blur-2xl rounded-3xl border-2 border-[#D8CFBC] shadow-2xl p-8 sm:p-9 text-center space-y-6 animate-in fade-in zoom-in duration-200">
-            <div className="relative mx-auto w-20 h-20 rounded-3xl bg-gradient-to-tr from-amber-600 via-amber-500 to-amber-400 text-white flex items-center justify-center shadow-xl shadow-amber-500/30">
-              <div className="absolute -inset-2 rounded-3xl bg-amber-400/30 animate-pulse" />
-              <Lock className="w-10 h-10 relative z-10" />
-            </div>
-
-            <div className="space-y-2.5">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900 text-[11px] font-black uppercase tracking-wider shadow-2xs">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-                <span>Governance Verified • Workspace Locked</span>
-              </div>
-              <h2 className="text-2xl font-black text-stone-900 tracking-tight">
-                Hackathon Workspace Will Open Soon
-              </h2>
-              <p className="text-xs sm:text-sm text-stone-600 font-medium leading-relaxed max-w-sm mx-auto">
-                All team formation and governance criteria have been verified! The active hackathon execution workspace (task management, prototype repositories, and submissions) will unlock once the hackathon officially commences.
-              </p>
-            </div>
-
-            <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => navigate(selectedEvent?.id ? `/events/${selectedEvent.id}` : '/dashboard')}
-                className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black transition-all cursor-pointer shadow-md inline-flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98]"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Back to Event Hub</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className={`w-full px-1 sm:px-3 py-3 space-y-6 ${isWorkspaceLocked ? 'filter blur-xl opacity-25 pointer-events-none select-none user-select-none overflow-hidden max-h-[calc(100vh-4.5rem)]' : ''}`}>
+      <div className="w-full px-1 sm:px-3 py-3 space-y-6">
         {/* TAB 1: ACTIVE TEAM WORKSPACE */}
         {activeTab === 'team' && (
           <div className="space-y-6">
-            {/* WORKSPACE SUB-NAVBAR FOR 13 HACKATHON WORKSPACE FEATURES */}
-                <div className="flex items-center gap-2 bg-white p-2 rounded-2xl border border-[#E8DFD1] shadow-sm overflow-x-auto">
-                  {[
-                    { id: 'overview', label: '1. Overview, PS & Mentor', icon: FileText, locked: false },
-                    { id: 'plan_tasks', label: '2. Tasks', icon: CheckSquare, locked: true },
-                    { id: 'prototype_docs', label: '3. Prototype & Documents', icon: Folder, locked: true },
-                    { id: 'updates_feedback', label: '4. Updates, Feedback & Submissions', icon: Activity, locked: true },
-                  ].map((subTab) => {
-                    const Icon = subTab.icon;
-                    const isActive = workspaceSubTab === subTab.id;
-                    return (
-                      <button
-                        key={subTab.id}
-                        type="button"
-                        onClick={() => setWorkspaceSubTab(subTab.id as any)}
-                        className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black transition-all shrink-0 cursor-pointer ${
-                          isActive
-                            ? 'bg-[#1B4332] text-white shadow-md'
-                            : 'bg-[#FAF8F5] text-stone-700 border border-stone-200 hover:bg-stone-100'
-                        }`}
-                      >
-                        <Icon className="w-4 h-4" />
-                        <span>{subTab.label}</span>
-                        {subTab.locked && (
-                          <Lock className={`w-3 h-3 ${isActive ? 'text-amber-300' : 'text-stone-400'}`} />
-                        )}
-                      </button>
-                    );
-                  })}
+            {/* PERSISTENT TEAM & PROJECT CONTEXT HEADER */}
+            <div className="bg-white rounded-3xl border-2 border-[#E8DFD1] p-4 sm:p-5 shadow-sm">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="p-1.5 px-2.5 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 font-black text-xs">
+                      {(team as any)?.ps_id || (team as any)?.TeamProblemStatements?.[0]?.ProblemStatement?.ps_id || 'SIH1634'}
+                    </span>
+                    <h1 className="text-lg sm:text-xl font-black text-stone-900 tracking-tight">
+                      {team.name}
+                    </h1>
+                    <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-lg bg-[#FAF6F0] text-stone-700 border border-stone-300">
+                      Code: {team.invite_code}
+                    </span>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                      isCurrentUserLeader
+                        ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                        : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                    }`}>
+                      {isCurrentUserLeader ? '👑 Team Leader' : '👤 Team Member'}
+                    </span>
+                  </div>
+                  <p className="text-xs font-semibold text-stone-600 line-clamp-1">
+                    {(team as any)?.ps_title || (team as any)?.TeamProblemStatements?.[0]?.ProblemStatement?.title || selectedPS?.title || 'Selected Problem Statement'}
+                  </p>
                 </div>
 
-                {/* SUB-TAB 1: OVERVIEW, PROBLEM STATEMENT, TEAM & MENTOR */}
-                {workspaceSubTab === 'overview' && (
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                    {/* LEFT COLUMN: Problem Statement & Project Description (8 cols) */}
-                    <div className="lg:col-span-8 space-y-6">
-                      {/* 1. PROBLEM STATEMENT CARD */}
-                      <div className="p-6 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm space-y-4">
-                        <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-                          <div className="flex items-center gap-2">
-                            <span className="p-2 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 font-black text-xs">
-                              {(team as any).ps_id || (team as any).TeamProblemStatements?.[0]?.ProblemStatement?.ps_id || 'SIH1634'}
-                            </span>
-                            <h3 className="text-base font-black text-stone-900">
-                              {(team as any).ps_title || (team as any).TeamProblemStatements?.[0]?.ProblemStatement?.title || 'Selected Problem Statement'}
-                            </h3>
-                          </div>
-                          <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                            Managing Team Approved
-                          </span>
-                        </div>
-                        <p className="text-xs text-stone-600 leading-relaxed font-medium">
-                          {(team as any).TeamProblemStatements?.[0]?.ProblemStatement?.description ||
-                            'Problem statement assigned to team charter. Develop your high-concurrency prototype aligned with institutional requirements and guidelines.'}
-                        </p>
-
-                        {eventChallenges.length > 0 && (
-                          <div className="pt-2 border-t border-stone-100">
-                            <span className="text-[10px] font-bold text-stone-500 uppercase block mb-1.5">
-                              All Published Challenges ({eventChallenges.length})
-                            </span>
-                            <div className="flex flex-wrap gap-1.5">
-                              {eventChallenges.map((c) => (
-                                <span key={c.id} className="px-2.5 py-1 rounded-lg bg-stone-50 border border-stone-200 text-[10px] font-semibold text-stone-700">
-                                  {c.title}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* 4. PROJECT DESCRIPTION & STACK */}
-                      <div className="p-6 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm space-y-4">
-                        <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-                          <h3 className="text-base font-black text-stone-900 flex items-center gap-2">
-                            <Code className="w-5 h-5 text-[#2D6A4F]" />
-                            <span>Project Description & Tech Stack</span>
-                          </h3>
-                        </div>
-
-                        <div>
-                          <h4 className="text-xs font-bold text-stone-700 uppercase mb-1">Project Summary</h4>
-                          <p className="text-xs text-stone-600 leading-relaxed">
-                            {team.bio || 'Team charter bio and mission overview. Focus on building high-performance scalable solution.'}
-                          </p>
-                        </div>
-
-                        <div>
-                          <h4 className="text-xs font-bold text-stone-700 uppercase mb-2">Tech Stack & Competencies</h4>
-                          <div className="flex flex-wrap gap-2">
-                            {team.skills && team.skills.length > 0 ? (
-                              team.skills.map((skill: string) => (
-                                <span key={skill} className="px-3 py-1 rounded-full bg-[#FAF6F0] text-stone-800 border border-[#E8DFD1] text-[11px] font-bold">
-                                  {skill}
-                                </span>
-                              ))
-                            ) : (
-                              <span className="text-xs text-stone-400 font-medium italic">No specific tech stack listed</span>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                          <div className="p-3 rounded-xl bg-stone-50 border border-stone-200 text-xs">
-                            <span className="text-stone-500 font-bold block">GitHub Repository:</span>
-                            <a href={subRepo || 'https://github.com'} target="_blank" rel="noreferrer" className="text-[#2D6A4F] font-bold underline truncate block mt-0.5">
-                              {subRepo || 'https://github.com/sthitih/team-repo'}
-                            </a>
-                          </div>
-                          <div className="p-3 rounded-xl bg-stone-50 border border-stone-200 text-xs">
-                            <span className="text-stone-500 font-bold block">Live Prototype Demo:</span>
-                            <a href={subUrl || 'https://sthitih.com'} target="_blank" rel="noreferrer" className="text-[#2D6A4F] font-bold underline truncate block mt-0.5">
-                              {subUrl || 'https://sthitih.com/demo-sandbox'}
-                            </a>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* RIGHT COLUMN: Team Members & Mentor (4 cols) */}
-                    <div className="lg:col-span-4 space-y-6">
-                      {/* 2. TEAM MEMBERS CARD */}
-                      <div className="p-6 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm space-y-4">
-                        <h3 className="text-sm font-bold text-stone-900 flex items-center justify-between border-b border-stone-100 pb-3">
-                          <span className="flex items-center gap-2">
-                            <Users className="w-4 h-4 text-[#2D6A4F]" />
-                            <span>Team Members ({teamMembers.length})</span>
-                          </span>
-                          <span className="text-[10px] font-mono font-bold bg-[#FAF6F0] px-2 py-0.5 rounded text-stone-700 border border-stone-200">
-                            Code: {team.invite_code}
-                          </span>
-                        </h3>
-
-                        <div className="space-y-2.5">
-                          {teamMembers.map((m, idx) => (
-                            <div key={idx} className="p-3 rounded-xl bg-[#FAF6F0] border border-[#E8DFD1] flex items-center justify-between text-xs">
-                              <div>
-                                <span className="font-bold text-stone-900 block">{m.User?.display_name || m.User?.name || 'Member'}</span>
-                                <span className="text-[#6C5F56] text-[10px] block">{m.User?.email}</span>
-                              </div>
-                              {m.is_leader ? (
-                                <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-black text-[9px] uppercase">
-                                  Leader
-                                </span>
-                              ) : (
-                                <span className="px-2 py-0.5 rounded-full bg-stone-200 text-stone-700 font-bold text-[9px]">
-                                  Member
-                                </span>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* 3. MENTOR CARD */}
-                      <div className="p-6 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm space-y-4">
-                        <h3 className="text-sm font-bold text-stone-900 flex items-center justify-between border-b border-stone-100 pb-3">
-                          <span className="flex items-center gap-2">
-                            <UserCheck className="w-4 h-4 text-[#2D6A4F]" />
-                            <span>Assigned Mentor & Guidance</span>
-                          </span>
-                          {(team.mentor_status === 'assigned' || team.mentor_id || onboardedMentor) ? (
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[9px] font-black uppercase">
-                              Allotted
-                            </span>
-                          ) : team.mentor_status === 'invited' ? (
-                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-black uppercase">
-                              Invited
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 border border-stone-300 text-[9px] font-black uppercase">
-                              Unassigned
-                            </span>
-                          )}
-                        </h3>
-
-                        {(team.mentor_status === 'assigned' || team.mentor_id || onboardedMentor) ? (
-                          <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2 text-xs">
-                            <span className="font-bold text-emerald-950 block text-sm">
-                              {team.mentor_name || onboardedMentor?.name || (team as any).mentor?.display_name || 'Faculty Advisor'}
-                            </span>
-                            <span className="text-emerald-800 text-[11px] block">
-                              {(team as any).mentor?.department || 'Senior Faculty Advisor & Technical Evaluation Lead'}
-                            </span>
-                            {(team.mentor_email || onboardedMentor?.email || (team as any).mentor?.email) && (
-                              <span className="text-stone-600 text-[10px] block mt-1">
-                                Email: {team.mentor_email || onboardedMentor?.email || (team as any).mentor?.email}
-                              </span>
-                            )}
-
-                            <button
-                              type="button"
-                              onClick={() => toast.success('Sent direct request to mentor for review!')}
-                              className="w-full mt-2 py-2 bg-[#2D6A4F] hover:bg-[#1B4332] text-white text-xs font-bold rounded-xl shadow-sm transition-colors cursor-pointer"
-                            >
-                              Request Mentor Feedback
-                            </button>
-                          </div>
-                        ) : team.mentor_status === 'invited' ? (
-                          <div className="p-4 rounded-xl bg-amber-50/80 border border-amber-300 space-y-2 text-xs">
-                            <span className="font-bold text-amber-950 block text-sm">
-                              {team.mentor_name || 'Faculty Advisor'}
-                            </span>
-                            <span className="text-amber-800 text-[11px] block">
-                              Mentorship Invitation Dispatched • Awaiting Faculty Acceptance
-                            </span>
-                            {team.mentor_email && (
-                              <span className="text-stone-600 text-[10px] block mt-1">
-                                Sent to: {team.mentor_email}
-                              </span>
-                            )}
-                            {isCurrentUserLeader && (
-                              <button
-                                type="button"
-                                onClick={() => setIsFacultyModalOpen(true)}
-                                className="w-full mt-2 py-2 bg-[#FAF8F5] hover:bg-[#FAF6F0] border border-[#D8CFBC] text-stone-700 text-xs font-bold rounded-xl shadow-2xs transition-colors cursor-pointer"
-                              >
-                                Browse Other Mentors
-                              </button>
-                            )}
-                          </div>
-                        ) : (
-                          <div className="p-4 rounded-xl bg-[#FAF8F5] border border-[#E8DFD1] space-y-2 text-xs text-center">
-                            <p className="text-stone-600 font-medium">
-                              No faculty mentor allotted to this project yet.
-                            </p>
-                            {isCurrentUserLeader && (
-                              <button
-                                type="button"
-                                onClick={() => setIsFacultyModalOpen(true)}
-                                className="w-full py-2 bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer"
-                              >
-                                Find & Invite Faculty Mentor
-                              </button>
-                            )}
-                          </div>
-                        )}
-
-                        {/* INCOMING MENTORSHIP APPLICATIONS */}
-                        {teamMentorRequests.length > 0 && (
-                          <div className="pt-2 border-t border-stone-100 space-y-2.5">
-                            <div className="flex items-center justify-between">
-                              <span className="font-bold text-xs text-stone-900 flex items-center gap-1.5">
-                                <UserCheck className="w-3.5 h-3.5 text-amber-600" />
-                                <span>Mentorship Applications</span>
-                              </span>
-                              <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[9px] font-black">
-                                {teamMentorRequests.length}
-                              </span>
-                            </div>
-
-                            <div className="space-y-2">
-                              {teamMentorRequests.map((req: any) => (
-                                <div key={req.id} className="p-3 bg-amber-50/70 rounded-xl border border-amber-200 space-y-1.5 text-xs">
-                                  <div className="flex items-start justify-between gap-1">
-                                    <div>
-                                      <span className="font-bold text-amber-950 block text-[11px]">
-                                        {req.mentor?.display_name || req.name || 'Faculty Mentor'}
-                                      </span>
-                                      <span className="text-stone-500 text-[10px] block">
-                                        {req.mentor?.email || req.email}
-                                      </span>
-                                    </div>
-                                    {req.mentor?.department && (
-                                      <span className="text-[9px] font-mono bg-white px-1.5 py-0.5 rounded border border-amber-200 text-stone-600">
-                                        {req.mentor.department}
-                                      </span>
-                                    )}
-                                  </div>
-
-                                  {req.message && (
-                                    <p className="text-stone-600 text-[10px] italic bg-white/80 p-1.5 rounded border border-amber-100 line-clamp-2">
-                                      "{req.message}"
-                                    </p>
-                                  )}
-
-                                  <div className="flex items-center gap-2 pt-1">
-                                    {isCurrentUserLeader ? (
-                                      <>
-                                        <button
-                                          type="button"
-                                          onClick={() => handleRespondToMentorRequest(req.id, 'accept')}
-                                          className="flex-1 py-1.5 rounded-lg bg-[#1B4332] hover:bg-[#123124] text-white text-[11px] font-bold transition-all cursor-pointer shadow-2xs"
-                                        >
-                                          Accept
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => handleRespondToMentorRequest(req.id, 'decline')}
-                                          className="px-2.5 py-1.5 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-700 text-[11px] font-bold transition-all cursor-pointer"
-                                        >
-                                          Decline
-                                        </button>
-                                      </>
-                                    ) : (
-                                      <span className="text-[10px] font-bold text-stone-500 bg-stone-100 px-2.5 py-1 rounded">
-                                        Awaiting Leader Decision
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* TEAM RULE VERIFICATION CARD */}
-                      {selectedEvent.registration_fields && (
-                        <div className={`p-5 rounded-2xl border ${checkTeamConstraints().passed ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-800'} space-y-2`}>
-                          <div className="flex items-center justify-between">
-                            <span className="font-extrabold text-[10px] uppercase tracking-wider flex items-center gap-1.5">
-                              <ShieldCheck className="w-4 h-4" />
-                              <span>Governance Verification</span>
-                            </span>
-                            <span className={`px-2 py-0.5 rounded text-[8px] font-black uppercase ${
-                              checkTeamConstraints().passed ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
-                            }`}>
-                              {checkTeamConstraints().passed ? 'Verified' : 'Action Required'}
-                            </span>
-                          </div>
-
-                          {!checkTeamConstraints().passed && (
-                            <div className="space-y-1.5 text-xs text-slate-700 pt-1.5 border-t border-rose-200">
-                              <p className="font-bold text-[9px] text-rose-900 uppercase">Failing Constraints:</p>
-                              <ul className="list-disc pl-4 space-y-1 text-slate-600 font-medium text-[10px]">
-                                {checkTeamConstraints().errors.map((err, idx) => (
-                                  <li key={idx}>{err}</li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* LEADER JOB VACANCY PUBLISHING CARD */}
-                      {teamMembers.find(m => m.user_id === user?.id || m.iam_user_id === user?.id)?.is_leader && (
-                        <div className="p-6 rounded-2xl space-y-4 border border-[#E8DFD1] bg-white shadow-sm">
-                          <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-                            <h3 className="text-sm font-bold text-stone-900 flex items-center gap-2">
-                              <Plus className="w-4 h-4 text-[#2D6A4F]" />
-                              <span>Publish Job Vacancy</span>
-                            </h3>
-                            <span className="text-[10px] font-bold text-[#2D6A4F] bg-[#FAF6F0] px-2 py-0.5 rounded-full border border-[#E8DFD1]">
-                              Leader Action
-                            </span>
-                          </div>
-
-                          <form onSubmit={handlePublishVacancy} className="space-y-3 text-xs">
-                            <div>
-                              <label className="block font-bold text-stone-700 uppercase mb-1">Role Title</label>
-                              <input
-                                type="text"
-                                value={roleTitle}
-                                onChange={(e) => setRoleTitle(e.target.value)}
-                                placeholder="e.g. Full-Stack Developer"
-                                className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 bg-white"
-                                required
-                              />
-                            </div>
-
-                            <div>
-                              <label className="block font-bold text-stone-700 uppercase mb-1">Required Skills</label>
-                              <input
-                                type="text"
-                                value={roleSkills}
-                                onChange={(e) => setRoleSkills(e.target.value)}
-                                placeholder="React, Node.js"
-                                className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 bg-white"
-                              />
-                            </div>
-
-                            <button
-                              type="submit"
-                              disabled={isPublishingVacancy}
-                              className="w-full py-2.5 bg-[#2D6A4F] hover:bg-[#1B4332] text-white text-xs font-bold rounded-xl shadow-sm transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50"
-                            >
-                              <Send className="w-3.5 h-3.5" />
-                              <span>{isPublishingVacancy ? 'Publishing...' : 'Publish to College Job Feed'}</span>
-                            </button>
-                          </form>
-                        </div>
-                      )}
+                <div className="flex items-center gap-4 flex-wrap shrink-0">
+                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#FAF8F5] border border-[#E8DFD1] text-xs">
+                    <GraduationCap className="w-4 h-4 text-[#1B4332]" />
+                    <div>
+                      <span className="text-[10px] uppercase font-black text-stone-400 block leading-tight">Faculty Advisor</span>
+                      <span className="font-bold text-stone-800">
+                        {team.mentor_name || (team as any).mentor?.display_name || onboardedMentor?.name || 'Assigned Mentor'}
+                      </span>
                     </div>
                   </div>
-                )}
 
-                {/* LOCKED STATE FOR ACTIVE EXECUTION SUB-TABS (PLAN_TASKS, PROTOTYPE_DOCS, UPDATES_FEEDBACK) */}
-                {isWorkspaceLocked && workspaceSubTab !== 'overview' && (
-                  <div className="p-8 sm:p-14 text-center bg-white rounded-3xl border border-[#E8DFD1] shadow-xs space-y-4 max-w-2xl mx-auto my-8">
-                    <div className="w-16 h-16 rounded-3xl bg-amber-50 border-2 border-amber-200 text-amber-600 flex items-center justify-center mx-auto shadow-sm">
-                      <Lock className="w-8 h-8" />
-                    </div>
-                    <h3 className="text-xl font-black text-stone-900">
-                      Hackathon Workspace Will Open Soon
-                    </h3>
-                    <p className="text-xs text-stone-600 max-w-md mx-auto leading-relaxed font-medium">
-                      All team formation and governance criteria have been verified! This execution module ({
-                        workspaceSubTab === 'plan_tasks' ? 'Task Planning & Sprints' :
-                        workspaceSubTab === 'prototype_docs' ? 'Prototype & Documents' :
-                        'Updates, Feedback & Submissions'
-                      }) is currently locked and will activate automatically once the hackathon officially commences.
-                    </p>
-                    <div className="pt-2">
-                      <button
-                        type="button"
-                        onClick={() => setWorkspaceSubTab('overview')}
-                        className="px-5 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black cursor-pointer shadow-xs transition-all inline-flex items-center gap-2"
-                      >
-                        <span>View Overview & Mentor</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
+                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#FAF8F5] border border-[#E8DFD1] text-xs">
+                    <Users className="w-4 h-4 text-[#1B4332]" />
+                    <div>
+                      <span className="text-[10px] uppercase font-black text-stone-400 block leading-tight">Team Size</span>
+                      <span className="font-bold text-stone-800">
+                        {teamMembers.length} Members
+                      </span>
                     </div>
                   </div>
-                )}
+                </div>
+              </div>
+            </div>
 
-                {/* SUB-TAB 2: EXACT TASK MANAGER COMPONENTS FROM PROJECT LEADER & MEMBER DASHBOARDS */}
-                {!isWorkspaceLocked && workspaceSubTab === 'plan_tasks' && (() => {
-                  const isLeader = Boolean(
-                    team && (
-                      (team as any).leader_id === user?.id ||
-                      (team as any).leader_iam_id === user?.id ||
-                      (team as any).created_by === user?.id ||
-                      teamMembers.some((m: any) => (m.iam_user_id === user?.id || m.user_id === user?.id || m.User?.id === user?.id) && m.is_leader)
-                    )
-                  );
+            {/* WORKSPACE SUB-NAVBAR: EXACT 4 TABS */}
+            <div className="flex items-center gap-2 bg-white p-2 rounded-2xl border border-[#E8DFD1] shadow-sm overflow-x-auto">
+              {[
+                { id: 'tasks', label: '1. Tasks', icon: CheckSquare },
+                { id: 'problem_canvas', label: '2. Problem Enquiry Canvas', icon: Sparkles },
+                { id: 'submissions_discussions', label: '3. Submissions & Discussions Forum', icon: MessageSquare },
+                { id: 'notice_board', label: '4. Notice Board', icon: Bell },
+              ].map((subTab) => {
+                const Icon = subTab.icon;
+                const isActive = workspaceSubTab === subTab.id;
+                return (
+                  <button
+                    key={subTab.id}
+                    type="button"
+                    onClick={() => setWorkspaceSubTab(subTab.id as any)}
+                    className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black transition-all shrink-0 cursor-pointer ${
+                      isActive
+                        ? 'bg-[#1B4332] text-white shadow-md'
+                        : 'bg-[#FAF8F5] text-stone-700 border border-stone-200 hover:bg-stone-100'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span>{subTab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-                  const activeProjectId = (team as any)?.id || selectedEvent?.id || eventId;
-
-                  return (
-                    <div className="w-full">
-                      {isLeader ? (
-                        <LeaderTasksTab projectId={activeProjectId} />
-                      ) : (
-                        <ProjectMemberDashboard projectId={activeProjectId} />
-                      )}
-                    </div>
-                  );
-                })()}
-
-                {/* SUB-TAB 3: PROTOTYPE & FILES/DOCUMENTS */}
-                {!isWorkspaceLocked && workspaceSubTab === 'prototype_docs' && (
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                    {/* 10. PROTOTYPE INFORMATION (6 cols) */}
-                    <div className="lg:col-span-6 space-y-6">
-                      <div className="p-6 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm space-y-4">
-                        <h3 className="text-base font-black text-stone-900 flex items-center gap-2 border-b border-stone-100 pb-3">
-                          <PlayCircle className="w-5 h-5 text-[#2D6A4F]" />
-                          <span>Prototype Information & Live Credentials</span>
-                        </h3>
-
-                        <div className="space-y-3 text-xs">
-                          <div>
-                            <label className="block text-stone-600 font-bold mb-1">Working Prototype URL (Sandbox Link)</label>
-                            <input
-                              type="url"
-                              value={prototypeUrl}
-                              onChange={(e) => setPrototypeUrl(e.target.value)}
-                              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-xs font-semibold bg-white text-stone-900"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block text-stone-600 font-bold mb-1">Video Demo Link</label>
-                            <input
-                              type="url"
-                              value={prototypeDemoVideo}
-                              onChange={(e) => setPrototypeDemoVideo(e.target.value)}
-                              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-xs font-semibold bg-white text-stone-900"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block text-stone-600 font-bold mb-1">Sandbox Test Credentials & Instructions</label>
-                            <textarea
-                              rows={2}
-                              value={prototypeCredentials}
-                              onChange={(e) => setPrototypeCredentials(e.target.value)}
-                              className="w-full p-3 rounded-xl border border-stone-200 text-xs font-medium bg-white text-stone-900 resize-none"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* 9. FILES & DOCUMENTS (6 cols) */}
-                    <div className="lg:col-span-6 space-y-6">
-                      <div className="p-6 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm space-y-4">
-                        <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-                          <h3 className="text-base font-black text-stone-900 flex items-center gap-2">
-                            <Folder className="w-5 h-5 text-[#2D6A4F]" />
-                            <span>Files & Project Documents ({filesList.length})</span>
-                          </h3>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const name = prompt('Enter document file name (e.g. System_Design.pdf):');
-                              if (name) {
-                                setFilesList([
-                                  ...filesList,
-                                  { id: `f-${Date.now()}`, name, size: '3.1 MB', type: 'PDF Document', uploadedAt: 'Just now' }
-                                ]);
-                                toast.success('Document added to team workspace!');
-                              }
-                            }}
-                            className="px-3 py-1.5 bg-[#2D6A4F] text-white text-xs font-bold rounded-xl shadow-sm flex items-center gap-1"
-                          >
-                            <Plus className="w-3.5 h-3.5" /> Upload File
-                          </button>
-                        </div>
-
-                        <div className="space-y-2.5">
-                          {filesList.map((file) => (
-                            <div key={file.id} className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 flex justify-between items-center text-xs">
-                              <div>
-                                <span className="font-bold text-stone-900 block">{file.name}</span>
-                                <span className="text-stone-500 text-[10px]">{file.size} • {file.type} • Uploaded {file.uploadedAt}</span>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => toast.success(`Downloading ${file.name}...`)}
-                                className="p-1.5 rounded-lg bg-white border border-stone-300 text-stone-700 hover:text-emerald-700 font-bold"
-                              >
-                                Download
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* SUB-TAB 4: PROGRESS UPDATES, MENTOR COMMENTS & SUBMISSION HISTORY */}
-                {!isWorkspaceLocked && workspaceSubTab === 'updates_feedback' && (
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                    {/* 11. PROGRESS UPDATES & 12. MENTOR COMMENTS (6 cols) */}
-                    <div className="lg:col-span-6 space-y-6">
-                      {/* 11. PROGRESS UPDATES */}
-                      <div className="p-6 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm space-y-4">
-                        <h3 className="text-base font-black text-stone-900 flex items-center gap-2 border-b border-stone-100 pb-3">
-                          <Activity className="w-5 h-5 text-[#2D6A4F]" />
-                          <span>Progress Updates Feed</span>
-                        </h3>
-
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            if (!newProgressText.trim()) return;
-                            setProgressUpdates([
-                              { id: `p-${Date.now()}`, author: user?.display_name || user?.name || 'Member', text: newProgressText.trim(), timestamp: 'Just now' },
-                              ...progressUpdates,
-                            ]);
-                            setNewProgressText('');
-                            toast.success('Logged progress update!');
-                          }}
-                          className="flex gap-2"
-                        >
-                          <input
-                            type="text"
-                            value={newProgressText}
-                            onChange={(e) => setNewProgressText(e.target.value)}
-                            placeholder="Log team progress update..."
-                            className="flex-1 px-3.5 py-2 text-xs rounded-xl border border-stone-200 bg-white"
-                          />
-                          <button type="submit" className="px-4 py-2 bg-[#2D6A4F] text-white text-xs font-bold rounded-xl shadow-sm">
-                            Post
-                          </button>
-                        </form>
-
-                        <div className="space-y-2.5 max-h-[35vh] overflow-y-auto pr-1">
-                          {progressUpdates.map((p) => (
-                            <div key={p.id} className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 text-xs space-y-1">
-                              <div className="flex justify-between items-center text-[10px] text-stone-500">
-                                <span className="font-bold text-stone-900">{p.author}</span>
-                                <span>{p.timestamp}</span>
-                              </div>
-                              <p className="text-stone-700 font-medium leading-relaxed">{p.text}</p>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* 12. MENTOR COMMENTS */}
-                      <div className="p-6 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm space-y-4">
-                        <h3 className="text-base font-black text-stone-900 flex items-center gap-2 border-b border-stone-100 pb-3">
-                          <MessageSquare className="w-5 h-5 text-[#2D6A4F]" />
-                          <span>Mentor Comments & Advisor Directives</span>
-                        </h3>
-
-                        <div className="space-y-3">
-                          {mentorComments.map((mc) => (
-                            <div key={mc.id} className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs space-y-1">
-                              <div className="flex justify-between items-center">
-                                <span className="font-bold text-emerald-950">{mc.mentorName}</span>
-                                <span className="text-[10px] text-emerald-800 font-semibold">{mc.timestamp}</span>
-                              </div>
-                              <p className="text-stone-800 font-medium leading-relaxed">{mc.comment}</p>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* 13. SUBMISSION HISTORY & FINAL SUBMISSION FORM (6 cols) */}
-                    <div className="lg:col-span-6 space-y-6">
-                      <div className="p-6 rounded-2xl bg-white border border-[#E8DFD1] shadow-sm space-y-4">
-                        <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-                          <h3 className="text-base font-black text-stone-900 flex items-center gap-2">
-                            <History className="w-5 h-5 text-[#2D6A4F]" />
-                            <span>Submission History & Deliverables Log</span>
-                          </h3>
-                        </div>
-
-                        {/* Submission Form */}
-                        <form onSubmit={handleProjectSubmit} className="space-y-3 text-xs">
-                          <div>
-                            <label className="block text-stone-600 font-bold mb-1">Working Prototype URL</label>
-                            <input
-                              type="url"
-                              value={subUrl}
-                              onChange={(e) => setSubUrl(e.target.value)}
-                              placeholder="https://myproject.vercel.app"
-                              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-white"
-                              required
-                            />
-                          </div>
-
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <div>
-                              <label className="block text-stone-600 font-bold mb-1">GitHub Repo Link</label>
-                              <input
-                                type="url"
-                                value={subRepo}
-                                onChange={(e) => setSubRepo(e.target.value)}
-                                placeholder="https://github.com/myteam/repo"
-                                className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-white"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-stone-600 font-bold mb-1">Pitch Deck Link</label>
-                              <input
-                                type="url"
-                                value={subPitch}
-                                onChange={(e) => setSubPitch(e.target.value)}
-                                placeholder="https://docs.google.com/..."
-                                className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-white"
-                              />
-                            </div>
-                          </div>
-
-                          <button type="submit" className="w-full py-2.5 bg-[#2D6A4F] hover:bg-[#1B4332] text-white text-xs font-bold rounded-xl shadow-sm transition-colors">
-                            Submit / Update Deliverables
-                          </button>
-                        </form>
-
-                        {/* Log History */}
-                        <div className="border-t border-stone-100 pt-3 space-y-2">
-                          <h4 className="text-xs font-bold text-stone-700 uppercase">Version History</h4>
-                          {submissionHistory.map((sub) => (
-                            <div key={sub.id} className="p-3 rounded-xl bg-stone-50 border border-stone-200 text-xs space-y-1">
-                              <div className="flex justify-between items-center text-[10px] text-stone-500">
-                                <span className="font-bold text-stone-900">{sub.version}</span>
-                                <span>{sub.submittedAt}</span>
-                              </div>
-                              <p className="text-stone-700 font-medium">{sub.pitch}</p>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+            {/* ══════════════ TAB 1: TASKS (DEFAULT VIEW) ══════════════ */}
+            {workspaceSubTab === 'tasks' && (
+              <div className="w-full">
+                {isCurrentUserLeader ? (
+                  <LeaderTasksTab projectId={activeProjectId} />
+                ) : (
+                  <ProjectMemberDashboard projectId={activeProjectId} />
                 )}
               </div>
             )}
+
+            {/* ══════════════ TAB 2: PROBLEM ENQUIRY CANVAS (SHARED LIVE SIMULTANEOUS WORKSPACE) ══════════════ */}
+            {workspaceSubTab === 'problem_canvas' && (
+              <div className="w-full max-w-7xl mx-auto">
+                <ProblemEnquiryCanvas
+                  teamId={(team as any)?.id || activeProjectId}
+                  eventId={selectedEvent?.id || eventId}
+                  initialProblemStatement={(team as any)?.ps_title || (team as any)?.TeamProblemStatements?.[0]?.ProblemStatement?.title || ''}
+                  currentUserDisplayName={user?.display_name || user?.name || (isCurrentUserLeader ? 'Team Leader' : 'Team Member')}
+                />
+              </div>
+            )}
+
+            {/* ══════════════ TAB 3: SUBMISSIONS AND DISCUSSIONS FORUM ══════════════ */}
+            {workspaceSubTab === 'submissions_discussions' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                {/* LEFT: DELIVERABLES & SUBMISSION (5 COLS) */}
+                <div className="lg:col-span-5 space-y-6">
+                  <div className="p-5 sm:p-6 rounded-3xl bg-white border-2 border-[#E8DFD1] shadow-sm space-y-4">
+                    <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+                      <h3 className="text-sm sm:text-base font-black text-stone-900 flex items-center gap-2">
+                        <History className="w-5 h-5 text-[#2D6A4F]" />
+                        <span>Project Deliverables & Submission</span>
+                      </h3>
+                      {isCurrentUserLeader ? (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black uppercase">
+                          Leader Control
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-700 border border-stone-200 text-[10px] font-black uppercase">
+                          Member View
+                        </span>
+                      )}
+                    </div>
+
+                    {!isCurrentUserLeader && (
+                      <div className="p-3 rounded-2xl bg-amber-50/80 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
+                        <Lock className="w-4 h-4 shrink-0 text-amber-700" />
+                        <span>Official repository and demo submissions are managed by your <strong>Team Leader</strong>.</span>
+                      </div>
+                    )}
+
+                    <form onSubmit={handleProjectSubmit} className="space-y-3.5 text-xs">
+                      <div>
+                        <label className="block text-stone-700 font-bold mb-1">Working Prototype Demo URL</label>
+                        <input
+                          type="url"
+                          value={subUrl}
+                          disabled={!isCurrentUserLeader}
+                          onChange={(e) => setSubUrl(e.target.value)}
+                          placeholder="https://myteam-prototype.vercel.app"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-[#FAF8F5] focus:bg-white text-stone-900 disabled:opacity-75 disabled:cursor-not-allowed text-xs font-semibold outline-none focus:border-[#1B4332]"
+                          required={isCurrentUserLeader}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-stone-700 font-bold mb-1">GitHub Repository Link</label>
+                        <input
+                          type="url"
+                          value={subRepo}
+                          disabled={!isCurrentUserLeader}
+                          onChange={(e) => setSubRepo(e.target.value)}
+                          placeholder="https://github.com/organization/hackathon-team"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-[#FAF8F5] focus:bg-white text-stone-900 disabled:opacity-75 disabled:cursor-not-allowed text-xs font-semibold outline-none focus:border-[#1B4332]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-stone-700 font-bold mb-1">Pitch Deck / Presentation Slides</label>
+                        <input
+                          type="url"
+                          value={subPitch}
+                          disabled={!isCurrentUserLeader}
+                          onChange={(e) => setSubPitch(e.target.value)}
+                          placeholder="https://docs.google.com/presentation/d/..."
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-[#FAF8F5] focus:bg-white text-stone-900 disabled:opacity-75 disabled:cursor-not-allowed text-xs font-semibold outline-none focus:border-[#1B4332]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-stone-700 font-bold mb-1">Video Demo URL (Loom / YouTube)</label>
+                        <input
+                          type="url"
+                          value={prototypeDemoVideo}
+                          disabled={!isCurrentUserLeader}
+                          onChange={(e) => setPrototypeDemoVideo(e.target.value)}
+                          placeholder="https://www.youtube.com/watch?v=..."
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-[#FAF8F5] focus:bg-white text-stone-900 disabled:opacity-75 disabled:cursor-not-allowed text-xs font-semibold outline-none focus:border-[#1B4332]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-stone-700 font-bold mb-1">Sandbox Test Credentials & Instructions</label>
+                        <textarea
+                          rows={2}
+                          value={prototypeCredentials}
+                          disabled={!isCurrentUserLeader}
+                          onChange={(e) => setPrototypeCredentials(e.target.value)}
+                          placeholder="e.g. Test user: demo@sthitih.com / pass: Demo@123..."
+                          className="w-full p-3 rounded-xl border border-stone-200 bg-[#FAF8F5] focus:bg-white text-stone-900 disabled:opacity-75 disabled:cursor-not-allowed text-xs font-medium outline-none focus:border-[#1B4332] resize-none"
+                        />
+                      </div>
+
+                      {isCurrentUserLeader && (
+                        <button
+                          type="submit"
+                          className="w-full py-2.5 bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-xs transition-all cursor-pointer"
+                        >
+                          Submit / Update Deliverables
+                        </button>
+                      )}
+                    </form>
+
+                    {/* Submission History Log */}
+                    <div className="border-t border-stone-100 pt-3 space-y-2">
+                      <h4 className="text-xs font-black text-stone-700 uppercase tracking-wider">
+                        Deliverable Status & History
+                      </h4>
+                      {team.submission_url ? (
+                        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs space-y-1">
+                          <div className="flex justify-between items-center text-[10px] text-emerald-800 font-bold">
+                            <span className="uppercase tracking-wider font-black">Logged Deliverable</span>
+                            <span>Active in Evaluation System</span>
+                          </div>
+                          <a
+                            href={team.submission_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[#1B4332] font-black underline flex items-center gap-1 truncate"
+                          >
+                            <span>{team.submission_url}</span>
+                            <ExternalLink className="w-3 h-3 shrink-0" />
+                          </a>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-stone-400 italic">No final submission logged yet.</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* RIGHT: CONFIDENTIAL TEAM & MENTOR DISCUSSIONS FORUM (7 COLS) */}
+                <div className="lg:col-span-7">
+                  <div className="w-full bg-white border-2 border-[#E8DFD1] rounded-3xl shadow-sm overflow-hidden flex flex-col h-[720px]">
+                    {/* Top Bar of Forum */}
+                    <div className="px-5 py-3.5 bg-white border-b border-[#E8DFD1] flex items-center justify-between gap-4 shrink-0">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-9 h-9 rounded-2xl bg-[#E8F5E9] text-[#1B4332] border border-[#C8E6C9] flex items-center justify-center font-black text-sm">
+                          #
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-sm font-black text-stone-900 tracking-tight">
+                              {team.name} • Team Forum
+                            </h3>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[10px] font-black uppercase">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                              Live Sync
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-stone-500 font-medium flex items-center gap-1.5">
+                            <span>Team Members + Faculty Mentor Only</span>
+                            <span>•</span>
+                            <span className="inline-flex items-center gap-1 text-[#1B4332] font-bold">
+                              <Lock className="w-3 h-3" />
+                              End-to-End Encrypted
+                            </span>
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => loadTeamDiscussions(false)}
+                        className="p-2 rounded-xl bg-[#FAF8F5] border border-stone-200 text-stone-600 hover:text-stone-900 transition-all cursor-pointer"
+                        title="Refresh discussions"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${isDiscussionsLoading ? 'animate-spin' : ''}`} />
+                      </button>
+                    </div>
+
+                    {/* Messages Scroll Area */}
+                    <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-3.5 bg-[#FAF8F5]/60">
+                      {isDiscussionsLoading && teamDiscussions.length === 0 ? (
+                        <div className="h-full flex flex-col items-center justify-center py-20 text-center space-y-2">
+                          <Loader2 className="w-6 h-6 animate-spin text-[#1B4332]" />
+                          <p className="text-xs font-bold text-stone-500">Loading team discussions...</p>
+                        </div>
+                      ) : teamDiscussions.length === 0 ? (
+                        <div className="h-full flex flex-col items-center justify-center py-20 text-center space-y-3">
+                          <div className="w-12 h-12 rounded-2xl bg-[#FAF6F0] border border-[#D8CFBC] text-[#1B4332] flex items-center justify-center shadow-2xs">
+                            <MessageSquare className="w-6 h-6 text-[#1B4332]" />
+                          </div>
+                          <h4 className="text-sm font-black text-stone-900">Confidential Team Discussion Space</h4>
+                          <p className="text-xs text-stone-500 max-w-sm leading-relaxed font-medium">
+                            This discussion channel is cryptographically isolated and confidential strictly to Team "{team.name}" and your assigned faculty mentor.
+                          </p>
+                        </div>
+                      ) : (
+                        teamDiscussions.map((msg: any) => {
+                          const isMe = msg.sender_id === user?.id || (user?.display_name && msg.sender_name === user.display_name);
+                          const isMentor = msg.sender_role === 'mentor' || msg.sender_role === 'faculty';
+                          const isLeader = msg.sender_role === 'leader' || msg.sender_role === 'team_leader';
+
+                          return (
+                            <div
+                              key={msg.id || `${msg.team_id}-${msg.created_at}`}
+                              className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
+                            >
+                              <div className="flex items-center gap-1.5 mb-1 px-1">
+                                <span className="text-[11px] font-bold text-stone-800">
+                                  {msg.sender_name}
+                                </span>
+                                <span
+                                  className={`px-1.5 py-0.2 rounded text-[9px] font-black uppercase ${
+                                    isMentor
+                                      ? 'bg-emerald-100 text-[#1B4332] border border-emerald-200'
+                                      : isLeader
+                                      ? 'bg-amber-100 text-amber-900 border border-amber-200'
+                                      : 'bg-stone-100 text-stone-700 border border-stone-200'
+                                  }`}
+                                >
+                                  {isMentor ? 'Faculty Mentor' : isLeader ? 'Team Leader' : 'Team Member'}
+                                </span>
+                                <span className="text-[10px] text-stone-400 font-mono">
+                                  {msg.timestamp ||
+                                    (msg.created_at
+                                      ? new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                                      : '')}
+                                </span>
+                              </div>
+
+                              <div
+                                className={`max-w-xl px-4 py-2.5 rounded-2xl text-xs font-medium leading-relaxed shadow-2xs ${
+                                  isMe
+                                    ? 'bg-[#1B4332] text-white rounded-tr-none'
+                                    : 'bg-white text-stone-900 border border-[#E8DFD1] rounded-tl-none'
+                                }`}
+                              >
+                                {msg.text}
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                      <div ref={discussionBottomRef} />
+                    </div>
+
+                    {/* Chat Input Bar */}
+                    <form
+                      onSubmit={handleSendTeamDiscussion}
+                      className="p-3 sm:p-4 bg-white border-t border-[#E8DFD1] flex items-center gap-2"
+                    >
+                      <input
+                        type="text"
+                        value={newDiscussionText}
+                        onChange={(e) => setNewDiscussionText(e.target.value)}
+                        placeholder="Message team and faculty mentor..."
+                        className="flex-1 px-4 py-2.5 rounded-xl border border-stone-200 text-xs font-medium text-stone-900 bg-[#FAF8F5] focus:bg-white outline-none focus:border-[#1B4332] transition-colors"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!newDiscussionText.trim() || isSendingDiscussion}
+                        className="px-4 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black uppercase tracking-wider transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 shadow-xs cursor-pointer"
+                      >
+                        {isSendingDiscussion ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <>
+                            <span>Send</span>
+                            <Send className="w-3.5 h-3.5" />
+                          </>
+                        )}
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ══════════════ TAB 4: NOTICE BOARD (EXACT LIVE NOTICE BOARD COMPONENT) ══════════════ */}
+            {workspaceSubTab === 'notice_board' && (
+              <div className="w-full">
+                <NoticeBoardView
+                  event={selectedEvent || {
+                    id: eventId || (team as any)?.event_id || '',
+                    name: (selectedEvent as any)?.name || (team as any)?.name || 'Official Event Notice Board',
+                  }}
+                />
+              </div>
+            )}
+          </div>
+        )}
 
 
 
@@ -4914,7 +4822,7 @@ const ParticipantDashboard: React.FC = () => {
           }}
           eventId={selectedEvent?.id || ''}
           teamId={team?.id || ''}
-          currentTeamSize={teamMembers.length}
+          currentTeamSize={teamConstraints.currentSize}
           maxTeamSize={teamConstraints.maxSize}
           isMaxCapacityReached={teamConstraints.isMaxCapacityReached}
           prefillCandidate={prefillInviteCandidate}

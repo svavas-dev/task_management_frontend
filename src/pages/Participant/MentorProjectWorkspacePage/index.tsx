@@ -233,7 +233,7 @@ export const MentorProjectWorkspacePage: React.FC = () => {
 
   const responsibilities = profileData?.responsibilities || projectData?.responsibilities || '';
 
-  // Hackathon Workspace Lock: workspace is locked until hackathon officially commences
+  // Hackathon Workspace Lock: faculty workspace is locked while team formation is in-progress
   const isWorkspaceLocked = true;
 
   return (
@@ -250,44 +250,7 @@ export const MentorProjectWorkspacePage: React.FC = () => {
         />
       )}
 
-      {/* FULL-PAGE LOCK OVERLAY WHEN WORKSPACE IS LOCKED */}
-      {isWorkspaceLocked && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-stone-950/40 backdrop-blur-xl">
-          <div className="max-w-md w-full bg-white/95 backdrop-blur-2xl rounded-3xl border-2 border-[#D8CFBC] shadow-2xl p-8 sm:p-9 text-center space-y-6 animate-in fade-in zoom-in duration-200">
-            <div className="relative mx-auto w-20 h-20 rounded-3xl bg-gradient-to-tr from-amber-600 via-amber-500 to-amber-400 text-white flex items-center justify-center shadow-xl shadow-amber-500/30">
-              <div className="absolute -inset-2 rounded-3xl bg-amber-400/30 animate-pulse" />
-              <Lock className="w-10 h-10 relative z-10" />
-            </div>
-
-            <div className="space-y-2.5">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-black uppercase tracking-wider shadow-2xs">
-                <ShieldCheck className="w-3.5 h-3.5 text-amber-700" />
-                <span>Allotted Mentor Workspace</span>
-              </div>
-              <h2 className="text-2xl font-black text-stone-900 tracking-tight">
-                Hackathon Workspace Will Open Soon
-              </h2>
-              <p className="text-xs sm:text-sm text-stone-600 font-medium leading-relaxed max-w-sm mx-auto">
-                You are officially allotted as Faculty Advisor for Team <span className="font-bold text-stone-900">"{projectData?.name || 'this team'}"</span>. Active workspace execution, milestone evaluations, team discussions, and deliverables will unlock once the hackathon officially commences.
-              </p>
-            </div>
-
-            <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => navigate(eventId ? `/events/${eventId}` : '/mentor-dashboard')}
-                className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black transition-all cursor-pointer shadow-md inline-flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98]"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Back to Event Hub</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* BACKGROUND CONTENT: HEAVILY BLURRED & NON-INTERACTIVE WHEN LOCKED */}
-      <div className={isWorkspaceLocked ? "filter blur-xl opacity-25 pointer-events-none select-none user-select-none overflow-hidden max-h-[calc(100vh-4.5rem)]" : ""}>
+      <div>
         {currentTab === 'discussions' ? (
         /* ══════════════ TAB 2: TEAM DISCUSSIONS (END-TO-END ENCRYPTED & CONFIDENTIAL) ══════════════ */
         <div className="w-full h-[calc(100vh-4rem)] flex flex-col bg-[#FAF8F5] p-2 sm:p-4">
@@ -517,16 +480,28 @@ export const MentorProjectWorkspacePage: React.FC = () => {
 
                 <button
                   type="button"
-                  onClick={() => switchTab('discussions')}
-                  className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer border select-none ${
-                    currentTab === 'discussions'
-                      ? 'bg-[#1B4332] text-white border-[#1B4332] shadow-xs'
-                      : 'bg-white text-[#5C615E] hover:text-[#1B4332] border-[#D8CFBC] hover:bg-[#FAF7F2]'
+                  onClick={() => {
+                    if (isWorkspaceLocked) {
+                      toast.error('Workspace locked: student team formation is still in-progress.');
+                      return;
+                    }
+                    switchTab('discussions');
+                  }}
+                  className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all border select-none ${
+                    isWorkspaceLocked
+                      ? 'bg-stone-100 text-stone-400 border-stone-200 cursor-not-allowed'
+                      : currentTab === 'discussions'
+                      ? 'bg-[#1B4332] text-white border-[#1B4332] shadow-xs cursor-pointer'
+                      : 'bg-white text-[#5C615E] hover:text-[#1B4332] border-[#D8CFBC] hover:bg-[#FAF7F2] cursor-pointer'
                   }`}
                 >
-                  <MessageSquare className="w-4 h-4 text-emerald-300" />
+                  <MessageSquare className="w-4 h-4 text-stone-400" />
                   <span>Team Discussions</span>
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  {isWorkspaceLocked ? (
+                    <Lock className="w-3 h-3 text-amber-700" />
+                  ) : (
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  )}
                 </button>
               </div>
             </div>
@@ -539,6 +514,26 @@ export const MentorProjectWorkspacePage: React.FC = () => {
               </div>
             ) : (
               <div className="w-full space-y-6">
+                {isWorkspaceLocked && (
+                  <div className="p-4 sm:p-5 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-amber-200 text-amber-900 flex items-center justify-center shrink-0">
+                        <Lock className="w-5 h-5" />
+                      </div>
+                      <div className="text-xs">
+                        <strong className="font-black text-amber-900 block uppercase tracking-wider text-xs">
+                          Team Formation & Onboarding In-Progress • Workspace Locked
+                        </strong>
+                        <p className="text-stone-600 mt-0.5 font-medium">
+                          The student team is currently completing member recruitment and problem statement lock. Full interactive workspace features will unlock once team onboarding is finalized.
+                        </p>
+                      </div>
+                    </div>
+                    <span className="px-3 py-1 rounded-full bg-amber-200 text-amber-900 text-[10px] font-black uppercase tracking-wider shrink-0 self-start sm:self-auto">
+                      Team Formation Only
+                    </span>
+                  </div>
+                )}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                   {/* MAIN COLUMN (8 cols): PROBLEM STATEMENT & TECHNICAL BLUEPRINT */}
                   <div className="lg:col-span-8 space-y-6">

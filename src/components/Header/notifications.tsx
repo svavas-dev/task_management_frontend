@@ -12,7 +12,7 @@ import {
   User,
   Pin,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { NotificationsProps, Notification } from "@/components/Header/types";
 import { routes } from "@/config/routes";
 import {
@@ -91,6 +91,22 @@ const Notifications: React.FC<NotificationsProps> = ({
   buttonRef,
 }) => {
   const navigate = useNavigate();
+  const location = useLocation();
+
+  let userRole = "";
+  try {
+    const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
+    userRole = storedUser.role || "";
+  } catch {}
+
+  const isEventParticipant =
+    location.pathname.startsWith("/events") ||
+    location.pathname.startsWith("/participant-dashboard") ||
+    location.pathname.startsWith("/candidate") ||
+    location.pathname.startsWith("/mentor") ||
+    userRole === "participant" ||
+    Boolean(localStorage.getItem("current_event_id"));
+
   const [notifications, setNotifications] = useState<
     ProjectInviteNotification[]
   >([]);
@@ -98,6 +114,10 @@ const Notifications: React.FC<NotificationsProps> = ({
 
   // Load project invites and requests from APIs
   const loadProjectInvites = async () => {
+    if (isEventParticipant) {
+      setNotifications([]);
+      return;
+    }
     setLoading(true);
     try {
       const [invitesRes, myRequestsRes, receivedRequestsRes] = await Promise.all([
@@ -310,26 +330,32 @@ const Notifications: React.FC<NotificationsProps> = ({
 
   // Load notifications when component mounts and periodically
   useEffect(() => {
+    if (isEventParticipant) {
+      setNotifications([]);
+      return;
+    }
     loadProjectInvites();
 
     // Refresh notifications every 30 seconds
     const interval = setInterval(loadProjectInvites, 30000);
     return () => clearInterval(interval);
-  }, []);
+  }, [isEventParticipant]);
 
-  const showProfileWarning = localStorage.getItem("profileCompleteStatus") === "incomplete";
+  const showProfileWarning = !isEventParticipant && localStorage.getItem("profileCompleteStatus") === "incomplete";
 
   // Count pending received invites and leader requests as unread
-  const unreadCount = notifications.filter(
-    (n) =>
-      (n.type === "project_invite_pending" ||
-        n.type === "leader_request_received_pending") &&
-      !n.read,
-  ).length + (showProfileWarning ? 1 : 0);
+  const unreadCount = isEventParticipant
+    ? 0
+    : notifications.filter(
+        (n) =>
+          (n.type === "project_invite_pending" ||
+            n.type === "leader_request_received_pending") &&
+          !n.read,
+      ).length + (showProfileWarning ? 1 : 0);
 
   const eventTypeColors = getEventTypeColors(colors);
 
-  const displayNotifications: ProjectInviteNotification[] = [...notifications];
+  const displayNotifications: ProjectInviteNotification[] = isEventParticipant ? [] : [...notifications];
   if (showProfileWarning) {
     displayNotifications.unshift({
       id: "profile_completion_warning",
@@ -515,7 +541,7 @@ const Notifications: React.FC<NotificationsProps> = ({
                     style={{ color: colors.textTertiary }}
                   />
                   <p className="text-sm" style={{ color: colors.textTertiary }}>
-                    No notifications
+                    {isEventParticipant ? "No notifications for this event workspace" : "No notifications"}
                   </p>
                 </div>
               ) : (
@@ -601,18 +627,20 @@ const Notifications: React.FC<NotificationsProps> = ({
             </div>
 
             {/* Notifications Footer */}
-            <div
-              className="px-4 py-3 border-t"
-              style={{ borderColor: colors.divider }}
-            >
-              <button
-                className="text-sm font-medium transition-colors hover:opacity-80"
-                style={{ color: colors.success }}
-                onClick={handleViewAllClick}
+            {!isEventParticipant && (
+              <div
+                className="px-4 py-3 border-t"
+                style={{ borderColor: colors.divider }}
               >
-                View all notifications
-              </button>
-            </div>
+                <button
+                  className="text-sm font-medium transition-colors hover:opacity-80"
+                  style={{ color: colors.success }}
+                  onClick={handleViewAllClick}
+                >
+                  View all notifications
+                </button>
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

@@ -18,6 +18,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { routes } from "@/config/routes";
 import CreateProjectModal from "@/pages/User/Dashboard/CreateProjectModal/createProjectModal";
 import JoinProjectModal from "@/pages/User/Dashboard/JoinProjectModal/joinProjectModal";
+import { PaidFeatureModal, PaidFeatureType } from "@/components/PaidFeatureLockOverlay";
 import { registerProject } from "@/services/pis.service";
 import { toast } from "react-hot-toast";
 import { useQueryClient } from "@tanstack/react-query";
@@ -89,6 +90,7 @@ const MentorAdvisorSidebar: React.FC = () => {
   const [userDropdownPosition, setUserDropdownPosition] = useState({ top: 0, left: 0 });
 
   // Modal states
+  const [paidFeatureModal, setPaidFeatureModal] = useState<PaidFeatureType | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showJoinModal, setShowJoinModal] = useState(false);
   const [teamName, setTeamName] = useState("");
@@ -191,8 +193,8 @@ const MentorAdvisorSidebar: React.FC = () => {
         <div className="py-4 space-y-3 w-full flex flex-col items-center border-t" style={{ borderColor: colors.divider }}>
           {/* Join Project */}
           <button
-            onClick={() => setShowJoinModal(true)}
-            className="w-12 h-12 rounded-xl flex items-center justify-center transition-all hover:bg-black/5"
+            onClick={() => setPaidFeatureModal('joinProject')}
+            className="w-12 h-12 rounded-xl flex items-center justify-center transition-all hover:bg-black/5 cursor-pointer"
             title="Join Project"
           >
             <UserPlus className="w-5 h-5" style={{ color: colors.espresso }} />
@@ -200,8 +202,8 @@ const MentorAdvisorSidebar: React.FC = () => {
           
           {/* Create Project */}
           <button
-            onClick={() => setShowCreateModal(true)}
-            className="w-12 h-12 rounded-xl flex items-center justify-center transition-all hover:bg-black/5"
+            onClick={() => setPaidFeatureModal('createProject')}
+            className="w-12 h-12 rounded-xl flex items-center justify-center transition-all hover:bg-black/5 cursor-pointer"
             title="Create Project"
           >
             <FolderPlus className="w-5 h-5" style={{ color: colors.espresso }} />
@@ -287,6 +289,12 @@ const MentorAdvisorSidebar: React.FC = () => {
       )}
 
       {/* Modals */}
+      <PaidFeatureModal
+        isOpen={Boolean(paidFeatureModal)}
+        onClose={() => setPaidFeatureModal(null)}
+        feature={paidFeatureModal || 'createProject'}
+      />
+
       <CreateProjectModal
         isOpen={showCreateModal}
         onClose={() => setShowCreateModal(false)}

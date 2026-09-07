@@ -12,7 +12,9 @@ import {
   AlertTriangle,
   Plus,
   Loader2,
-  CheckCircle
+  CheckCircle,
+  ArrowRight,
+  ArrowLeft
 } from 'lucide-react';
 import { EventService } from '@/services/event.service';
 import { StudentProfileService } from '@/services/studentProfile.service';
@@ -75,6 +77,9 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'direct_invite' | 'post_vacancy'>('direct_invite');
 
+  // Mobile 2-Step Form Flow
+  const [mobileStep, setMobileStep] = useState<1 | 2>(1);
+
   // Custom Role (Freeform Text Input - No Dropdown)
   const [customRole, setCustomRole] = useState('');
   const [roleError, setRoleError] = useState<string | null>(null);
@@ -132,6 +137,7 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
   // Reset states on open/close
   useEffect(() => {
     if (isOpen) {
+      setMobileStep(1);
       setCustomRole('');
       setRoleError(null);
       setInviteEmail('');
@@ -195,12 +201,23 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
     setVacancySkills(vacancySkills.filter((s) => s !== skillToRemove));
   };
 
+  // Mobile Step 1 Next Validator
+  const handleMobileNext = () => {
+    if (!customRole.trim()) {
+      setRoleError('Please enter a role title to proceed.');
+      return;
+    }
+    setRoleError(null);
+    setMobileStep(2);
+  };
+
   // Submit Handler
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
 
     if (!customRole.trim()) {
       setRoleError('Please enter a role title.');
+      setMobileStep(1);
       return;
     }
 
@@ -211,6 +228,7 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
       }
       if (!verifiedCandidate) {
         setVerificationError('Please enter and verify the student email address first.');
+        setMobileStep(2);
         return;
       }
 
@@ -289,9 +307,315 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
 
   if (!isOpen) return null;
 
+  // ── Step 1 Content: Invitation Mode & Role Title ──
+  const renderStep1Fields = () => (
+    <div className="space-y-6">
+      {/* Member Action Type Selection */}
+      <div>
+        <label
+          className="block text-xs font-bold uppercase tracking-wider mb-2"
+          style={{ color: modalColors.textSecondary }}
+        >
+          Invitation Mode
+        </label>
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('direct_invite');
+              setRoleError(null);
+            }}
+            className="p-3.5 sm:p-4 rounded-xl text-left transition-all duration-200 cursor-pointer flex flex-col gap-1 border-2"
+            style={{
+              background: activeTab === 'direct_invite' ? '#FFFFFF' : 'rgba(255, 255, 255, 0.4)',
+              borderColor: activeTab === 'direct_invite' ? modalColors.primary : 'transparent',
+              borderLeftWidth: activeTab === 'direct_invite' ? '4px' : '2px',
+              borderLeftColor: activeTab === 'direct_invite' ? modalColors.primary : 'transparent',
+              boxShadow: activeTab === 'direct_invite' ? '0 4px 6px -1px rgba(0, 0, 0, 0.05)' : 'none',
+            }}
+          >
+            <Users
+              size={18}
+              style={{ color: activeTab === 'direct_invite' ? modalColors.primary : modalColors.textTertiary }}
+            />
+            <p
+              className="font-bold text-xs sm:text-sm mt-1"
+              style={{ color: activeTab === 'direct_invite' ? modalColors.primary : modalColors.textPrimary }}
+            >
+              Direct Member Invite
+            </p>
+            <p className="text-[11px] text-stone-500">
+              Verified institutional email
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('post_vacancy');
+              setRoleError(null);
+            }}
+            className="p-3.5 sm:p-4 rounded-xl text-left transition-all duration-200 cursor-pointer flex flex-col gap-1 border-2"
+            style={{
+              background: activeTab === 'post_vacancy' ? '#FFFFFF' : 'rgba(255, 255, 255, 0.4)',
+              borderColor: activeTab === 'post_vacancy' ? modalColors.primary : 'transparent',
+              borderLeftWidth: activeTab === 'post_vacancy' ? '4px' : '2px',
+              borderLeftColor: activeTab === 'post_vacancy' ? modalColors.primary : 'transparent',
+              boxShadow: activeTab === 'post_vacancy' ? '0 4px 6px -1px rgba(0, 0, 0, 0.05)' : 'none',
+            }}
+          >
+            <Briefcase
+              size={18}
+              style={{ color: activeTab === 'post_vacancy' ? modalColors.primary : modalColors.textTertiary }}
+            />
+            <p
+              className="font-bold text-xs sm:text-sm mt-1"
+              style={{ color: activeTab === 'post_vacancy' ? modalColors.primary : modalColors.textPrimary }}
+            >
+              Post Vacancy to Feed
+            </p>
+            <p className="text-[11px] text-stone-500">
+              Public role recruitment
+            </p>
+          </button>
+        </div>
+      </div>
+
+      {/* CUSTOM ROLE INPUT (FREEFORM TEXT - NO DROPDOWN) */}
+      <div>
+        <label
+          className="block text-xs font-bold uppercase tracking-wider mb-2"
+          style={{ color: modalColors.textSecondary }}
+        >
+          Assign Role Title <span className="text-red-500">*</span>
+        </label>
+        <div className="relative">
+          <Briefcase size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            value={customRole}
+            onChange={(e) => {
+              setCustomRole(e.target.value);
+              setRoleError(null);
+            }}
+            placeholder="e.g. Lead Frontend Developer, AI/ML Specialist..."
+            className="w-full pl-10 pr-4 py-2.5 text-xs rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F] bg-white border font-bold"
+            style={{ borderColor: roleError ? '#EF4444' : modalColors.border, color: modalColors.textPrimary }}
+          />
+        </div>
+        {roleError && <p className="text-xs text-red-600 font-semibold mt-1.5">{roleError}</p>}
+      </div>
+
+      {/* IF VACANCY MODE: SKILLS TAG PICKER */}
+      {activeTab === 'post_vacancy' && (
+        <div>
+          <label
+            className="block text-xs font-bold uppercase tracking-wider mb-2"
+            style={{ color: modalColors.textSecondary }}
+          >
+            Required Technical Skills & Competencies
+          </label>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={skillInput}
+              onChange={(e) => setSkillInput(e.target.value)}
+              onKeyDown={handleAddSkill}
+              placeholder="Type a skill and press Enter (e.g. Python, Docker, Figma)..."
+              className="flex-1 px-3.5 py-2 text-xs rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F] bg-white border"
+              style={{ borderColor: modalColors.border }}
+            />
+            <button
+              type="button"
+              onClick={handleAddSkill}
+              className="px-3.5 py-2 rounded-xl text-white text-xs font-bold shrink-0 cursor-pointer"
+              style={{ background: modalColors.primaryDark }}
+            >
+              <Plus size={14} />
+            </button>
+          </div>
+
+          {vacancySkills.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-2">
+              {vacancySkills.map((sk) => (
+                <span
+                  key={sk}
+                  className="px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-2xs"
+                  style={{
+                    background: '#FFFFFF',
+                    color: modalColors.darkSuccess,
+                    border: `1px solid ${modalColors.border}`,
+                  }}
+                >
+                  <span>{sk}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveSkill(sk)}
+                    className="hover:text-red-600 cursor-pointer"
+                  >
+                    <X size={12} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  // ── Step 2 Content: Email Verification & Message OR Vacancy Details ──
+  const renderStep2Fields = () => (
+    <div className="space-y-5">
+      <div>
+        <span className="text-[9px] font-extrabold uppercase tracking-widest text-[#1B4332] bg-white/40 px-2 py-1 rounded">
+          {activeTab === 'direct_invite' ? 'Candidate Verification' : 'Public Job Feed Vacancy'}
+        </span>
+        <h4 className="text-base sm:text-lg font-extrabold mt-2 text-[#1B4332]">
+          {activeTab === 'direct_invite' ? 'Send Direct Invitation' : 'Publish Open Spot'}
+        </h4>
+        <p className="text-xs text-[#3D342E] mt-1 font-semibold opacity-90">
+          {activeTab === 'direct_invite'
+            ? 'Verify institutional email address to extend a formal invitation to join your team.'
+            : 'Publish this role opening to the live talent feed for candidates to apply.'}
+        </p>
+      </div>
+
+      {activeTab === 'direct_invite' ? (
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-[#1B4332]">
+              Student Institutional Email <span className="text-red-500">*</span>
+            </label>
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Mail size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="email"
+                  value={inviteEmail}
+                  onChange={(e) => {
+                    setInviteEmail(e.target.value);
+                    setVerificationError(null);
+                    setVerifiedCandidate(null);
+                  }}
+                  placeholder="student.email@institution.edu"
+                  className="w-full pl-10 pr-3 py-2.5 text-xs rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F] bg-white border border-[#B8A790] font-mono"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={isVerifyingEmail || !inviteEmail.trim()}
+                onClick={handleVerifyEmail}
+                className="px-3.5 py-2.5 rounded-xl text-white text-xs font-bold transition-all disabled:opacity-50 flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs"
+                style={{ background: modalColors.gradientSuccess }}
+              >
+                {isVerifyingEmail ? (
+                  <>
+                    <Loader2 size={13} className="animate-spin" />
+                    <span>Checking...</span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck size={13} />
+                    <span>Verify</span>
+                  </>
+                )}
+              </button>
+            </div>
+            {verificationError && (
+              <p className="text-xs text-red-700 font-semibold mt-1.5">{verificationError}</p>
+            )}
+          </div>
+
+          {/* VERIFIED CANDIDATE PROFILE DOSSIER */}
+          {verifiedCandidate && (
+            <motion.div
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="p-4 rounded-xl bg-white border border-[#2D6A4F]/30 shadow-sm space-y-2.5"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <CheckCircle size={15} className="text-[#2D6A4F]" />
+                  <span className="text-xs font-extrabold uppercase text-[#1B4332] tracking-wider">
+                    Verified Candidate
+                  </span>
+                </div>
+                <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 text-[10px] font-bold uppercase">
+                  {verifiedCandidate.gender || 'Student'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <span className="text-[10px] font-bold text-gray-500 block">Name</span>
+                  <strong className="text-gray-900 font-bold">{verifiedCandidate.name}</strong>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-gray-500 block">Department</span>
+                  <strong className="text-gray-900 font-bold">{verifiedCandidate.department || 'Computer Science'}</strong>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-gray-500 block">Roll / ID</span>
+                  <strong className="text-gray-900 font-mono">
+                    {verifiedCandidate.roll_number || verifiedCandidate.student_id || 'N/A'}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-gray-500 block">Institution</span>
+                  <strong className="text-gray-900 truncate block">{verifiedCandidate.college_institution || 'Institution'}</strong>
+                </div>
+              </div>
+
+              {Array.isArray(verifiedCandidate.skills || verifiedCandidate.technical_skills) && (verifiedCandidate.skills || verifiedCandidate.technical_skills).length > 0 && (
+                <div className="pt-1.5 border-t border-[#D8CFBC]/50 flex flex-wrap gap-1">
+                  {(verifiedCandidate.skills || verifiedCandidate.technical_skills).map((s: string, idx: number) => (
+                    <span key={idx} className="px-2 py-0.5 rounded-md bg-[#FAF7F2] border border-[#D8CFBC] text-[#1B4332] text-[10px] font-bold">
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </motion.div>
+          )}
+
+          {/* PERSONAL MESSAGE */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-[#1B4332]">
+              Personal Welcome Message
+            </label>
+            <textarea
+              value={inviteMessage}
+              onChange={(e) => setInviteMessage(e.target.value)}
+              placeholder="Add a warm welcome message for this candidate..."
+              rows={3}
+              className="w-full px-4 py-2.5 text-xs rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F] bg-white border border-[#B8A790] resize-none"
+            />
+          </div>
+        </div>
+      ) : (
+        /* VACANCY DETAILS */
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-[#1B4332]">
+              Role Description & Expectations
+            </label>
+            <textarea
+              value={vacancyDescription}
+              onChange={(e) => setVacancyDescription(e.target.value)}
+              placeholder="Describe what this teammate will build and contribute to the problem statement..."
+              rows={4}
+              className="w-full px-4 py-2.5 text-xs rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F] bg-white border border-[#B8A790] resize-none"
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
   return ReactDOM.createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+      <div className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
         {/* FROSTED BACKDROP */}
         <motion.div
           initial={{ opacity: 0 }}
@@ -308,25 +632,25 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
           exit={{ opacity: 0, scale: 0.95, y: 10 }}
           transition={{ duration: 0.2 }}
           className="relative w-full max-w-4xl bg-[#FAF9F6] rounded-3xl shadow-2xl overflow-hidden z-10 flex flex-col my-auto border"
-          style={{ borderColor: modalColors.border, maxHeight: '90vh' }}
+          style={{ borderColor: modalColors.border, maxHeight: '92vh' }}
         >
           {/* HEADER */}
           <div
-            className="px-8 py-5 border-b flex items-center justify-between shrink-0 bg-white"
+            className="px-5 sm:px-8 py-4 sm:py-5 border-b flex items-center justify-between shrink-0 bg-white"
             style={{ borderColor: modalColors.border }}
           >
             <div className="flex items-center gap-3">
               <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-sm"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-white shadow-sm shrink-0"
                 style={{ background: modalColors.gradientSuccess }}
               >
                 <UserPlus size={18} />
               </div>
               <div>
-                <h3 className="text-base font-bold" style={{ color: modalColors.textPrimary }}>
+                <h3 className="text-sm sm:text-base font-bold" style={{ color: modalColors.textPrimary }}>
                   Invite Members & Post Vacancies
                 </h3>
-                <p className="text-xs" style={{ color: modalColors.textSecondary }}>
+                <p className="text-[11px] sm:text-xs" style={{ color: modalColors.textSecondary }}>
                   Team Capacity:{' '}
                   <strong style={{ color: modalColors.textPrimary }}>
                     {currentTeamSize} / {maxTeamSize} Members
@@ -338,7 +662,7 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+              className="p-2 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer shrink-0"
             >
               <X size={18} />
             </button>
@@ -346,7 +670,7 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
 
           {/* CAPACITY WARNING IF REACHED */}
           {isMaxCapacityReached && (
-            <div className="mx-8 mt-4 p-3.5 rounded-2xl bg-amber-50 border border-amber-300 flex items-center gap-2.5 text-xs text-amber-900 font-medium">
+            <div className="mx-4 sm:mx-8 mt-4 p-3 rounded-2xl bg-amber-50 border border-amber-300 flex items-center gap-2.5 text-xs text-amber-900 font-medium shrink-0">
               <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
               <span>
                 <strong>Maximum Capacity Reached:</strong> This team has reached the maximum limit of {maxTeamSize} members.
@@ -354,318 +678,125 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
             </div>
           )}
 
-          {/* TWO-COLUMN LAYOUT */}
-          <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0 bg-[#FAF9F6]">
-            {/* LEFT COLUMN: Role & Action Mode Selection */}
-            <div className="flex-1 overflow-y-auto p-8 space-y-6 scrollbar-thin">
-              {/* Member Action Type Selection */}
-              <div>
-                <label
-                  className="block text-xs font-bold uppercase tracking-wider mb-2"
-                  style={{ color: modalColors.textSecondary }}
-                >
-                  Invitation Mode
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab('direct_invite');
-                      setRoleError(null);
-                    }}
-                    className="p-4 rounded-xl text-left transition-all duration-200 cursor-pointer flex flex-col gap-1 border-2"
-                    style={{
-                      background: activeTab === 'direct_invite' ? '#FFFFFF' : 'rgba(255, 255, 255, 0.4)',
-                      borderColor: activeTab === 'direct_invite' ? modalColors.primary : 'transparent',
-                      borderLeftWidth: activeTab === 'direct_invite' ? '4px' : '2px',
-                      borderLeftColor: activeTab === 'direct_invite' ? modalColors.primary : 'transparent',
-                      boxShadow: activeTab === 'direct_invite' ? '0 4px 6px -1px rgba(0, 0, 0, 0.05)' : 'none',
-                    }}
-                  >
-                    <Users
-                      size={18}
-                      style={{ color: activeTab === 'direct_invite' ? modalColors.primary : modalColors.textTertiary }}
-                    />
-                    <p
-                      className="font-bold text-sm mt-1"
-                      style={{ color: activeTab === 'direct_invite' ? modalColors.primary : modalColors.textPrimary }}
-                    >
-                      Direct Member Invite
-                    </p>
-                    <p className="text-xs" style={{ color: modalColors.textTertiary }}>
-                      Verified institutional email
-                    </p>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab('post_vacancy');
-                      setRoleError(null);
-                    }}
-                    className="p-4 rounded-xl text-left transition-all duration-200 cursor-pointer flex flex-col gap-1 border-2"
-                    style={{
-                      background: activeTab === 'post_vacancy' ? '#FFFFFF' : 'rgba(255, 255, 255, 0.4)',
-                      borderColor: activeTab === 'post_vacancy' ? modalColors.primary : 'transparent',
-                      borderLeftWidth: activeTab === 'post_vacancy' ? '4px' : '2px',
-                      borderLeftColor: activeTab === 'post_vacancy' ? modalColors.primary : 'transparent',
-                      boxShadow: activeTab === 'post_vacancy' ? '0 4px 6px -1px rgba(0, 0, 0, 0.05)' : 'none',
-                    }}
-                  >
-                    <Briefcase
-                      size={18}
-                      style={{ color: activeTab === 'post_vacancy' ? modalColors.primary : modalColors.textTertiary }}
-                    />
-                    <p
-                      className="font-bold text-sm mt-1"
-                      style={{ color: activeTab === 'post_vacancy' ? modalColors.primary : modalColors.textPrimary }}
-                    >
-                      Post Vacancy to Feed
-                    </p>
-                    <p className="text-xs" style={{ color: modalColors.textTertiary }}>
-                      Public role recruitment
-                    </p>
-                  </button>
-                </div>
+          {/* ═══════════════ MOBILE 2-STEP FORM FLOW (VISIBLE ON < md) ═══════════════ */}
+          <div className="md:hidden flex flex-col flex-1 overflow-hidden min-h-0">
+            {/* Mobile Step Progress Indicator */}
+            <div className="px-4 py-2.5 bg-stone-100 border-b border-stone-200 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
+                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black ${
+                  mobileStep === 1 ? 'bg-[#1B4332] text-white' : 'bg-emerald-200 text-emerald-900'
+                }`}>
+                  1
+                </span>
+                <span className={`text-[11px] font-black ${mobileStep === 1 ? 'text-stone-900' : 'text-stone-500'}`}>
+                  Role & Mode
+                </span>
+                <span className="text-stone-300">→</span>
+                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black ${
+                  mobileStep === 2 ? 'bg-[#1B4332] text-white' : 'bg-stone-200 text-stone-600'
+                }`}>
+                  2
+                </span>
+                <span className={`text-[11px] font-black ${mobileStep === 2 ? 'text-stone-900' : 'text-stone-500'}`}>
+                  {activeTab === 'direct_invite' ? 'Candidate Email' : 'Role Details'}
+                </span>
               </div>
+              <span className="text-[10px] font-bold text-stone-500">Step {mobileStep} of 2</span>
+            </div>
 
-              {/* CUSTOM ROLE INPUT (FREEFORM TEXT - NO DROPDOWN) */}
-              <div>
-                <label
-                  className="block text-xs font-bold uppercase tracking-wider mb-2"
-                  style={{ color: modalColors.textSecondary }}
-                >
-                  Assign Role Title <span className="text-red-500">*</span>
-                </label>
-                <div className="relative">
-                  <Briefcase size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                  <input
-                    type="text"
-                    value={customRole}
-                    onChange={(e) => {
-                      setCustomRole(e.target.value);
-                      setRoleError(null);
-                    }}
-                    placeholder="e.g. Lead Frontend Developer, AI/ML Specialist, UI Designer..."
-                    className="w-full pl-10 pr-4 py-2.5 text-xs rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F] bg-white border font-bold"
-                    style={{ borderColor: roleError ? '#EF4444' : modalColors.border, color: modalColors.textPrimary }}
-                  />
-                </div>
-                {roleError && <p className="text-xs text-red-600 font-semibold mt-1.5">{roleError}</p>}
-              </div>
-
-              {/* IF VACANCY MODE: SKILLS TAG PICKER */}
-              {activeTab === 'post_vacancy' && (
-                <div>
-                  <label
-                    className="block text-xs font-bold uppercase tracking-wider mb-2"
-                    style={{ color: modalColors.textSecondary }}
-                  >
-                    Required Technical Skills & Competencies
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={skillInput}
-                      onChange={(e) => setSkillInput(e.target.value)}
-                      onKeyDown={handleAddSkill}
-                      placeholder="Type a skill and press Enter (e.g. Python, Docker, Figma)..."
-                      className="flex-1 px-3.5 py-2 text-xs rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F] bg-white border"
-                      style={{ borderColor: modalColors.border }}
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAddSkill}
-                      className="px-3.5 py-2 rounded-xl text-white text-xs font-bold shrink-0 cursor-pointer"
-                      style={{ background: modalColors.primaryDark }}
-                    >
-                      <Plus size={14} />
-                    </button>
-                  </div>
-
-                  {vacancySkills.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-2">
-                      {vacancySkills.map((sk) => (
-                        <span
-                          key={sk}
-                          className="px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-2xs"
-                          style={{
-                            background: '#FFFFFF',
-                            color: modalColors.darkSuccess,
-                            border: `1px solid ${modalColors.border}`,
-                          }}
-                        >
-                          <span>{sk}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveSkill(sk)}
-                            className="hover:text-red-600 cursor-pointer"
-                          >
-                            <X size={12} />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
+            {/* Mobile Step Content */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6 scrollbar-thin">
+              {mobileStep === 1 ? (
+                renderStep1Fields()
+              ) : (
+                <div className="p-4 rounded-2xl bg-[#BFB09C] border border-[#B8A790]">
+                  {renderStep2Fields()}
                 </div>
               )}
             </div>
 
-            {/* RIGHT COLUMN: Sand Beige Panel matching inviteModal.tsx */}
+            {/* Mobile Step Footer */}
             <div
-              className="w-full md:w-[45%] border-t md:border-t-0 md:border-l overflow-y-auto p-8 space-y-6 shrink-0 bg-[#BFB09C]"
+              className="px-4 py-3.5 border-t flex gap-2.5 shrink-0 bg-white"
               style={{ borderColor: modalColors.border }}
             >
-              <div>
-                <span className="text-[9px] font-extrabold uppercase tracking-widest text-[#1B4332] bg-white/40 px-2 py-1 rounded">
-                  {activeTab === 'direct_invite' ? 'Candidate Verification' : 'Public Job Feed Vacancy'}
-                </span>
-                <h4 className="text-lg font-extrabold mt-2 text-[#1B4332]">
-                  {activeTab === 'direct_invite' ? 'Send Direct Invitation' : 'Publish Open Spot'}
-                </h4>
-                <p className="text-xs text-[#3D342E] mt-1 font-semibold opacity-90">
-                  {activeTab === 'direct_invite'
-                    ? 'Verify institutional email address to extend a formal invitation to join your team.'
-                    : 'Publish this role opening to the live talent feed for candidates to apply.'}
-                </p>
-              </div>
-
-              {/* DIRECT INVITE EMAIL INPUT WITH VERIFY BUTTON */}
-              {activeTab === 'direct_invite' ? (
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-[#1B4332]">
-                      Student Institutional Email <span className="text-red-500">*</span>
-                    </label>
-                    <div className="flex gap-2">
-                      <div className="relative flex-1">
-                        <Mail size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                        <input
-                          type="email"
-                          value={inviteEmail}
-                          onChange={(e) => {
-                            setInviteEmail(e.target.value);
-                            setVerificationError(null);
-                            setVerifiedCandidate(null);
-                          }}
-                          placeholder="student.email@institution.edu"
-                          className="w-full pl-10 pr-3 py-2.5 text-xs rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F] bg-white border border-[#B8A790] font-mono"
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        disabled={isVerifyingEmail || !inviteEmail.trim()}
-                        onClick={handleVerifyEmail}
-                        className="px-3.5 py-2.5 rounded-xl text-white text-xs font-bold transition-all disabled:opacity-50 flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs"
-                        style={{ background: modalColors.gradientSuccess }}
-                      >
-                        {isVerifyingEmail ? (
-                          <>
-                            <Loader2 size={13} className="animate-spin" />
-                            <span>Checking...</span>
-                          </>
-                        ) : (
-                          <>
-                            <ShieldCheck size={13} />
-                            <span>Verify</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                    {verificationError && (
-                      <p className="text-xs text-red-700 font-semibold mt-1.5">{verificationError}</p>
-                    )}
-                  </div>
-
-                  {/* VERIFIED CANDIDATE PROFILE DOSSIER */}
-                  {verifiedCandidate && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="p-4 rounded-xl bg-white border border-[#2D6A4F]/30 shadow-sm space-y-2.5"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <CheckCircle size={15} className="text-[#2D6A4F]" />
-                          <span className="text-xs font-extrabold uppercase text-[#1B4332] tracking-wider">
-                            Verified Candidate
-                          </span>
-                        </div>
-                        <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 text-[10px] font-bold uppercase">
-                          {verifiedCandidate.gender || 'Student'}
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2 text-xs">
-                        <div>
-                          <span className="text-[10px] font-bold text-gray-500 block">Name</span>
-                          <strong className="text-gray-900 font-bold">{verifiedCandidate.name}</strong>
-                        </div>
-                        <div>
-                          <span className="text-[10px] font-bold text-gray-500 block">Department</span>
-                          <strong className="text-gray-900 font-bold">{verifiedCandidate.department || 'Computer Science'}</strong>
-                        </div>
-                        <div>
-                          <span className="text-[10px] font-bold text-gray-500 block">Roll / ID</span>
-                          <strong className="text-gray-900 font-mono">
-                            {verifiedCandidate.roll_number || verifiedCandidate.student_id || 'N/A'}
-                          </strong>
-                        </div>
-                        <div>
-                          <span className="text-[10px] font-bold text-gray-500 block">Institution</span>
-                          <strong className="text-gray-900 truncate block">{verifiedCandidate.college_institution || 'Institution'}</strong>
-                        </div>
-                      </div>
-
-                      {Array.isArray(verifiedCandidate.skills || verifiedCandidate.technical_skills) && (verifiedCandidate.skills || verifiedCandidate.technical_skills).length > 0 && (
-                        <div className="pt-1.5 border-t border-[#D8CFBC]/50 flex flex-wrap gap-1">
-                          {(verifiedCandidate.skills || verifiedCandidate.technical_skills).map((s: string, idx: number) => (
-                            <span key={idx} className="px-2 py-0.5 rounded-md bg-[#FAF7F2] border border-[#D8CFBC] text-[#1B4332] text-[10px] font-bold">
-                              {s}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </motion.div>
-                  )}
-
-                  {/* PERSONAL MESSAGE */}
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-[#1B4332]">
-                      Personal Welcome Message
-                    </label>
-                    <textarea
-                      value={inviteMessage}
-                      onChange={(e) => setInviteMessage(e.target.value)}
-                      placeholder="Add a warm welcome message for this candidate..."
-                      rows={3}
-                      className="w-full px-4 py-2.5 text-xs rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F] bg-white border border-[#B8A790] resize-none"
-                    />
-                  </div>
-                </div>
+              {mobileStep === 1 ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="flex-1 py-2.5 px-3 text-xs font-bold rounded-xl border border-[#B8A790] text-stone-600 hover:bg-stone-50 text-center cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleMobileNext}
+                    className="flex-1 py-2.5 px-3 text-xs font-bold rounded-xl text-white shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                    style={{ background: modalColors.gradientSuccess }}
+                  >
+                    <span>Next: Details</span>
+                    <ArrowRight size={13} />
+                  </button>
+                </>
               ) : (
-                /* VACANCY DETAILS */
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-[#1B4332]">
-                      Role Description & Expectations
-                    </label>
-                    <textarea
-                      value={vacancyDescription}
-                      onChange={(e) => setVacancyDescription(e.target.value)}
-                      placeholder="Describe what this teammate will build and contribute to the problem statement..."
-                      rows={4}
-                      className="w-full px-4 py-2.5 text-xs rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/25 focus:border-[#2D6A4F] bg-white border border-[#B8A790] resize-none"
-                    />
-                  </div>
-                </div>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setMobileStep(1)}
+                    className="flex-1 py-2.5 px-3 text-xs font-bold rounded-xl border border-[#B8A790] text-stone-700 hover:bg-stone-50 flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <ArrowLeft size={13} />
+                    <span>Back</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSubmit}
+                    disabled={isSubmitting || (activeTab === 'direct_invite' && (!verifiedCandidate || isMaxCapacityReached))}
+                    className="flex-[2] py-2.5 px-3 text-xs font-bold rounded-xl text-white shadow-sm disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
+                    style={{ background: modalColors.gradientSuccess }}
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <div className="animate-spin rounded-full h-3 w-3 border-2 border-white border-t-transparent" />
+                        <span>Sending...</span>
+                      </>
+                    ) : activeTab === 'direct_invite' ? (
+                      <>
+                        <Send size={13} />
+                        <span>Send Invitation</span>
+                      </>
+                    ) : (
+                      <>
+                        <Briefcase size={13} />
+                        <span>Publish Vacancy</span>
+                      </>
+                    )}
+                  </button>
+                </>
               )}
             </div>
           </div>
 
-          {/* FOOTER */}
+          {/* ═══════════════ DESKTOP TWO-COLUMN LAYOUT (VISIBLE ON >= md) ═══════════════ */}
+          <div className="hidden md:flex flex-1 flex-row overflow-hidden min-h-0 bg-[#FAF9F6]">
+            {/* LEFT COLUMN: Role & Action Mode Selection */}
+            <div className="flex-1 overflow-y-auto p-8 space-y-6 scrollbar-thin">
+              {renderStep1Fields()}
+            </div>
+
+            {/* RIGHT COLUMN: Sand Beige Panel matching inviteModal.tsx */}
+            <div
+              className="w-[45%] border-l overflow-y-auto p-8 space-y-6 shrink-0 bg-[#BFB09C]"
+              style={{ borderColor: modalColors.border }}
+            >
+              {renderStep2Fields()}
+            </div>
+          </div>
+
+          {/* DESKTOP FOOTER (VISIBLE ON >= md) */}
           <div
-            className="px-8 py-5 border-t flex gap-3 shrink-0 bg-white"
+            className="hidden md:flex px-8 py-5 border-t gap-3 shrink-0 bg-white"
             style={{ borderColor: modalColors.border }}
           >
             <button
@@ -712,3 +843,5 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
     document.body
   );
 };
+
+export default RoleVacancyInviteModal;
