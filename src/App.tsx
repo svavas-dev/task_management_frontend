@@ -71,6 +71,7 @@ const lazyWithRetry = (componentImport: () => Promise<any>) =>
 // Auth Pages
 const Login = lazyWithRetry(() => import("@/pages/User/Login/login"));
 const Signup = lazyWithRetry(() => import("@/pages/User/Signup/signup"));
+const ForgotPassword = lazyWithRetry(() => import("@/pages/User/ForgotPassword/ForgotPassword"));
 const MentorDashboardContent = lazyWithRetry(() => import("@/pages/Mentor/Dashboard/index"));
 const MentorSettings = lazyWithRetry(() => import("@/pages/Mentor/Dashboard/Settings/mentorSettings"));
 const MentorNotifications = lazyWithRetry(() => import("@/pages/Mentor/Dashboard/Notifications/mentorNotifications"));
@@ -268,6 +269,15 @@ function App() {
                 element={
                   <PublicOnlyRoute>
                     <Signup />
+                  </PublicOnlyRoute>
+                }
+              />
+
+              <Route
+                path={routes.forgotPassword}
+                element={
+                  <PublicOnlyRoute>
+                    <ForgotPassword />
                   </PublicOnlyRoute>
                 }
               />

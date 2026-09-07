@@ -12,11 +12,12 @@ import {
   Globe,
   Zap,
   Loader2,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 
 import {
-  requestOTP,
-  verifyOTP,
+  loginWithPassword,
   googleLogin,
 } from "@/services/auth.service";
 import { getMyMemberships, acceptInvitation } from "@/services/program.service";
@@ -161,6 +162,7 @@ const ModernInput = ({
   label,
   autoFocus,
   maxLength,
+  rightElement,
 }: {
   icon: React.ElementType;
   type: string;
@@ -172,6 +174,7 @@ const ModernInput = ({
   label?: string;
   autoFocus?: boolean;
   maxLength?: number;
+  rightElement?: React.ReactNode;
 }) => {
   const [isFocused, setIsFocused] = useState(false);
 
@@ -196,10 +199,10 @@ const ModernInput = ({
               : `${colors.weatheredSaddle}30`,
           }}
           transition={{ duration: 0.2 }}
-          className="relative rounded-xl overflow-hidden border"
+          className="relative rounded-xl overflow-hidden border flex items-center"
           style={{ backgroundColor: "white" }}
         >
-          <div className="absolute left-4 top-1/2 transform -translate-y-1/2">
+          <div className="absolute left-4 top-1/2 transform -translate-y-1/2 pointer-events-none">
             <Icon
               className="w-5 h-5 transition-all duration-300"
               style={{
@@ -216,13 +219,18 @@ const ModernInput = ({
             disabled={disabled}
             autoFocus={autoFocus}
             maxLength={maxLength}
-            className="w-full pl-12 pr-4 py-3.5 md:py-4 text-sm md:text-base outline-none transition-all duration-300 disabled:opacity-50"
+            className={`w-full pl-12 ${rightElement ? "pr-12" : "pr-4"} py-3.5 md:py-4 text-sm md:text-base outline-none transition-all duration-300 disabled:opacity-50`}
             style={{
               background: "transparent",
               color: colors.espresso,
             }}
             placeholder={placeholder}
           />
+          {rightElement && (
+            <div className="absolute right-4 top-1/2 transform -translate-y-1/2 flex items-center">
+              {rightElement}
+            </div>
+          )}
         </motion.div>
         {error && (
           <motion.p
@@ -312,8 +320,8 @@ const Login: React.FC = () => {
   const { setMemberships, setActiveMembership } = useEnterprise();
 
   const [loginId, setLoginId] = useState("");
-  const [otp, setOtp] = useState("");
-  const [otpSent, setOtpSent] = useState(false);
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
 
   useEffect(() => {
@@ -338,7 +346,7 @@ const Login: React.FC = () => {
   // Validation errors
   const [errors, setErrors] = useState<{
     loginId?: string;
-    otp?: string;
+    password?: string;
   }>({});
 
 
@@ -461,13 +469,9 @@ const Login: React.FC = () => {
     return true;
   };
 
-  const validateOtp = (code: string): boolean => {
-    if (!code.trim()) {
-      setErrors((prev) => ({ ...prev, otp: "OTP is required" }));
-      return false;
-    }
-    if (code.length < 4 || code.length > 8) {
-      setErrors((prev) => ({ ...prev, otp: "OTP should be 4-8 characters" }));
+  const validatePassword = (pass: string): boolean => {
+    if (!pass) {
+      setErrors((prev) => ({ ...prev, password: "Password is required" }));
       return false;
     }
     return true;
@@ -479,48 +483,35 @@ const Login: React.FC = () => {
     setLoginError("");
     setSuccessMessage("");
 
-    if (!otpSent) {
-      if (!validateLoginId(loginId)) return;
-    } else {
-      if (!validateLoginId(loginId) || !validateOtp(otp)) return;
-    }
+    const isIdValid = validateLoginId(loginId);
+    const isPassValid = validatePassword(password);
+    if (!isIdValid || !isPassValid) return;
 
     setIsLoading(true);
 
     try {
-      if (!otpSent) {
-        await requestOTP(loginId);
-        setOtpSent(true);
-        setSuccessMessage(
-          `Verification code sent to your ${loginId.includes("@") ? "email" : "registered email"}`,
-        );
-        setOtp("");
-        setErrors((prev) => ({ ...prev, loginId: undefined }));
-      } else {
-        const response = (await verifyOTP(loginId, otp)) as {
-          token: string;
-          user: any;
-          memberships?: any[];
-        };
+      const response = (await loginWithPassword(loginId, password)) as {
+        token: string;
+        user: any;
+        memberships?: any[];
+      };
 
-        if (!response.token || !response.user) {
-          throw new Error("Invalid response from server");
+      if (!response.token || !response.user) {
+        throw new Error("Invalid response from server");
+      }
+
+      const memberships = response.memberships ?? [];
+
+      await authContext.login(response.token, response.user).then(() => {
+        if (rememberMe) {
+          localStorage.setItem("rememberMe", "true");
         }
 
-        const memberships = response.memberships ?? [];
-
-        await authContext.login(response.token, response.user).then(() => {
-
-          if (rememberMe) {
-            localStorage.setItem("rememberMe", "true");
-          }
-
-          // Check for pending invite after login
-          handlePostLoginRedirect(response.token, response.user, memberships);
-        });
-      }
+        // Check for pending invite after login
+        handlePostLoginRedirect(response.token, response.user, memberships);
+      });
     } catch (err) {
-      let errorMessage = "Authentication failed. Please try again.";
+      let errorMessage = "Authentication failed. Please check your credentials.";
 
       if (err && typeof err === "object") {
         if ("response" in err) {
@@ -545,35 +536,6 @@ const Login: React.FC = () => {
         return;
       }
 
-      setLoginError(errorMessage);
-
-      if (otpSent) {
-        setOtp("");
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleResendOTP = async () => {
-    if (!validateLoginId(loginId)) return;
-
-    setIsLoading(true);
-    setLoginError("");
-    setSuccessMessage("");
-
-    try {
-      await requestOTP(loginId);
-      setSuccessMessage("Fresh verification code sent!");
-      setOtp("");
-    } catch (err) {
-      let errorMessage = "Failed to resend code. Please try again.";
-      if (err && typeof err === "object" && "response" in err) {
-        const axiosError = err as {
-          response?: { data?: { message?: string } };
-        };
-        errorMessage = axiosError.response?.data?.message || errorMessage;
-      }
       setLoginError(errorMessage);
     } finally {
       setIsLoading(false);
@@ -733,7 +695,7 @@ const Login: React.FC = () => {
                 className="text-xl font-bold"
                 style={{ color: colors.espresso }}
               >
-                {otpSent ? "Verify" : "Welcome Back"}
+                Welcome Back
               </h2>
             </motion.div>
             
@@ -754,15 +716,13 @@ const Login: React.FC = () => {
                 className="text-2xl font-bold mb-1"
                 style={{ color: colors.espresso }}
               >
-                {otpSent ? "Verify your identity" : "Welcome back"}
+                Welcome back
               </h2>
               <p
                 className="text-xs uppercase tracking-wider"
                 style={{ color: colors.weatheredSaddle }}
               >
-                {otpSent
-                  ? "Enter the code sent to your device"
-                  : "Sign in to continue your journey"}
+                Sign in to continue your journey
               </p>
             </motion.div>
 
@@ -811,133 +771,93 @@ const Login: React.FC = () => {
                 }}
                 placeholder="Enter your email or username"
                 error={errors.loginId}
-                disabled={otpSent && isLoading}
+                disabled={isLoading}
                 label="Email or Username"
               />
 
-              {otpSent && (
-                <ModernInput
-                  icon={Lock}
-                  type="text"
-                  value={otp}
-                  onChange={(e) => {
-                    const value = e.target.value.replace(/[^0-9]/g, "");
-                    setOtp(value);
-                    setErrors((prev) => ({ ...prev, otp: undefined }));
-                    setLoginError("");
-                  }}
-                  placeholder="Enter 6-digit code"
-                  error={errors.otp}
-                  label="Verification Code"
-                  autoFocus
-                  maxLength={6}
-                />
-              )}
-
-              {/* Remember Me & Links */}
-              {!otpSent && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="flex items-center justify-between"
-                >
-                  <label className="flex items-center gap-2 cursor-pointer group">
-                    <input
-                      type="checkbox"
-                      checked={rememberMe}
-                      onChange={(e) => setRememberMe(e.target.checked)}
-                      className="w-3.5 h-3.5 rounded transition-all"
-                      style={{
-                        accentColor: colors.espresso,
-                      }}
-                    />
-                    <span
-                      className="text-xs uppercase tracking-wider"
-                      style={{ color: colors.weatheredSaddle }}
-                    >
-                      Remember me
-                    </span>
-                  </label>
-                </motion.div>
-              )}
-
-              {/* OTP Actions */}
-              {otpSent && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  className="space-y-3"
-                >
+              <ModernInput
+                icon={Lock}
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setErrors((prev) => ({ ...prev, password: undefined }));
+                  setLoginError("");
+                }}
+                placeholder="Enter your password"
+                error={errors.password}
+                disabled={isLoading}
+                label="Password"
+                rightElement={
                   <button
-                    type="submit"
-                    disabled={isLoading || otp.length !== 6}
-                    className="w-full py-3 rounded-xl font-medium text-xs tracking-wider uppercase transition-all shadow-md flex items-center justify-center gap-2"
-                    style={{
-                      backgroundColor: colors.espresso,
-                      color: colors.cream,
-                      opacity:
-                        isLoading || otp.length !== 6 ? 0.7 : 1,
-                    }}
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="p-1 rounded-md text-stone-500 hover:text-stone-800 transition-colors focus:outline-none"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
                   >
-                    {isLoading ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                    {showPassword ? (
+                      <EyeOff className="w-4 h-4 text-stone-500" />
                     ) : (
-                      <>
-                        Verify & Login <ArrowRight className="w-4 h-4" />
-                      </>
+                      <Eye className="w-4 h-4 text-stone-500" />
                     )}
                   </button>
+                }
+              />
 
-                  <div className="flex items-center justify-between text-xs">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOtpSent(false);
-                        setOtp("");
-                        setErrors({});
-                      }}
-                      className="hover:underline"
-                      style={{ color: colors.weatheredSaddle }}
-                    >
-                      Change identifier
-                    </button>
+              {/* Remember Me & Forgot Password Links */}
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="flex items-center justify-between"
+              >
+                <label className="flex items-center gap-2 cursor-pointer group">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="w-3.5 h-3.5 rounded transition-all"
+                    style={{
+                      accentColor: colors.espresso,
+                    }}
+                  />
+                  <span
+                    className="text-xs uppercase tracking-wider select-none"
+                    style={{ color: colors.weatheredSaddle }}
+                  >
+                    Remember me
+                  </span>
+                </label>
 
-                    <button
-                      type="button"
-                      onClick={handleResendOTP}
-                      disabled={isLoading}
-                      className="font-medium hover:underline disabled:opacity-50"
-                      style={{ color: colors.desertSaddle }}
-                    >
-                      Resend code
-                    </button>
-                  </div>
-                </motion.div>
-              )}
+                <Link
+                  to="/forgot-password"
+                  className="text-xs font-semibold hover:underline transition-colors"
+                  style={{ color: colors.desertSaddle }}
+                >
+                  Forgot password?
+                </Link>
+              </motion.div>
 
               {/* Submit Button */}
-              {!otpSent && (
-                <motion.button
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.99 }}
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full py-3.5 rounded-xl font-semibold text-xs tracking-wider uppercase transition-all shadow-md flex items-center justify-center gap-2"
-                  style={{
-                    backgroundColor: colors.espresso,
-                    color: colors.cream,
-                    opacity: isLoading ? 0.8 : 1,
-                  }}
-                >
-                  {isLoading ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <>
-                      Continue <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </motion.button>
-              )}
+              <motion.button
+                whileHover={{ scale: 1.01 }}
+                whileTap={{ scale: 0.99 }}
+                type="submit"
+                disabled={isLoading}
+                className="w-full py-3.5 rounded-xl font-semibold text-xs tracking-wider uppercase transition-all shadow-md flex items-center justify-center gap-2"
+                style={{
+                  backgroundColor: colors.espresso,
+                  color: colors.cream,
+                  opacity: isLoading ? 0.8 : 1,
+                }}
+              >
+                {isLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <>
+                    Sign In <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </motion.button>
             </form>
 
             {/* Social Login Options */}

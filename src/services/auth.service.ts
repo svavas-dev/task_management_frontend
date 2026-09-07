@@ -1,6 +1,45 @@
 import apiClient from "./iam_apiClient";
 
 /**
+ * Login with email/username and password
+ * POST /auth/login
+ */
+export const loginWithPassword = async (loginId: string, password: string) => {
+  const { data } = await apiClient.post("/auth/login", {
+    loginId,
+    password
+  });
+
+  return data;
+};
+
+/**
+ * Forgot password - request reset verification code
+ * POST /auth/forgot-password
+ */
+export const forgotPassword = async (email: string) => {
+  const { data } = await apiClient.post("/auth/forgot-password", {
+    email
+  });
+
+  return data;
+};
+
+/**
+ * Reset password with OTP and new password
+ * POST /auth/reset-password
+ */
+export const resetPassword = async (email: string, otp: string, newPassword: string) => {
+  const { data } = await apiClient.post("/auth/reset-password", {
+    email,
+    otp,
+    newPassword
+  });
+
+  return data;
+};
+
+/**
  * Request OTP for login
  * POST /auth/request-otp
  */
