@@ -4,6 +4,7 @@ import {
   X, Plus, Users, Layers, ShieldCheck, UserPlus, Check, FileText
 } from 'lucide-react';
 import { StudentProfileService } from '@/services/studentProfile.service';
+import { EventService } from '@/services/event.service';
 import { RuleViolationAlertModal } from './RuleViolationAlertModal';
 import { toast } from 'react-hot-toast';
 
@@ -31,6 +32,8 @@ export interface EventTeamCreationModalProps {
     require_cross_department?: boolean;
   };
   onTeamCreated: (newTeam: any) => void;
+  initialTeamData?: any;
+  isEditMode?: boolean;
 }
 
 export const EventTeamCreationModal: React.FC<EventTeamCreationModalProps> = ({
@@ -42,6 +45,8 @@ export const EventTeamCreationModal: React.FC<EventTeamCreationModalProps> = ({
   isInline = false,
   eventGovernancePolicy,
   onTeamCreated,
+  initialTeamData,
+  isEditMode = false,
 }) => {
   const [activeStep, setActiveStep] = useState<number>(1);
   const [teamName, setTeamName] = useState<string>('');
@@ -183,9 +188,56 @@ export const EventTeamCreationModal: React.FC<EventTeamCreationModalProps> = ({
     return { valid: errors.length === 0, errors };
   };
 
+  useEffect(() => {
+    if (isOpen && initialTeamData) {
+      if (initialTeamData.name) setTeamName(initialTeamData.name);
+      if (initialTeamData.bio) setTeamBio(initialTeamData.bio);
+      const psId =
+        initialTeamData.challenge_id ||
+        initialTeamData.problem_statement_id ||
+        initialTeamData.ps_id ||
+        initialTeamData.TeamProblemStatements?.[0]?.problem_statement_id ||
+        initialTeamData.TeamProblemStatements?.[0]?.challenge_id;
+      if (psId) setSelectedPSId(String(psId));
+    }
+  }, [isOpen, initialTeamData]);
+
   const handleSubmitTeam = async () => {
     if (!teamName.trim()) {
       toast.error('Team Name is required');
+      return;
+    }
+
+    if (isEditMode && initialTeamData?.id) {
+      try {
+        setSubmitting(true);
+        const selectedPS = publishedPSList.find(
+          (ps) => ps.id === selectedPSId || ps.psId === selectedPSId || ps.ps_id === selectedPSId
+        );
+
+        await EventService.updateTeamProfile(initialTeamData.id, {
+          bio: teamBio.trim(),
+        });
+
+        if (selectedPS?.id) {
+          await EventService.updateTeamProblemStatement(
+            eventId,
+            initialTeamData.id,
+            selectedPS.id,
+            selectedPS.title
+          );
+        }
+
+        toast.success('Team details updated successfully!');
+        const updatedTeam = await EventService.getMyTeam(eventId);
+        onTeamCreated(updatedTeam || { ...initialTeamData, name: teamName, bio: teamBio });
+        onClose();
+      } catch (err: any) {
+        console.error(err);
+        toast.error(err?.response?.data?.message || 'Failed to update team');
+      } finally {
+        setSubmitting(false);
+      }
       return;
     }
 
@@ -247,10 +299,10 @@ export const EventTeamCreationModal: React.FC<EventTeamCreationModalProps> = ({
               </div>
               <div>
                 <span className="text-[10px] font-black tracking-widest uppercase bg-amber-400/20 text-amber-300 px-2 py-0.5 rounded border border-amber-300/30">
-                  Event Team Charter Setup
+                  {isEditMode ? 'Edit Team Charter' : 'Event Team Charter Setup'}
                 </span>
                 <h2 className="text-lg font-black text-white leading-tight mt-0.5">
-                  Create Team for {eventName}
+                  {isEditMode ? `Edit Team: ${teamName || eventName}` : `Create Team for ${eventName}`}
                 </h2>
               </div>
             </div>
@@ -612,7 +664,7 @@ export const EventTeamCreationModal: React.FC<EventTeamCreationModalProps> = ({
                     className="px-8 py-3 rounded-xl bg-[#2D6A4F] hover:bg-[#1B4332] text-white text-xs font-extrabold shadow-lg transition-all flex items-center gap-2 disabled:opacity-50"
                   >
                     <Check className="w-4 h-4 stroke-[3]" />
-                    <span>{submitting ? 'Creating Team & Sending Invites...' : 'Confirm & Create Team Charter'}</span>
+                    <span>{submitting ? 'Saving...' : isEditMode ? 'Update Team Details' : 'Confirm & Create Team Charter'}</span>
                   </button>
                 </div>
               </div>

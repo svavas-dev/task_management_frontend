@@ -21,6 +21,9 @@ interface TaskCreateModalProps {
   setShowTaskModal: (show: boolean) => void;
   handleCreateTask: (taskData: TaskModalData, taskDuration: number) => Promise<void>;
   colors?: any;
+  isHackathon?: boolean;
+  eventId?: string;
+  teamId?: string;
 }
 
 const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
@@ -33,7 +36,10 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
   errors,
   setShowTaskModal,
   handleCreateTask,
-  colors: passedColors
+  colors: passedColors,
+  isHackathon = false,
+  eventId: _eventId,
+  teamId: _teamId,
 }) => {
   const themeColors = {
     primary: "#2D6A4F",      // Forest Green
@@ -186,7 +192,7 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
 
   // Synchronize target selections to states when targetId changes
   useEffect(() => {
-    if (!newTask.targetId || !taskTargets.length) return;
+    if (isHackathon || !newTask.targetId || !taskTargets.length) return;
     const target = taskTargets.find(t => t.id === newTask.targetId && t.type === newTask.targetType);
     if (target) {
       setSelectedCsfId(target.csfId || "");
@@ -198,7 +204,7 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
         setSelectedSubKraId("");
       }
     }
-  }, [newTask.targetId, newTask.targetType, taskTargets]);
+  }, [newTask.targetId, newTask.targetType, taskTargets, isHackathon]);
 
   useEffect(() => {
     if (newTask.startDate && newTask.deadline) {
@@ -369,8 +375,7 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
       newTask.expectedOutcome.length === 0 ||
       !newTask.startDate ||
       !newTask.deadline ||
-      !newTask.targetId ||
-      !newTask.targetType ||
+      (!isHackathon && (!newTask.targetId || !newTask.targetType)) ||
       loading.creatingTask ||
       assignableMembers.length === 0 ||
       !areDatesValid()
@@ -529,7 +534,7 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
           <div className="flex-1 overflow-y-auto px-6 py-5">
             <div className="space-y-5">
               {/* Loading/Error States */}
-              {(loading.csfs || loading.members) && (
+              {!isHackathon && (loading.csfs || loading.members) && (
                 <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg" style={{ backgroundColor: `${colors.primary}08` }}>
                   <RefreshCw className="animate-spin" size={14} style={{ color: colors.primary }} />
                   <span className="text-sm" style={{ color: colors.textSecondary }}>
@@ -538,7 +543,7 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
                 </div>
               )}
 
-              {(errors.csfs || errors.members) && (
+              {!isHackathon && (errors.csfs || errors.members) && (
                 <div className="flex items-start gap-2 px-3 py-2.5 rounded-lg" style={{ backgroundColor: `${colors.danger}10` }}>
                   <AlertCircle size={14} className="mt-0.5 flex-shrink-0" style={{ color: colors.danger }} />
                   <span className="text-sm" style={{ color: colors.danger }}>
@@ -718,107 +723,111 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
                     borderColor: colors.border 
                   }}
                 >
-                  {/* Strategic Target - CSF Selection */}
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider mb-1.5" style={{ color: colors.textSecondary }}>
-                      Critical Success Factor *
-                    </label>
-                    <Select
-                      styles={selectStyles}
-                      options={(() => {
-                        const csfsMap = new Map();
-                        taskTargets.forEach((t) => {
-                          if (t.csfId && !csfsMap.has(t.csfId)) {
-                            csfsMap.set(t.csfId, { value: t.csfId, label: t.csfObjective || "Unnamed CSF" });
-                          }
-                        });
-                        return Array.from(csfsMap.values());
-                      })()}
-                      value={(() => {
-                        const csfsMap = new Map();
-                        taskTargets.forEach((t) => {
-                          if (t.csfId && !csfsMap.has(t.csfId)) {
-                            csfsMap.set(t.csfId, { value: t.csfId, label: t.csfObjective || "Unnamed CSF" });
-                          }
-                        });
-                        const options = Array.from(csfsMap.values());
-                        return options.find(o => o.value === selectedCsfId) || null;
-                      })()}
-                      onChange={(option: any) => {
-                        const csfId = option ? option.value : "";
-                        setSelectedCsfId(csfId);
-                        setSelectedKraId("");
-                        setSelectedSubKraId("");
-                        setNewTask(prev => ({ ...prev, targetId: "", targetType: "" }));
-                      }}
-                      placeholder="Select Critical Success Factor..."
-                      className="react-select-container"
-                      classNamePrefix="react-select"
-                      isDisabled={loading.creatingTask}
-                    />
-                  </div>
-
-                  {/* Strategic Target - KRA Selection */}
-                  {selectedCsfId && (
-                    <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-wider mb-1.5" style={{ color: colors.textSecondary }}>
-                        Key Result Area *
-                      </label>
-                      <Select
-                        styles={selectStyles}
-                        options={taskTargets
-                          .filter((t) => t.csfId === selectedCsfId && t.type === "KRA")
-                          .map((t) => ({ value: t.id, label: t.title }))}
-                        value={taskTargets
-                          .filter((t) => t.csfId === selectedCsfId && t.type === "KRA")
-                          .map((t) => ({ value: t.id, label: t.title }))
-                          .find(o => o.value === selectedKraId) || null}
-                        onChange={(option: any) => {
-                          const kraId = option ? option.value : "";
-                          setSelectedKraId(kraId);
-                          setSelectedSubKraId("");
-                          
-                          const hasChildren = taskTargets.some(t => t.parentId === kraId && t.type === "SUB_KRA");
-                          if (hasChildren) {
+                  {/* Strategic Target - CSF Selection (Omitted in Hackathon mode) */}
+                  {!isHackathon && (
+                    <>
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase tracking-wider mb-1.5" style={{ color: colors.textSecondary }}>
+                          Critical Success Factor *
+                        </label>
+                        <Select
+                          styles={selectStyles}
+                          options={(() => {
+                            const csfsMap = new Map();
+                            taskTargets.forEach((t) => {
+                              if (t.csfId && !csfsMap.has(t.csfId)) {
+                                csfsMap.set(t.csfId, { value: t.csfId, label: t.csfObjective || "Unnamed CSF" });
+                              }
+                            });
+                            return Array.from(csfsMap.values());
+                          })()}
+                          value={(() => {
+                            const csfsMap = new Map();
+                            taskTargets.forEach((t) => {
+                              if (t.csfId && !csfsMap.has(t.csfId)) {
+                                csfsMap.set(t.csfId, { value: t.csfId, label: t.csfObjective || "Unnamed CSF" });
+                              }
+                            });
+                            const options = Array.from(csfsMap.values());
+                            return options.find(o => o.value === selectedCsfId) || null;
+                          })()}
+                          onChange={(option: any) => {
+                            const csfId = option ? option.value : "";
+                            setSelectedCsfId(csfId);
+                            setSelectedKraId("");
+                            setSelectedSubKraId("");
                             setNewTask(prev => ({ ...prev, targetId: "", targetType: "" }));
-                          } else {
-                            setNewTask(prev => ({ ...prev, targetId: kraId, targetType: "KRA" }));
-                          }
-                        }}
-                        placeholder="Select Key Result Area..."
-                        className="react-select-container"
-                        classNamePrefix="react-select"
-                        isDisabled={loading.creatingTask}
-                      />
-                    </div>
-                  )}
+                          }}
+                          placeholder="Select Critical Success Factor..."
+                          className="react-select-container"
+                          classNamePrefix="react-select"
+                          isDisabled={loading.creatingTask}
+                        />
+                      </div>
 
-                  {/* Strategic Target - Sub-KRA Selection */}
-                  {selectedKraId && taskTargets.some(t => t.parentId === selectedKraId && t.type === "SUB_KRA") && (
-                    <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-wider mb-1.5" style={{ color: colors.textSecondary }}>
-                        Sub-KRA *
-                      </label>
-                      <Select
-                        styles={selectStyles}
-                        options={taskTargets
-                          .filter((t) => t.parentId === selectedKraId && t.type === "SUB_KRA")
-                          .map((t) => ({ value: t.id, label: t.title }))}
-                        value={taskTargets
-                          .filter((t) => t.parentId === selectedKraId && t.type === "SUB_KRA")
-                          .map((t) => ({ value: t.id, label: t.title }))
-                          .find(o => o.value === selectedSubKraId) || null}
-                        onChange={(option: any) => {
-                          const subKraId = option ? option.value : "";
-                          setSelectedSubKraId(subKraId);
-                          setNewTask(prev => ({ ...prev, targetId: subKraId, targetType: "SUB_KRA" }));
-                        }}
-                        placeholder="Select Sub-KRA..."
-                        className="react-select-container"
-                        classNamePrefix="react-select"
-                        isDisabled={loading.creatingTask}
-                      />
-                    </div>
+                      {/* Strategic Target - KRA Selection */}
+                      {selectedCsfId && (
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase tracking-wider mb-1.5" style={{ color: colors.textSecondary }}>
+                            Key Result Area *
+                          </label>
+                          <Select
+                            styles={selectStyles}
+                            options={taskTargets
+                              .filter((t) => t.csfId === selectedCsfId && t.type === "KRA")
+                              .map((t) => ({ value: t.id, label: t.title }))}
+                            value={taskTargets
+                              .filter((t) => t.csfId === selectedCsfId && t.type === "KRA")
+                              .map((t) => ({ value: t.id, label: t.title }))
+                              .find(o => o.value === selectedKraId) || null}
+                            onChange={(option: any) => {
+                              const kraId = option ? option.value : "";
+                              setSelectedKraId(kraId);
+                              setSelectedSubKraId("");
+                              
+                              const hasChildren = taskTargets.some(t => t.parentId === kraId && t.type === "SUB_KRA");
+                              if (hasChildren) {
+                                setNewTask(prev => ({ ...prev, targetId: "", targetType: "" }));
+                              } else {
+                                setNewTask(prev => ({ ...prev, targetId: kraId, targetType: "KRA" }));
+                              }
+                            }}
+                            placeholder="Select Key Result Area..."
+                            className="react-select-container"
+                            classNamePrefix="react-select"
+                            isDisabled={loading.creatingTask}
+                          />
+                        </div>
+                      )}
+
+                      {/* Strategic Target - Sub-KRA Selection */}
+                      {selectedKraId && taskTargets.some(t => t.parentId === selectedKraId && t.type === "SUB_KRA") && (
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase tracking-wider mb-1.5" style={{ color: colors.textSecondary }}>
+                            Sub-KRA *
+                          </label>
+                          <Select
+                            styles={selectStyles}
+                            options={taskTargets
+                              .filter((t) => t.parentId === selectedKraId && t.type === "SUB_KRA")
+                              .map((t) => ({ value: t.id, label: t.title }))}
+                            value={taskTargets
+                              .filter((t) => t.parentId === selectedKraId && t.type === "SUB_KRA")
+                              .map((t) => ({ value: t.id, label: t.title }))
+                              .find(o => o.value === selectedSubKraId) || null}
+                            onChange={(option: any) => {
+                              const subKraId = option ? option.value : "";
+                              setSelectedSubKraId(subKraId);
+                              setNewTask(prev => ({ ...prev, targetId: subKraId, targetType: "SUB_KRA" }));
+                            }}
+                            placeholder="Select Sub-KRA..."
+                            className="react-select-container"
+                            classNamePrefix="react-select"
+                            isDisabled={loading.creatingTask}
+                          />
+                        </div>
+                      )}
+                    </>
                   )}
 
                   {/* Assign To */}

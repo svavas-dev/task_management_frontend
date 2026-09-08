@@ -14,6 +14,24 @@ tmsClient.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+
+  // Automatically detect Hackathon / Event context from route
+  const isEventRoute =
+    typeof window !== "undefined" &&
+    (window.location.pathname.includes("/events/") || window.location.pathname.includes("/events"));
+
+  if (isEventRoute) {
+    config.headers["x-context"] = "EVENT";
+    if (config.method === "get") {
+      config.params = {
+        context: "EVENT",
+        ...config.params,
+      };
+    } else if (config.data && typeof config.data === "object" && !config.data.context) {
+      config.data.context = "EVENT";
+    }
+  }
+
   return config;
 });
 

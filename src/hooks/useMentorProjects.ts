@@ -16,6 +16,8 @@ export interface DetailedProject {
   riskLevel: "Low" | "Medium" | "High";
   csfAchievement: number;
   lastActivity: string;
+  eventId?: string;
+  isEventTeam?: boolean;
 }
 
 export const useMentorProjects = (targetRole: string = "Functional Mentor") => {
@@ -111,6 +113,8 @@ export const useMentorProjects = (targetRole: string = "Functional Mentor") => {
       // Map Event mentored teams
       const detailedEventTeams: DetailedProject[] = allMentoredTeams.map((t: any) => ({
         id: t.id,
+        eventId: t.event_id || t.Event?.id,
+        isEventTeam: true,
         projectTitle: t.Challenge?.title || t.name || "Event Hackathon Team",
         Teamname: t.name || "Hackathon Team",
         projectCategory: t.Event?.name || "Hackathon Track",

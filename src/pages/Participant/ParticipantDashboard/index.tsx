@@ -4,7 +4,6 @@ import { useAuth } from '@/hooks/useAuth';
 import { useNavigate, useParams, useLocation, useSearchParams } from 'react-router-dom';
 import { EventService } from '@/services/event.service';
 import { StudentProfileService } from '@/services/studentProfile.service';
-import { EventTeamCreationModal } from '@/components/EventTeamCreationModal';
 import { RoleVacancyInviteModal } from '@/components/RoleVacancyInviteModal';
 import { CandidateProfileModal } from '@/components/CandidateProfileModal';
 import { FacultyProfileModal } from '@/components/FacultyProfileModal';
@@ -15,18 +14,19 @@ import {
   Users, Layers, MessageSquare, Check, UserPlus,
   Send, HelpCircle, Plus, X, ArrowRight, UserCheck,
   Search, ShieldCheck, Target, FileText, CheckSquare,
-  History, GraduationCap,
+  GraduationCap,
   Rocket, HeartHandshake, AlertTriangle, CheckCheck, Compass,
   RefreshCw, Mail, FolderOpen, ChevronRight, Clock,
   Bell, Pin, Paperclip, ExternalLink, Lock, Briefcase,
-  Sparkles, Loader2
+  Edit3, Loader2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { subscribeRealtimeEvent, emitRealtimeEvent, connectLiveStream } from '@/utils/realtimeSync';
 import LeaderTasksTab from '@/pages/ProjectLeader/Dashboard/TasksTab/index';
-import ProjectMemberDashboard from '@/pages/ProjectMember/Dashboard/index';
+import TeamMemberDashboard from '@/pages/ProjectMember/Dashboard/index';
 import { ProblemEnquiryCanvas } from '@/components/ProblemEnquiryCanvas';
 import NoticeBoardView from '@/components/NoticeBoard/NoticeBoardView';
+import SubmissionsFeedbackTab from '@/components/SubmissionsFeedback/SubmissionsFeedbackTab';
 
 const isFemaleGender = (val: any) => {
   if (!val) return false;
@@ -42,7 +42,6 @@ const ParticipantDashboard: React.FC = () => {
 
   // Loading & Charter Creation States
   const [isInitializing, setIsInitializing] = useState<boolean>(true);
-  const [isCreatingTeam, setIsCreatingTeam] = useState<boolean>(false);
   const [isJoiningTeam, setIsJoiningTeam] = useState<boolean>(false);
 
   // Student Profile State
@@ -77,15 +76,9 @@ const ParticipantDashboard: React.FC = () => {
   }, [user?.role, user?.mentor_type, (selectedEvent as any)?.role, auth.isMentorOrAdvisor, auth.activeView]);
   const location = useLocation();
 
-  // If student participant navigates to /events/:eventId directly, sync route to /events/:eventId/team-settings
-  useEffect(() => {
-    if (eventId && !isInitializing && !isMentorUser && (location.pathname === `/events/${eventId}` || location.pathname === `/events/${eventId}/`)) {
-      navigate(`/events/${eventId}/team-settings`, { replace: true });
-    }
-  }, [eventId, isInitializing, isMentorUser, location.pathname, navigate]);
-
   const [team, setTeam] = useState<Team | null>(null);
   const [teamMembers, setTeamMembers] = useState<any[]>([]);
+  const [teamApplicants, setTeamApplicants] = useState<any[]>([]);
   const [showTeamSizeActionModal, setShowTeamSizeActionModal] = useState<boolean>(false);
 
   const isMentorMember = (m: any) => {
@@ -129,10 +122,51 @@ const ParticipantDashboard: React.FC = () => {
     return Boolean(currentMember?.is_leader || currentMember?.role === 'leader' || currentMember?.role === 'TEAM_LEADER');
   }, [team, user?.id, user?.role, user?.email, teamMembers]);
 
-  // Ensure the team leader is explicitly included in the team roster for member counting and UI display
+  // Ensure all team members have resolved display names and the leader is explicitly included
   const allTeamMembers = useMemo(() => {
     if (!team) return teamMembers;
-    const hasLeader = teamMembers.some((m: any) => 
+
+    // Enrich teamMembers with freeAgents or teamApplicants if names are missing
+    const enrichedMembers = (teamMembers || []).map((m: any) => {
+      const mId = String(m.iam_user_id || m.user_id || m.User?.id || m.id || '').toLowerCase().replace(/^leader-/, '');
+      const matchAgent = (freeAgents || []).find((a: any) => 
+        String(a.id || a.iam_user_id || '').toLowerCase() === mId ||
+        (m.User?.email && a.email && m.User.email.toLowerCase() === a.email.toLowerCase())
+      );
+      const matchApp = (teamApplicants || []).find((app: any) => 
+        String(app.user_id || app.id || '').toLowerCase() === mId
+      );
+
+      const resolvedDisplayName = 
+        m.display_name || 
+        m.name || 
+        m.displayName ||
+        m.User?.display_name || 
+        m.User?.name || 
+        m.User?.displayName ||
+        matchAgent?.display_name || 
+        matchAgent?.name || 
+        matchAgent?.username || 
+        matchApp?.applicant_name || 
+        matchApp?.name || 
+        (m.User?.email ? m.User.email.split('@')[0] : null) || 
+        (m.email ? m.email.split('@')[0] : null);
+
+      return {
+        ...m,
+        id: String(m.iam_user_id || m.user_id || m.User?.id || m.id || '').replace(/^leader-/, ''),
+        display_name: resolvedDisplayName || m.display_name || 'Team Member',
+        name: resolvedDisplayName || m.name || 'Team Member',
+        User: {
+          ...(m.User || {}),
+          id: String(m.iam_user_id || m.user_id || m.User?.id || m.id || '').replace(/^leader-/, ''),
+          display_name: resolvedDisplayName || m.User?.display_name || 'Team Member',
+          name: resolvedDisplayName || m.User?.name || 'Team Member',
+        }
+      };
+    });
+
+    const hasLeader = enrichedMembers.some((m: any) => 
       m.is_leader || 
       m.role === 'team_leader' || 
       m.role === 'leader' ||
@@ -143,32 +177,31 @@ const ParticipantDashboard: React.FC = () => {
     );
 
     if (hasLeader) {
-      return teamMembers;
+      return enrichedMembers;
     }
 
     const leaderUser = (team as any).Leader || (team as any).leader || (team as any).User || (isCurrentUserLeader ? user : null);
+    const rawLeaderId = String(team.leader_id || (team as any).leader_iam_id || (team as any).created_by || leaderUser?.id || user?.id || 'lead').replace(/^leader-/, '');
+    const leaderDisplayName = leaderUser?.display_name || leaderUser?.name || (team as any).leader_name || user?.display_name || user?.name || 'Team Leader';
+    const leaderEmail = leaderUser?.email || (team as any).leader_email || user?.email || '';
     const leaderMember = {
-      id: `leader-${team.leader_id || (team as any).leader_iam_id || (team as any).created_by || 'lead'}`,
-      iam_user_id: team.leader_id || (team as any).leader_iam_id || (team as any).created_by || leaderUser?.id,
-      user_id: team.leader_id || (team as any).leader_iam_id || (team as any).created_by || leaderUser?.id,
+      id: rawLeaderId,
+      iam_user_id: rawLeaderId,
+      user_id: rawLeaderId,
+      name: leaderDisplayName,
+      display_name: leaderDisplayName,
       is_leader: true,
       role: 'team_leader',
-      User: leaderUser ? {
-        id: leaderUser.id || team.leader_id,
-        name: leaderUser.display_name || leaderUser.name || (team as any).leader_name || 'Team Leader',
-        display_name: leaderUser.display_name || leaderUser.name || (team as any).leader_name || 'Team Leader',
-        email: leaderUser.email || (team as any).leader_email || '',
-        gender: leaderUser.gender || (studentProfile as any)?.gender || '',
-      } : {
-        id: team.leader_id,
-        name: (team as any).leader_name || 'Team Leader',
-        display_name: (team as any).leader_name || 'Team Leader',
-        email: (team as any).leader_email || '',
-        gender: '',
+      User: {
+        id: rawLeaderId,
+        name: leaderDisplayName,
+        display_name: leaderDisplayName,
+        email: leaderEmail,
+        gender: leaderUser?.gender || user?.gender || '',
       }
     };
-    return [leaderMember, ...teamMembers];
-  }, [team, teamMembers, isCurrentUserLeader, user, studentProfile]);
+    return [leaderMember, ...enrichedMembers];
+  }, [team, teamMembers, freeAgents, teamApplicants, isCurrentUserLeader, user]);
   const [eventChallenges, setEventChallenges] = useState<any[]>([]);
   const [matchmakerList, setMatchmakerList] = useState<any[]>([]);
   const [incompleteTeams, setIncompleteTeams] = useState<any[]>([]);
@@ -179,14 +212,8 @@ const ParticipantDashboard: React.FC = () => {
   const [qaCategoryFilter, setQaCategoryFilter] = useState<string>('All');
   const [qaSearchQuery, setQaSearchQuery] = useState<string>('');
 
-  const [subUrl, setSubUrl] = useState('');
-  const [subRepo, setSubRepo] = useState('');
-  const [subPitch, setSubPitch] = useState('');
-  const [prototypeDemoVideo, setPrototypeDemoVideo] = useState('');
-  const [prototypeCredentials, setPrototypeCredentials] = useState('');
-
-  // 4 STREAMLINED HACKATHON WORKSPACE TABS
-  const [workspaceSubTab, setWorkspaceSubTab] = useState<'tasks' | 'problem_canvas' | 'submissions_discussions' | 'notice_board'>('tasks');
+  // 5 STREAMLINED HACKATHON WORKSPACE TABS
+  const [workspaceSubTab, setWorkspaceSubTab] = useState<'tasks' | 'problem_canvas' | 'submissions_feedback' | 'discussions' | 'notice_board'>('tasks');
 
   // Team & Mentor Discussions State (Scoped by team_id primary key)
   const [teamDiscussions, setTeamDiscussions] = useState<any[]>([]);
@@ -423,8 +450,10 @@ const ParticipantDashboard: React.FC = () => {
   };
 
   const [isProcessingApplicant, setIsProcessingApplicant] = useState<string | null>(null);
+  const [acceptingApplicantModal, setAcceptingApplicantModal] = useState<any | null>(null);
+  const [assignedRoleInput, setAssignedRoleInput] = useState<string>('');
 
-  const handleRespondCandidateApplication = async (applicationId: string, action: 'accept' | 'reject') => {
+  const handleRespondCandidateApplication = async (applicationId: string, action: 'accept' | 'reject', assignedRole?: string) => {
     if (!selectedEvent?.id || !team?.id) return;
     if (!isCurrentUserLeader) {
       toast.error('Only the team leader has permission to accept or decline candidate applications.');
@@ -432,12 +461,12 @@ const ParticipantDashboard: React.FC = () => {
     }
     setIsProcessingApplicant(applicationId);
     try {
-      await EventService.respondToTeamApplication(selectedEvent.id, team.id, applicationId, action);
-      toast.success(action === 'accept' ? 'Candidate accepted into team roster!' : 'Candidate application declined.');
+      await EventService.respondToTeamApplication(selectedEvent.id, team.id, applicationId, action, assignedRole);
+      toast.success(action === 'accept' ? `Candidate accepted${assignedRole ? ` as ${assignedRole}` : ''} into team roster!` : 'Candidate application declined.');
 
       // Optimistic update
       setTeamApplicants((prev) =>
-        prev.map((a) => (a.id === applicationId ? { ...a, status: action === 'accept' ? 'accepted' : 'rejected' } : a))
+        prev.map((a) => (a.id === applicationId ? { ...a, status: action === 'accept' ? 'accepted' : 'rejected', role_title: assignedRole || a.role_title } : a))
       );
 
       // Re-fetch fresh team to update members and re-evaluate constraints
@@ -458,6 +487,117 @@ const ParticipantDashboard: React.FC = () => {
     } finally {
       setIsProcessingApplicant(null);
     }
+  };
+
+  const renderAssignRoleModal = () => {
+    if (!acceptingApplicantModal) return null;
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
+        <div className="w-full max-w-md bg-white rounded-3xl border-2 border-[#E8DFD1] shadow-2xl p-6 space-y-5">
+          <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-2xl bg-emerald-100 border border-emerald-300 flex items-center justify-center text-emerald-800">
+                <UserCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-black text-stone-900">Assign Role to Candidate</h3>
+                <p className="text-[11px] text-stone-500 font-medium">Accepting {acceptingApplicantModal.applicant_name || acceptingApplicantModal.name || 'Candidate'}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAcceptingApplicantModal(null)}
+              className="p-1.5 rounded-xl hover:bg-stone-100 text-stone-400 hover:text-stone-700 transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <label className="text-xs font-black text-stone-800 block mb-1">
+                Designated Role in Team <span className="text-amber-700">*</span>
+              </label>
+              <input
+                type="text"
+                value={assignedRoleInput}
+                onChange={(e) => setAssignedRoleInput(e.target.value)}
+                placeholder="e.g. Frontend Developer, ML Engineer, UI/UX"
+                className="w-full px-4 py-2.5 rounded-xl border border-stone-300 bg-[#FAF8F5] text-stone-900 font-bold text-xs focus:ring-2 focus:ring-[#1B4332] focus:border-transparent outline-none transition-all"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="text-[10px] font-black uppercase tracking-wider text-stone-400 block">Role Suggestions</span>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  'Frontend Developer',
+                  'Backend Developer',
+                  'Full-Stack Developer',
+                  'AI / ML Specialist',
+                  'UI / UX Designer',
+                  'Mobile App Developer',
+                  'QA & DevOps Engineer',
+                ].map((rolePreset) => (
+                  <button
+                    key={rolePreset}
+                    type="button"
+                    onClick={() => setAssignedRoleInput(rolePreset)}
+                    className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                      assignedRoleInput.toLowerCase() === rolePreset.toLowerCase()
+                        ? 'bg-[#1B4332] text-white border-[#1B4332]'
+                        : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'
+                    }`}
+                  >
+                    {rolePreset}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+              <ShieldCheck className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <p className="text-[11px] leading-relaxed">
+                This role will be assigned to their member profile in your team roster and used for task delegation and hackathon submissions.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-100">
+            <button
+              type="button"
+              onClick={() => setAcceptingApplicantModal(null)}
+              className="px-4 py-2 rounded-xl text-xs font-bold text-stone-600 hover:bg-stone-100 transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!assignedRoleInput.trim() || isProcessingApplicant === acceptingApplicantModal.id}
+              onClick={async () => {
+                const appId = acceptingApplicantModal.id;
+                const roleToAssign = assignedRoleInput.trim();
+                setAcceptingApplicantModal(null);
+                await handleRespondCandidateApplication(appId, 'accept', roleToAssign);
+              }}
+              className="px-5 py-2 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black shadow-sm transition-all cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+            >
+              {isProcessingApplicant === acceptingApplicantModal.id ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Accepting...</span>
+                </>
+              ) : (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Confirm & Join Team</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   };
 
   useEffect(() => {
@@ -698,9 +838,6 @@ const ParticipantDashboard: React.FC = () => {
         }
         const rawApps = Array.isArray(resolvedMeta?.applications) ? resolvedMeta.applications : [];
         setTeamApplicants(rawApps);
-        setSubUrl(liveTeam.submission_url || '');
-        setSubRepo(liveTeam.submission_repo || '');
-        setSubPitch(liveTeam.submission_pitch || '');
         if (
           (liveTeam.mentor_status === 'assigned' || liveTeam.mentor_id) && 
           (liveTeam.mentor || liveTeam.faculty_mentor || liveTeam.mentor_name)
@@ -723,9 +860,6 @@ const ParticipantDashboard: React.FC = () => {
       } else {
         setTeam(null);
         setTeamMembers([]);
-        setSubUrl('');
-        setSubRepo('');
-        setSubPitch('');
         setOnboardedMentor(null);
         setTeamMentorRequests([]);
       }
@@ -780,15 +914,36 @@ const ParticipantDashboard: React.FC = () => {
     if (!selectedEvent?.id) return;
     const currentEventId = selectedEvent.id;
 
-    // Helper to silently revalidate all dynamic event data in the background
+    // Helper to silently revalidate all dynamic event and team data in the background
     const syncEventData = async () => {
       try {
-        const [freshTeam, freshMentored, freshActive, freshInvs] = await Promise.all([
+        const [freshTeam, freshEventDetails, freshMentored, freshActive, freshInvs] = await Promise.all([
           EventService.getMyTeam(currentEventId).catch(() => null),
+          EventService.getEventDetails(currentEventId).catch(() => null),
           EventService.getMentoredProjectsForEvent(currentEventId).catch(() => []),
           EventService.getActiveProjectsForEvent(currentEventId).catch(() => []),
           EventService.getMentorInvitationsForEvent(currentEventId).catch(() => [])
         ]);
+
+        if (freshEventDetails) {
+          let parsedGuidelines = freshEventDetails.guidelines;
+          if (typeof parsedGuidelines === 'string') {
+            try { parsedGuidelines = JSON.parse(parsedGuidelines); } catch {}
+          }
+          let parsedRegFields = freshEventDetails.registration_fields;
+          if (typeof parsedRegFields === 'string') {
+            try { parsedRegFields = JSON.parse(parsedRegFields); } catch {}
+          }
+          setSelectedEvent((prev: any) => ({
+            ...prev,
+            ...freshEventDetails,
+            role: prev?.role || freshEventDetails.role,
+            guidelines: parsedGuidelines,
+            registration_fields: parsedRegFields,
+            min_team_size: parsedGuidelines?.min_team_size ?? freshEventDetails.min_team_size,
+            max_team_size: parsedGuidelines?.max_team_size ?? freshEventDetails.max_team_size,
+          }));
+        }
 
         if (freshTeam) {
           setTeam(freshTeam);
@@ -830,6 +985,9 @@ const ParticipantDashboard: React.FC = () => {
       }
     };
 
+    // Always revalidate immediately on route change or event switch
+    syncEventData();
+
     // 1. Cross-tab BroadcastChannel listener (0ms instant cross-tab sync)
     const unsubRealtime = subscribeRealtimeEvent((event) => {
       if (event.eventId && event.eventId !== currentEventId) return;
@@ -856,7 +1014,7 @@ const ParticipantDashboard: React.FC = () => {
       window.removeEventListener('focus', handleFocus);
       document.removeEventListener('visibilitychange', handleFocus);
     };
-  }, [selectedEvent?.id]);
+  }, [selectedEvent?.id, location.pathname, location.key]);
 
   useEffect(() => {
     let isMounted = true;
@@ -886,71 +1044,41 @@ const ParticipantDashboard: React.FC = () => {
 
   const fetchRegisteredEvents = async () => {
     try {
-      // 1. Fetch user's event memberships first to get their membership role (mentor, faculty, etc.)
-      const data = await EventService.getEvents().catch(() => []);
-      if (data && data.length > 0) {
-        setEvents(data);
-        if (eventId) {
-          const found = data.find((e: Event) => e.id === eventId);
-          if (found) {
-            await handleSelectEvent(found);
-            return;
-          }
-        } else {
-          await handleSelectEvent(data[0]);
+      EventService.clearCache();
+
+      // If eventId is in URL, fetch the fresh direct event details immediately
+      if (eventId) {
+        const [directEvent, memberships] = await Promise.all([
+          EventService.getEventDetails(eventId).catch(() => null),
+          EventService.getEvents(true).catch(() => [])
+        ]);
+
+        if (directEvent) {
+          const matchingMembership = (memberships || []).find((m: any) => (m.id === eventId || m.eventId === eventId));
+          const enrichedEvent: Event = {
+            ...directEvent,
+            role: matchingMembership?.role || directEvent.role || 'participant',
+          };
+          setEvents(memberships && memberships.length > 0 ? memberships : [enrichedEvent]);
+          await handleSelectEvent(enrichedEvent);
           return;
         }
       }
 
-      // 2. Fallback to direct event details if not found in memberships list
-      if (eventId) {
-        const ev = await EventService.getEventDetails(eventId).catch(() => null);
-        if (ev) {
-          setEvents([ev]);
-          await handleSelectEvent(ev);
-        } else {
-          setEvents([]);
-          setSelectedEvent(null);
-        }
-      } else {
-        setEvents([]);
-        setSelectedEvent(null);
+      // Fallback: Fetch user's event memberships
+      const data = await EventService.getEvents(true).catch(() => []);
+      if (data && data.length > 0) {
+        setEvents(data);
+        await handleSelectEvent(data[0]);
+        return;
       }
+
+      setEvents([]);
+      setSelectedEvent(null);
     } catch (err) {
       console.error(err);
       setEvents([]);
       setSelectedEvent(null);
-    }
-  };
-
-  const handleProjectSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!team) return;
-
-    const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\/\w .-]*)*\/?$/;
-    if (subUrl && !urlPattern.test(subUrl)) {
-      toast.error('Invalid demo prototype URL format');
-      return;
-    }
-    if (subRepo && !urlPattern.test(subRepo)) {
-      toast.error('Invalid GitHub Repository URL format');
-      return;
-    }
-    if (subPitch && !urlPattern.test(subPitch)) {
-      toast.error('Invalid Presentation Pitch Deck URL format');
-      return;
-    }
-
-    try {
-      await EventService.submitProject(team.id, {
-        submission_url: subUrl,
-        submission_pitch: subPitch,
-        submission_repo: subRepo
-      });
-      toast.success('Project submission logged successfully!');
-      setTeam({ ...team, submission_url: subUrl, submission_pitch: subPitch, submission_repo: subRepo });
-    } catch (err) {
-      toast.error('Submission failed');
     }
   };
 
@@ -991,7 +1119,7 @@ const ParticipantDashboard: React.FC = () => {
   };
 
   useEffect(() => {
-    if (workspaceSubTab === 'submissions_discussions' && team?.id) {
+    if (workspaceSubTab === 'discussions' && team?.id) {
       loadTeamDiscussions();
       const interval = setInterval(() => {
         loadTeamDiscussions(true);
@@ -1051,7 +1179,6 @@ const ParticipantDashboard: React.FC = () => {
   // TEAM FORMATION & ONBOARDING CRITERIA STATES
   const [selectedPS, setSelectedPS] = useState<any | null>(null);
   const [onboardedMentor, setOnboardedMentor] = useState<any | null>(null);
-  const [teamApplicants, setTeamApplicants] = useState<any[]>([]);
   const [facultyMentorEmail, setFacultyMentorEmail] = useState('');
   const [facultyMentorName, setFacultyMentorName] = useState('');
 
@@ -1062,7 +1189,7 @@ const ParticipantDashboard: React.FC = () => {
   const [prefillInviteCandidate, setPrefillInviteCandidate] = useState<any | null>(null);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
 
-  const isTeamFormationLocked = Boolean((team as any)?.is_locked || (team as any)?.status === 'locked');
+  const isTeamFormationLocked = Boolean((team as any)?.is_locked || (team as any)?.status === 'locked' || (team as any)?.status === 'approved');
 
   const handleLockProblemStatement = (c: any) => {
     if (isTeamFormationLocked) {
@@ -1419,6 +1546,33 @@ const ParticipantDashboard: React.FC = () => {
     };
   };
 
+  // If student participant navigates to /events/:eventId directly, sync route to /events/:eventId/team-dashboard or /events/:eventId/team-settings
+  useEffect(() => {
+    if (!eventId || isInitializing || isMentorUser) return;
+    const isCriteriaMet = checkTeamConstraints().passed || isTeamFormationLocked;
+
+    if (location.pathname === `/events/${eventId}` || location.pathname === `/events/${eventId}/`) {
+      if (team) {
+        if (isCriteriaMet) {
+          navigate(`/events/${eventId}/team-dashboard`, { replace: true });
+        } else {
+          navigate(`/events/${eventId}/team-settings`, { replace: true });
+        }
+      }
+    }
+
+    // Once criteria is completed: only team leaders can see the governance page as settings, team members should see dashboard and nothing related to governance
+    if (team && !isCurrentUserLeader && isCriteriaMet && location.pathname.includes('/team-settings')) {
+      navigate(`/events/${selectedEvent?.id || eventId}/team-dashboard`, { replace: true });
+    }
+  }, [eventId, isInitializing, isMentorUser, location.pathname, navigate, team, isCurrentUserLeader, isTeamFormationLocked, selectedEvent?.id]);
+
+  useEffect(() => {
+    if (eventId && location.pathname.includes('/workspace')) {
+      navigate(`/events/${eventId}/team-dashboard`, { replace: true });
+    }
+  }, [eventId, location.pathname, navigate]);
+
   const handleAddSkill = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newSkill.trim()) return;
@@ -1556,49 +1710,6 @@ const ParticipantDashboard: React.FC = () => {
               Back to Dashboard
             </button>
           </div>
-        </div>
-      </Layout>
-    );
-  }
-
-  if (isCreatingTeam && selectedEvent) {
-    return (
-      <Layout>
-        <Toaster position="top-right" />
-        <div className="w-full px-2 sm:px-4 py-4 space-y-4 bg-[#FAF8F5] min-h-[85vh]">
-          <div className="flex items-center justify-between pb-2">
-            <button
-              type="button"
-              onClick={() => setIsCreatingTeam(false)}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-[#E8DFD1] text-stone-800 text-xs font-bold shadow-sm hover:bg-stone-50 transition-all"
-            >
-              <ArrowRight className="w-4 h-4 rotate-180" />
-              <span>← Back to Event Overview</span>
-            </button>
-            <span className="text-xs font-mono font-bold text-stone-500">
-              Event: {selectedEvent.name}
-            </span>
-          </div>
-
-          <EventTeamCreationModal
-            isOpen={true}
-            isInline={true}
-            onClose={() => setIsCreatingTeam(false)}
-            eventId={selectedEvent.id}
-            eventName={selectedEvent.name}
-            currentUser={{ ...user, gender: studentProfile?.gender || (user as any)?.gender }}
-            eventGovernancePolicy={{
-              min_team_size: (selectedEvent as any).min_team_size || 2,
-              max_team_size: (selectedEvent as any).max_team_size || 6,
-              require_female_member: (selectedEvent as any).require_female_member ?? true,
-              min_female_count: (selectedEvent as any).min_female_count || 1,
-            }}
-            onTeamCreated={(newTeam) => {
-              setTeam(newTeam);
-              setIsCreatingTeam(false);
-              handleSelectEvent(selectedEvent);
-            }}
-          />
         </div>
       </Layout>
     );
@@ -2122,7 +2233,7 @@ const ParticipantDashboard: React.FC = () => {
                       className="px-4 py-2.5 rounded-2xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black transition-all cursor-pointer shadow-xs flex items-center justify-center gap-2"
                     >
                       <Compass className="w-4 h-4 text-emerald-300" />
-                      <span>View All Projects in Event →</span>
+                      <span>View All Projects in Event</span>
                     </button>
 
                     <button
@@ -2297,9 +2408,9 @@ const ParticipantDashboard: React.FC = () => {
                                     {isCharterActive ? 'Active Charter' : isAssignedLeader ? 'Assigned to Lead' : 'Draft / Formation'}
                                   </span>
 
-                                  <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-black uppercase flex items-center gap-1">
-                                    <Lock className="w-2.5 h-2.5" />
-                                    <span>Opens Soon</span>
+                                  <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 border border-emerald-300 text-[9px] font-black uppercase flex items-center gap-1">
+                                    <ShieldCheck className="w-2.5 h-2.5 text-emerald-700" />
+                                    <span>Active Workspace</span>
                                   </span>
                                 </div>
 
@@ -2363,8 +2474,7 @@ const ParticipantDashboard: React.FC = () => {
                                 }}
                                 className="w-full py-2.5 rounded-xl bg-[#1B4332] group-hover:bg-[#123124] text-white text-xs font-black transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
                               >
-                                <Lock className="w-3.5 h-3.5 text-amber-300" />
-                                <span>Workspace Opens Soon</span>
+                                <span>Open Project Workspace</span>
                                 <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                               </button>
                             </div>
@@ -2951,17 +3061,26 @@ const ParticipantDashboard: React.FC = () => {
   if (!team) return null;
 
   const teamConstraints = checkTeamConstraints();
+  const isCriteriaMet = teamConstraints.passed || isTeamFormationLocked;
 
-  // Hackathon Workspace Lock: while team formation is in-progress, workspace is strictly locked
-  const isWorkspaceLocked = true;
+  const isTeamSettingsRoute = location.pathname.includes('/team-settings');
+  const isTeamDashboardRoute = location.pathname.includes('/team-dashboard') || location.pathname.includes('/workspace');
 
-  // 1. IF TEAM FORMATION & ONBOARDING CRITERIA ARE NOT YET MET OR WORKSPACE IS LOCKED:
-  // Render the Team Formation & Governance Hub where Leader views potential members, posts vacancies, accepts/rejects applications, locks PS & onboards mentor
-  if (isWorkspaceLocked || !teamConstraints.passed) {
+  // Once criteria is completed:
+  // - Only team leaders can see the governance page as settings (/team-settings)
+  // - Team members should see dashboard and nothing related to governance
+  const showTeamSettings = isCurrentUserLeader
+    ? (isTeamSettingsRoute || (!isTeamDashboardRoute && !isCriteriaMet))
+    : (!isCriteriaMet && !isTeamDashboardRoute);
+
+  // 1. TEAM SETTINGS & GOVERNANCE HUB:
+  // Render where Leader views potential members, posts vacancies, accepts/rejects applications, locks PS, onboards mentor & edits team details
+  if (showTeamSettings) {
     return (
       <Layout>
         <Toaster position="top-right" />
         {renderInvitationsModal()}
+        {renderAssignRoleModal()}
         <div className="w-full px-2 sm:px-4 py-4 space-y-6 bg-[#FAF8F5] min-h-[85vh]">
           {/* TOP GOVERNANCE BANNER & DYNAMIC CRITERIA CHECKLIST */}
           <div className="p-6 rounded-3xl bg-white border border-[#E8DFD1] shadow-sm space-y-5">
@@ -2969,7 +3088,7 @@ const ParticipantDashboard: React.FC = () => {
               <div>
                 <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-2 max-w-full">
                   <span className="px-2.5 sm:px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[9px] sm:text-[10px] font-black uppercase tracking-wider inline-block">
-                    Team Formation & Onboarding Activity In-Progress
+                    Team Formation & Governance
                   </span>
                   <span className="text-[11px] sm:text-xs font-mono font-bold text-stone-700 bg-[#FAF6F0] px-2 py-0.5 rounded border border-stone-200 inline-block">
                     Team: {team.name} {isCurrentUserLeader && `(${team.invite_code})`}
@@ -2986,21 +3105,31 @@ const ParticipantDashboard: React.FC = () => {
                   Team Formation & Governance Hub
                 </h2>
                 <p className="text-xs text-stone-600 mt-1 font-medium max-w-2xl">
-                  The Hackathon Team Workspace will activate automatically once all governance criteria are met. Complete member recruitment, lock a problem statement, and onboard a faculty mentor below.
+                  Manage your team roster, recruit members, assign a faculty advisor, edit team profile, and configure hackathon submissions.
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-3 shrink-0">
-                {teamConstraints.passed ? (
+                {isCurrentUserLeader && (
                   <button
                     type="button"
-                    onClick={() => navigate(`/events/${selectedEvent.id}/team-dashboard`)}
-                    className="px-5 py-3 rounded-2xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black shadow-xs flex items-center gap-2 transition-all cursor-pointer"
+                    onClick={() => navigate(`/events/${selectedEvent?.id || eventId}/create-team?mode=edit`)}
+                    className="px-4 py-3 rounded-2xl bg-white hover:bg-[#FAF6F0] border-2 border-[#E8DFD1] text-stone-800 text-xs font-black shadow-xs flex items-center gap-2 transition-all cursor-pointer"
                   >
-                    <span>Go to Dashboard</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <Edit3 className="w-4 h-4 text-[#1B4332]" />
+                    <span>Edit Team</span>
                   </button>
-                ) : (
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => navigate(`/events/${selectedEvent?.id || eventId}/team-dashboard`)}
+                  className="px-5 py-3 rounded-2xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black shadow-xs flex items-center gap-2 transition-all cursor-pointer"
+                >
+                  <span>Go to Team Dashboard</span>
+                </button>
+
+                {!teamConstraints.passed && (
                   <div className="p-3 rounded-2xl bg-[#FAF6F0] border border-[#E8DFD1] flex items-center gap-3">
                     <span className="text-xs font-bold text-stone-600">Onboarding Status:</span>
                     <span className="px-3 py-1 rounded-full text-xs font-black shadow-xs bg-amber-500 text-white">
@@ -3428,7 +3557,10 @@ const ParticipantDashboard: React.FC = () => {
                                 <button
                                   type="button"
                                   disabled={isProcessingApplicant === app.id}
-                                  onClick={() => handleRespondCandidateApplication(app.id, 'accept')}
+                                  onClick={() => {
+                                    setAcceptingApplicantModal(app);
+                                    setAssignedRoleInput(app.role_title || app.role || 'Full-Stack Developer');
+                                  }}
                                   className="px-4 py-1.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black transition-all cursor-pointer shadow-2xs disabled:opacity-50"
                                 >
                                   Accept & Join Team
@@ -3932,14 +4064,15 @@ const ParticipantDashboard: React.FC = () => {
     );
   }
 
-  // 2. IF ALL TEAM FORMATION & GOVERNANCE CRITERIA ARE FULLY MET:
-  // Workspace is officially unlocked!
+
+
   const activeProjectId = (team as any)?.id || selectedEvent?.id || eventId || '';
 
   return (
     <Layout>
       <Toaster position="top-right" />
       {renderInvitationsModal()}
+      {renderAssignRoleModal()}
 
       <div className="w-full px-1 sm:px-3 py-3 space-y-6">
         {/* TAB 1: ACTIVE TEAM WORKSPACE */}
@@ -3988,21 +4121,32 @@ const ParticipantDashboard: React.FC = () => {
                     <div>
                       <span className="text-[10px] uppercase font-black text-stone-400 block leading-tight">Team Size</span>
                       <span className="font-bold text-stone-800">
-                        {teamMembers.length} Members
+                        {allTeamMembers.length} Members
                       </span>
                     </div>
                   </div>
+
+                  {isCurrentUserLeader && (
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/events/${selectedEvent?.id || eventId}/team-settings`)}
+                      className="px-4 py-2 rounded-2xl bg-[#FAF8F5] hover:bg-stone-100 border border-[#E8DFD1] text-xs font-bold text-stone-700 transition-all cursor-pointer"
+                    >
+                      Team Settings
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
 
-            {/* WORKSPACE SUB-NAVBAR: EXACT 4 TABS */}
+            {/* WORKSPACE SUB-NAVBAR: EXACT 5 TABS */}
             <div className="flex items-center gap-2 bg-white p-2 rounded-2xl border border-[#E8DFD1] shadow-sm overflow-x-auto">
               {[
                 { id: 'tasks', label: '1. Tasks', icon: CheckSquare },
-                { id: 'problem_canvas', label: '2. Problem Enquiry Canvas', icon: Sparkles },
-                { id: 'submissions_discussions', label: '3. Submissions & Discussions Forum', icon: MessageSquare },
-                { id: 'notice_board', label: '4. Notice Board', icon: Bell },
+                { id: 'problem_canvas', label: '2. Problem Enquiry Canvas', icon: Compass },
+                { id: 'submissions_feedback', label: '3. Submissions & Feedback', icon: FileText },
+                { id: 'discussions', label: '4. Team Discussions', icon: MessageSquare },
+                { id: 'notice_board', label: '5. Notice Board', icon: Bell },
               ].map((subTab) => {
                 const Icon = subTab.icon;
                 const isActive = workspaceSubTab === subTab.id;
@@ -4028,9 +4172,20 @@ const ParticipantDashboard: React.FC = () => {
             {workspaceSubTab === 'tasks' && (
               <div className="w-full">
                 {isCurrentUserLeader ? (
-                  <LeaderTasksTab projectId={activeProjectId} />
+                  <LeaderTasksTab
+                    eventId={selectedEvent?.id || eventId}
+                    teamId={(team as any)?.id}
+                    teamMembers={allTeamMembers}
+                    isHackathon={true}
+                    isLeader={true}
+                  />
                 ) : (
-                  <ProjectMemberDashboard projectId={activeProjectId} />
+                  <TeamMemberDashboard
+                    projectId={(team as any)?.id}
+                    isLeaderView={false}
+                    initialMembers={allTeamMembers}
+                    isHackathon={true}
+                  />
                 )}
               </div>
             )}
@@ -4047,275 +4202,158 @@ const ParticipantDashboard: React.FC = () => {
               </div>
             )}
 
-            {/* ══════════════ TAB 3: SUBMISSIONS AND DISCUSSIONS FORUM ══════════════ */}
-            {workspaceSubTab === 'submissions_discussions' && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                {/* LEFT: DELIVERABLES & SUBMISSION (5 COLS) */}
-                <div className="lg:col-span-5 space-y-6">
-                  <div className="p-5 sm:p-6 rounded-3xl bg-white border-2 border-[#E8DFD1] shadow-sm space-y-4">
-                    <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-                      <h3 className="text-sm sm:text-base font-black text-stone-900 flex items-center gap-2">
-                        <History className="w-5 h-5 text-[#2D6A4F]" />
-                        <span>Project Deliverables & Submission</span>
-                      </h3>
-                      {isCurrentUserLeader ? (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black uppercase">
-                          Leader Control
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-700 border border-stone-200 text-[10px] font-black uppercase">
-                          Member View
-                        </span>
-                      )}
-                    </div>
+            {/* ══════════════ TAB 3: SUBMISSIONS & FEEDBACK (RESTFUL DELIVERABLES PORTAL) ══════════════ */}
+            {workspaceSubTab === 'submissions_feedback' && (
+              <div className="w-full">
+                <SubmissionsFeedbackTab
+                  teamId={(team as any)?.id || ''}
+                  eventId={selectedEvent?.id || eventId}
+                  isLeader={isCurrentUserLeader}
+                  isMentor={false}
+                />
+              </div>
+            )}
 
-                    {!isCurrentUserLeader && (
-                      <div className="p-3 rounded-2xl bg-amber-50/80 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
-                        <Lock className="w-4 h-4 shrink-0 text-amber-700" />
-                        <span>Official repository and demo submissions are managed by your <strong>Team Leader</strong>.</span>
+            {/* ══════════════ TAB 4: CONFIDENTIAL TEAM & MENTOR DISCUSSIONS FORUM ══════════════ */}
+            {workspaceSubTab === 'discussions' && (
+              <div className="w-full max-w-5xl mx-auto">
+                <div className="w-full bg-white border-2 border-[#E8DFD1] rounded-3xl shadow-sm overflow-hidden flex flex-col h-[740px]">
+                  {/* Top Bar of Forum */}
+                  <div className="px-5 py-3.5 bg-white border-b border-[#E8DFD1] flex items-center justify-between gap-4 shrink-0">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-2xl bg-[#E8F5E9] text-[#1B4332] border border-[#C8E6C9] flex items-center justify-center font-black text-sm">
+                        #
                       </div>
-                    )}
-
-                    <form onSubmit={handleProjectSubmit} className="space-y-3.5 text-xs">
                       <div>
-                        <label className="block text-stone-700 font-bold mb-1">Working Prototype Demo URL</label>
-                        <input
-                          type="url"
-                          value={subUrl}
-                          disabled={!isCurrentUserLeader}
-                          onChange={(e) => setSubUrl(e.target.value)}
-                          placeholder="https://myteam-prototype.vercel.app"
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-[#FAF8F5] focus:bg-white text-stone-900 disabled:opacity-75 disabled:cursor-not-allowed text-xs font-semibold outline-none focus:border-[#1B4332]"
-                          required={isCurrentUserLeader}
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-stone-700 font-bold mb-1">GitHub Repository Link</label>
-                        <input
-                          type="url"
-                          value={subRepo}
-                          disabled={!isCurrentUserLeader}
-                          onChange={(e) => setSubRepo(e.target.value)}
-                          placeholder="https://github.com/organization/hackathon-team"
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-[#FAF8F5] focus:bg-white text-stone-900 disabled:opacity-75 disabled:cursor-not-allowed text-xs font-semibold outline-none focus:border-[#1B4332]"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-stone-700 font-bold mb-1">Pitch Deck / Presentation Slides</label>
-                        <input
-                          type="url"
-                          value={subPitch}
-                          disabled={!isCurrentUserLeader}
-                          onChange={(e) => setSubPitch(e.target.value)}
-                          placeholder="https://docs.google.com/presentation/d/..."
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-[#FAF8F5] focus:bg-white text-stone-900 disabled:opacity-75 disabled:cursor-not-allowed text-xs font-semibold outline-none focus:border-[#1B4332]"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-stone-700 font-bold mb-1">Video Demo URL (Loom / YouTube)</label>
-                        <input
-                          type="url"
-                          value={prototypeDemoVideo}
-                          disabled={!isCurrentUserLeader}
-                          onChange={(e) => setPrototypeDemoVideo(e.target.value)}
-                          placeholder="https://www.youtube.com/watch?v=..."
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-[#FAF8F5] focus:bg-white text-stone-900 disabled:opacity-75 disabled:cursor-not-allowed text-xs font-semibold outline-none focus:border-[#1B4332]"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-stone-700 font-bold mb-1">Sandbox Test Credentials & Instructions</label>
-                        <textarea
-                          rows={2}
-                          value={prototypeCredentials}
-                          disabled={!isCurrentUserLeader}
-                          onChange={(e) => setPrototypeCredentials(e.target.value)}
-                          placeholder="e.g. Test user: demo@sthitih.com / pass: Demo@123..."
-                          className="w-full p-3 rounded-xl border border-stone-200 bg-[#FAF8F5] focus:bg-white text-stone-900 disabled:opacity-75 disabled:cursor-not-allowed text-xs font-medium outline-none focus:border-[#1B4332] resize-none"
-                        />
-                      </div>
-
-                      {isCurrentUserLeader && (
-                        <button
-                          type="submit"
-                          className="w-full py-2.5 bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-xs transition-all cursor-pointer"
-                        >
-                          Submit / Update Deliverables
-                        </button>
-                      )}
-                    </form>
-
-                    {/* Submission History Log */}
-                    <div className="border-t border-stone-100 pt-3 space-y-2">
-                      <h4 className="text-xs font-black text-stone-700 uppercase tracking-wider">
-                        Deliverable Status & History
-                      </h4>
-                      {team.submission_url ? (
-                        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs space-y-1">
-                          <div className="flex justify-between items-center text-[10px] text-emerald-800 font-bold">
-                            <span className="uppercase tracking-wider font-black">Logged Deliverable</span>
-                            <span>Active in Evaluation System</span>
-                          </div>
-                          <a
-                            href={team.submission_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-[#1B4332] font-black underline flex items-center gap-1 truncate"
-                          >
-                            <span>{team.submission_url}</span>
-                            <ExternalLink className="w-3 h-3 shrink-0" />
-                          </a>
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-sm font-black text-stone-900 tracking-tight">
+                            {team.name} • Team Forum
+                          </h3>
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[10px] font-black uppercase">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                            Live Sync
+                          </span>
                         </div>
-                      ) : (
-                        <p className="text-xs text-stone-400 italic">No final submission logged yet.</p>
-                      )}
+                        <p className="text-[11px] text-stone-500 font-medium flex items-center gap-1.5">
+                          <span>Team Members + Faculty Mentor Only</span>
+                          <span>•</span>
+                          <span className="inline-flex items-center gap-1 text-[#1B4332] font-bold">
+                            <Lock className="w-3 h-3" />
+                            End-to-End Encrypted
+                          </span>
+                        </p>
+                      </div>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => loadTeamDiscussions(false)}
+                      className="p-2 rounded-xl bg-[#FAF8F5] border border-stone-200 text-stone-600 hover:text-stone-900 transition-all cursor-pointer"
+                      title="Refresh discussions"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isDiscussionsLoading ? 'animate-spin' : ''}`} />
+                    </button>
                   </div>
-                </div>
 
-                {/* RIGHT: CONFIDENTIAL TEAM & MENTOR DISCUSSIONS FORUM (7 COLS) */}
-                <div className="lg:col-span-7">
-                  <div className="w-full bg-white border-2 border-[#E8DFD1] rounded-3xl shadow-sm overflow-hidden flex flex-col h-[720px]">
-                    {/* Top Bar of Forum */}
-                    <div className="px-5 py-3.5 bg-white border-b border-[#E8DFD1] flex items-center justify-between gap-4 shrink-0">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-2xl bg-[#E8F5E9] text-[#1B4332] border border-[#C8E6C9] flex items-center justify-center font-black text-sm">
-                          #
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h3 className="text-sm font-black text-stone-900 tracking-tight">
-                              {team.name} • Team Forum
-                            </h3>
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[10px] font-black uppercase">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                              Live Sync
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-stone-500 font-medium flex items-center gap-1.5">
-                            <span>Team Members + Faculty Mentor Only</span>
-                            <span>•</span>
-                            <span className="inline-flex items-center gap-1 text-[#1B4332] font-bold">
-                              <Lock className="w-3 h-3" />
-                              End-to-End Encrypted
-                            </span>
-                          </p>
-                        </div>
+                  {/* Messages Scroll Area */}
+                  <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-3.5 bg-[#FAF8F5]/60">
+                    {isDiscussionsLoading && teamDiscussions.length === 0 ? (
+                      <div className="h-full flex flex-col items-center justify-center py-20 text-center space-y-2">
+                        <Loader2 className="w-6 h-6 animate-spin text-[#1B4332]" />
+                        <p className="text-xs font-bold text-stone-500">Loading team discussions...</p>
                       </div>
-
-                      <button
-                        type="button"
-                        onClick={() => loadTeamDiscussions(false)}
-                        className="p-2 rounded-xl bg-[#FAF8F5] border border-stone-200 text-stone-600 hover:text-stone-900 transition-all cursor-pointer"
-                        title="Refresh discussions"
-                      >
-                        <RefreshCw className={`w-3.5 h-3.5 ${isDiscussionsLoading ? 'animate-spin' : ''}`} />
-                      </button>
-                    </div>
-
-                    {/* Messages Scroll Area */}
-                    <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-3.5 bg-[#FAF8F5]/60">
-                      {isDiscussionsLoading && teamDiscussions.length === 0 ? (
-                        <div className="h-full flex flex-col items-center justify-center py-20 text-center space-y-2">
-                          <Loader2 className="w-6 h-6 animate-spin text-[#1B4332]" />
-                          <p className="text-xs font-bold text-stone-500">Loading team discussions...</p>
+                    ) : teamDiscussions.length === 0 ? (
+                      <div className="h-full flex flex-col items-center justify-center py-20 text-center space-y-3">
+                        <div className="w-12 h-12 rounded-2xl bg-[#FAF6F0] border border-[#D8CFBC] text-[#1B4332] flex items-center justify-center shadow-2xs">
+                          <MessageSquare className="w-6 h-6 text-[#1B4332]" />
                         </div>
-                      ) : teamDiscussions.length === 0 ? (
-                        <div className="h-full flex flex-col items-center justify-center py-20 text-center space-y-3">
-                          <div className="w-12 h-12 rounded-2xl bg-[#FAF6F0] border border-[#D8CFBC] text-[#1B4332] flex items-center justify-center shadow-2xs">
-                            <MessageSquare className="w-6 h-6 text-[#1B4332]" />
-                          </div>
-                          <h4 className="text-sm font-black text-stone-900">Confidential Team Discussion Space</h4>
-                          <p className="text-xs text-stone-500 max-w-sm leading-relaxed font-medium">
-                            This discussion channel is cryptographically isolated and confidential strictly to Team "{team.name}" and your assigned faculty mentor.
-                          </p>
-                        </div>
-                      ) : (
-                        teamDiscussions.map((msg: any) => {
-                          const isMe = msg.sender_id === user?.id || (user?.display_name && msg.sender_name === user.display_name);
-                          const isMentor = msg.sender_role === 'mentor' || msg.sender_role === 'faculty';
-                          const isLeader = msg.sender_role === 'leader' || msg.sender_role === 'team_leader';
+                        <h4 className="text-sm font-black text-stone-900">Confidential Team Discussion Space</h4>
+                        <p className="text-xs text-stone-500 max-w-sm leading-relaxed font-medium">
+                          This discussion channel is cryptographically isolated and confidential strictly to Team "{team.name}" and your assigned faculty mentor.
+                        </p>
+                      </div>
+                    ) : (
+                      teamDiscussions.map((msg: any) => {
+                        const isMe = msg.sender_id === user?.id || (user?.display_name && msg.sender_name === user.display_name);
+                        const isMentor = msg.sender_role === 'mentor' || msg.sender_role === 'faculty';
+                        const isLeader = msg.sender_role === 'leader' || msg.sender_role === 'team_leader';
 
-                          return (
-                            <div
-                              key={msg.id || `${msg.team_id}-${msg.created_at}`}
-                              className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
-                            >
-                              <div className="flex items-center gap-1.5 mb-1 px-1">
-                                <span className="text-[11px] font-bold text-stone-800">
-                                  {msg.sender_name}
-                                </span>
-                                <span
-                                  className={`px-1.5 py-0.2 rounded text-[9px] font-black uppercase ${
-                                    isMentor
-                                      ? 'bg-emerald-100 text-[#1B4332] border border-emerald-200'
-                                      : isLeader
-                                      ? 'bg-amber-100 text-amber-900 border border-amber-200'
-                                      : 'bg-stone-100 text-stone-700 border border-stone-200'
-                                  }`}
-                                >
-                                  {isMentor ? 'Faculty Mentor' : isLeader ? 'Team Leader' : 'Team Member'}
-                                </span>
-                                <span className="text-[10px] text-stone-400 font-mono">
-                                  {msg.timestamp ||
-                                    (msg.created_at
-                                      ? new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                                      : '')}
-                                </span>
-                              </div>
-
-                              <div
-                                className={`max-w-xl px-4 py-2.5 rounded-2xl text-xs font-medium leading-relaxed shadow-2xs ${
-                                  isMe
-                                    ? 'bg-[#1B4332] text-white rounded-tr-none'
-                                    : 'bg-white text-stone-900 border border-[#E8DFD1] rounded-tl-none'
+                        return (
+                          <div
+                            key={msg.id || `${msg.team_id}-${msg.created_at}`}
+                            className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
+                          >
+                            <div className="flex items-center gap-1.5 mb-1 px-1">
+                              <span className="text-[11px] font-bold text-stone-800">
+                                {msg.sender_name}
+                              </span>
+                              <span
+                                className={`px-1.5 py-0.2 rounded text-[9px] font-black uppercase ${
+                                  isMentor
+                                    ? 'bg-emerald-100 text-[#1B4332] border border-emerald-200'
+                                    : isLeader
+                                    ? 'bg-amber-100 text-amber-900 border border-amber-200'
+                                    : 'bg-stone-100 text-stone-700 border border-stone-200'
                                 }`}
                               >
-                                {msg.text}
-                              </div>
+                                {isMentor ? 'Faculty Mentor' : isLeader ? 'Team Leader' : 'Team Member'}
+                              </span>
+                              <span className="text-[10px] text-stone-400 font-mono">
+                                {msg.timestamp ||
+                                  (msg.created_at
+                                    ? new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                                    : '')}
+                              </span>
                             </div>
-                          );
-                        })
-                      )}
-                      <div ref={discussionBottomRef} />
-                    </div>
 
-                    {/* Chat Input Bar */}
-                    <form
-                      onSubmit={handleSendTeamDiscussion}
-                      className="p-3 sm:p-4 bg-white border-t border-[#E8DFD1] flex items-center gap-2"
-                    >
-                      <input
-                        type="text"
-                        value={newDiscussionText}
-                        onChange={(e) => setNewDiscussionText(e.target.value)}
-                        placeholder="Message team and faculty mentor..."
-                        className="flex-1 px-4 py-2.5 rounded-xl border border-stone-200 text-xs font-medium text-stone-900 bg-[#FAF8F5] focus:bg-white outline-none focus:border-[#1B4332] transition-colors"
-                      />
-                      <button
-                        type="submit"
-                        disabled={!newDiscussionText.trim() || isSendingDiscussion}
-                        className="px-4 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black uppercase tracking-wider transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 shadow-xs cursor-pointer"
-                      >
-                        {isSendingDiscussion ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <>
-                            <span>Send</span>
-                            <Send className="w-3.5 h-3.5" />
-                          </>
-                        )}
-                      </button>
-                    </form>
+                            <div
+                              className={`max-w-xl px-4 py-2.5 rounded-2xl text-xs font-medium leading-relaxed shadow-2xs ${
+                                isMe
+                                  ? 'bg-[#1B4332] text-white rounded-tr-none'
+                                  : 'bg-white text-stone-900 border border-[#E8DFD1] rounded-tl-none'
+                              }`}
+                            >
+                              {msg.text}
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                    <div ref={discussionBottomRef} />
                   </div>
+
+                  {/* Chat Input Bar */}
+                  <form
+                    onSubmit={handleSendTeamDiscussion}
+                    className="p-3 sm:p-4 bg-white border-t border-[#E8DFD1] flex items-center gap-2"
+                  >
+                    <input
+                      type="text"
+                      value={newDiscussionText}
+                      onChange={(e) => setNewDiscussionText(e.target.value)}
+                      placeholder="Message team and faculty mentor..."
+                      className="flex-1 px-4 py-2.5 rounded-xl border border-stone-200 text-xs font-medium text-stone-900 bg-[#FAF8F5] focus:bg-white outline-none focus:border-[#1B4332] transition-colors"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!newDiscussionText.trim() || isSendingDiscussion}
+                      className="px-4 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black uppercase tracking-wider transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 shadow-xs cursor-pointer"
+                    >
+                      {isSendingDiscussion ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <>
+                          <span>Send</span>
+                          <Send className="w-3.5 h-3.5" />
+                        </>
+                      )}
+                    </button>
+                  </form>
                 </div>
               </div>
             )}
 
-            {/* ══════════════ TAB 4: NOTICE BOARD (EXACT LIVE NOTICE BOARD COMPONENT) ══════════════ */}
+            {/* ══════════════ TAB 5: NOTICE BOARD (EXACT LIVE NOTICE BOARD COMPONENT - READ ONLY) ══════════════ */}
             {workspaceSubTab === 'notice_board' && (
               <div className="w-full">
                 <NoticeBoardView
@@ -4323,6 +4361,7 @@ const ParticipantDashboard: React.FC = () => {
                     id: eventId || (team as any)?.event_id || '',
                     name: (selectedEvent as any)?.name || (team as any)?.name || 'Official Event Notice Board',
                   }}
+                  readOnly={true}
                 />
               </div>
             )}

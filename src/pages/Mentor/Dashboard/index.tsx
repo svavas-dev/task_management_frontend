@@ -33,6 +33,7 @@ import { useMentorProjects } from '@/hooks/useMentorProjects';
 import { EventService } from '@/services/event.service';
 import { getActiveBlockers } from '@/services/tms.service';
 import { StudentProfileService } from '@/services/studentProfile.service';
+import LeaderTasksTab from '@/pages/ProjectLeader/Dashboard/TasksTab/index';
 
 interface CalendarReminder {
   id: string;
@@ -1401,7 +1402,7 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
   }, [loading, events, projects, navigate]);
 
   // Inner workspace subview tab trigger
-  const [subView, setSubView] = React.useState<"submissions" | "phases" | "chat" | "hours" | "charter">("submissions");
+  const [subView, setSubView] = React.useState<"submissions" | "tasks" | "phases" | "chat" | "hours" | "charter">("submissions");
 
   // Outcomes Dossier State list (real submissions submitted for this project)
   const [outcomes, setOutcomes] = React.useState<any[]>([]);
@@ -1612,7 +1613,7 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
             </div>
 
             <div className="flex flex-wrap gap-1 bg-white p-1 rounded-2xl border border-gray-200 shadow-sm text-xs font-bold w-fit">
-              {(["submissions", "phases", "chat", "hours", "charter"] as const).map((view) => (
+              {(["submissions", "tasks", "phases", "chat", "hours", "charter"] as const).map((view) => (
                 <button
                   key={view}
                   onClick={() => {
@@ -1625,6 +1626,7 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
                     }`}
                 >
                   {view === "submissions" && "Submissions & Reviews"}
+                  {view === "tasks" && "Tasks & Kanban Board"}
                   {view === "phases" && "Research Phases"}
                   {view === "chat" && "Secure Chat Workroom"}
                   {view === "hours" && "Mentorship Hours Log"}
@@ -1901,6 +1903,20 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
                   </div>
                 </div>
 
+              </div>
+            )}
+
+            {/* Team Tasks Kanban Board */}
+            {subView === "tasks" && (
+              <div className="w-full bg-white/70 p-6 rounded-[2rem] border border-gray-200/80 shadow-sm animate-in fade-in duration-200">
+                <LeaderTasksTab
+                  projectId={activeProjectId}
+                  eventId={(currentProject as any)?.eventId}
+                  teamId={(currentProject as any)?.id}
+                  teamMembers={(currentProject as any)?.members || []}
+                  isHackathon={Boolean((currentProject as any)?.isEventTeam || (currentProject as any)?.eventId)}
+                  isLeader={false}
+                />
               </div>
             )}
 

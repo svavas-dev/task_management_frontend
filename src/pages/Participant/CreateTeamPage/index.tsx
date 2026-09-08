@@ -7,6 +7,7 @@ import { Event } from '@/types';
 import Layout from '@/components/layout';
 import { toast, Toaster } from 'react-hot-toast';
 import { motion } from 'framer-motion';
+import { emitRealtimeEvent } from '@/utils/realtimeSync';
 import {
   ArrowRight, ArrowLeft, Check, CheckCircle2,
   Trash2, Plus, GraduationCap,
@@ -94,32 +95,94 @@ export const CreateTeamPage: React.FC = () => {
       }
     });
 
-    // Restore draft from sessionStorage if available
-    try {
-      const draftKey = `create_team_draft_${eventId}`;
-      const savedDraft = sessionStorage.getItem(draftKey);
-      if (savedDraft) {
-        const parsed = JSON.parse(savedDraft);
-        if (parsed.name) setName(parsed.name);
-        if (parsed.logoUrl) setLogoUrl(parsed.logoUrl);
-        if (parsed.bio) setBio(parsed.bio);
-      }
+    const isEdit = searchParams.get('mode') === 'edit';
 
-      // Check selected PS in session or URL
-      const psKey = `selected_ps_${eventId}`;
-      const savedPS = sessionStorage.getItem(psKey);
-      if (savedPS) {
-        setSelectedPS(JSON.parse(savedPS));
-      } else if (selectedPsIdFromUrl) {
-        StudentProfileService.getProblemStatements(eventId).then((all) => {
-          const matched = (all || []).find((p: any) => String(p.id) === String(selectedPsIdFromUrl));
-          if (matched) setSelectedPS(matched);
-        });
+    if (isEdit) {
+      // In edit mode: fetch existing team and prefill all fields
+      EventService.getMyTeam(eventId).then(async (myTeam) => {
+        if (myTeam) {
+          if (myTeam.name) setName(myTeam.name);
+          if (myTeam.bio) setBio(myTeam.bio);
+          if (myTeam.logo_url) setLogoUrl(myTeam.logo_url);
+
+          // Problem statement prefill
+          if (selectedPsIdFromUrl) {
+            const allPs = await StudentProfileService.getProblemStatements(eventId).catch(() => []);
+            const matched = (allPs || []).find((p: any) => String(p.id) === String(selectedPsIdFromUrl) || String(p.ps_id) === String(selectedPsIdFromUrl));
+            if (matched) {
+              setSelectedPS(matched);
+            }
+          } else if (myTeam.Challenge) {
+            setSelectedPS(myTeam.Challenge);
+          } else if (myTeam.challenge_id || myTeam.problem_statement_id || myTeam.ps_id) {
+            const psId = myTeam.challenge_id || myTeam.problem_statement_id || myTeam.ps_id;
+            const allPs = await StudentProfileService.getProblemStatements(eventId).catch(() => []);
+            const matched = (allPs || []).find((p: any) => String(p.id) === String(psId) || String(p.ps_id) === String(psId));
+            if (matched) {
+              setSelectedPS(matched);
+            } else if (myTeam.ps_title || myTeam.project_title) {
+              setSelectedPS({ id: psId, title: myTeam.ps_title || myTeam.project_title, description: myTeam.project_description });
+            }
+          } else if (myTeam.ps_title || myTeam.project_title) {
+            setSelectedPS({ id: 'ps-selected', title: myTeam.ps_title || myTeam.project_title, description: myTeam.project_description });
+          }
+
+          // Existing Team Members (Step 2)
+          if (Array.isArray(myTeam.TeamMembers)) {
+            const nonLeader = myTeam.TeamMembers.filter((m: any) => 
+              !m.is_leader && m.role !== 'team_leader' && m.role !== 'leader'
+            );
+            const mappedMembers = nonLeader.map((m: any) => ({
+              id: m.User?.id || m.iam_user_id || m.id,
+              name: m.User?.display_name || m.User?.name || m.display_name || m.name || 'Team Member',
+              email: m.User?.email || m.email || '',
+              department: m.User?.department || m.department || '',
+              role: m.role || 'Member',
+            }));
+            setAddedMembers(mappedMembers);
+          }
+
+          // Existing Mentor (Step 2)
+          if (myTeam.mentor_name || myTeam.mentor_email || myTeam.mentor_id || (myTeam as any).mentor) {
+            setAddedMentors([{
+              id: myTeam.mentor_id || (myTeam as any).mentor?.id,
+              name: myTeam.mentor_name || (myTeam as any).mentor?.display_name || (myTeam as any).mentor?.name || 'Faculty Advisor',
+              email: myTeam.mentor_email || (myTeam as any).mentor?.email || '',
+              mentorType: 'faculty',
+            }]);
+          }
+        }
+      }).catch((err) => {
+        console.warn('Failed to prefill existing team for editing:', err);
+      });
+    } else {
+      // In create mode: Restore draft from sessionStorage if available
+      try {
+        const draftKey = `create_team_draft_${eventId}`;
+        const savedDraft = sessionStorage.getItem(draftKey);
+        if (savedDraft) {
+          const parsed = JSON.parse(savedDraft);
+          if (parsed.name) setName(parsed.name);
+          if (parsed.logoUrl) setLogoUrl(parsed.logoUrl);
+          if (parsed.bio) setBio(parsed.bio);
+        }
+
+        // Check selected PS in session or URL
+        const psKey = `selected_ps_${eventId}`;
+        const savedPS = sessionStorage.getItem(psKey);
+        if (savedPS) {
+          setSelectedPS(JSON.parse(savedPS));
+        } else if (selectedPsIdFromUrl) {
+          StudentProfileService.getProblemStatements(eventId).then((all) => {
+            const matched = (all || []).find((p: any) => String(p.id) === String(selectedPsIdFromUrl));
+            if (matched) setSelectedPS(matched);
+          });
+        }
+      } catch (e) {
+        console.warn('Notice in restoring draft:', e);
       }
-    } catch (e) {
-      console.warn('Notice in restoring draft:', e);
     }
-  }, [eventId, selectedPsIdFromUrl]);
+  }, [eventId, selectedPsIdFromUrl, searchParams]);
 
   // Save draft whenever step 1 fields change
   useEffect(() => {
@@ -137,7 +200,8 @@ export const CreateTeamPage: React.FC = () => {
 
   const handleNavigateToPSSelection = () => {
     if (!eventId) return;
-    navigate(`/events/${eventId}/problem-statements/select`);
+    const isEdit = searchParams.get('mode') === 'edit';
+    navigate(`/events/${eventId}/problem-statements/select${isEdit ? '?mode=edit' : ''}`);
   };
 
   // ───────────────── STUDENT VERIFICATION HANDLER ─────────────────
@@ -279,6 +343,73 @@ export const CreateTeamPage: React.FC = () => {
 
     setLoading(true);
     try {
+      const isEdit = searchParams.get('mode') === 'edit';
+      if (isEdit) {
+        const myTeam = await EventService.getMyTeam(eventId);
+        if (myTeam?.id) {
+          await EventService.updateTeamProfile(myTeam.id, {
+            name: name.trim(),
+            bio: bio.trim(),
+            logo_url: logoUrl.trim() || undefined,
+          });
+          if (selectedPS?.id) {
+            await EventService.updateTeamProblemStatement(eventId, myTeam.id, selectedPS.id, selectedPS.title || selectedPS.name);
+          }
+
+          // If new members were added during edit mode:
+          if (Array.isArray(addedMembers) && addedMembers.length > 0) {
+            const existingMemberEmails = new Set(
+              (myTeam.TeamMembers || []).map((m: any) => (m.User?.email || m.email || '').toLowerCase())
+            );
+            for (const m of addedMembers) {
+              if (m.email && !existingMemberEmails.has(m.email.toLowerCase())) {
+                try {
+                  await EventService.sendCandidateInvite(eventId, {
+                    teamId: myTeam.id,
+                    candidateEmail: m.email,
+                    candidateName: m.name,
+                    roleTitle: m.role || 'Member',
+                    message: `Invitation to join Team "${name.trim()}" as ${m.role || 'Member'}`,
+                  });
+                } catch (inviteErr) {
+                  console.warn('Failed to invite member during team edit:', inviteErr);
+                }
+              }
+            }
+          }
+
+          // If a mentor was added during edit mode:
+          if (Array.isArray(addedMentors) && addedMentors.length > 0) {
+            const currentMentorEmail = (myTeam.mentor_email || (myTeam as any).mentor?.email || '').toLowerCase();
+            for (const mentor of addedMentors) {
+              if (mentor.email && mentor.email.toLowerCase() !== currentMentorEmail) {
+                try {
+                  await EventService.sendMentorInvite(eventId, {
+                    teamId: myTeam.id,
+                    mentorEmail: mentor.email,
+                    mentorName: mentor.name,
+                    message: `Team "${name.trim()}" has invited you as Faculty Advisor.`,
+                  });
+                } catch (mentorErr) {
+                  console.warn('Failed to invite mentor during team edit:', mentorErr);
+                }
+              }
+            }
+          }
+
+          EventService.clearCache();
+          emitRealtimeEvent({
+            type: 'team:updated',
+            eventId,
+            teamId: myTeam.id,
+          });
+
+          toast.success('Team details updated successfully!');
+          navigate(`/events/${eventId}/team-settings`);
+          return;
+        }
+      }
+
       const facultyMentors = addedMentors.filter((m) => m.mentorType === 'faculty');
       const industryMentors = addedMentors.filter((m) => m.mentorType === 'industry');
 
@@ -343,10 +474,12 @@ export const CreateTeamPage: React.FC = () => {
               {/* Header */}
               <div>
                 <h3 className="text-sm font-black uppercase tracking-wider text-[#1B4332] mb-1">
-                  TEAM SETUP WIZARD
+                  {searchParams.get('mode') === 'edit' ? 'EDIT TEAM CHARTER' : 'TEAM SETUP WIZARD'}
                 </h3>
                 <p className="text-[11px] text-[#1B4332]/75 font-semibold leading-relaxed">
-                  2-step team charter initialization & governance setup.
+                  {searchParams.get('mode') === 'edit'
+                    ? 'Update your team identity, problem statement, and roster.'
+                    : '2-step team charter initialization & governance setup.'}
                 </p>
               </div>
 
@@ -481,10 +614,14 @@ export const CreateTeamPage: React.FC = () => {
                   
                   <div>
                     <h2 className="text-xl sm:text-2xl font-black text-[#1B4332] tracking-tight">
-                      Step 1: Team Charter & Problem Statement
+                      {searchParams.get('mode') === 'edit'
+                        ? 'Step 1: Edit Team Charter & Problem Statement'
+                        : 'Step 1: Team Charter & Problem Statement'}
                     </h2>
                     <p className="text-xs text-stone-600 font-semibold mt-1">
-                      Set up your team identity and lock your objective.
+                      {searchParams.get('mode') === 'edit'
+                        ? 'Modify your team identity and review or switch your problem statement.'
+                        : 'Set up your team identity and lock your objective.'}
                     </p>
                   </div>
 
@@ -637,7 +774,7 @@ export const CreateTeamPage: React.FC = () => {
                     <p className="text-xs font-medium text-amber-900 leading-relaxed">
                       You can either invite mentors and teammates now or complete this activity later. 
                       <strong className="block font-black mt-0.5">
-                        ⚠️ Note: Until and unless you complete your team roster (minimum 2 members) and mentor onboarding criteria, your team will remain in an incomplete state and cannot participate in final submissions.
+                        ⚠️ Note: Until and unless you fulfill all the mentioned criterias, your team will remain in an incomplete state and cannot participate in final submissions.
                       </strong>
                     </p>
                   </div>
@@ -956,30 +1093,45 @@ export const CreateTeamPage: React.FC = () => {
 
               <div className="flex items-center gap-3">
                 {currentStep === 1 ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!name.trim()) {
-                        toast.error('Please enter a team name.');
-                        return;
-                      }
-                      setCurrentStep(2);
-                    }}
-                    className="px-6 py-3 rounded-2xl bg-[#1B4332] hover:bg-[#2D6A4F] text-white text-xs font-black uppercase tracking-wider shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-2"
-                  >
-                    <span>Proceed to Step 2</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                ) : (
-                  <>
+                  <div className="flex items-center gap-3">
+                    {searchParams.get('mode') === 'edit' && (
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => handleCreateTeam()}
+                        className="px-5 py-3 rounded-2xl bg-white hover:bg-stone-50 text-[#1B4332] text-xs font-black uppercase tracking-wider border-2 border-[#1B4332] shadow-xs transition-all cursor-pointer disabled:opacity-50 flex items-center gap-2"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>{loading ? 'Saving...' : 'Save & Update Team'}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
-                      disabled={loading}
-                      onClick={() => handleCreateTeam()}
-                      className="px-4 py-3 rounded-2xl bg-white hover:bg-stone-50 text-[#8B5A2B] text-xs font-black uppercase tracking-wider border border-[#D8CFBC] shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                      onClick={() => {
+                        if (!name.trim()) {
+                          toast.error('Please enter a team name.');
+                          return;
+                        }
+                        setCurrentStep(2);
+                      }}
+                      className="px-6 py-3 rounded-2xl bg-[#1B4332] hover:bg-[#2D6A4F] text-white text-xs font-black uppercase tracking-wider shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-2"
                     >
-                      Skip & Create Team Now
+                      <span>Proceed to Step 2</span>
+                      <ArrowRight className="w-4 h-4" />
                     </button>
+                  </div>
+                ) : (
+                  <>
+                    {searchParams.get('mode') !== 'edit' && (
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => handleCreateTeam()}
+                        className="px-4 py-3 rounded-2xl bg-white hover:bg-stone-50 text-[#8B5A2B] text-xs font-black uppercase tracking-wider border border-[#D8CFBC] shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                      >
+                        Skip & Create Team Now
+                      </button>
+                    )}
 
                     <button
                       type="button"
@@ -988,7 +1140,7 @@ export const CreateTeamPage: React.FC = () => {
                       className="px-6 py-3 rounded-2xl bg-[#1B4332] hover:bg-[#2D6A4F] text-white text-xs font-black uppercase tracking-wider shadow-md hover:shadow-lg transition-all cursor-pointer disabled:opacity-50 flex items-center gap-2"
                     >
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>{loading ? 'Creating Team...' : 'Complete & Launch Team'}</span>
+                      <span>{loading ? 'Saving...' : searchParams.get('mode') === 'edit' ? 'Save & Update Team' : 'Complete & Launch Team'}</span>
                     </button>
                   </>
                 )}

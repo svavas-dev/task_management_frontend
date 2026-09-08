@@ -14,6 +14,7 @@ interface NoticeBoardViewProps {
     guidelines?: any;
     [key: string]: any;
   };
+  readOnly?: boolean;
 }
 
 export interface NoticeAttachment {
@@ -89,7 +90,7 @@ const COLOR_THEMES: Record<string, { bg: string; text: string; border: string; b
 };
 
 const VISIBILITY_LABELS: Record<string, { label: string; style: string }> = {
-  all: { label: 'General / All', style: 'bg-stone-100 text-stone-800 border-stone-300' },
+  all: { label: 'Public to All', style: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
   mentors_only: { label: 'Mentors Only', style: 'bg-blue-100 text-blue-900 border-blue-300' },
   participants_only: { label: 'Participants Only', style: 'bg-amber-100 text-amber-900 border-amber-300' },
   leaders_only: { label: 'Team Leaders Only', style: 'bg-purple-100 text-purple-900 border-purple-300' },
@@ -111,7 +112,7 @@ noticeApiClient.interceptors.request.use((config) => {
   return config;
 });
 
-export const NoticeBoardView: React.FC<NoticeBoardViewProps> = ({ event }) => {
+export const NoticeBoardView: React.FC<NoticeBoardViewProps> = ({ event, readOnly = false }) => {
   const [notices, setNotices] = useState<EventNoticeItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [filterCategory, setFilterCategory] = useState<string>('all');
@@ -303,14 +304,16 @@ export const NoticeBoardView: React.FC<NoticeBoardViewProps> = ({ event }) => {
         </div>
 
         {/* Action Button */}
-        <button
-          type="button"
-          onClick={() => setIsCreateOpen(true)}
-          className="px-6 py-3.5 bg-[#1B4332] hover:bg-[#123023] text-white rounded-2xl text-xs font-black uppercase tracking-wider transition-all shadow-md hover:scale-[1.02] flex items-center justify-center gap-2 cursor-pointer shrink-0"
-        >
-          <Plus className="w-4 h-4 text-emerald-300" />
-          <span>Pin New Notice</span>
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={() => setIsCreateOpen(true)}
+            className="px-6 py-3.5 bg-[#1B4332] hover:bg-[#123023] text-white rounded-2xl text-xs font-black uppercase tracking-wider transition-all shadow-md hover:scale-[1.02] flex items-center justify-center gap-2 cursor-pointer shrink-0"
+          >
+            <Plus className="w-4 h-4 text-emerald-300" />
+            <span>Pin New Notice</span>
+          </button>
+        )}
       </div>
 
       {/* ═══════════════ CATEGORY FILTER TABS ═══════════════ */}
@@ -360,15 +363,17 @@ export const NoticeBoardView: React.FC<NoticeBoardViewProps> = ({ event }) => {
             </div>
             <h3 className="text-base font-black text-[#4A2E14] uppercase tracking-wider">The Notice Board is Empty</h3>
             <p className="text-xs text-[#5A3A1B] font-semibold mt-1 mb-5">
-              Click the button below to attach your first official announcement or sticky memo to this board.
+              {readOnly ? 'No announcements have been posted yet.' : 'Click the button below to attach your first official announcement or sticky memo to this board.'}
             </p>
-            <button
-              type="button"
-              onClick={() => setIsCreateOpen(true)}
-              className="px-5 py-2.5 bg-[#4A2E14] hover:bg-[#2F1D0D] text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-lg cursor-pointer"
-            >
-              Pin First Announcement
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={() => setIsCreateOpen(true)}
+                className="px-5 py-2.5 bg-[#4A2E14] hover:bg-[#2F1D0D] text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-lg cursor-pointer"
+              >
+                Pin First Announcement
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 relative z-10 items-start">
@@ -439,24 +444,26 @@ export const NoticeBoardView: React.FC<NoticeBoardViewProps> = ({ event }) => {
                         By {notice.author_name || 'Event Management'}
                       </span>
 
-                      <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
-                        <button
-                          type="button"
-                          onClick={(e) => handleTogglePin(notice, e)}
-                          className="p-1 rounded-lg hover:bg-black/10 text-gray-700 transition-colors"
-                          title={notice.is_pinned ? 'Unpin Notice' : 'Pin Notice to Top'}
-                        >
-                          <Pin className={`w-3.5 h-3.5 ${notice.is_pinned ? 'fill-red-600 text-red-600' : ''}`} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => handleDeleteNotice(notice.id, e)}
-                          className="p-1 rounded-lg hover:bg-red-500/20 text-red-700 transition-colors"
-                          title="Remove notice"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                      {!readOnly && (
+                        <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
+                          <button
+                            type="button"
+                            onClick={(e) => handleTogglePin(notice, e)}
+                            className="p-1 rounded-lg hover:bg-black/10 text-gray-700 transition-colors"
+                            title={notice.is_pinned ? 'Unpin Notice' : 'Pin Notice to Top'}
+                          >
+                            <Pin className={`w-3.5 h-3.5 ${notice.is_pinned ? 'fill-red-600 text-red-600' : ''}`} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => handleDeleteNotice(notice.id, e)}
+                            className="p-1 rounded-lg hover:bg-red-500/20 text-red-700 transition-colors"
+                            title="Remove notice"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </motion.div>
@@ -575,15 +582,17 @@ export const NoticeBoardView: React.FC<NoticeBoardViewProps> = ({ event }) => {
                   </div>
                 )}
 
-                <div className="flex items-center justify-between pt-4 border-t border-black/10">
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteNotice(selectedNotice.id)}
-                    className="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider text-red-700 bg-red-100 hover:bg-red-200 transition-colors flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Delete Notice</span>
-                  </button>
+                <div className={`flex items-center ${readOnly ? 'justify-end' : 'justify-between'} pt-4 border-t border-black/10`}>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteNotice(selectedNotice.id)}
+                      className="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider text-red-700 bg-red-100 hover:bg-red-200 transition-colors flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete Notice</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"

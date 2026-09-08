@@ -155,7 +155,6 @@ const ProblemStatementDetailPage = lazyWithRetry(() => import("@/pages/Participa
 const FacultyMentorsSelectPage = lazyWithRetry(() => import("@/pages/Participant/FacultyMentorsSelectPage"));
 const CandidatesDirectoryPage = lazyWithRetry(() => import("@/pages/Participant/CandidatesDirectoryPage"));
 const TeamProfilePage = lazyWithRetry(() => import("@/pages/Participant/TeamProfilePage"));
-const TeamDashboardPage = lazyWithRetry(() => import("@/pages/Participant/TeamDashboardPage"));
 const EventProjectsListPage = lazyWithRetry(() => import("@/pages/Participant/EventProjectsListPage"));
 const MentorProjectWorkspacePage = lazyWithRetry(() => import("@/pages/Participant/MentorProjectWorkspacePage"));
 const ProjectSpecificationPage = lazyWithRetry(() => import("@/pages/Participant/ProjectSpecificationPage"));
@@ -510,7 +509,7 @@ function App() {
                 element={
                   <ProtectedRoute>
                     <Suspense fallback={<DashboardSkeleton />}>
-                      <TeamDashboardPage />
+                      <ParticipantDashboard />
                     </Suspense>
                   </ProtectedRoute>
                 }

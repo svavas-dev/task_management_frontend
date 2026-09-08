@@ -158,12 +158,16 @@ export interface TeamMemberDashboardProps {
   projectId?: string;
   isLeaderView?: boolean;
   onBackToLeaderView?: () => void;
+  initialMembers?: any[];
+  isHackathon?: boolean;
 }
 
 const TeamMemberDashboard: React.FC<TeamMemberDashboardProps> = ({
   projectId: propProjectId,
   isLeaderView = false,
   onBackToLeaderView,
+  initialMembers,
+  isHackathon = false,
 }) => {
   const { projectId: urlProjectId } = useParams<{ projectId: string }>();
   const projectId = propProjectId || urlProjectId;
@@ -172,7 +176,7 @@ const TeamMemberDashboard: React.FC<TeamMemberDashboardProps> = ({
   // ========== State Management ==========
   const [activeTab, setActiveTab] = useState<"tasks" | "documents" | "team">(
     () => {
-      if (isLeaderView) return "tasks";
+      if (isLeaderView || isHackathon) return "tasks";
       const savedTab = localStorage.getItem("teamMemberDashboardActiveTab");
       return (savedTab as "tasks" | "documents" | "team") || "tasks";
     },
@@ -341,6 +345,10 @@ const TeamMemberDashboard: React.FC<TeamMemberDashboardProps> = ({
   }, [projectId, fetchMyTasks]);
 
   useEffect(() => {
+    if (initialMembers && initialMembers.length > 0) {
+      setProjectMembers(initialMembers);
+      return;
+    }
     if (!projectId) return;
     const fetchMembers = async () => {
       try {
@@ -351,7 +359,7 @@ const TeamMemberDashboard: React.FC<TeamMemberDashboardProps> = ({
       }
     };
     fetchMembers();
-  }, [projectId]);
+  }, [projectId, initialMembers]);
 
   useEffect(() => {
     if (projectId && activeModal === "blockNegotiate") {
@@ -1170,8 +1178,8 @@ const TeamMemberDashboard: React.FC<TeamMemberDashboardProps> = ({
 
   return (
     <div
-      className="min-h-screen"
-      style={{ backgroundColor: colors.background }}
+      className={isHackathon ? "w-full" : "min-h-screen"}
+      style={{ backgroundColor: isHackathon ? "transparent" : colors.background }}
     >
       {/* Header Bar: Back to Leader View for Project Leaders */}
       {isLeaderView && onBackToLeaderView && (
@@ -1185,8 +1193,8 @@ const TeamMemberDashboard: React.FC<TeamMemberDashboardProps> = ({
         </div>
       )}
 
-      {/* Tab Switcher - Only shown for regular team members */}
-      {!isLeaderView && (
+      {/* Tab Switcher - Only shown for regular team members outside of hackathon workspace */}
+      {!isLeaderView && !isHackathon && (
         <motion.div
           initial={{ y: -10, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}

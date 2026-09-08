@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { StudentProfileService } from '@/services/studentProfile.service';
 import { EventService } from '@/services/event.service';
@@ -15,6 +15,7 @@ import {
 export const ProblemStatementsSelectPage: React.FC = () => {
   const navigate = useNavigate();
   const { eventId } = useParams<{ eventId?: string }>();
+  const [searchParams] = useSearchParams();
   const { user } = useAuth();
 
   const [team, setTeam] = useState<any | null>(null);
@@ -101,7 +102,11 @@ export const ProblemStatementsSelectPage: React.FC = () => {
 
         toast.success(`Problem statement saved to team "${team.name}"!`);
         setTimeout(() => {
-          navigate(`/events/${eventId}`);
+          if (searchParams.get('mode') === 'edit') {
+            navigate(`/events/${eventId}/create-team?mode=edit&selectedPsId=${ps.id || ps.ps_id}`);
+          } else {
+            navigate(`/events/${eventId}`);
+          }
         }, 500);
       } else {
         localStorage.setItem(`selected_ps_${eventId}`, JSON.stringify(ps));

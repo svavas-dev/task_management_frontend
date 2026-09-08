@@ -13,13 +13,34 @@ export const createTask = (payload: any) => {
   return tmsClient.post(`/tasks`, payload);
 };
 
+const isEventContext = (options?: any): boolean => {
+  if (options?.context === "EVENT" || options?.isHackathon) return true;
+  if (typeof window !== "undefined" && window.location.pathname.includes("/events")) return true;
+  return false;
+};
+
 /**
  * Leader: Get all tasks in project
- * GET /api/tasks/project/:projectId/all
+ * GET /api/tasks/project/:projectId/all (PIS) OR /api/tasks/event/team/:teamId/all (EVENT)
  */
-export const getAllProjectTasks = async (projectId: string) => {
+export const getAllProjectTasks = async (
+  projectId: string,
+  options?: { context?: string; eventId?: string; teamId?: string; isHackathon?: boolean }
+) => {
   try {
-    const response = await tmsClient.get(`/tasks/project/${projectId}/all`);
+    const isEvent = isEventContext(options);
+    const targetTeamId = options?.teamId || projectId;
+    const url = isEvent
+      ? `/tasks/event/team/${targetTeamId}/all`
+      : `/tasks/project/${projectId}/all`;
+
+    const params: any = {};
+    if (options?.eventId) params.eventId = options.eventId;
+
+    const response = await tmsClient.get(url, {
+      params,
+      headers: isEvent ? { "x-context": "EVENT" } : {},
+    });
     return response;
   } catch (error) {
     console.error("Failed to fetch tasks:", error);
@@ -30,10 +51,15 @@ export const getAllProjectTasks = async (projectId: string) => {
 
 /**
  * Member: Get tasks assigned to me
- * GET /api/tasks/project/:projectId/my
+ * GET /api/tasks/project/:projectId/my (PIS) OR /api/tasks/event/team/:teamId/my (EVENT)
  */
-export const getMyTasks = (projectId: string) => {
-  return tmsClient.get(`/tasks/project/${projectId}/my`);
+export const getMyTasks = (projectId: string, options?: any) => {
+  const isEvent = isEventContext(options);
+  const targetTeamId = options?.teamId || projectId;
+  const url = isEvent
+    ? `/tasks/event/team/${targetTeamId}/my`
+    : `/tasks/project/${projectId}/my`;
+  return tmsClient.get(url);
 };
 /** */
 export const getMypersonalTasks = ()=> {
@@ -42,31 +68,66 @@ export const getMypersonalTasks = ()=> {
 
 /**
  * Get tasks by status (Kanban columns)
- * GET /api/tasks/project/:projectId/status/:status
+ * GET /api/tasks/project/:projectId/status/:status (PIS) OR /api/tasks/event/team/:teamId/status/:status (EVENT)
  */
-export const getTasksByStatus = (projectId: string, status: string) => {
-  return tmsClient.get(`/tasks/project/${projectId}/status/${status}`);
+export const getTasksByStatus = (projectId: string, status: string, options?: any) => {
+  const isEvent = isEventContext(options);
+  const targetTeamId = options?.teamId || projectId;
+  const url = isEvent
+    ? `/tasks/event/team/${targetTeamId}/status/${status}`
+    : `/tasks/project/${projectId}/status/${status}`;
+  return tmsClient.get(url);
 };
-export const getTaskdropdown = (projectId: string) => {
-  return tmsClient.get(`/tasks/project/${projectId}/dropdown`);
+
+export const getTaskdropdown = (projectId: string, options?: any) => {
+  const isEvent = isEventContext(options);
+  const targetTeamId = options?.teamId || projectId;
+  const url = isEvent
+    ? `/tasks/event/team/${targetTeamId}/dropdown`
+    : `/tasks/project/${projectId}/dropdown`;
+  return tmsClient.get(url);
 };
-export const getPendingBlockers = async (projectId: string) => {
+
+export const getPendingBlockers = async (projectId: string, options?: any) => {
   try {
-    return await tmsClient.get(`/tasks/project/${projectId}/blockers/pending`);
+    const isEvent = isEventContext(options);
+    const targetTeamId = options?.teamId || projectId;
+    const url = isEvent
+      ? `/tasks/event/team/${targetTeamId}/blockers/pending`
+      : `/tasks/project/${projectId}/blockers/pending`;
+    return await tmsClient.get(url, {
+      headers: isEvent ? { "x-context": "EVENT" } : {},
+    });
   } catch {
     return { data: { data: [] } };
   }
 };
-export const getActiveBlockers = async (projectId: string) => {
+
+export const getActiveBlockers = async (projectId: string, options?: any) => {
   try {
-    return await tmsClient.get(`/tasks/project/${projectId}/blockers/active`);
+    const isEvent = isEventContext(options);
+    const targetTeamId = options?.teamId || projectId;
+    const url = isEvent
+      ? `/tasks/event/team/${targetTeamId}/blockers/active`
+      : `/tasks/project/${projectId}/blockers/active`;
+    return await tmsClient.get(url, {
+      headers: isEvent ? { "x-context": "EVENT" } : {},
+    });
   } catch {
     return { data: { data: [] } };
   }
 };
-export const getBlockersummary = async (projectId: string) => {
+
+export const getBlockersummary = async (projectId: string, options?: any) => {
   try {
-    return await tmsClient.get(`/tasks/project/${projectId}/blockers/summary`);
+    const isEvent = isEventContext(options);
+    const targetTeamId = options?.teamId || projectId;
+    const url = isEvent
+      ? `/tasks/event/team/${targetTeamId}/blockers/summary`
+      : `/tasks/project/${projectId}/blockers/summary`;
+    return await tmsClient.get(url, {
+      headers: isEvent ? { "x-context": "EVENT" } : {},
+    });
   } catch {
     return { data: { data: {} } };
   }
@@ -275,11 +336,17 @@ export const getProjectTaskTrend = async (projectId: string) => {
  * Upcoming Milestones (Tasks due in next 5 days)
  * GET /api/tasks/upcoming-milestones
  */
-export const getUpcomingMilestones = async (projectId: string) => {
+export const getUpcomingMilestones = async (projectId: string, options?: any) => {
   try {
-    const response = await tmsClient.get(
-      `/tasks/upcoming/${projectId}`
-    );
+    const isEvent = isEventContext(options);
+    const targetTeamId = options?.teamId || projectId;
+    const url = isEvent
+      ? `/tasks/event/team/${targetTeamId}/upcoming`
+      : `/tasks/upcoming/${projectId}`;
+
+    const response = await tmsClient.get(url, {
+      headers: isEvent ? { "x-context": "EVENT" } : {},
+    });
 
     return response;
   } catch (error) {

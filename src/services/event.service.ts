@@ -61,7 +61,15 @@ export class EventService {
   private static inFlightGetEvents: Promise<any[]> | null = null;
   private static cachedEventsData: { data: any[]; expires: number } | null = null;
 
-  static async getEvents() {
+  static clearCache() {
+    this.cachedEventsData = null;
+    this.inFlightGetEvents = null;
+  }
+
+  static async getEvents(forceRefresh: boolean = false) {
+    if (forceRefresh) {
+      this.clearCache();
+    }
     // 1. Check in-memory 5-second cache to prevent rapid duplicate fetches
     if (this.cachedEventsData && Date.now() < this.cachedEventsData.expires) {
       return this.cachedEventsData.data;
@@ -304,7 +312,7 @@ export class EventService {
   }
 
   // Extended Team Profile Features
-  static async updateTeamProfile(teamId: string, data: { bio?: string; skills?: string[]; logo_url?: string; availability?: any }) {
+  static async updateTeamProfile(teamId: string, data: { name?: string; bio?: string; skills?: string[]; logo_url?: string; availability?: any }) {
     const res = await eventApiClient.patch(`/teams/${teamId}/profile`, data);
     return res.data?.data || res.data;
   }
@@ -349,9 +357,41 @@ export class EventService {
     return res.data?.data || res.data;
   }
 
-  static async respondToTeamApplication(eventId: string, teamId: string, applicationId: string, action: 'accept' | 'reject') {
-    const res = await eventApiClient.post(`/events/${eventId}/teams/${teamId}/applications/${applicationId}/respond`, { action });
+  static async respondToTeamApplication(eventId: string, teamId: string, applicationId: string, action: 'accept' | 'reject', assignedRole?: string) {
+    const res = await eventApiClient.post(`/events/${eventId}/teams/${teamId}/applications/${applicationId}/respond`, { 
+      action,
+      assignedRole: assignedRole?.trim() || undefined,
+      role: assignedRole?.trim() || undefined,
+    });
     return res.data?.data || res.data;
+  }
+
+  // Deliverables & Submissions Management (RESTful with Version Control & Feedback)
+  static async getTeamSubmissions(eventId: string, teamId: string) {
+    const res = await eventApiClient.get(`/events/${eventId}/teams/${teamId}/submissions`);
+    return res.data?.data || res.data || [];
+  }
+
+  static async uploadTeamSubmission(eventId: string, teamId: string, formData: FormData) {
+    const res = await eventApiClient.post(`/events/${eventId}/teams/${teamId}/submissions`, formData, {
+      headers: { 'Content-Type': undefined },
+    });
+    return res.data?.data || res.data;
+  }
+
+  static async submitSubmissionFeedback(eventId: string, teamId: string, submissionId: string, data: { action: 'recommend_revision' | 'accept' | 'comment'; feedback_text: string }) {
+    const res = await eventApiClient.post(`/events/${eventId}/teams/${teamId}/submissions/${submissionId}/feedback`, data);
+    return res.data?.data || res.data;
+  }
+
+  static async addFeedbackQnAComment(eventId: string, teamId: string, submissionId: string, feedbackId: string, message: string) {
+    const res = await eventApiClient.post(`/events/${eventId}/teams/${teamId}/submissions/${submissionId}/feedback/${feedbackId}/comments`, { message });
+    return res.data?.data || res.data;
+  }
+
+  static async getEvaluatorSubmissionsQueue(eventId: string) {
+    const res = await eventApiClient.get(`/events/${eventId}/submissions/evaluation-queue`);
+    return res.data?.data || res.data || [];
   }
 
   // Marketing & Registration Dataset Verification
@@ -569,6 +609,27 @@ export class EventService {
 
   static async sendTeamDiscussionMessage(teamId: string, text: string) {
     const res = await eventApiClient.post(`/teams/${teamId}/discussions`, { text });
+    return res.data?.data || res.data;
+  }
+
+  // Mentor Composition Recommendations
+  static async getTeamCompositionRecommendations(teamId: string) {
+    try {
+      const res = await eventApiClient.get(`/teams/${teamId}/composition-recommendations`);
+      return res.data?.data || [];
+    } catch (err) {
+      console.warn('Failed to load composition recommendations:', err);
+      return [];
+    }
+  }
+
+  static async addTeamCompositionRecommendation(teamId: string, payload: {
+    recommended_roles?: string[];
+    recommended_batch_changes?: string;
+    dept_recommendations?: string;
+    feedback_notes: string;
+  }) {
+    const res = await eventApiClient.post(`/teams/${teamId}/composition-recommendations`, payload);
     return res.data?.data || res.data;
   }
 }

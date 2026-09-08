@@ -24,6 +24,7 @@ import {
   performTaskAction,
   getSubtasks,
 } from "@/services/tms.service";
+import { StudentProfileService } from "@/services/studentProfile.service";
 
 // Import subcomponents
 import TaskViews from "@/pages/ProjectLeader/Dashboard/TasksTab/TaskViews/taskViews";
@@ -54,6 +55,11 @@ import {
 
 interface TasksTabProps {
   projectId?: string;
+  eventId?: string;
+  teamId?: string;
+  teamMembers?: any[];
+  isHackathon?: boolean;
+  isLeader?: boolean;
   onOpenCreateModal?: () => void;
   showTaskModal?: boolean;
   onCloseCreateModal?: () => void;
@@ -63,14 +69,21 @@ interface TasksTabProps {
 
 const TasksTab: React.FC<TasksTabProps> = ({
   projectId: propProjectId,
+  eventId,
+  teamId,
+  teamMembers,
+  isHackathon = false,
+  isLeader = true,
   showTaskModal: externalShowTaskModal,
   onCloseCreateModal,
   initialOpenTaskId,
   onInitialTaskOpened,
 }) => {
-  // Get project ID from route params or props
+  // Get project ID from route params or props, or fall back to teamId/eventId in hackathon mode
   const { projectId: routeProjectId } = useParams<{ projectId: string }>();
-  const projectId = propProjectId || routeProjectId;
+  const projectId = isHackathon
+    ? (teamId || eventId || propProjectId || routeProjectId)
+    : (propProjectId || routeProjectId);
 
   // Harmonious color palette matching the rest of the app
   const colors = {
@@ -131,14 +144,24 @@ const TasksTab: React.FC<TasksTabProps> = ({
 
   const resolvedTasks = React.useMemo(() => {
     if (!tasks.length) return [];
-    if (!projectMembers.length) return tasks;
 
     return tasks.map((task) => {
       const assigneeNames = task.assigneeIds
         ?.map((id) => {
-          const member = projectMembers.find(
-            (m) => m.id.toLowerCase() === id.toLowerCase(),
+          const cleanId = String(id || "").toLowerCase().replace(/^leader-/, "");
+          let member = projectMembers.find(
+            (m) => String(m.id || "").toLowerCase().replace(/^leader-/, "") === cleanId,
           );
+          if (!member && isHackathon && teamMembers) {
+            const rawTm = teamMembers.find((tm: any) => {
+              const tmId = String(tm.iam_user_id || tm.user_id || tm.User?.id || tm.id || '').toLowerCase().replace(/^leader-/, '');
+              return tmId === cleanId;
+            });
+            if (rawTm) {
+              const tmName = rawTm.display_name || rawTm.name || rawTm.displayName || rawTm.User?.display_name || rawTm.User?.name;
+              if (tmName) return tmName;
+            }
+          }
           return member?.name;
         })
         .filter(Boolean) as string[];
@@ -149,10 +172,10 @@ const TasksTab: React.FC<TasksTabProps> = ({
           ? assigneeNames.length > 1
             ? `${assigneeNames[0]} +${assigneeNames.length - 1} others`
             : assigneeNames[0]
-          : "Unassigned",
+          : task.assignee || "Unassigned",
       };
     });
-  }, [tasks, projectMembers]);
+  }, [tasks, projectMembers, isHackathon, teamMembers]);
 
   const [loading, setLoading] = useState({
     tasks: false,
@@ -255,7 +278,11 @@ const TasksTab: React.FC<TasksTabProps> = ({
     setErrors((prev) => ({ ...prev, tasks: "" }));
 
     try {
-      const response = await getAllProjectTasks(projectId);
+      const response = await getAllProjectTasks(projectId, {
+        context: isHackathon ? "EVENT" : "PIS",
+        eventId: isHackathon ? eventId : undefined,
+        teamId: isHackathon ? (teamId || projectId) : undefined,
+      });
       const apiResponse = response as ApiResponse;
 
       let apiTasks: ApiTask[] = [];
@@ -280,7 +307,7 @@ const TasksTab: React.FC<TasksTabProps> = ({
       }
 
       const parentTasksOnly = apiTasks.filter(
-        (task: ApiTask) => task.level === 0,
+        (task: ApiTask) => task.level === 0 || task.level == null || !task.parentTaskId,
       );
 
       const formattedTasks: Task[] = parentTasksOnly.map((task: ApiTask) => {
@@ -421,7 +448,11 @@ const TasksTab: React.FC<TasksTabProps> = ({
   }, [projectMembers]);
 
   const fetchCSFs = useCallback(async () => {
-    if (!projectId) return;
+    if (!projectId || isHackathon) {
+      setCsfs([]);
+      setTaskTargets([]);
+      return;
+    }
 
     setLoading((prev) => ({ ...prev, csfs: true }));
     setErrors((prev) => ({ ...prev, csfs: "" }));
@@ -453,9 +484,84 @@ const TasksTab: React.FC<TasksTabProps> = ({
     } finally {
       setLoading((prev) => ({ ...prev, csfs: false }));
     }
-  }, [projectId]);
+  }, [projectId, isHackathon]);
 
   const fetchProjectMembers = useCallback(async () => {
+    if (isHackathon) {
+      if (teamMembers && teamMembers.length > 0) {
+        const initialMembers: ProjectMember[] = teamMembers
+          .map((member: any) => {
+            const rawId = member.iam_user_id || member.user_id || member.User?.id || member.User?.iam_user_id || member.id;
+            const userId = String(rawId || "").replace(/^leader-/, "");
+            if (!userId) return null;
+
+            const displayName =
+              member.display_name ||
+              member.displayName ||
+              member.name ||
+              member.full_name ||
+              member.fullName ||
+              member.User?.display_name ||
+              member.User?.displayName ||
+              member.User?.name ||
+              member.User?.username ||
+              member.username ||
+              member.User?.full_name ||
+              member.User?.fullName ||
+              member.user?.name ||
+              member.user?.display_name ||
+              member.invitee_name ||
+              member.inviteeName ||
+              (member.email ? member.email.split("@")[0] : null) ||
+              (member.User?.email ? member.User.email.split("@")[0] : null) ||
+              (member.user?.email ? member.user.email.split("@")[0] : null) ||
+              (member.is_leader ? "Team Leader" : `Member-${String(userId).substring(0, 4)}`);
+
+            return {
+              id: String(userId),
+              name: displayName,
+              role: member.role || (member.is_leader ? "Team Lead" : "Team Member"),
+              avatar: displayName.substring(0, 2).toUpperCase(),
+              category: (member.role?.includes("mentor") || member.role?.includes("advisor")) ? "MENTORSHIP_AND_ADVISORY" : "STUDENT_MEMBER",
+            };
+          })
+          .filter(Boolean) as ProjectMember[];
+
+        setProjectMembers(initialMembers);
+
+        // Background resolve for any members with generic fallback names
+        const needsLookup = initialMembers.filter((m) => m.name.startsWith("Member-"));
+        if (needsLookup.length > 0) {
+          Promise.all(
+            needsLookup.map(async (m) => {
+              try {
+                const profile = await StudentProfileService.getProfileById(m.id);
+                if (profile && (profile.display_name || profile.name || profile.username)) {
+                  return { id: m.id, name: profile.display_name || profile.name || profile.username };
+                }
+              } catch {}
+              return null;
+            })
+          ).then((resolved) => {
+            const updates = resolved.filter(Boolean) as { id: string; name: string }[];
+            if (updates.length > 0) {
+              setProjectMembers((prev) =>
+                prev.map((pm) => {
+                  const match = updates.find((u) => u.id === pm.id);
+                  return match
+                    ? { ...pm, name: match.name, avatar: match.name.substring(0, 2).toUpperCase() }
+                    : pm;
+                })
+              );
+            }
+          });
+        }
+      } else {
+        setProjectMembers([]);
+      }
+      return;
+    }
+
     if (!projectId) return;
 
     setLoading((prev) => ({ ...prev, members: true }));
@@ -505,10 +611,17 @@ const TasksTab: React.FC<TasksTabProps> = ({
     } finally {
       setLoading((prev) => ({ ...prev, members: false }));
     }
-  }, [projectId]);
+  }, [projectId, isHackathon, teamMembers]);
+
+  // Keep members in sync if teamMembers prop changes
+  useEffect(() => {
+    if (isHackathon && teamMembers && teamMembers.length > 0) {
+      fetchProjectMembers();
+    }
+  }, [isHackathon, teamMembers, fetchProjectMembers]);
 
   const fetchActiveCharter = useCallback(async () => {
-    if (!projectId) return;
+    if (!projectId || isHackathon) return;
     try {
       const res = await getActiveProjectCharter(projectId);
       if (res.data?.charter) {
@@ -517,7 +630,7 @@ const TasksTab: React.FC<TasksTabProps> = ({
     } catch (error) {
       console.error("Failed to fetch active charter in tasks:", error);
     }
-  }, [projectId]);
+  }, [projectId, isHackathon]);
 
   const fetchAllData = useCallback(async () => {
     await fetchProjectMembers();
@@ -591,10 +704,13 @@ const TasksTab: React.FC<TasksTabProps> = ({
         assigneeIds: taskData.assigneeIds,
         startDate: taskData.startDate,
         deadline: taskData.deadline,
-        targetId: taskData.targetId,
-        targetType: taskData.targetType,
-        csfId: resolvedCsfId,
+        targetId: isHackathon ? (taskData.targetId || null) : taskData.targetId,
+        targetType: isHackathon ? (taskData.targetType || null) : taskData.targetType,
+        csfId: isHackathon ? null : resolvedCsfId,
         projectId: projectId,
+        eventId: isHackathon ? (eventId || null) : undefined,
+        teamId: isHackathon ? (teamId || projectId || null) : undefined,
+        context: isHackathon ? "EVENT" : "PIS",
         status: "ASSIGNED",
         duration: taskDuration,
       };
@@ -1379,21 +1495,19 @@ const TasksTab: React.FC<TasksTabProps> = ({
             <div className="bg-gray-100 p-1 rounded-xl flex gap-1 border border-gray-200">
               <button
                 onClick={() => setActiveView("kanban")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                  activeView === "kanban"
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${activeView === "kanban"
                     ? "bg-white text-[#2D6A4F] shadow-sm border border-gray-250/20"
                     : "text-gray-500 hover:text-gray-755"
-                }`}
+                  }`}
               >
                 Kanban Board
               </button>
               <button
                 onClick={() => setActiveView("gantt")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                  activeView === "gantt"
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${activeView === "gantt"
                     ? "bg-white text-[#2D6A4F] shadow-sm border border-gray-250/20"
                     : "text-gray-500 hover:text-gray-755"
-                }`}
+                  }`}
               >
                 Hierarchical Gantt
               </button>
@@ -1406,14 +1520,16 @@ const TasksTab: React.FC<TasksTabProps> = ({
               <RefreshCw size={12} className={loading.tasks ? "animate-spin" : ""} />
               <span className="text-xs font-bold hidden sm:inline">Refresh</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setInternalShowTaskModal(true)}
-              className="px-4 py-2 bg-[#1B4332] hover:bg-[#123124] text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-md hover:scale-[1.02] active:scale-[0.98]"
-            >
-              <Plus size={14} className="stroke-[3]" />
-              <span>+ Create Task</span>
-            </button>
+            {isLeader && (
+              <button
+                type="button"
+                onClick={() => setInternalShowTaskModal(true)}
+                className="px-4 py-2 bg-[#1B4332] hover:bg-[#123124] text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-md hover:scale-[1.02] active:scale-[0.98]"
+              >
+                <Plus size={14} className="stroke-[3]" />
+                <span>Create Task</span>
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -1456,6 +1572,9 @@ const TasksTab: React.FC<TasksTabProps> = ({
             setShowTaskModal={onCloseCreateModal || setInternalShowTaskModal}
             handleCreateTask={handleCreateTask}
             colors={colors}
+            isHackathon={isHackathon}
+            eventId={eventId}
+            teamId={teamId}
           />
         )}
       </AnimatePresence>
