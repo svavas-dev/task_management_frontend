@@ -312,7 +312,7 @@ export class EventService {
   }
 
   // Extended Team Profile Features
-  static async updateTeamProfile(teamId: string, data: { name?: string; bio?: string; skills?: string[]; logo_url?: string; availability?: any }) {
+  static async updateTeamProfile(teamId: string, data: { name?: string; bio?: string; skills?: string[]; logo_url?: string; availability?: any; meta_data?: any }) {
     const res = await eventApiClient.patch(`/teams/${teamId}/profile`, data);
     return res.data?.data || res.data;
   }

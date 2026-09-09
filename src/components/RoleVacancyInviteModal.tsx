@@ -110,22 +110,6 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
   const [vacancySkills, setVacancySkills] = useState<string[]>([]);
   const [vacancyDescription, setVacancyDescription] = useState('');
 
-  // Prefill candidate data if passed
-  useEffect(() => {
-    if (prefillCandidate) {
-      setInviteEmail(prefillCandidate.email || '');
-      setVerifiedCandidate({
-        name: prefillCandidate.display_name || prefillCandidate.name,
-        email: prefillCandidate.email,
-        department: prefillCandidate.department,
-        gender: prefillCandidate.gender,
-      });
-      if (prefillCandidate.department) {
-        setCustomRole(`${prefillCandidate.department} Specialist`);
-      }
-    }
-  }, [prefillCandidate]);
-
   // Scroll freeze & ESC listener
   useEffect(() => {
     if (!isOpen) return;
@@ -147,21 +131,37 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
     };
   }, [isOpen, onClose]);
 
-  // Reset states on open/close
+  // Open state initialization & candidate prefill
   useEffect(() => {
     if (isOpen) {
       setMobileStep(1);
-      setCustomRole('');
       setRoleError(null);
-      setInviteEmail('');
-      setVerifiedCandidate(null);
       setVerificationError(null);
       setInviteMessage('');
       setSkillInput('');
       setVacancySkills([]);
       setVacancyDescription('');
+
+      if (prefillCandidate) {
+        setInviteEmail(prefillCandidate.email || '');
+        setVerifiedCandidate({
+          name: prefillCandidate.display_name || prefillCandidate.name || 'Candidate',
+          email: prefillCandidate.email,
+          department: prefillCandidate.department,
+          gender: prefillCandidate.gender,
+        });
+        if (prefillCandidate.department) {
+          setCustomRole(`${prefillCandidate.department} Specialist`);
+        } else {
+          setCustomRole('Core Team Member');
+        }
+      } else {
+        setCustomRole('');
+        setInviteEmail('');
+        setVerifiedCandidate(null);
+      }
     }
-  }, [isOpen]);
+  }, [isOpen, prefillCandidate]);
 
   // Fetch direct invite quota status when modal opens
   useEffect(() => {
@@ -751,7 +751,7 @@ const extractErrorMessage = (err: any, fallback: string): string => {
 
   return ReactDOM.createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+      <div className="fixed inset-0 z-[10000] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
         {/* FROSTED BACKDROP */}
         <motion.div
           initial={{ opacity: 0 }}

@@ -217,7 +217,7 @@ function App() {
           <EnterpriseProvider>
             <Toaster
               position="top-right"
-              containerStyle={{ top: 76, right: 24, zIndex: 99999 }}
+              containerStyle={{ top: 76, right: 24, zIndex: 99999999 }}
               toastOptions={{
                 duration: 3500,
                 style: {

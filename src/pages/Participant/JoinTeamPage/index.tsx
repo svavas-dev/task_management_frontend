@@ -8,7 +8,7 @@ import { toast } from '@/utils/toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Users, Search, UserPlus, KeyRound,
-  ArrowRight, X, ExternalLink
+  ArrowRight, X,
 } from 'lucide-react';
 
 export const JoinTeamPage: React.FC = () => {
@@ -445,28 +445,16 @@ export const JoinTeamPage: React.FC = () => {
                         </div>
                       )}
 
-                      {/* Action Buttons */}
-                      <div className="flex flex-col sm:flex-row gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsCodeModalOpen(false);
-                            navigate(`/events/${eventId || 'global'}/teams/${foundTeam.id}`);
-                          }}
-                          className="flex-1 py-2.5 px-4 rounded-xl bg-white hover:bg-stone-50 text-[#1B4332] border-2 border-[#1B4332] text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                        >
-                          <span>View Profile & Apply</span>
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </button>
-
+                      {/* Direct Join Action */}
+                      <div className="pt-1">
                         <button
                           type="button"
                           disabled={isJoiningDirectly}
                           onClick={() => handleDirectJoin(foundTeam.invite_code)}
-                          className="flex-1 py-2.5 px-4 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                          className="w-full py-3 px-5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50 shadow-sm"
                         >
-                          <UserPlus className="w-3.5 h-3.5" />
-                          <span>{isJoiningDirectly ? 'Joining...' : 'Join Immediately'}</span>
+                          <UserPlus className="w-4 h-4" />
+                          <span>{isJoiningDirectly ? 'Joining Team...' : 'Join Team Directly'}</span>
                         </button>
                       </div>
                     </div>

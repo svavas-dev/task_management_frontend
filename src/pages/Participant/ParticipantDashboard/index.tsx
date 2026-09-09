@@ -1041,7 +1041,15 @@ const ParticipantDashboard: React.FC = () => {
     window.addEventListener('focus', handleFocus);
     document.addEventListener('visibilitychange', handleFocus);
 
+    // 4. Background heartbeat poll to guarantee real-time sync across any network condition
+    const heartbeatInterval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        syncEventData();
+      }
+    }, 10000);
+
     return () => {
+      clearInterval(heartbeatInterval);
       unsubRealtime();
       disconnectSSE();
       window.removeEventListener('focus', handleFocus);
@@ -1605,14 +1613,39 @@ const ParticipantDashboard: React.FC = () => {
     };
   };
 
-  // If student participant navigates to /events/:eventId directly, sync route to /events/:eventId/team-dashboard or /events/:eventId/team-settings
+  const isTeamFullyOnboarded = (targetTeam: any): boolean => {
+    if (!targetTeam) return false;
+    let meta: any = targetTeam.meta_data;
+    if (typeof meta === 'string') {
+      try { meta = JSON.parse(meta); } catch { meta = {}; }
+    }
+    if (meta?.has_completed_onboarding) return true;
+    if (targetTeam.is_locked || targetTeam.status === 'locked' || targetTeam.status === 'approved') return true;
+    if (targetTeam.id) {
+      try {
+        if (localStorage.getItem(`team_onboarded_${targetTeam.id}`) === 'true') return true;
+      } catch {}
+    }
+    return false;
+  };
+
+  // Route gating & onboarding synchronization
   useEffect(() => {
     if (!eventId || isInitializing || isMentorUser) return;
     const isCriteriaMet = checkTeamConstraints().passed || isTeamFormationLocked;
+    const isTeamOnboarded = isTeamFullyOnboarded(team);
 
+    // If criteria is met, cache local onboarding marker
+    if (team?.id && (isCriteriaMet || isTeamOnboarded)) {
+      try {
+        localStorage.setItem(`team_onboarded_${team.id}`, 'true');
+      } catch {}
+    }
+
+    // Direct navigation to root event route
     if (location.pathname === `/events/${eventId}` || location.pathname === `/events/${eventId}/`) {
       if (team) {
-        if (isCriteriaMet) {
+        if (isTeamOnboarded || isCriteriaMet) {
           navigate(`/events/${eventId}/team-dashboard`, { replace: true });
         } else {
           navigate(`/events/${eventId}/team-settings`, { replace: true });
@@ -1620,8 +1653,16 @@ const ParticipantDashboard: React.FC = () => {
       }
     }
 
-    // Once criteria is completed: only team leaders can see the governance page as settings, team members should see dashboard and nothing related to governance
-    if (team && !isCurrentUserLeader && isCriteriaMet && location.pathname.includes('/team-settings')) {
+    // Newly formed team: neither leader nor member can proceed to dashboard until criteria are met
+    if (team && !isTeamOnboarded && !isCriteriaMet) {
+      if (location.pathname.includes('/team-dashboard')) {
+        navigate(`/events/${selectedEvent?.id || eventId}/team-settings`, { replace: true });
+      }
+    }
+
+    // Once criteria is met for first time OR team is onboarded:
+    // Team members can NEVER stay on or visit team-settings; redirect immediately to team-dashboard
+    if (team && !isCurrentUserLeader && (isTeamOnboarded || isCriteriaMet) && location.pathname.includes('/team-settings')) {
       navigate(`/events/${selectedEvent?.id || eventId}/team-dashboard`, { replace: true });
     }
   }, [eventId, isInitializing, isMentorUser, location.pathname, navigate, team, isCurrentUserLeader, isTeamFormationLocked, selectedEvent?.id]);
@@ -3134,16 +3175,19 @@ const ParticipantDashboard: React.FC = () => {
 
   const teamConstraints = checkTeamConstraints();
   const isCriteriaMet = teamConstraints.passed || isTeamFormationLocked;
+  const isTeamOnboarded = isTeamFullyOnboarded(team);
 
   const isTeamSettingsRoute = location.pathname.includes('/team-settings');
   const isTeamDashboardRoute = location.pathname.includes('/team-dashboard') || location.pathname.includes('/workspace');
 
-  // Once criteria is completed:
-  // - Only team leaders can see the governance page as settings (/team-settings)
-  // - Team members should see dashboard and nothing related to governance
+  // Governance / Team Settings Visibility:
+  // - For newly formed teams (!isTeamOnboarded): must stay on team-settings until criteria met
+  // - Once onboarded:
+  //    * Team leader can see team settings ONLY if explicitly on /team-settings route
+  //    * Team member NEVER sees team settings and always sees team dashboard
   const showTeamSettings = isCurrentUserLeader
-    ? (isTeamSettingsRoute || (!isTeamDashboardRoute && !isCriteriaMet))
-    : (!isCriteriaMet && !isTeamDashboardRoute);
+    ? (isTeamSettingsRoute || (!isTeamDashboardRoute && (!isTeamOnboarded && !isCriteriaMet)))
+    : (!isTeamOnboarded && !isCriteriaMet && !isTeamDashboardRoute);
 
   const handleConfirmRemoveMember = async () => {
     if (!memberToDelete || !team?.id) return;
@@ -3224,17 +3268,77 @@ const ParticipantDashboard: React.FC = () => {
     }
   };
 
+  // Background scroll freeze & ESC key listener for deletion confirmation dialogs
+  useEffect(() => {
+    const isModalOpen = Boolean(memberToDelete || isRemovingMentorModalOpen);
+    if (!isModalOpen) return;
+
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (!isDeletingMember && !isRemovingMentor) {
+          setMemberToDelete(null);
+          setIsRemovingMentorModalOpen(false);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [memberToDelete, isRemovingMentorModalOpen, isDeletingMember, isRemovingMentor]);
+
+  const handleCompleteOnboardingAndGoDashboard = async () => {
+    if (!team?.id) return;
+    try {
+      localStorage.setItem(`team_onboarded_${team.id}`, 'true');
+    } catch {}
+
+    setTeam((prev: any) => {
+      if (!prev) return prev;
+      let meta: any = prev.meta_data;
+      if (typeof meta === 'string') {
+        try { meta = JSON.parse(meta); } catch { meta = {}; }
+      }
+      return {
+        ...prev,
+        meta_data: { ...(meta || {}), has_completed_onboarding: true }
+      };
+    });
+
+    try {
+      await EventService.updateTeamProfile(team.id, {
+        meta_data: { has_completed_onboarding: true }
+      });
+    } catch (err) {
+      console.warn('Could not persist onboarding state to backend:', err);
+    }
+
+    toast.success('Team setup complete! Welcome to your dashboard.');
+    navigate(`/events/${selectedEvent?.id || eventId}/team-dashboard`);
+  };
+
   const renderDeletionModals = () => (
     <>
       {/* MODAL: CONFIRM REMOVE TEAM MEMBER */}
       <AnimatePresence>
         {memberToDelete && (
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-stone-950/50 backdrop-blur-xs">
+          <div
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-stone-950/50 backdrop-blur-xs cursor-pointer"
+            onClick={() => {
+              if (!isDeletingMember) setMemberToDelete(null);
+            }}
+          >
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              className="bg-white rounded-3xl border-2 border-rose-200 shadow-2xl p-6 max-w-md w-full space-y-4"
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-3xl border-2 border-rose-200 shadow-2xl p-6 max-w-md w-full space-y-4 cursor-default"
             >
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
@@ -3287,12 +3391,18 @@ const ParticipantDashboard: React.FC = () => {
       {/* MODAL: CONFIRM REMOVE FACULTY MENTOR */}
       <AnimatePresence>
         {isRemovingMentorModalOpen && (
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-stone-950/50 backdrop-blur-xs">
+          <div
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-stone-950/50 backdrop-blur-xs cursor-pointer"
+            onClick={() => {
+              if (!isRemovingMentor) setIsRemovingMentorModalOpen(false);
+            }}
+          >
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              className="bg-white rounded-3xl border-2 border-rose-200 shadow-2xl p-6 max-w-md w-full space-y-4"
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-3xl border-2 border-rose-200 shadow-2xl p-6 max-w-md w-full space-y-4 cursor-default"
             >
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
@@ -3392,19 +3502,48 @@ const ParticipantDashboard: React.FC = () => {
                   </button>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => navigate(`/events/${selectedEvent?.id || eventId}/team-dashboard`)}
-                  className="px-5 py-3 rounded-2xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black shadow-xs flex items-center gap-2 transition-all cursor-pointer"
-                >
-                  <span>Go to Team Dashboard</span>
-                </button>
+                {/* For teams that have already completed initial onboarding: regular Go to Team Dashboard button */}
+                {isTeamOnboarded && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/events/${selectedEvent?.id || eventId}/team-dashboard`)}
+                    className="px-5 py-3 rounded-2xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black shadow-xs flex items-center gap-2 transition-all cursor-pointer"
+                  >
+                    <span>Go to Team Dashboard</span>
+                  </button>
+                )}
 
-                {!teamConstraints.passed && (
-                  <div className="p-3 rounded-2xl bg-[#FAF6F0] border border-[#E8DFD1] flex items-center gap-3">
-                    <span className="text-xs font-bold text-stone-600">Onboarding Status:</span>
-                    <span className="px-3 py-1 rounded-full text-xs font-black shadow-xs bg-amber-500 text-white">
-                      {teamConstraints.criteriaList.filter(c => c.satisfied).length} / {teamConstraints.criteriaList.length} Criteria Met
+                {/* For newly forming teams (!isTeamOnboarded): 
+                    Go to Dashboard button ONLY appears when criteria are met, directly on the criteria counter button */}
+                {!isTeamOnboarded && (
+                  teamConstraints.passed ? (
+                    <button
+                      type="button"
+                      onClick={handleCompleteOnboardingAndGoDashboard}
+                      className="px-5 py-3 rounded-2xl bg-gradient-to-r from-[#1B4332] to-[#2D6A4F] hover:from-[#123124] hover:to-[#1B4332] text-white text-xs font-black shadow-md flex items-center gap-2.5 transition-all cursor-pointer ring-2 ring-emerald-400/50 hover:scale-[1.02] active:scale-[0.98]"
+                      title="All requirements satisfied! Proceed to team workspace dashboard"
+                    >
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-400 text-emerald-950">
+                        {teamConstraints.criteriaList.length} / {teamConstraints.criteriaList.length} Met
+                      </span>
+                      <span>Proceed to Team Dashboard →</span>
+                    </button>
+                  ) : (
+                    <div className="p-3 rounded-2xl bg-[#FAF6F0] border border-[#E8DFD1] flex items-center gap-3">
+                      <span className="text-xs font-bold text-stone-600">Onboarding Status:</span>
+                      <span className="px-3 py-1 rounded-full text-xs font-black shadow-xs bg-amber-500 text-white">
+                        {teamConstraints.criteriaList.filter(c => c.satisfied).length} / {teamConstraints.criteriaList.length} Criteria Met
+                      </span>
+                    </div>
+                  )
+                )}
+
+                {/* For already onboarded teams where organizer later changed criteria, show informative criteria badge without blocking dashboard */}
+                {isTeamOnboarded && !teamConstraints.passed && (
+                  <div className="p-2.5 px-3.5 rounded-2xl bg-[#FAF6F0] border border-[#E8DFD1] flex items-center gap-2">
+                    <span className="text-xs font-bold text-stone-600">Criteria Check:</span>
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black shadow-xs bg-amber-500 text-white">
+                      {teamConstraints.criteriaList.filter(c => c.satisfied).length} / {teamConstraints.criteriaList.length} Met
                     </span>
                   </div>
                 )}
@@ -4411,7 +4550,7 @@ const ParticipantDashboard: React.FC = () => {
                       {team.name}
                     </h1>
                     <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-lg bg-[#FAF6F0] text-stone-700 border border-stone-300">
-                      Code: {team.invite_code}
+                      Code: {isCurrentUserLeader ? team.invite_code : '••••••'}
                     </span>
                     <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
                       isCurrentUserLeader
