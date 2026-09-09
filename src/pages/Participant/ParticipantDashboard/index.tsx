@@ -1766,6 +1766,30 @@ const ParticipantDashboard: React.FC = () => {
     }
   }, [isInitializing, isProfileComplete, location.pathname, location.search, navigate]);
 
+  // Background scroll freeze & ESC key listener for deletion confirmation dialogs
+  useEffect(() => {
+    const isModalOpen = Boolean(memberToDelete || isRemovingMentorModalOpen);
+    if (!isModalOpen) return;
+
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (!isDeletingMember && !isRemovingMentor) {
+          setMemberToDelete(null);
+          setIsRemovingMentorModalOpen(false);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [memberToDelete, isRemovingMentorModalOpen, isDeletingMember, isRemovingMentor]);
+
   if (isInitializing) {
     return (
       <Layout>
@@ -3267,30 +3291,6 @@ const ParticipantDashboard: React.FC = () => {
       setIsRemovingMentor(false);
     }
   };
-
-  // Background scroll freeze & ESC key listener for deletion confirmation dialogs
-  useEffect(() => {
-    const isModalOpen = Boolean(memberToDelete || isRemovingMentorModalOpen);
-    if (!isModalOpen) return;
-
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (!isDeletingMember && !isRemovingMentor) {
-          setMemberToDelete(null);
-          setIsRemovingMentorModalOpen(false);
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.body.style.overflow = originalOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [memberToDelete, isRemovingMentorModalOpen, isDeletingMember, isRemovingMentor]);
 
   const handleCompleteOnboardingAndGoDashboard = async () => {
     if (!team?.id) return;
