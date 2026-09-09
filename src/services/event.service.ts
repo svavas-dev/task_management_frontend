@@ -438,6 +438,11 @@ export class EventService {
     return res.data?.data || res.data;
   }
 
+  static async removeMentor(teamId: string) {
+    const res = await eventApiClient.delete(`/teams/${teamId}/mentor`);
+    return res.data?.data || res.data;
+  }
+
   static async sendCandidateInvite(_eventId: string, payload: { teamId: string; candidateEmail: string; candidateName?: string; roleTitle: string; message?: string }) {
     const res = await eventApiClient.post(`/teams/${payload.teamId}/invite-candidate`, payload);
     return res.data?.data || res.data;

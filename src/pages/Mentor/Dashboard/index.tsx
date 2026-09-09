@@ -1612,7 +1612,7 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-1 bg-white p-1 rounded-2xl border border-gray-200 shadow-sm text-xs font-bold w-fit">
+            <div className="flex gap-1.5 bg-white p-1.5 rounded-2xl border border-gray-200 shadow-sm text-xs font-bold w-full overflow-x-auto scrollbar-none flex-nowrap">
               {(["submissions", "tasks", "phases", "chat", "hours", "charter"] as const).map((view) => (
                 <button
                   key={view}
@@ -1620,9 +1620,9 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
                     setSubView(view);
                     setActiveReviewOutcomeId(null);
                   }}
-                  className={`px-4 py-2 rounded-xl transition-all ${subView === view
+                  className={`px-3 sm:px-4 py-2 rounded-xl transition-all shrink-0 whitespace-nowrap cursor-pointer ${subView === view
                       ? "bg-[#1B4332] text-white shadow-sm font-black"
-                      : "text-gray-400 hover:text-gray-900"
+                      : "text-gray-500 hover:text-gray-900 bg-gray-50/60"
                     }`}
                 >
                   {view === "submissions" && "Submissions & Reviews"}

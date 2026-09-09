@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   Compass, Download, 
-  ShieldCheck, Clock, FileText, Presentation, ChevronDown, Sparkles
+  ShieldCheck, FileText, Presentation, ChevronDown
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { EventService } from '@/services/event.service';
@@ -414,32 +414,32 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
       {/* ═════════════════════════════════════════════════════════════════ */}
       {/* 1. TOP HEADER & EXPORT CONTROLS */}
       {/* ═════════════════════════════════════════════════════════════════ */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-3xl border-2 border-[#D8CFBC] shadow-xs">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-[#1B4332] text-white flex items-center justify-center shadow-xs">
-            <Compass className="w-5 h-5" />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3 sm:p-4 rounded-2xl sm:rounded-3xl border-2 border-[#D8CFBC] shadow-xs">
+        <div className="flex items-start sm:items-center gap-3">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-[#1B4332] text-white flex items-center justify-center shadow-xs shrink-0 mt-0.5 sm:mt-0">
+            <Compass className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-sm sm:text-base font-black text-stone-900 uppercase tracking-wide">
+              <h2 className="text-xs sm:text-base font-black text-stone-900 uppercase tracking-wide">
                 Problem Enquiry Canvas
               </h2>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
+              <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Live Simultaneous Workspace
               </span>
             </div>
-            <p className="text-[11px] text-stone-500 font-medium">
+            <p className="text-[10px] sm:text-[11px] text-stone-500 font-medium line-clamp-2 sm:line-clamp-none">
               Empirical Innovation Framework • <strong className="text-stone-700">© All rights remain with svavas, author, Mr. Mohanakrishna Kalahasthi.</strong>
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap justify-between sm:justify-end">
           {/* Live Sync Badge */}
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FAF8F5] border border-[#D8CFBC] text-xs font-semibold text-stone-700">
+          <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#FAF8F5] border border-[#D8CFBC] text-[10px] sm:text-xs font-semibold text-stone-700">
             <span className={`w-2 h-2 rounded-full ${syncStatus === 'saving' ? 'bg-amber-500 animate-ping' : 'bg-emerald-500'}`} />
-            <span className="text-[11px]">
+            <span className="text-[10px] sm:text-[11px]">
               {syncStatus === 'saving' ? 'Saving live changes...' : 'Synced Live'}
             </span>
           </div>
@@ -449,7 +449,7 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
             <button
               type="button"
               onClick={() => setIsExportMenuOpen((prev) => !prev)}
-              className="px-3.5 py-1.5 rounded-xl border-2 border-[#D8CFBC] bg-[#FAF8F5] hover:bg-[#FAF6F0] text-stone-700 text-xs font-black transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
+              className="px-3 sm:px-3.5 py-1.5 rounded-xl border-2 border-[#D8CFBC] bg-[#FAF8F5] hover:bg-[#FAF6F0] text-stone-700 text-xs font-black transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
               title="Export Canvas Options"
             >
               <Download className="w-3.5 h-3.5 text-[#1B4332]" />
@@ -458,7 +458,7 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
             </button>
 
             {isExportMenuOpen && (
-              <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl border-2 border-[#D8CFBC] shadow-xl p-2 z-50 space-y-1 animate-in fade-in zoom-in-95 duration-100">
+              <div className="absolute right-0 mt-2 w-56 sm:w-64 bg-white rounded-2xl border-2 border-[#D8CFBC] shadow-xl p-2 z-50 space-y-1 animate-in fade-in zoom-in-95 duration-100">
                 <div className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-stone-400 border-b border-stone-100">
                   Export Options
                 </div>
@@ -466,37 +466,37 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
                 <button
                   type="button"
                   onClick={handleExportPPTX}
-                  className="w-full flex items-start gap-2.5 p-2 rounded-xl hover:bg-[#FAF8F5] transition-colors text-left cursor-pointer group"
+                  className="w-full text-left p-2 rounded-xl hover:bg-stone-50 flex items-center gap-2.5 transition-colors cursor-pointer group"
                 >
-                  <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform mt-0.5">
+                  <div className="w-7 h-7 rounded-lg bg-orange-100 text-orange-700 flex items-center justify-center font-bold text-xs shrink-0 group-hover:scale-105 transition-transform">
                     <Presentation className="w-3.5 h-3.5" />
                   </div>
                   <div>
                     <div className="text-xs font-black text-stone-900">PowerPoint (.pptx)</div>
-                    <div className="text-[10px] text-stone-500 font-medium">7-slide presentation with copyright</div>
+                    <div className="text-[10px] text-stone-500 font-medium">Standard landscape presentation slides</div>
                   </div>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleExportWord}
-                  className="w-full flex items-start gap-2.5 p-2 rounded-xl hover:bg-[#FAF8F5] transition-colors text-left cursor-pointer group"
+                  className="w-full text-left p-2 rounded-xl hover:bg-stone-50 flex items-center gap-2.5 transition-colors cursor-pointer group"
                 >
-                  <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform mt-0.5">
+                  <div className="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs shrink-0 group-hover:scale-105 transition-transform">
                     <FileText className="w-3.5 h-3.5" />
                   </div>
                   <div>
-                    <div className="text-xs font-black text-stone-900">Word Document (.doc)</div>
-                    <div className="text-[10px] text-stone-500 font-medium">Full report with copyright</div>
+                    <div className="text-xs font-black text-stone-900">Word Document (.docx)</div>
+                    <div className="text-[10px] text-stone-500 font-medium">Formal research brief & dossier</div>
                   </div>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleExportJSON}
-                  className="w-full flex items-start gap-2.5 p-2 rounded-xl hover:bg-stone-50 transition-colors text-left cursor-pointer group"
+                  className="w-full text-left p-2 rounded-xl hover:bg-stone-50 flex items-center gap-2.5 transition-colors cursor-pointer group"
                 >
-                  <div className="w-7 h-7 rounded-lg bg-stone-100 text-stone-700 border border-stone-200 flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="w-7 h-7 rounded-lg bg-stone-100 text-stone-700 flex items-center justify-center font-bold text-xs shrink-0 group-hover:scale-105 transition-transform">
                     <Download className="w-3.5 h-3.5" />
                   </div>
                   <div>
@@ -514,25 +514,25 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
       {/* 2. REAL-TIME ACTIVELY EDITING BANNER (MANDATORY REQUIREMENT) */}
       {/* ═════════════════════════════════════════════════════════════════ */}
       {activeEditorsList.length > 0 ? (
-        <div className="w-full bg-gradient-to-r from-[#1B4332] via-[#2D6A4F] to-[#1B4332] text-white p-3.5 sm:p-4 rounded-2xl shadow-lg border-2 border-emerald-400 flex items-center justify-between gap-3 animate-pulse">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="w-full bg-gradient-to-r from-[#1B4332] via-[#2D6A4F] to-[#1B4332] text-white p-3 sm:p-4 rounded-2xl shadow-lg border-2 border-emerald-400 flex items-center justify-between gap-3 animate-pulse">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="relative shrink-0">
-              <div className="w-10 h-10 rounded-xl bg-white text-[#1B4332] font-black text-sm flex items-center justify-center shadow-xs">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-white text-[#1B4332] font-black text-xs sm:text-sm flex items-center justify-center shadow-xs">
                 {activeEditorsList[0].name.charAt(0).toUpperCase()}
               </div>
-              <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-amber-400 border-2 border-white animate-ping" />
+              <span className="absolute -bottom-1 -right-1 w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full bg-amber-400 border-2 border-white animate-ping" />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                 <span className="font-black text-xs sm:text-sm text-white truncate">
                   {activeEditorsList.map((e) => e.name).join(', ')}
                 </span>
-                <span className="text-[9px] font-black uppercase tracking-wider bg-white/20 text-white px-2 py-0.5 rounded-full border border-white/30 shrink-0">
-                  Currently Editing
+                <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-wider bg-white/20 text-white px-2 py-0.5 rounded-full border border-white/30 shrink-0">
+                  Editing
                 </span>
               </div>
-              <p className="text-xs text-emerald-100 font-medium mt-0.5 truncate">
-                Actively modifying <strong className="text-white underline">{activeEditorsList.map((e) => e.section).filter(Boolean).join(', ') || 'Canvas'}</strong> in real-time...
+              <p className="text-[11px] sm:text-xs text-emerald-100 font-medium mt-0.5 truncate">
+                Modifying <strong className="text-white underline">{activeEditorsList.map((e) => e.section).filter(Boolean).join(', ') || 'Canvas'}</strong>
               </p>
             </div>
           </div>
@@ -542,7 +542,7 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
           </div>
         </div>
       ) : collaboratorNotice ? (
-        <div className="w-full bg-emerald-50 text-emerald-900 border-2 border-emerald-300 px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center justify-between shadow-2xs">
+        <div className="w-full bg-emerald-50 text-emerald-900 border-2 border-emerald-300 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl text-xs font-bold flex items-center justify-between shadow-2xs">
           <span className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
             <span>{collaboratorNotice}</span>
@@ -550,14 +550,14 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
           <span className="text-[10px] text-emerald-700 font-mono">Live Sync</span>
         </div>
       ) : (
-        <div className="w-full bg-[#FAF8F5] border border-[#D8CFBC] px-4 py-2 rounded-2xl text-[11px] text-stone-600 flex items-center justify-between">
+        <div className="w-full bg-[#FAF8F5] border border-[#D8CFBC] px-3.5 sm:px-4 py-2 rounded-2xl text-[10px] sm:text-[11px] text-stone-600 flex items-center justify-between">
           <span className="flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
             <span>Live collaborative session active for all team members and mentors.</span>
           </span>
           {canvas.lastUpdatedAt && (
-            <span className="text-[10px] text-stone-400 font-mono">
-              Last saved by {canvas.lastUpdatedBy || 'Team Member'} at {new Date(canvas.lastUpdatedAt).toLocaleTimeString()}
+            <span className="text-[10px] text-stone-400 font-mono hidden sm:inline">
+              Saved {new Date(canvas.lastUpdatedAt).toLocaleTimeString()}
             </span>
           )}
         </div>
@@ -566,15 +566,15 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
       {/* ═════════════════════════════════════════════════════════════════ */}
       {/* 3. THE PROBLEM ENQUIRY CANVAS GRID */}
       {/* ═════════════════════════════════════════════════════════════════ */}
-      <div className="w-full bg-[#1E3A1E] p-1.5 sm:p-2.5 rounded-3xl shadow-2xl border-4 border-[#1B4332]">
-        <div className="bg-white rounded-2xl p-3 sm:p-5 space-y-4">
+      <div className="w-full bg-[#1E3A1E] p-1 sm:p-2.5 rounded-2xl sm:rounded-3xl shadow-2xl border-2 sm:border-4 border-[#1B4332]">
+        <div className="bg-white rounded-xl sm:rounded-2xl p-2.5 sm:p-5 space-y-3 sm:space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
 
             {/* ══════════════ LEFT COLUMN (DOWNWARD FLOW) ══════════════ */}
             <div className="flex flex-col space-y-2">
 
               {/* BOX 1: PROBLEM STATEMENT & DESCRIPTION (WHITE/LIGHT GRAY) */}
-              <div className="border-2 border-stone-800 bg-[#F8F9FA] rounded-xl p-3 sm:p-4 shadow-2xs min-h-[140px] flex flex-col">
+              <div className="border-2 border-stone-800 bg-[#F8F9FA] rounded-xl p-3 sm:p-4 shadow-2xs min-h-[130px] sm:min-h-[140px] flex flex-col">
                 <h3 className="text-xs sm:text-sm font-black text-stone-900 underline underline-offset-4 decoration-stone-900 uppercase tracking-wide mb-2">
                   Problem Statement & Description
                 </h3>
@@ -584,26 +584,25 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
                   onFocus={() => notifyTyping('Problem Statement & Description')}
                   onChange={(e) => updateField((prev) => ({ ...prev, problemStatement: e.target.value }), 'Problem Statement & Description')}
                   placeholder="Define problem statement, domain context, core challenges, and primary objectives..."
-                  className="w-full flex-1 bg-transparent border-0 outline-none text-xs sm:text-sm font-medium text-stone-800 resize-none leading-relaxed placeholder:text-stone-400 min-h-[90px]"
+                  className="w-full flex-1 bg-transparent border-0 outline-none text-xs sm:text-sm font-medium text-stone-800 resize-none leading-relaxed placeholder:text-stone-400 min-h-[80px] sm:min-h-[90px]"
                 />
               </div>
 
               {/* DOWN ARROW 1 */}
-              <div className="flex justify-end pr-8 py-1">
-                <span className="text-xl sm:text-2xl font-black text-[#783F04] select-none leading-none">
+              <div className="flex justify-center sm:justify-end sm:pr-8 py-0.5 sm:py-1">
+                <span className="text-lg sm:text-2xl font-black text-[#783F04] select-none leading-none">
                   &#x2193;
                 </span>
               </div>
 
-              {/* BOX 2: BREAKDOWN OF PROBLEM AREAS (GREEN 2x2 QUADRANTS) */}
+              {/* BOX 2: BREAKDOWN OF PROBLEM AREAS (GREEN 2x2 QUADRANTS / STACKED ON MOBILE) */}
               <div>
                 <h4 className="text-center font-black text-xs sm:text-sm text-stone-900 mb-1">
                   Breakdown of Problem Areas
                 </h4>
                 <div className="border-2 border-stone-800 bg-[#A9D08E] rounded-xl shadow-2xs overflow-hidden">
-                  <div className="grid grid-cols-2 divide-x-2 divide-y-2 divide-stone-800">
-                    {/* Scientific */}
-                    <div className="p-2.5 sm:p-3 min-h-[120px] flex flex-col">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 divide-y-2 sm:divide-y-0 divide-stone-800">
+                    <div className="p-2.5 sm:p-3 min-h-[100px] sm:min-h-[120px] flex flex-col sm:border-r-2 sm:border-b-2 sm:border-stone-800">
                       <span className="text-[11px] sm:text-xs font-black text-stone-900 underline underline-offset-2 mb-1.5 block">
                         Scientific
                       </span>
@@ -611,17 +610,12 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
                         value={canvas.breakdown.scientific}
                         disabled={isReadOnly}
                         onFocus={() => notifyTyping('Breakdown - Scientific')}
-                        onChange={(e) => updateField((prev) => ({
-                          ...prev,
-                          breakdown: { ...prev.breakdown, scientific: e.target.value },
-                        }), 'Breakdown - Scientific')}
+                        onChange={(e) => updateField((prev) => ({ ...prev, breakdown: { ...prev.breakdown, scientific: e.target.value } }), 'Breakdown - Scientific')}
                         placeholder="Scientific inquiry & hypothesis..."
                         className="w-full flex-1 bg-transparent border-0 outline-none text-[11px] sm:text-xs font-medium text-stone-900 resize-none placeholder:text-stone-600 leading-snug"
                       />
                     </div>
-
-                    {/* Technical */}
-                    <div className="p-2.5 sm:p-3 min-h-[120px] flex flex-col">
+                    <div className="p-2.5 sm:p-3 min-h-[100px] sm:min-h-[120px] flex flex-col sm:border-b-2 sm:border-stone-800">
                       <span className="text-[11px] sm:text-xs font-black text-stone-900 underline underline-offset-2 mb-1.5 block">
                         Technical
                       </span>
@@ -629,17 +623,12 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
                         value={canvas.breakdown.technical}
                         disabled={isReadOnly}
                         onFocus={() => notifyTyping('Breakdown - Technical')}
-                        onChange={(e) => updateField((prev) => ({
-                          ...prev,
-                          breakdown: { ...prev.breakdown, technical: e.target.value },
-                        }), 'Breakdown - Technical')}
+                        onChange={(e) => updateField((prev) => ({ ...prev, breakdown: { ...prev.breakdown, technical: e.target.value } }), 'Breakdown - Technical')}
                         placeholder="Technical barriers & tech stack challenges..."
                         className="w-full flex-1 bg-transparent border-0 outline-none text-[11px] sm:text-xs font-medium text-stone-900 resize-none placeholder:text-stone-600 leading-snug"
                       />
                     </div>
-
-                    {/* Functional */}
-                    <div className="p-2.5 sm:p-3 min-h-[120px] flex flex-col">
+                    <div className="p-2.5 sm:p-3 min-h-[100px] sm:min-h-[120px] flex flex-col sm:border-r-2 sm:border-stone-800">
                       <span className="text-[11px] sm:text-xs font-black text-stone-900 underline underline-offset-2 mb-1.5 block">
                         Functional
                       </span>
@@ -647,17 +636,12 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
                         value={canvas.breakdown.functional}
                         disabled={isReadOnly}
                         onFocus={() => notifyTyping('Breakdown - Functional')}
-                        onChange={(e) => updateField((prev) => ({
-                          ...prev,
-                          breakdown: { ...prev.breakdown, functional: e.target.value },
-                        }), 'Breakdown - Functional')}
+                        onChange={(e) => updateField((prev) => ({ ...prev, breakdown: { ...prev.breakdown, functional: e.target.value } }), 'Breakdown - Functional')}
                         placeholder="Functional user requirements & workflows..."
                         className="w-full flex-1 bg-transparent border-0 outline-none text-[11px] sm:text-xs font-medium text-stone-900 resize-none placeholder:text-stone-600 leading-snug"
                       />
                     </div>
-
-                    {/* Generic */}
-                    <div className="p-2.5 sm:p-3 min-h-[120px] flex flex-col">
+                    <div className="p-2.5 sm:p-3 min-h-[100px] sm:min-h-[120px] flex flex-col">
                       <span className="text-[11px] sm:text-xs font-black text-stone-900 underline underline-offset-2 mb-1.5 block">
                         Generic
                       </span>
@@ -665,10 +649,7 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
                         value={canvas.breakdown.generic}
                         disabled={isReadOnly}
                         onFocus={() => notifyTyping('Breakdown - Generic')}
-                        onChange={(e) => updateField((prev) => ({
-                          ...prev,
-                          breakdown: { ...prev.breakdown, generic: e.target.value },
-                        }), 'Breakdown - Generic')}
+                        onChange={(e) => updateField((prev) => ({ ...prev, breakdown: { ...prev.breakdown, generic: e.target.value } }), 'Breakdown - Generic')}
                         placeholder="Broader context, policy, environmental impact..."
                         className="w-full flex-1 bg-transparent border-0 outline-none text-[11px] sm:text-xs font-medium text-stone-900 resize-none placeholder:text-stone-600 leading-snug"
                       />
@@ -678,21 +659,20 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
               </div>
 
               {/* DOWN ARROW 2 */}
-              <div className="flex justify-end pr-8 py-1">
-                <span className="text-xl sm:text-2xl font-black text-[#783F04] select-none leading-none">
+              <div className="flex justify-center sm:justify-end sm:pr-8 py-0.5 sm:py-1">
+                <span className="text-lg sm:text-2xl font-black text-[#783F04] select-none leading-none">
                   &#x2193;
                 </span>
               </div>
 
-              {/* BOX 3: FUNDAMENTAL LAWS, RULES, THEORY LINKED (GOLD 2 COLUMNS) */}
+              {/* BOX 3: FUNDAMENTAL LAWS, RULES, THEORY LINKED (GOLD 2 COLUMNS / STACKED ON MOBILE) */}
               <div>
                 <h4 className="text-center font-black text-xs sm:text-sm text-stone-900 mb-1">
                   Fundamental Laws, Rules, Theory Linked
                 </h4>
                 <div className="border-2 border-stone-800 bg-[#FFE599] rounded-xl shadow-2xs overflow-hidden">
-                  <div className="grid grid-cols-2 divide-x-2 divide-stone-800 min-h-[140px]">
-                    {/* Science Column */}
-                    <div className="p-2.5 sm:p-3 flex flex-col">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 divide-y-2 sm:divide-y-0 divide-stone-800 min-h-[120px] sm:min-h-[140px]">
+                    <div className="p-2.5 sm:p-3 flex flex-col sm:border-r-2 sm:border-stone-800">
                       <span className="text-[11px] sm:text-xs font-black text-stone-900 underline underline-offset-2 mb-1.5 block">
                         Science
                       </span>
@@ -700,16 +680,11 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
                         value={canvas.fundamentalLaws.science}
                         disabled={isReadOnly}
                         onFocus={() => notifyTyping('Fundamental Laws - Science')}
-                        onChange={(e) => updateField((prev) => ({
-                          ...prev,
-                          fundamentalLaws: { ...prev.fundamentalLaws, science: e.target.value },
-                        }), 'Fundamental Laws - Science')}
+                        onChange={(e) => updateField((prev) => ({ ...prev, fundamentalLaws: { ...prev.fundamentalLaws, science: e.target.value } }), 'Fundamental Laws - Science')}
                         placeholder="Physical, chemical, mathematical laws..."
                         className="w-full flex-1 bg-transparent border-0 outline-none text-[11px] sm:text-xs font-medium text-stone-900 resize-none placeholder:text-stone-600 leading-snug"
                       />
                     </div>
-
-                    {/* Technology Column */}
                     <div className="p-2.5 sm:p-3 flex flex-col">
                       <span className="text-[11px] sm:text-xs font-black text-stone-900 underline underline-offset-2 mb-1.5 block">
                         Technology
@@ -718,10 +693,7 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
                         value={canvas.fundamentalLaws.technology}
                         disabled={isReadOnly}
                         onFocus={() => notifyTyping('Fundamental Laws - Technology')}
-                        onChange={(e) => updateField((prev) => ({
-                          ...prev,
-                          fundamentalLaws: { ...prev.fundamentalLaws, technology: e.target.value },
-                        }), 'Fundamental Laws - Technology')}
+                        onChange={(e) => updateField((prev) => ({ ...prev, fundamentalLaws: { ...prev.fundamentalLaws, technology: e.target.value } }), 'Fundamental Laws - Technology')}
                         placeholder="Computer science paradigms, CAP theorem, algorithmic complexity..."
                         className="w-full flex-1 bg-transparent border-0 outline-none text-[11px] sm:text-xs font-medium text-stone-900 resize-none placeholder:text-stone-600 leading-snug"
                       />
@@ -734,15 +706,14 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
             {/* ══════════════ RIGHT COLUMN (CROSSWISE INQUIRY FLOW) ══════════════ */}
             <div className="flex flex-col space-y-2">
 
-              {/* BOX 4: RELATED FRAMEWORKS / MATH / LOGIC MODELS (LIGHT BLUE 2 COLUMNS) */}
+              {/* BOX 4: RELATED FRAMEWORKS / MATH / LOGIC MODELS (LIGHT BLUE 2 COLUMNS / STACKED ON MOBILE) */}
               <div>
                 <h4 className="text-center font-black text-xs sm:text-sm text-stone-900 mb-1">
                   Related Frameworks / Math / Logic Models Applicable
                 </h4>
                 <div className="border-2 border-stone-800 bg-[#BDD7EE] rounded-xl shadow-2xs overflow-hidden">
-                  <div className="grid grid-cols-2 divide-x-2 divide-stone-800 min-h-[140px]">
-                    {/* Science Column */}
-                    <div className="p-2.5 sm:p-3 flex flex-col">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 divide-y-2 sm:divide-y-0 divide-stone-800 min-h-[120px] sm:min-h-[140px]">
+                    <div className="p-2.5 sm:p-3 flex flex-col sm:border-r-2 sm:border-stone-800">
                       <span className="text-[11px] sm:text-xs font-black text-stone-900 underline underline-offset-2 mb-1.5 block">
                         Science
                       </span>
@@ -750,16 +721,11 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
                         value={canvas.relatedFrameworks.science}
                         disabled={isReadOnly}
                         onFocus={() => notifyTyping('Related Frameworks - Science')}
-                        onChange={(e) => updateField((prev) => ({
-                          ...prev,
-                          relatedFrameworks: { ...prev.relatedFrameworks, science: e.target.value },
-                        }), 'Related Frameworks - Science')}
+                        onChange={(e) => updateField((prev) => ({ ...prev, relatedFrameworks: { ...prev.relatedFrameworks, science: e.target.value } }), 'Related Frameworks - Science')}
                         placeholder="Mathematical formulas, statistical models, physics engines..."
                         className="w-full flex-1 bg-transparent border-0 outline-none text-[11px] sm:text-xs font-medium text-stone-900 resize-none placeholder:text-stone-600 leading-snug"
                       />
                     </div>
-
-                    {/* Technology Column */}
                     <div className="p-2.5 sm:p-3 flex flex-col">
                       <span className="text-[11px] sm:text-xs font-black text-stone-900 underline underline-offset-2 mb-1.5 block">
                         Technology
@@ -768,10 +734,7 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
                         value={canvas.relatedFrameworks.technology}
                         disabled={isReadOnly}
                         onFocus={() => notifyTyping('Related Frameworks - Technology')}
-                        onChange={(e) => updateField((prev) => ({
-                          ...prev,
-                          relatedFrameworks: { ...prev.relatedFrameworks, technology: e.target.value },
-                        }), 'Related Frameworks - Technology')}
+                        onChange={(e) => updateField((prev) => ({ ...prev, relatedFrameworks: { ...prev.relatedFrameworks, technology: e.target.value } }), 'Related Frameworks - Technology')}
                         placeholder="System frameworks, architectures, protocols, state machines..."
                         className="w-full flex-1 bg-transparent border-0 outline-none text-[11px] sm:text-xs font-medium text-stone-900 resize-none placeholder:text-stone-600 leading-snug"
                       />
@@ -781,14 +744,14 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
               </div>
 
               {/* DOWN ARROW 3 */}
-              <div className="flex justify-end pr-8 py-1">
-                <span className="text-xl sm:text-2xl font-black text-[#783F04] select-none leading-none">
+              <div className="flex justify-center sm:justify-end sm:pr-8 py-0.5 sm:py-1">
+                <span className="text-lg sm:text-2xl font-black text-[#783F04] select-none leading-none">
                   &#x2193;
                 </span>
               </div>
 
               {/* BOX 5: IDENTIFY SIMILAR SOLUTIONS (PEACH/CORAL) */}
-              <div className="border-2 border-stone-800 bg-[#F8CBAD] rounded-xl p-3 sm:p-4 shadow-2xs min-h-[120px] flex flex-col">
+              <div className="border-2 border-stone-800 bg-[#F8CBAD] rounded-xl p-3 sm:p-4 shadow-2xs min-h-[110px] sm:min-h-[120px] flex flex-col">
                 <h3 className="text-xs sm:text-sm font-black text-stone-900 underline underline-offset-4 decoration-stone-900 mb-1.5">
                   Identify Similar Solutions, Comparable Products
                 </h3>
@@ -803,14 +766,14 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
               </div>
 
               {/* DOWN ARROW 4 */}
-              <div className="flex justify-end pr-8 py-1">
-                <span className="text-xl sm:text-2xl font-black text-[#783F04] select-none leading-none">
+              <div className="flex justify-center sm:justify-end sm:pr-8 py-0.5 sm:py-1">
+                <span className="text-lg sm:text-2xl font-black text-[#783F04] select-none leading-none">
                   &#x2193;
                 </span>
               </div>
 
               {/* BOX 6: MAP RESOURCES & SUPPORT REQUIREMENTS (GRAY) */}
-              <div className="border-2 border-stone-800 bg-[#D1D5DB] rounded-xl p-3 sm:p-4 shadow-2xs min-h-[120px] flex flex-col">
+              <div className="border-2 border-stone-800 bg-[#D1D5DB] rounded-xl p-3 sm:p-4 shadow-2xs min-h-[110px] sm:min-h-[120px] flex flex-col">
                 <h3 className="text-xs sm:text-sm font-black text-stone-900 underline underline-offset-4 decoration-stone-900 mb-1.5">
                   Map Resources & Support Requirements
                 </h3>
@@ -825,14 +788,14 @@ export const ProblemEnquiryCanvas: React.FC<ProblemEnquiryCanvasProps> = ({
               </div>
 
               {/* DOWN ARROW 5 */}
-              <div className="flex justify-end pr-8 py-1">
-                <span className="text-xl sm:text-2xl font-black text-[#783F04] select-none leading-none">
+              <div className="flex justify-center sm:justify-end sm:pr-8 py-0.5 sm:py-1">
+                <span className="text-lg sm:text-2xl font-black text-[#783F04] select-none leading-none">
                   &#x2193;
                 </span>
               </div>
 
               {/* BOX 7: PROPOSED SOLUTION & IMPACT (VIBRANT PINK) */}
-              <div className="border-2 border-stone-800 bg-[#FF99CC] rounded-xl p-3.5 sm:p-4 shadow-2xs min-h-[140px] flex flex-col">
+              <div className="border-2 border-stone-800 bg-[#FF99CC] rounded-xl p-3 sm:p-4 shadow-2xs min-h-[130px] sm:min-h-[140px] flex flex-col">
                 <h3 className="text-xs sm:text-sm font-black text-stone-900 underline underline-offset-4 decoration-stone-900 mb-1.5">
                   Proposed Solution & Impact
                 </h3>

@@ -1014,12 +1014,12 @@ const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
     if (taskState === "ASSIGNED" || visibleTabs.length <= 1) return null;
 
     return (
-      <div className="flex border-b px-4" style={{ borderColor: colors.divider }}>
+      <div className="flex border-b px-2 sm:px-4 overflow-x-auto scrollbar-none flex-nowrap" style={{ borderColor: colors.divider }}>
         {visibleTabs.map((tab) => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`px-4 py-3 text-xs font-medium flex items-center gap-2 transition-colors ${
+            className={`px-3 sm:px-4 py-2.5 sm:py-3 text-xs font-medium flex items-center gap-1.5 sm:gap-2 transition-colors shrink-0 ${
               activeTab === tab.id ? "" : "hover:bg-gray-50"
             }`}
             style={{
@@ -1087,11 +1087,11 @@ const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
         initial={{ opacity: 0, scale: 0.95, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        className="fixed inset-0 flex items-center justify-center z-[9999] p-4 pointer-events-none"
+        className="fixed inset-0 flex items-center justify-center z-[9999] p-2 sm:p-4 pointer-events-none"
       >
         <div
           ref={modalContentRef}
-          className="rounded-2xl shadow-2xl w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col pointer-events-auto"
+          className="rounded-2xl shadow-2xl w-full max-w-5xl max-h-[95dvh] sm:max-h-[90vh] overflow-hidden flex flex-col pointer-events-auto"
           style={{
             backgroundColor: colors.surface,
             border: `1px solid ${colors.border}`,

@@ -874,7 +874,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
         projectPhase: mapPhaseToBackend(projectPhase),
       };
 
-      const response = await registerProject(payload);
+      await registerProject(payload);
 
       // Instantly trigger Chatroom workspace auto-provisioning
       getChannels().catch(() => {});

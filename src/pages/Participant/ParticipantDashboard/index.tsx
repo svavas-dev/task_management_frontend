@@ -18,7 +18,7 @@ import {
   Rocket, HeartHandshake, AlertTriangle, CheckCheck, Compass,
   RefreshCw, Mail, FolderOpen, ChevronRight, Clock,
   Bell, Pin, Paperclip, ExternalLink, Lock, Briefcase,
-  Edit3, Loader2
+  Edit3, Loader2, Trash2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { subscribeRealtimeEvent, emitRealtimeEvent, connectLiveStream } from '@/utils/realtimeSync';
@@ -81,6 +81,10 @@ const ParticipantDashboard: React.FC = () => {
   const [teamMembers, setTeamMembers] = useState<any[]>([]);
   const [teamApplicants, setTeamApplicants] = useState<any[]>([]);
   const [showTeamSizeActionModal, setShowTeamSizeActionModal] = useState<boolean>(false);
+  const [memberToDelete, setMemberToDelete] = useState<any | null>(null);
+  const [isDeletingMember, setIsDeletingMember] = useState<boolean>(false);
+  const [isRemovingMentorModalOpen, setIsRemovingMentorModalOpen] = useState<boolean>(false);
+  const [isRemovingMentor, setIsRemovingMentor] = useState<boolean>(false);
 
   const isMentorMember = (m: any) => {
     if (!m) return false;
@@ -3141,6 +3145,205 @@ const ParticipantDashboard: React.FC = () => {
     ? (isTeamSettingsRoute || (!isTeamDashboardRoute && !isCriteriaMet))
     : (!isCriteriaMet && !isTeamDashboardRoute);
 
+  const handleConfirmRemoveMember = async () => {
+    if (!memberToDelete || !team?.id) return;
+    setIsDeletingMember(true);
+    try {
+      const memberId = memberToDelete.id || memberToDelete.iam_user_id || memberToDelete.User?.id;
+      await EventService.removeTeamMember(team.id, memberId);
+      toast.success(`${memberToDelete.User?.display_name || memberToDelete.User?.name || 'Member'} removed from team.`);
+      
+      const targetUserId = memberToDelete.iam_user_id || memberToDelete.User?.id || memberToDelete.id;
+      const updatedMembers = teamMembers.filter((m: any) => 
+        (m.id !== memberToDelete.id) && 
+        (m.iam_user_id !== targetUserId) && 
+        (m.User?.id !== targetUserId)
+      );
+      setTeamMembers(updatedMembers);
+
+      if (isMentorMember(memberToDelete) || team.mentor_id === targetUserId) {
+        setOnboardedMentor(null);
+        setTeam((prev: any) => prev ? { ...prev, mentor_id: null, mentor_name: null, mentor_email: null, mentor_status: null } : prev);
+      }
+
+      if (selectedEvent?.id) {
+        const fresh = await EventService.getMyTeam(selectedEvent.id);
+        if (fresh) {
+          setTeam(fresh);
+          setTeamMembers(fresh.TeamMembers || []);
+        }
+      }
+
+      emitRealtimeEvent({
+        type: 'team:updated',
+        eventId: selectedEvent?.id || eventId,
+        teamId: team.id,
+      });
+      setMemberToDelete(null);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error?.message || err?.message || 'Failed to remove team member.');
+    } finally {
+      setIsDeletingMember(false);
+    }
+  };
+
+  const handleConfirmRemoveMentor = async () => {
+    if (!team?.id) return;
+    setIsRemovingMentor(true);
+    try {
+      await EventService.removeMentor(team.id);
+      toast.success('Faculty advisor / mentor removed from team successfully.');
+      setOnboardedMentor(null);
+      setTeam((prev: any) => prev ? {
+        ...prev,
+        mentor_id: null,
+        mentor_name: null,
+        mentor_email: null,
+        mentor_status: null,
+        mentor_requests: []
+      } : prev);
+
+      if (selectedEvent?.id) {
+        const fresh = await EventService.getMyTeam(selectedEvent.id);
+        if (fresh) {
+          setTeam(fresh);
+          setTeamMembers(fresh.TeamMembers || []);
+        }
+      }
+
+      emitRealtimeEvent({
+        type: 'team:updated',
+        eventId: selectedEvent?.id || eventId,
+        teamId: team.id,
+      });
+      setIsRemovingMentorModalOpen(false);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error?.message || err?.message || 'Failed to remove mentor.');
+    } finally {
+      setIsRemovingMentor(false);
+    }
+  };
+
+  const renderDeletionModals = () => (
+    <>
+      {/* MODAL: CONFIRM REMOVE TEAM MEMBER */}
+      <AnimatePresence>
+        {memberToDelete && (
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-stone-950/50 backdrop-blur-xs">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              className="bg-white rounded-3xl border-2 border-rose-200 shadow-2xl p-6 max-w-md w-full space-y-4"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-stone-900">Remove Team Member</h3>
+                  <p className="text-xs text-stone-500 font-medium">This will remove them from the active team roster.</p>
+                </div>
+              </div>
+
+              <p className="text-xs text-stone-600 leading-relaxed bg-rose-50/50 p-3.5 rounded-2xl border border-rose-100">
+                Are you sure you want to remove <strong className="text-stone-900">{memberToDelete.User?.display_name || memberToDelete.User?.name || 'this member'}</strong> (<span className="font-mono text-stone-500">{memberToDelete.User?.email || memberToDelete.email}</span>) from team <strong className="text-stone-900">"{team.name}"</strong>?
+                They will lose access to the team workspace and tasks immediately.
+              </p>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={isDeletingMember}
+                  onClick={() => setMemberToDelete(null)}
+                  className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeletingMember}
+                  onClick={handleConfirmRemoveMember}
+                  className="px-5 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-black transition-all cursor-pointer shadow-xs disabled:opacity-50 flex items-center gap-1.5"
+                >
+                  {isDeletingMember ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Removing...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Confirm Remove</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* MODAL: CONFIRM REMOVE FACULTY MENTOR */}
+      <AnimatePresence>
+        {isRemovingMentorModalOpen && (
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-stone-950/50 backdrop-blur-xs">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              className="bg-white rounded-3xl border-2 border-rose-200 shadow-2xl p-6 max-w-md w-full space-y-4"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                  <GraduationCap className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-stone-900">Remove Faculty Advisor / Mentor</h3>
+                  <p className="text-xs text-stone-500 font-medium">Disassociate mentor from this team.</p>
+                </div>
+              </div>
+
+              <p className="text-xs text-stone-600 leading-relaxed bg-amber-50/60 p-3.5 rounded-2xl border border-amber-200">
+                Are you sure you want to remove <strong className="text-stone-900">{team.mentor_name || onboardedMentor?.name || 'the faculty mentor'}</strong> from your team? 
+                The mentor slot will be cleared, and you can invite another faculty advisor to satisfy your event governance requirement.
+              </p>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={isRemovingMentor}
+                  onClick={() => setIsRemovingMentorModalOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isRemovingMentor}
+                  onClick={handleConfirmRemoveMentor}
+                  className="px-5 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-black transition-all cursor-pointer shadow-xs disabled:opacity-50 flex items-center gap-1.5"
+                >
+                  {isRemovingMentor ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Removing...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Confirm Remove</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </>
+  );
+
   // 1. TEAM SETTINGS & GOVERNANCE HUB:
   // Render where Leader views potential members, posts vacancies, accepts/rejects applications, locks PS, onboards mentor & edits team details
   if (showTeamSettings) {
@@ -3148,6 +3351,7 @@ const ParticipantDashboard: React.FC = () => {
       <Layout>
         {renderInvitationsModal()}
         {renderAssignRoleModal()}
+        {renderDeletionModals()}
         <div className="w-full px-2 sm:px-4 py-4 space-y-6 bg-[#FAF8F5] min-h-[85vh]">
           {/* TOP GOVERNANCE BANNER & DYNAMIC CRITERIA CHECKLIST */}
           <div className="p-6 rounded-3xl bg-white border border-[#E8DFD1] shadow-sm space-y-5">
@@ -3677,12 +3881,12 @@ const ParticipantDashboard: React.FC = () => {
                     );
 
                     return (
-                      <div key={idx} className="p-3 rounded-xl bg-[#FAF6F0] border border-[#E8DFD1] flex items-center justify-between text-xs">
-                        <div>
-                          <span className="font-bold text-stone-900 block">{m.User?.display_name || m.User?.name || 'Member'}</span>
-                          <span className="text-[#6C5F56] text-[10px] block">{m.User?.email}</span>
+                      <div key={idx} className="p-3 rounded-xl bg-[#FAF6F0] border border-[#E8DFD1] flex items-center justify-between text-xs group">
+                        <div className="min-w-0 pr-2">
+                          <span className="font-bold text-stone-900 block truncate">{m.User?.display_name || m.User?.name || 'Member'}</span>
+                          <span className="text-[#6C5F56] text-[10px] block truncate">{m.User?.email}</span>
                         </div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           {isMemberFemale && (
                             <span className="px-2 py-0.5 rounded-full bg-pink-100 text-pink-900 border border-pink-300 font-bold text-[9px] flex items-center gap-0.5">
                               <span>♀</span>
@@ -3702,6 +3906,22 @@ const ParticipantDashboard: React.FC = () => {
                             <span className="px-2.5 py-0.5 rounded-full bg-stone-200 text-stone-700 font-bold text-[9px]">
                               Member
                             </span>
+                          )}
+                          {isCurrentUserLeader && !isLeader && (
+                            <button
+                              type="button"
+                              title={isMentor ? 'Remove Mentor' : 'Remove Member'}
+                              onClick={() => {
+                                if (isMentor) {
+                                  setIsRemovingMentorModalOpen(true);
+                                } else {
+                                  setMemberToDelete(m);
+                                }
+                              }}
+                              className="p-1 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-100/60 transition-colors cursor-pointer shrink-0 ml-0.5"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
                           )}
                         </div>
                       </div>
@@ -3815,13 +4035,24 @@ const ParticipantDashboard: React.FC = () => {
                     <p className="text-[11px] text-emerald-800 font-semibold">{onboardedMentor?.title || 'Institutional Faculty Mentor'}</p>
                     <p className="text-[10px] font-mono text-emerald-700">{team?.mentor_email || onboardedMentor?.email}</p>
                     {isCurrentUserLeader && (
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/events/${selectedEvent.id}/mentors/select`)}
-                        className="w-full py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-900 text-[10px] font-black hover:bg-emerald-100 transition-all cursor-pointer"
-                      >
-                        Change Faculty Mentor
-                      </button>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/events/${selectedEvent.id}/mentors/select`)}
+                          className="flex-1 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-900 text-[10px] font-black hover:bg-emerald-100 transition-all cursor-pointer"
+                        >
+                          Change Faculty Mentor
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsRemovingMentorModalOpen(true)}
+                          className="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-700 text-[10px] font-black hover:bg-rose-50 transition-all cursor-pointer flex items-center gap-1 shadow-2xs"
+                          title="Remove Mentor"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Remove</span>
+                        </button>
+                      </div>
                     )}
                   </div>
                 ) : isMentorInvited ? (
@@ -3843,13 +4074,24 @@ const ParticipantDashboard: React.FC = () => {
                     </div>
                     <div className="flex gap-2 pt-1">
                       {isCurrentUserLeader ? (
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/events/${selectedEvent.id}/mentors/select`)}
-                          className="flex-1 py-2 rounded-xl bg-white border border-amber-300 text-amber-950 text-[10px] font-black hover:bg-amber-100 transition-all cursor-pointer shadow-2xs"
-                        >
-                          Invite Different Mentor
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/events/${selectedEvent.id}/mentors/select`)}
+                            className="flex-1 py-2 rounded-xl bg-white border border-amber-300 text-amber-950 text-[10px] font-black hover:bg-amber-100 transition-all cursor-pointer shadow-2xs"
+                          >
+                            Invite Different Mentor
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setIsRemovingMentorModalOpen(true)}
+                            className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[10px] font-black transition-all cursor-pointer shadow-2xs flex items-center gap-1"
+                            title="Cancel / Remove Mentor Invitation"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Cancel</span>
+                          </button>
+                        </>
                       ) : (
                         <span className="flex-1 py-2 text-center text-amber-800 text-[10px] font-bold">
                           Leader Can Invite Alternative
@@ -3896,13 +4138,24 @@ const ParticipantDashboard: React.FC = () => {
                       The faculty mentor ({team?.mentor_email}) was unable to accept your request. Please select and invite another faculty mentor below.
                     </p>
                     {isCurrentUserLeader ? (
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/events/${selectedEvent.id}/mentors/select`)}
-                        className="w-full py-2 rounded-xl bg-rose-800 hover:bg-rose-900 text-white text-[10px] font-black transition-all cursor-pointer shadow-2xs"
-                      >
-                        Browse Faculty Profiles & Invite →
-                      </button>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/events/${selectedEvent.id}/mentors/select`)}
+                          className="flex-1 py-2 rounded-xl bg-rose-800 hover:bg-rose-900 text-white text-[10px] font-black transition-all cursor-pointer shadow-2xs"
+                        >
+                          Browse Faculty Profiles & Invite →
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsRemovingMentorModalOpen(true)}
+                          className="px-3 py-2 rounded-xl bg-white border border-rose-200 text-rose-800 text-[10px] font-black hover:bg-rose-50 transition-all cursor-pointer shadow-2xs flex items-center gap-1"
+                          title="Clear Mentor Record"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Clear</span>
+                        </button>
+                      </div>
                     ) : (
                       <p className="text-[11px] text-rose-700 italic text-center py-1">
                         Only the team leader can invite a replacement faculty mentor.
@@ -4140,6 +4393,7 @@ const ParticipantDashboard: React.FC = () => {
     <Layout>
       {renderInvitationsModal()}
       {renderAssignRoleModal()}
+      {renderDeletionModals()}
 
       <div className="w-full px-1 sm:px-3 py-3 space-y-6">
         {/* TAB 1: ACTIVE TEAM WORKSPACE */}
@@ -4207,7 +4461,7 @@ const ParticipantDashboard: React.FC = () => {
             </div>
 
             {/* WORKSPACE SUB-NAVBAR: EXACT 5 TABS */}
-            <div className="flex items-center gap-2 bg-white p-2 rounded-2xl border border-[#E8DFD1] shadow-sm overflow-x-auto">
+            <div className="flex items-center gap-2 bg-white p-2 rounded-2xl border border-[#E8DFD1] shadow-sm overflow-x-auto scrollbar-none flex-nowrap">
               {[
                 { id: 'tasks', label: '1. Tasks', icon: CheckSquare },
                 { id: 'problem_canvas', label: '2. Problem Enquiry Canvas', icon: Compass },
@@ -4222,13 +4476,13 @@ const ParticipantDashboard: React.FC = () => {
                     key={subTab.id}
                     type="button"
                     onClick={() => setWorkspaceSubTab(subTab.id as any)}
-                    className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black transition-all shrink-0 cursor-pointer ${
+                    className={`flex items-center gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs font-black transition-all shrink-0 cursor-pointer ${
                       isActive
                         ? 'bg-[#1B4332] text-white shadow-md'
                         : 'bg-[#FAF8F5] text-stone-700 border border-stone-200 hover:bg-stone-100'
                     }`}
                   >
-                    <Icon className="w-4 h-4" />
+                    <Icon className="w-4 h-4 shrink-0" />
                     <span>{subTab.label}</span>
                   </button>
                 );
@@ -4291,29 +4545,29 @@ const ParticipantDashboard: React.FC = () => {
             {/* ══════════════ TAB 4: CONFIDENTIAL TEAM & MENTOR DISCUSSIONS FORUM ══════════════ */}
             {workspaceSubTab === 'discussions' && (
               <div className="w-full">
-                <div className="w-full bg-white border-2 border-[#E8DFD1] rounded-3xl shadow-sm overflow-hidden flex flex-col h-[740px]">
+                <div className="w-full bg-white border-2 border-[#E8DFD1] rounded-2xl sm:rounded-3xl shadow-sm overflow-hidden flex flex-col h-[calc(100dvh-220px)] min-h-[460px] max-h-[740px] sm:h-[680px]">
                   {/* Top Bar of Forum */}
-                  <div className="px-5 py-3.5 bg-white border-b border-[#E8DFD1] flex items-center justify-between gap-4 shrink-0">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-2xl bg-[#E8F5E9] text-[#1B4332] border border-[#C8E6C9] flex items-center justify-center font-black text-sm">
+                  <div className="px-3 sm:px-5 py-2.5 sm:py-3.5 bg-white border-b border-[#E8DFD1] flex items-center justify-between gap-2 sm:gap-4 shrink-0">
+                    <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+                      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl bg-[#E8F5E9] text-[#1B4332] border border-[#C8E6C9] flex items-center justify-center font-black text-xs sm:text-sm shrink-0">
                         #
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-sm font-black text-stone-900 tracking-tight">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 sm:gap-2">
+                          <h3 className="text-xs sm:text-sm font-black text-stone-900 tracking-tight truncate max-w-[130px] sm:max-w-xs md:max-w-md">
                             {team.name} • Team Forum
                           </h3>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[10px] font-black uppercase">
+                          <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[9px] sm:text-[10px] font-black uppercase shrink-0">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
                             Live Sync
                           </span>
                         </div>
-                        <p className="text-[11px] text-stone-500 font-medium flex items-center gap-1.5">
-                          <span>Team Members + Faculty Mentor Only</span>
+                        <p className="text-[10px] sm:text-[11px] text-stone-500 font-medium flex items-center gap-1 sm:gap-1.5 truncate">
+                          <span className="truncate">Team & Mentor Only</span>
                           <span>•</span>
-                          <span className="inline-flex items-center gap-1 text-[#1B4332] font-bold">
-                            <Lock className="w-3 h-3" />
-                            End-to-End Encrypted
+                          <span className="inline-flex items-center gap-1 text-[#1B4332] font-bold shrink-0">
+                            <Lock className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                            Encrypted
                           </span>
                         </p>
                       </div>
@@ -4322,7 +4576,7 @@ const ParticipantDashboard: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => loadTeamDiscussions(false)}
-                      className="p-2 rounded-xl bg-[#FAF8F5] border border-stone-200 text-stone-600 hover:text-stone-900 transition-all cursor-pointer"
+                      className="p-1.5 sm:p-2 rounded-xl bg-[#FAF8F5] border border-stone-200 text-stone-600 hover:text-stone-900 transition-all cursor-pointer shrink-0"
                       title="Refresh discussions"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${isDiscussionsLoading ? 'animate-spin' : ''}`} />
@@ -4330,7 +4584,7 @@ const ParticipantDashboard: React.FC = () => {
                   </div>
 
                   {/* Messages Scroll Area */}
-                  <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-3.5 bg-[#FAF8F5]/60">
+                  <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-3 sm:py-4 space-y-3 sm:space-y-3.5 bg-[#FAF8F5]/60">
                     {isDiscussionsLoading && teamDiscussions.length === 0 ? (
                       <div className="h-full flex flex-col items-center justify-center py-20 text-center space-y-2">
                         <Loader2 className="w-6 h-6 animate-spin text-[#1B4332]" />
@@ -4381,7 +4635,7 @@ const ParticipantDashboard: React.FC = () => {
                             </div>
 
                             <div
-                              className={`max-w-xl px-4 py-2.5 rounded-2xl text-xs font-medium leading-relaxed shadow-2xs ${
+                              className={`max-w-[88%] sm:max-w-xl px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl text-xs font-medium leading-relaxed shadow-2xs ${
                                 isMe
                                   ? 'bg-[#1B4332] text-white rounded-tr-none'
                                   : 'bg-white text-stone-900 border border-[#E8DFD1] rounded-tl-none'
@@ -4399,25 +4653,25 @@ const ParticipantDashboard: React.FC = () => {
                   {/* Chat Input Bar */}
                   <form
                     onSubmit={handleSendTeamDiscussion}
-                    className="p-3 sm:p-4 bg-white border-t border-[#E8DFD1] flex items-center gap-2"
+                    className="p-2.5 sm:p-4 bg-white border-t border-[#E8DFD1] flex items-center gap-2"
                   >
                     <input
                       type="text"
                       value={newDiscussionText}
                       onChange={(e) => setNewDiscussionText(e.target.value)}
                       placeholder="Message team and faculty mentor..."
-                      className="flex-1 px-4 py-2.5 rounded-xl border border-stone-200 text-xs font-medium text-stone-900 bg-[#FAF8F5] focus:bg-white outline-none focus:border-[#1B4332] transition-colors"
+                      className="flex-1 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl border border-stone-200 text-xs font-medium text-stone-900 bg-[#FAF8F5] focus:bg-white outline-none focus:border-[#1B4332] transition-colors"
                     />
                     <button
                       type="submit"
                       disabled={!newDiscussionText.trim() || isSendingDiscussion}
-                      className="px-4 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black uppercase tracking-wider transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 shadow-xs cursor-pointer"
+                      className="px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black uppercase tracking-wider transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0"
                     >
                       {isSendingDiscussion ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
                       ) : (
                         <>
-                          <span>Send</span>
+                          <span className="hidden sm:inline">Send</span>
                           <Send className="w-3.5 h-3.5" />
                         </>
                       )}

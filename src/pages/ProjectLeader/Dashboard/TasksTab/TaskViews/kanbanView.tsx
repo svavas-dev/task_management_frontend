@@ -411,7 +411,7 @@ const KanbanView: React.FC<KanbanViewProps> = ({
     };
 
     return (
-      <div className="flex flex-col h-full" ref={setColumnRef}>
+      <div className="flex flex-col h-full min-w-[280px] sm:min-w-[300px] md:min-w-0 snap-start flex-1" ref={setColumnRef}>
         <motion.div
           whileHover={{ scale: 1.01, y: -1 }}
           onClick={() => setExpandedColumns(prev => ({ ...prev, [status]: !prev[status] }))}
@@ -555,7 +555,7 @@ const KanbanView: React.FC<KanbanViewProps> = ({
       />
 
       <div className="w-full relative z-10 flex flex-col flex-1">
-        <div className="grid grid-cols-5 gap-4 flex-1">
+        <div className="flex md:grid md:grid-cols-5 gap-3 sm:gap-4 flex-1 overflow-x-auto pb-4 snap-x snap-mandatory scrollbar-thin">
           {Object.keys(statusConfig).map((status) => (
             <KanbanColumn key={status} status={status} />
           ))}

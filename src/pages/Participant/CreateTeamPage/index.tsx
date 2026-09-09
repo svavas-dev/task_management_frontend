@@ -277,8 +277,28 @@ export const CreateTeamPage: React.FC = () => {
     toast.success(`Added ${newMember.name} as ${newMember.role}!`);
   };
 
-  const handleRemoveStudentMember = (emailToRemove: string) => {
-    setAddedMembers(addedMembers.filter((m) => m.email !== emailToRemove));
+  const handleRemoveStudentMember = async (emailToRemove: string) => {
+    const isEdit = searchParams.get('mode') === 'edit';
+    const memberToRemove = addedMembers.find(m => m.email.toLowerCase() === emailToRemove.toLowerCase());
+    
+    if (isEdit && eventId && memberToRemove) {
+      try {
+        const myTeam = await EventService.getMyTeam(eventId);
+        if (myTeam?.id) {
+          const existing = (myTeam.TeamMembers || []).find((m: any) =>
+            (m.User?.email && m.User.email.toLowerCase() === emailToRemove.toLowerCase()) ||
+            (m.email && m.email.toLowerCase() === emailToRemove.toLowerCase())
+          );
+          if (existing) {
+            await EventService.removeTeamMember(myTeam.id, existing.id || existing.iam_user_id);
+            toast.success(`Removed ${memberToRemove.name} from team roster.`);
+          }
+        }
+      } catch (err: any) {
+        console.warn('Notice removing member during team edit:', err);
+      }
+    }
+    setAddedMembers(addedMembers.filter((m) => m.email.toLowerCase() !== emailToRemove.toLowerCase()));
   };
 
   // ───────────────── MENTOR VERIFICATION HANDLER ─────────────────
@@ -333,8 +353,20 @@ export const CreateTeamPage: React.FC = () => {
     toast.success(`Added ${newMentor.name} as ${newMentor.mentorType === 'faculty' ? 'Faculty Mentor' : 'Industry Mentor'}!`);
   };
 
-  const handleRemoveMentor = (emailToRemove: string) => {
-    setAddedMentors(addedMentors.filter((m) => m.email !== emailToRemove));
+  const handleRemoveMentor = async (emailToRemove: string) => {
+    const isEdit = searchParams.get('mode') === 'edit';
+    if (isEdit && eventId) {
+      try {
+        const myTeam = await EventService.getMyTeam(eventId);
+        if (myTeam?.id) {
+          await EventService.removeMentor(myTeam.id);
+          toast.success('Removed mentor from team.');
+        }
+      } catch (err: any) {
+        console.warn('Notice removing mentor during team edit:', err);
+      }
+    }
+    setAddedMentors(addedMentors.filter((m) => m.email.toLowerCase() !== emailToRemove.toLowerCase()));
   };
 
   // ───────────────── SUBMIT TEAM CREATION ─────────────────
@@ -399,6 +431,17 @@ export const CreateTeamPage: React.FC = () => {
                   console.warn('Failed to invite mentor during team edit:', mentorErr);
                 }
               }
+            }
+          } else if (addedMentors.length === 0 && (myTeam.mentor_id || myTeam.mentor_email)) {
+            await EventService.removeMentor(myTeam.id).catch(() => {});
+          }
+
+          // Sync removed members during edit mode:
+          const keptEmails = new Set(addedMembers.map(m => m.email.toLowerCase()));
+          for (const existing of (myTeam.TeamMembers || [])) {
+            const existingEmail = (existing.User?.email || existing.email || '').toLowerCase();
+            if (existingEmail && !keptEmails.has(existingEmail) && !existing.is_leader && existing.role !== 'team_leader') {
+              await EventService.removeTeamMember(myTeam.id, existing.id || existing.iam_user_id).catch(() => {});
             }
           }
 
