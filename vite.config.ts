@@ -78,7 +78,7 @@ export default defineConfig(({ mode }) => ({
     alias: {
       '@': path.resolve(__dirname, './src'),
     },
-    dedupe: ['react', 'react-dom'], // ✅ IMPORTANT FIX
+    dedupe: ['react', 'react-dom', 'react-router-dom'], // ✅ IMPORTANT FIX
   },
 
   server: {
@@ -112,19 +112,37 @@ export default defineConfig(({ mode }) => ({
         entryFileNames: 'assets/[name]-[hash].js',
         assetFileNames: 'assets/[name]-[hash].[ext]',
         manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (id.includes('@mui') || id.includes('@emotion')) {
-              return 'vendor-mui';
-            }
-            if (id.includes('chart.js') || id.includes('react-chartjs-2') || id.includes('recharts')) {
-              return 'vendor-charts';
-            }
-            if (id.includes('framer-motion') || id.includes('lucide-react')) {
-              return 'vendor-motion';
-            }
-            if (id.includes('@dnd-kit')) {
-              return 'vendor-dnd';
-            }
+          const normalized = id.replace(/\\/g, '/');
+          const lastNodeModulesIndex = normalized.lastIndexOf('/node_modules/');
+          if (lastNodeModulesIndex === -1) return;
+
+          const afterNodeModules = normalized.slice(lastNodeModulesIndex + 14);
+          const parts = afterNodeModules.split('/');
+          const pkg = parts[0].startsWith('@') ? `${parts[0]}/${parts[1]}` : parts[0];
+
+          // 1. React core runtime & routing must always be unified first to prevent multiple reconciler instances
+          if (
+            pkg === 'react' ||
+            pkg === 'react-dom' ||
+            pkg === 'scheduler' ||
+            pkg === 'react-router' ||
+            pkg === 'react-router-dom'
+          ) {
+            return 'vendor-react';
+          }
+
+          // 2. Heavy UI and visualization libraries
+          if (pkg.startsWith('@mui/') || pkg.startsWith('@emotion/')) {
+            return 'vendor-mui';
+          }
+          if (pkg === 'chart.js' || pkg === 'react-chartjs-2' || pkg === 'recharts') {
+            return 'vendor-charts';
+          }
+          if (pkg === 'framer-motion' || pkg === 'lucide-react') {
+            return 'vendor-motion';
+          }
+          if (pkg.startsWith('@dnd-kit/')) {
+            return 'vendor-dnd';
           }
         },
       },
@@ -132,6 +150,6 @@ export default defineConfig(({ mode }) => ({
   },
 
   optimizeDeps: {
-    include: ['react', 'react-dom', 'framer-motion'], // ✅ IMPORTANT FIX
+    include: ['react', 'react-dom', 'react-router-dom', 'framer-motion'], // ✅ IMPORTANT FIX
   },
 }));
