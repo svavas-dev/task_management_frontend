@@ -323,8 +323,6 @@ const TeamTab: React.FC<TeamTabProps> = ({ projectId }) => {
 
       const transformed: JoinRequest[] = filtered.map(
         (request: ApiJoinRequest) => {
-          console.log("REQUEST OBJECT:", request);
-          console.log("REQUEST NAME:", request.senderId);
           const profile = request.senderProfile || request.profile || {};
 
           const skillsArray = Array.isArray(profile.skills)

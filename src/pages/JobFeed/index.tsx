@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '@/components/layout';
 import { StudentProfileService } from '@/services/studentProfile.service';
-import { toast, Toaster } from 'react-hot-toast';
+import { toast } from '@/utils/toast';
 import { 
   Briefcase, Search, Filter, Layers, Code, 
   Send
@@ -141,7 +141,6 @@ const JobFeed: React.FC = () => {
 
   return (
     <Layout>
-      <Toaster position="top-right" />
       <div className="max-w-7xl mx-auto px-4 py-6 space-y-6 min-h-[85vh]">
         {/* Top Header Banner */}
         <div className="p-6 rounded-3xl bg-gradient-to-r from-[#2D5A27] via-[#1B4332] to-[#3B2F2F] text-white shadow-lg space-y-3 relative overflow-hidden">

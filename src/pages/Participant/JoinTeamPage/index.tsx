@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { EventService } from '@/services/event.service';
 import { StudentProfileService } from '@/services/studentProfile.service';
 import Layout from '@/components/layout';
-import { toast, Toaster } from 'react-hot-toast';
+import { toast } from '@/utils/toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Users, Search, UserPlus, KeyRound,
@@ -164,8 +164,6 @@ export const JoinTeamPage: React.FC = () => {
 
   return (
     <Layout>
-      <Toaster position="top-right" />
-
       {/* FULL VIEWPORT CONTAINER */}
       <div className="w-full min-h-screen bg-[#FBF9F5] text-stone-900 font-sans pb-24">
         

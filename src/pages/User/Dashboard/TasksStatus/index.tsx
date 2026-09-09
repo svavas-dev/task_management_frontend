@@ -1418,8 +1418,8 @@ const KanbanViewComponent: React.FC<{
 
 // Main TaskStats Component - Simplified without wrapper container
 const TaskStats: React.FC<TaskStatsProps> = ({ tasks = [], onRefreshTasks }) => {
-  const handleTaskClick = async (taskId: string) => {
-    console.log("Task clicked:", taskId);
+  const handleTaskClick = async (_taskId: string) => {
+    // Task click handler
   };
 
   return (

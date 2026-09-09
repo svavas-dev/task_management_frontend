@@ -5,7 +5,7 @@ import { StudentProfileService } from '@/services/studentProfile.service';
 import { CandidateProfileModal } from '@/components/CandidateProfileModal';
 import { RoleVacancyInviteModal } from '@/components/RoleVacancyInviteModal';
 import Layout from '@/components/layout';
-import { toast, Toaster } from 'react-hot-toast';
+import { toast } from '@/utils/toast';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/hooks/useAuth';
 import {
@@ -132,8 +132,6 @@ export const CandidatesDirectoryPage: React.FC = () => {
 
   return (
     <Layout>
-      <Toaster position="top-right" />
-
       <div className="w-full min-h-screen bg-[#FBF9F5] text-stone-900 font-sans pb-24">
         {/* ══════════ MASTHEAD & SUMMARY ══════════ */}
         <div className="w-full px-4 sm:px-6 lg:px-10 pt-8 pb-6">
@@ -409,6 +407,7 @@ export const CandidatesDirectoryPage: React.FC = () => {
           onClose={() => setIsInviteModalOpen(false)}
           eventId={eventId || ''}
           teamId={team?.id || ''}
+          inviteCode={team?.invite_code}
           prefillCandidate={selectedCandidateForInvite}
           onInviteSuccess={() => {
             if (selectedCandidateForInvite) {

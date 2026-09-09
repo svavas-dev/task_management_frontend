@@ -61,7 +61,6 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={() => {
-                  console.log(`Switching to ${view} view`);
                   setActiveView(view);
                 }}
                 className={`px-4 py-2 rounded-xl font-medium capitalize ${
@@ -91,7 +90,6 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => {
-              console.log("Opening task creation modal");
               setShowTaskModal(true);
             }}
             disabled={loading.members || loading.csfs || !projectId}

@@ -5,7 +5,7 @@ import { EventService } from '@/services/event.service';
 import { StudentProfileService } from '@/services/studentProfile.service';
 import { Event } from '@/types';
 import Layout from '@/components/layout';
-import { toast, Toaster } from 'react-hot-toast';
+import { toast } from '@/utils/toast';
 import { motion } from 'framer-motion';
 import { emitRealtimeEvent } from '@/utils/realtimeSync';
 import {
@@ -244,6 +244,11 @@ export const CreateTeamPage: React.FC = () => {
   const handleAddStudentMember = () => {
     if (!verifiedStudentResult) return;
 
+    if (addedMembers.length >= 3) {
+      toast.error('Direct Invite Quota: You have used your 3 free direct email invites. Additional teammates can join using your Team Code after creating your team!');
+      return;
+    }
+
     const maxTeamSize = Number(event?.guidelines?.max_team_size || (event as any)?.max_team_size || 6);
     if (1 + addedMembers.length >= maxTeamSize) {
       toast.error(`Cannot add member: Maximum team capacity of ${maxTeamSize} members reached.`);
@@ -444,7 +449,13 @@ export const CreateTeamPage: React.FC = () => {
       navigate(`/events/${eventId}/team-settings`);
     } catch (err: any) {
       console.error('Failed to create team:', err);
-      toast.error(err?.response?.data?.message || 'Failed to create team. Please try again.');
+      const errorField = err?.response?.data?.error;
+      const errorMsg =
+        (typeof errorField === 'string' ? errorField : errorField?.message) ||
+        (typeof err?.response?.data?.message === 'string' ? err.response.data.message : undefined) ||
+        (typeof err?.message === 'string' ? err.message : undefined) ||
+        'Failed to create team. Please try again.';
+      toast.error(errorMsg);
     } finally {
       setLoading(false);
     }
@@ -459,7 +470,6 @@ export const CreateTeamPage: React.FC = () => {
 
   return (
     <Layout>
-      <Toaster position="top-right" />
       <div className="w-full px-4 sm:px-6 lg:px-8 py-5 bg-[#FBF9F5] font-sans">
         
         {/* ═══════ FIXED CONTAINER (MATCHING EVENT CREATION FORM) ═══════ */}
@@ -790,6 +800,16 @@ export const CreateTeamPage: React.FC = () => {
                       </div>
                       <span className="text-[10px] font-bold text-stone-500">
                         {addedMembers.length} Added
+                      </span>
+                    </div>
+
+                    {/* Direct Invite Limit Notice */}
+                    <div className="p-3 rounded-xl border border-stone-200 bg-stone-50 text-stone-700 text-xs flex items-center justify-between">
+                      <span className="font-medium text-[11px] leading-tight">
+                        💡 <strong>Direct Invite Quota:</strong> 3 free direct email invites included. Additional members can join using your Team Code after creation.
+                      </span>
+                      <span className="font-bold text-[10px] px-2 py-0.5 rounded bg-stone-200 text-stone-800 shrink-0 ml-2">
+                        {`${Math.min(addedMembers.length, 3)}/3 Used`}
                       </span>
                     </div>
 

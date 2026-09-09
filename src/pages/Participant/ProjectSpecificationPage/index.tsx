@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Layout from '@/components/layout';
 import { EventService } from '@/services/event.service';
-import { toast, Toaster } from 'react-hot-toast';
+import { toast } from '@/utils/toast';
 import {
   ArrowLeft, ArrowRight, CheckCircle2, Save, Send,
   ShieldCheck, Plus, X, Users, Loader2, Check,
@@ -323,8 +323,6 @@ export const ProjectSpecificationPage: React.FC = () => {
 
   return (
     <Layout>
-      <Toaster position="top-right" />
-
       <div className="w-full min-h-[calc(100vh-112px)] p-4 sm:p-6 lg:p-8 select-none bg-[#FAF7F2]">
         
         {/* ═══════ TOP WORKSPACE BREADCRUMB ═══════ */}

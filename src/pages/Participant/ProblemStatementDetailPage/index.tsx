@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { StudentProfileService } from '@/services/studentProfile.service';
 import { EventService } from '@/services/event.service';
 import Layout from '@/components/layout';
-import { toast, Toaster } from 'react-hot-toast';
+import { toast } from '@/utils/toast';
 import { emitRealtimeEvent } from '@/utils/realtimeSync';
 import {
   ArrowLeft, Target, Users, Check,
@@ -157,8 +157,6 @@ export const ProblemStatementDetailPage: React.FC = () => {
 
   return (
     <Layout>
-      <Toaster position="top-right" />
-
       <div className="w-full min-h-screen bg-[#FAF8F5] text-stone-900 font-sans pb-24">
         <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
 

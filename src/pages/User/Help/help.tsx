@@ -259,8 +259,6 @@ const HelpSupport: React.FC = () => {
       ...prev,
       [faqId]: type,
     }));
-    // In a real app, you'd send this to your analytics
-    console.log(`FAQ ${faqId} marked as ${type}`);
   };
 
   // Handle contact form submission
@@ -272,7 +270,6 @@ const HelpSupport: React.FC = () => {
     // Simulate API call
     await new Promise(resolve => setTimeout(resolve, 1500));
     
-    console.log('Support ticket submitted:', ticketForm);
     setSubmitSuccess(true);
     
     // Reset form after success

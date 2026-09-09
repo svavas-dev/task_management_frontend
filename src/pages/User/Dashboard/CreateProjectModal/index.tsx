@@ -192,7 +192,6 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
       };
 
       const response = await registerProject(payload);
-      console.log("Project created successfully:", response);
 
       // Instantly trigger Chatroom workspace auto-provisioning
       getChannels().catch(() => {});

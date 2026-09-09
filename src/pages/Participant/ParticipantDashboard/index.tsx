@@ -9,7 +9,7 @@ import { CandidateProfileModal } from '@/components/CandidateProfileModal';
 import { FacultyProfileModal } from '@/components/FacultyProfileModal';
 import { Event, Team, QAThread } from '@/types';
 import Layout from '@/components/layout';
-import { toast, Toaster } from 'react-hot-toast';
+import { toast } from '@/utils/toast';
 import { 
   Users, Layers, MessageSquare, Check, UserPlus,
   Send, HelpCircle, Plus, X, ArrowRight, UserCheck,
@@ -27,6 +27,7 @@ import TeamMemberDashboard from '@/pages/ProjectMember/Dashboard/index';
 import { ProblemEnquiryCanvas } from '@/components/ProblemEnquiryCanvas';
 import NoticeBoardView from '@/components/NoticeBoard/NoticeBoardView';
 import SubmissionsFeedbackTab from '@/components/SubmissionsFeedback/SubmissionsFeedbackTab';
+import { DisqualifiedEventOverlay } from '@/components/DisqualifiedEventOverlay';
 
 const isFemaleGender = (val: any) => {
   if (!val) return false;
@@ -212,8 +213,37 @@ const ParticipantDashboard: React.FC = () => {
   const [qaCategoryFilter, setQaCategoryFilter] = useState<string>('All');
   const [qaSearchQuery, setQaSearchQuery] = useState<string>('');
 
-  // 5 STREAMLINED HACKATHON WORKSPACE TABS
-  const [workspaceSubTab, setWorkspaceSubTab] = useState<'tasks' | 'problem_canvas' | 'submissions_feedback' | 'discussions' | 'notice_board'>('tasks');
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // 5 STREAMLINED HACKATHON WORKSPACE TABS WITH URL PERSISTENCE
+  type WorkspaceSubTabType = 'tasks' | 'problem_canvas' | 'submissions_feedback' | 'discussions' | 'notice_board';
+  
+  const getSubTabFromUrl = (params: URLSearchParams): WorkspaceSubTabType => {
+    const rawTab = params.get('tab');
+    if (!rawTab) return 'tasks';
+    if (rawTab === 'problem_canvas' || rawTab === 'canvas') return 'problem_canvas';
+    if (rawTab === 'submissions_feedback' || rawTab === 'submissions') return 'submissions_feedback';
+    if (rawTab === 'discussions') return 'discussions';
+    if (rawTab === 'notice_board' || rawTab === 'notice') return 'notice_board';
+    return 'tasks';
+  };
+
+  const [workspaceSubTab, setWorkspaceSubTabState] = useState<WorkspaceSubTabType>(() => getSubTabFromUrl(searchParams));
+
+  const setWorkspaceSubTab = (newTab: WorkspaceSubTabType) => {
+    setWorkspaceSubTabState(newTab);
+    const updated = new URLSearchParams(searchParams);
+    updated.set('tab', newTab);
+    setSearchParams(updated, { replace: true });
+  };
+
+  // Sync state if URL query param changes externally or on browser back/forward
+  useEffect(() => {
+    const tabFromUrl = getSubTabFromUrl(searchParams);
+    if (tabFromUrl !== workspaceSubTab) {
+      setWorkspaceSubTabState(tabFromUrl);
+    }
+  }, [searchParams]);
 
   // Team & Mentor Discussions State (Scoped by team_id primary key)
   const [teamDiscussions, setTeamDiscussions] = useState<any[]>([]);
@@ -262,7 +292,6 @@ const ParticipantDashboard: React.FC = () => {
   const [selectedTeamModal, setSelectedTeamModal] = useState<any | null>(null);
 
   // MENTOR 2-TAB HUB STATE ('overview' | 'notices') WITH URL ROUTING
-  const [searchParams, setSearchParams] = useSearchParams();
   const mentorTab = searchParams.get('tab') === 'notices' ? 'notices' : 'overview';
   const setMentorTab = (tab: 'overview' | 'notices') => {
     setSearchParams({ tab });
@@ -770,7 +799,7 @@ const ParticipantDashboard: React.FC = () => {
 
       // In-app notification alert for pending team invitations
       if (invs && invs.length > 0 && !liveTeam) {
-        toast((t) => (
+        toast((t: any) => (
           <div className="flex items-center gap-3">
             <span className="text-lg">📬</span>
             <div className="text-xs">
@@ -1121,10 +1150,24 @@ const ParticipantDashboard: React.FC = () => {
   useEffect(() => {
     if (workspaceSubTab === 'discussions' && team?.id) {
       loadTeamDiscussions();
+
+      const handleVisibility = () => {
+        if (document.visibilityState === 'visible') {
+          loadTeamDiscussions(true);
+        }
+      };
+      document.addEventListener('visibilitychange', handleVisibility);
+
       const interval = setInterval(() => {
-        loadTeamDiscussions(true);
-      }, 4000);
-      return () => clearInterval(interval);
+        if (document.visibilityState === 'visible') {
+          loadTeamDiscussions(true);
+        }
+      }, 12000);
+
+      return () => {
+        clearInterval(interval);
+        document.removeEventListener('visibilitychange', handleVisibility);
+      };
     }
   }, [workspaceSubTab, team?.id]);
 
@@ -1360,16 +1403,20 @@ const ParticipantDashboard: React.FC = () => {
     // 4. Faculty mentor onboarding & custom governance allocation check
     const mentorPolicy = guidelines.mentor_allocation_policy || {};
     const isCustomMentorPolicy = Boolean(mentorPolicy.enabled);
-    const mentorMode = mentorPolicy.mode || 'exact';
-    const requiredExactMentors = Number(mentorPolicy.exact_count) || 2;
-    const minRequiredMentors = Number(mentorPolicy.min_mentors) || 2;
-    const maxPermittedMentors = Number(mentorPolicy.max_mentors) || 4;
-
     const isSingleMentorAssigned = Boolean(
       (team as any)?.mentor_status === 'assigned' ||
       (team as any)?.mentor_id ||
       (onboardedMentor && (team as any)?.mentor_status !== 'invited' && (team as any)?.mentor_status !== 'declined')
     );
+    const isMentorCompulsory = (() => {
+      if (mentorPolicy.enabled === false) return false;
+      if (mentorPolicy.is_compulsory !== undefined) return Boolean(mentorPolicy.is_compulsory);
+      return true; // Legacy default: compulsory
+    })();
+    const mentorMode = mentorPolicy.mode || 'exact';
+    const requiredExactMentors = Number(mentorPolicy.exact_count) || 2;
+    const minRequiredMentors = Number(mentorPolicy.min_mentors) || 2;
+    const maxPermittedMentors = Number(mentorPolicy.max_mentors) || 4;
     const isMentorInvited = Boolean(
       ((team as any)?.mentor_status === 'invited' || (team as any)?.mentor_invitation?.status === 'pending') && !isSingleMentorAssigned
     );
@@ -1382,37 +1429,43 @@ const ParticipantDashboard: React.FC = () => {
       isSingleMentorAssigned ? 1 : 0
     );
 
-    let mentorOk = isSingleMentorAssigned;
+    let mentorOk = !isMentorCompulsory || isSingleMentorAssigned;
     let mentorValueText = '';
     let mentorSubText = '';
     let mentorStatusText = '';
 
     if (!isCustomMentorPolicy) {
       // Default rule: max 1 mentor per team
-      mentorOk = isSingleMentorAssigned;
+      mentorOk = !isMentorCompulsory || isSingleMentorAssigned;
       mentorValueText = isSingleMentorAssigned
         ? ((team as any)?.mentor_name || onboardedMentor?.name || activeMentors[0]?.User?.display_name || activeMentors[0]?.User?.name || 'Assigned')
         : isMentorInvited
           ? `Invited: ${(team as any)?.mentor_name || 'Pending'}`
           : isMentorDeclined
             ? 'Invite Declined'
-            : 'Not Onboarded';
+            : isMentorCompulsory
+              ? 'Not Onboarded'
+              : 'Optional (Not Assigned)';
       mentorSubText = isSingleMentorAssigned
         ? 'Faculty Mentorship • Active'
         : isMentorInvited
           ? 'Awaiting Faculty Acceptance'
           : isMentorDeclined
             ? 'Mentor Declined Request'
-            : 'Faculty Mentorship (Max 1)';
-      mentorStatusText = mentorOk
+            : isMentorCompulsory
+              ? 'Faculty Mentorship (Mandatory)'
+              : 'Faculty Mentorship (Optional)';
+      mentorStatusText = isSingleMentorAssigned
         ? 'Faculty mentor assigned & active.'
         : isMentorInvited
           ? 'Invitation sent. Waiting for faculty acceptance.'
           : isMentorDeclined
             ? 'Mentor declined request. Please invite another mentor.'
-            : 'Onboard a faculty mentor to guide team execution.';
+            : isMentorCompulsory
+              ? 'Onboard a faculty mentor to guide team execution.'
+              : 'Faculty mentor is optional for this event.';
 
-      if (!mentorOk) {
+      if (isMentorCompulsory && !mentorOk) {
         if (isMentorInvited) {
           errors.push(`Faculty Mentor invitation sent to ${(team as any)?.mentor_name || 'mentor'}. Awaiting acceptance.`);
         } else if (isMentorDeclined) {
@@ -1422,33 +1475,35 @@ const ParticipantDashboard: React.FC = () => {
         }
       }
     } else if (mentorMode === 'exact') {
-      mentorOk = assignedMentorCount >= requiredExactMentors;
+      mentorOk = !isMentorCompulsory || assignedMentorCount >= requiredExactMentors;
       mentorValueText = `${assignedMentorCount} / ${requiredExactMentors} Mentors`;
       mentorSubText = `Requires exactly ${requiredExactMentors} mentors per team`;
-      mentorStatusText = mentorOk
+      mentorStatusText = assignedMentorCount >= requiredExactMentors
         ? `All ${requiredExactMentors} required mentors assigned & active.`
-        : `Need ${requiredExactMentors - assignedMentorCount} more mentor(s) to fulfill governance quota.`;
+        : isMentorCompulsory
+          ? `Need ${requiredExactMentors - assignedMentorCount} more mentor(s) to fulfill governance quota.`
+          : `Optional: ${assignedMentorCount} active of ${requiredExactMentors} allocated slots.`;
 
-      if (!mentorOk) {
+      if (isMentorCompulsory && !mentorOk) {
         errors.push(`Team requires ${requiredExactMentors} faculty mentors. Currently has ${assignedMentorCount}.`);
       }
     } else {
       // Range mode
-      mentorOk = assignedMentorCount >= minRequiredMentors && assignedMentorCount <= maxPermittedMentors;
+      mentorOk = !isMentorCompulsory || (assignedMentorCount >= minRequiredMentors && assignedMentorCount <= maxPermittedMentors);
       mentorValueText = `${assignedMentorCount} / ${minRequiredMentors} Mentors`;
       mentorSubText = `Permitted Range: ${minRequiredMentors}–${maxPermittedMentors} Mentors`;
       mentorStatusText = assignedMentorCount > maxPermittedMentors
         ? `⚠️ Exceeds maximum permitted mentors (${maxPermittedMentors} max)`
-        : mentorOk
+        : assignedMentorCount >= minRequiredMentors
         ? `Mentor range requirement satisfied (${minRequiredMentors}–${maxPermittedMentors} active).`
-        : `Need ${minRequiredMentors - assignedMentorCount} more mentor(s) to meet minimum.`;
+        : isMentorCompulsory
+        ? `Need ${minRequiredMentors - assignedMentorCount} more mentor(s) to meet minimum.`
+        : `Optional: ${assignedMentorCount} mentors active.`;
 
-      if (!mentorOk) {
-        if (assignedMentorCount < minRequiredMentors) {
-          errors.push(`Team requires at least ${minRequiredMentors} faculty mentors. Currently has ${assignedMentorCount}.`);
-        } else if (assignedMentorCount > maxPermittedMentors) {
-          errors.push(`Team exceeds maximum mentor limit of ${maxPermittedMentors}. Currently has ${assignedMentorCount}.`);
-        }
+      if (assignedMentorCount > maxPermittedMentors) {
+        errors.push(`Team exceeds maximum mentor limit of ${maxPermittedMentors}. Currently has ${assignedMentorCount}.`);
+      } else if (isMentorCompulsory && !mentorOk) {
+        errors.push(`Team requires at least ${minRequiredMentors} faculty mentors. Currently has ${assignedMentorCount}.`);
       }
     }
 
@@ -1669,7 +1724,6 @@ const ParticipantDashboard: React.FC = () => {
   if (isInitializing) {
     return (
       <Layout>
-        <Toaster position="top-right" />
         <div className="min-h-[82vh] flex items-center justify-center p-6 bg-[#FAF8F5]">
           <div className="flex flex-col items-center gap-3 text-stone-600">
             <div className="w-10 h-10 border-4 border-[#1B4332] border-t-transparent rounded-full animate-spin" />
@@ -1683,7 +1737,6 @@ const ParticipantDashboard: React.FC = () => {
   if (!isProfileComplete) {
     return (
       <Layout>
-        <Toaster position="top-right" />
         <div className="min-h-[82vh] flex items-center justify-center p-6 bg-[#FAF7F2]">
           <div className="flex flex-col items-center gap-3 text-stone-600">
             <div className="w-10 h-10 border-4 border-[#1B4332] border-t-transparent rounded-full animate-spin" />
@@ -1698,7 +1751,6 @@ const ParticipantDashboard: React.FC = () => {
   if (!selectedEvent) {
     return (
       <Layout>
-        <Toaster position="top-right" />
         <div className="min-h-[82vh] flex items-center justify-center p-6 bg-[#FAF8F5]">
           <div className="p-8 rounded-3xl bg-white border border-[#E8DFD1] shadow-lg text-center max-w-md space-y-4">
             <h2 className="text-xl font-black text-stone-900">No Event Found</h2>
@@ -1715,10 +1767,29 @@ const ParticipantDashboard: React.FC = () => {
     );
   }
 
+  if (team && (team.status === 'disqualified' || team.status === 'rejected')) {
+    const meta = (team as any).meta_data || {};
+    const reason =
+      team.status === 'disqualified'
+        ? meta.disqualification?.reason || (team as any).disqualification_reason
+        : meta.rejection?.reason || (team as any).rejection_reason;
+
+    return (
+      <Layout>
+        <DisqualifiedEventOverlay
+          status={team.status}
+          reason={reason}
+          teamName={team.name}
+          eventName={selectedEvent?.name}
+          onAction={() => navigate('/user-dashboard')}
+        />
+      </Layout>
+    );
+  }
+
   if (isJoiningTeam && selectedEvent) {
     return (
       <Layout>
-        <Toaster position="top-right" />
         <div className="w-full px-4 sm:px-6 lg:px-8 py-5 space-y-5 bg-[#FBF9F5] min-h-[85vh] font-sans">
           {/* Top Bar */}
           <div className="flex items-center justify-between pb-1">
@@ -2076,8 +2147,6 @@ const ParticipantDashboard: React.FC = () => {
   if (isMentorUser && selectedEvent) {
     return (
       <Layout>
-        <Toaster position="top-right" />
-
         {/* CANDIDATE PROFILE DOSSIER MODAL */}
         <CandidateProfileModal
           isOpen={Boolean(selectedCandidateModal)}
@@ -2778,7 +2847,6 @@ const ParticipantDashboard: React.FC = () => {
 
     return (
       <Layout>
-        <Toaster position="top-right" />
         {renderInvitationsModal()}
 
         <div className="w-full px-4 sm:px-6 lg:px-8 py-10 bg-[#FBF9F5] font-sans min-h-[calc(100vh-4rem)] flex items-center justify-center">
@@ -3078,7 +3146,6 @@ const ParticipantDashboard: React.FC = () => {
   if (showTeamSettings) {
     return (
       <Layout>
-        <Toaster position="top-right" />
         {renderInvitationsModal()}
         {renderAssignRoleModal()}
         <div className="w-full px-2 sm:px-4 py-4 space-y-6 bg-[#FAF8F5] min-h-[85vh]">
@@ -3983,6 +4050,7 @@ const ParticipantDashboard: React.FC = () => {
           maxTeamSize={teamConstraints.maxSize}
           isMaxCapacityReached={teamConstraints.isMaxCapacityReached}
           prefillCandidate={prefillInviteCandidate}
+          inviteCode={team?.invite_code}
           onMemberAdded={(newMember) => {
             setTeamMembers([...teamMembers, newMember]);
           }}
@@ -4070,7 +4138,6 @@ const ParticipantDashboard: React.FC = () => {
 
   return (
     <Layout>
-      <Toaster position="top-right" />
       {renderInvitationsModal()}
       {renderAssignRoleModal()}
 
@@ -4192,12 +4259,19 @@ const ParticipantDashboard: React.FC = () => {
 
             {/* ══════════════ TAB 2: PROBLEM ENQUIRY CANVAS (SHARED LIVE SIMULTANEOUS WORKSPACE) ══════════════ */}
             {workspaceSubTab === 'problem_canvas' && (
-              <div className="w-full max-w-7xl mx-auto">
+              <div className="w-full">
                 <ProblemEnquiryCanvas
                   teamId={(team as any)?.id || activeProjectId}
                   eventId={selectedEvent?.id || eventId}
                   initialProblemStatement={(team as any)?.ps_title || (team as any)?.TeamProblemStatements?.[0]?.ProblemStatement?.title || ''}
                   currentUserDisplayName={user?.display_name || user?.name || (isCurrentUserLeader ? 'Team Leader' : 'Team Member')}
+                  exportMeta={{
+                    teamName: team?.name,
+                    inviteCode: team?.invite_code,
+                    problemTitle: (team as any)?.ps_title || (team as any)?.TeamProblemStatements?.[0]?.ProblemStatement?.title || selectedPS?.title,
+                    psId: (team as any)?.ps_id || (team as any)?.TeamProblemStatements?.[0]?.ProblemStatement?.ps_id,
+                    mentorName: team?.mentor_name || (team as any)?.mentor?.display_name,
+                  }}
                 />
               </div>
             )}
@@ -4216,7 +4290,7 @@ const ParticipantDashboard: React.FC = () => {
 
             {/* ══════════════ TAB 4: CONFIDENTIAL TEAM & MENTOR DISCUSSIONS FORUM ══════════════ */}
             {workspaceSubTab === 'discussions' && (
-              <div className="w-full max-w-5xl mx-auto">
+              <div className="w-full">
                 <div className="w-full bg-white border-2 border-[#E8DFD1] rounded-3xl shadow-sm overflow-hidden flex flex-col h-[740px]">
                   {/* Top Bar of Forum */}
                   <div className="px-5 py-3.5 bg-white border-b border-[#E8DFD1] flex items-center justify-between gap-4 shrink-0">
@@ -4865,6 +4939,7 @@ const ParticipantDashboard: React.FC = () => {
           maxTeamSize={teamConstraints.maxSize}
           isMaxCapacityReached={teamConstraints.isMaxCapacityReached}
           prefillCandidate={prefillInviteCandidate}
+          inviteCode={team?.invite_code}
           onMemberAdded={(newMember) => {
             setTeamMembers((prev) => [...prev, newMember]);
           }}

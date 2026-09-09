@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import Layout from '@/components/layout';
 import { EventService } from '@/services/event.service';
 import { useAuth } from '@/hooks/useAuth';
-import { toast, Toaster } from 'react-hot-toast';
+import { toast } from '@/utils/toast';
 import {
   Search, KeyRound, Users, Target,
   CheckCircle2, ChevronRight, UserPlus, Clock, ExternalLink,
@@ -146,8 +146,6 @@ export const EventProjectsListPage: React.FC = () => {
 
   return (
     <Layout>
-      <Toaster position="top-right" />
-
       <div className="w-full min-h-screen bg-[#FAF8F5] text-stone-900 font-sans pb-20">
         
         {/* ══════════ FULL VIEWPORT MAIN CONTENT ══════════ */}

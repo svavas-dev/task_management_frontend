@@ -199,7 +199,7 @@ export interface Team {
   logo_url: string | null;
   bio: string | null;
   skills: string[] | null;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'approved' | 'rejected' | 'disqualified' | string;
   availability: any | null;
   created_at: string;
   updated_at: string;

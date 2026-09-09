@@ -216,32 +216,37 @@ function App() {
         <AuthProvider>
           <EnterpriseProvider>
             <Toaster
-            position="top-right"
-            containerStyle={{ zIndex: 10000 }}
-            toastOptions={{
-              className: "text-sm font-medium",
-              style: {
-                borderRadius: "12px",
-                padding: "12px 16px",
-                fontSize: "14px",
-              },
-              duration: 4000,
-              success: {
-                duration: 3000,
-                iconTheme: {
-                  primary: "#10b981",
-                  secondary: "#ffffff",
+              position="top-right"
+              containerStyle={{ top: 76, right: 24, zIndex: 99999 }}
+              toastOptions={{
+                duration: 3500,
+                style: {
+                  background: '#1E293B',
+                  color: '#FFFFFF',
+                  borderRadius: '14px',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  padding: '12px 18px',
+                  boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.25), 0 8px 10px -6px rgba(0, 0, 0, 0.2)',
+                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                  maxWidth: '420px',
                 },
-              },
-              error: {
-                duration: 5000,
-                iconTheme: {
-                  primary: "#ef4444",
-                  secondary: "#ffffff",
+                success: {
+                  duration: 3000,
+                  iconTheme: {
+                    primary: '#10b981',
+                    secondary: '#ffffff',
+                  },
                 },
-              },
-            }}
-          />
+                error: {
+                  duration: 4500,
+                  iconTheme: {
+                    primary: '#ef4444',
+                    secondary: '#ffffff',
+                  },
+                },
+              }}
+            />
           <Suspense fallback={<DashboardSkeleton />}>
             <Routes>
               {/* Public Routes - Only accessible when NOT logged in */}

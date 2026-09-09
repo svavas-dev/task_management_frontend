@@ -159,13 +159,8 @@ const Dashboard: React.FC = () => {
 
   const refreshProjects = useCallback(async () => {
     try {
-      console.log("=== refreshProjects START ===");
-      console.log("Fetching projects from API...");
       const projectsRes = await getMyProjects();
-      console.log("API Response:", projectsRes);
-
       const projectData: DashboardProject[] = projectsRes.data.data || [];
-      console.log("Raw project data:", projectData);
 
       // Fetch user role for each project in parallel
       const projectsWithRoles = await Promise.all(
@@ -192,19 +187,9 @@ const Dashboard: React.FC = () => {
         progress: Math.floor(Math.random() * 100) + 1,
       }));
 
-      console.log("Normalized data:", normalizedData);
-      console.log(
-        "Setting projects state with",
-        normalizedData.length,
-        "projects",
-      );
-
       setProjects(normalizedData);
       const hasProjects = normalizedData.length > 0;
       setUserHasProjects(hasProjects);
-
-      console.log("userHasProjects set to:", hasProjects);
-      console.log("=== refreshProjects END ===");
     } catch (err) {
       console.error("Failed to refresh projects", err);
     }

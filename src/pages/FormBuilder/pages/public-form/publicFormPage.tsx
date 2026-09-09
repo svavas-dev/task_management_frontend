@@ -162,8 +162,11 @@ export default function PublicFormPage() {
       await responseApi.submit(form.id, answers);
       setSubmitted(true);
     } catch (err: any) {
+      const errorField = err.response?.data?.error;
       const msg =
-        err.response?.data?.error || "Failed to submit. Please try again.";
+        (typeof errorField === 'string' ? errorField : errorField?.message) ||
+        err.response?.data?.message ||
+        "Failed to submit. Please try again.";
       setErrorMsg(msg);
     } finally {
       setSubmitting(false);

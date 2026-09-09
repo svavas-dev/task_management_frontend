@@ -1,7 +1,9 @@
 import axios from "axios";
 
+const GATEWAY_URL = (import.meta.env.VITE_API_BASE_URL || 'https://api.sthitih.com').replace(/\/+$/, '');
+
 const apiClient = axios.create({
-  baseURL: `${import.meta.env.VITE_API_BASE_URL}/billing`,
+  baseURL: `${GATEWAY_URL}/billing`,
   withCredentials: true,
   headers: {
     "Content-Type": "application/json",

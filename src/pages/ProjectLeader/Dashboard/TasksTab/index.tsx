@@ -952,7 +952,7 @@ const TasksTab: React.FC<TasksTabProps> = ({
               subRes?.data?.data?.subtasks || subRes?.data?.data || [];
             subtasksData = formatSubtasks(subtaskArray);
           } catch (error) {
-            console.log("Error fetching subtasks:", error);
+            console.error("Error fetching subtasks:", error);
           }
         }
 

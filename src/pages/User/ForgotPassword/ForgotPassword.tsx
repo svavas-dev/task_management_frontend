@@ -221,10 +221,7 @@ const ForgotPassword = () => {
       isValid = false;
     }
 
-    if (!confirmPassword) {
-      newErrors.confirmPassword = "Confirm password is required";
-      isValid = false;
-    } else if (newPassword !== confirmPassword) {
+    if (newPassword !== confirmPassword) {
       newErrors.confirmPassword = "Passwords do not match";
       isValid = false;
     }
@@ -243,8 +240,8 @@ const ForgotPassword = () => {
 
     setIsLoading(true);
     try {
-      await forgotPassword(email.trim());
-      setApiSuccess(`Verification code sent to your registered email!`);
+      const res = await forgotPassword(email.trim());
+      setApiSuccess(res?.message || `Verification code sent to your registered email!`);
       setStep(2);
     } catch (err: any) {
       const msg =
@@ -285,13 +282,13 @@ const ForgotPassword = () => {
     setApiError("");
     setApiSuccess("");
     try {
-      await forgotPassword(email.trim());
-      setApiSuccess("Fresh verification code sent to your email!");
+      const res = await forgotPassword(email.trim());
+      setApiSuccess(res?.message || "Fresh verification code sent to your email!");
       setOtp("");
     } catch (err: any) {
-      setApiError(
-        err?.response?.data?.message || "Failed to resend code. Please try again."
-      );
+      const msg =
+        err?.response?.data?.message || "Failed to resend code. Please try again.";
+      setApiError(msg);
     } finally {
       setIsLoading(false);
     }
@@ -512,8 +509,9 @@ const ForgotPassword = () => {
                 type="button"
                 onClick={handleResendCode}
                 disabled={isLoading}
-                className="font-medium hover:underline disabled:opacity-50"
+                className="font-medium hover:underline disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 style={{ color: colors.desertSaddle }}
+                title="Resend verification code"
               >
                 Resend code
               </button>

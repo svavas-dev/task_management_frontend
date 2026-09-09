@@ -4,7 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { StudentProfileService } from '@/services/studentProfile.service';
 import { EventService } from '@/services/event.service';
 import Layout from '@/components/layout';
-import { toast, Toaster } from 'react-hot-toast';
+import { toast } from '@/utils/toast';
 import { motion } from 'framer-motion';
 import { emitRealtimeEvent } from '@/utils/realtimeSync';
 import {
@@ -141,8 +141,6 @@ export const ProblemStatementsSelectPage: React.FC = () => {
 
   return (
     <Layout>
-      <Toaster position="top-right" />
-
       <div className="w-full min-h-screen bg-[#FBF9F5] text-stone-900 font-sans pb-24">
 
         {/* ══════════ MASTHEAD & SEARCH ══════════ */}

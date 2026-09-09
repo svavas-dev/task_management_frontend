@@ -51,8 +51,6 @@ const MessagingSystem: React.FC<MessagingSystemProps> = ({ colors }) => {
     };
     setMessages([...messages, newMessage]);
     setMessageText('');
-    // api to be implemented here
-    console.log(`Message sent to channel ${activeChannel}`);
   };
 
   return (

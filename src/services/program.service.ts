@@ -122,7 +122,6 @@ export const claimQRCodeToken = async (token: string) => {
 
   try {
     const { data } = await axios.post(targetUrl, { token }, { headers });
-    console.log("✅ Successfully claimed QR token via Gateway:", targetUrl);
     return data;
   } catch (err: any) {
     console.error("❌ claimQRCodeToken error:", err?.response?.data?.message || err.message);

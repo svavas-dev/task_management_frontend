@@ -1,8 +1,10 @@
 // pisClient.ts
 import axios from "axios";
 
+const GATEWAY_URL = (import.meta.env.VITE_API_BASE_URL || 'https://api.sthitih.com').replace(/\/+$/, '');
+
 export const pisClient = axios.create({
-  baseURL: `${import.meta.env.VITE_API_BASE_URL}/pis`, // 👈 add /pis here
+  baseURL: `${GATEWAY_URL}/pis`, // 👈 add /pis here
   withCredentials: true,
   headers: {
     "Content-Type": "application/json",

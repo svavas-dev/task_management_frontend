@@ -70,7 +70,8 @@ export default defineConfig(({ mode }) => ({
   ],
 
   esbuild: {
-    drop: mode === 'production' ? ['console', 'debugger'] : [],
+    drop: mode === 'production' ? ['debugger'] : [],
+    pure: mode === 'production' ? ['console.log', 'console.info', 'console.debug', 'console.trace'] : [],
   },
 
   resolve: {

@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { EventService } from '@/services/event.service';
 import Layout from '@/components/layout';
-import { toast, Toaster } from 'react-hot-toast';
+import { toast } from '@/utils/toast';
 import {
   ArrowLeft, Users, Target,
   Send, UserCheck, CheckCircle2, Briefcase, Plus, X
@@ -265,8 +265,6 @@ export const TeamProfilePage: React.FC = () => {
 
   return (
     <Layout>
-      <Toaster position="top-right" />
-
       <div className="w-full min-h-screen bg-[#FAF6F0] text-stone-900 font-sans pb-16">
         
         {/* ══════════ TOP HEADER BAR ══════════ */}

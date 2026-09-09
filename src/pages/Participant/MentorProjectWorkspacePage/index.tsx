@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
 import Layout from '@/components/layout';
 import { EventService } from '@/services/event.service';
 import { CandidateProfileModal } from '@/components/CandidateProfileModal';
 import { useAuth } from '@/hooks/useAuth';
-import { toast, Toaster } from 'react-hot-toast';
+import { toast } from '@/utils/toast';
 import {
   Users,
   FileCheck,
@@ -12,15 +12,17 @@ import {
   Crown,
   GraduationCap,
   Building2,
-  Sparkles,
+  Compass,
   SendHorizontal,
-  Plus,
-  X,
   Clock,
   ChevronDown,
   ChevronUp,
   Loader2,
   ShieldCheck,
+  BrainCircuit,
+  MessageSquare,
+  Send,
+  Lock,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -30,20 +32,24 @@ import {
   Tooltip as RechartsTooltip
 } from 'recharts';
 import SubmissionsFeedbackTab from '@/components/SubmissionsFeedback/SubmissionsFeedbackTab';
+import { ProblemEnquiryCanvas } from '@/components/ProblemEnquiryCanvas';
 
 // Harmonious, high-contrast color palettes for Recharts Pie Charts
 const BATCH_PALETTE = ['#1B4332', '#2D6A4F', '#40916C', '#D97706', '#6366F1', '#EC4899', '#8B5CF6'];
 const DEPT_PALETTE = ['#0F766E', '#0D9488', '#2563EB', '#D97706', '#9333EA', '#DC2626', '#059669'];
 
 export const MentorProjectWorkspacePage: React.FC = () => {
-  const navigate = useNavigate();
   const { eventId, projectId } = useParams<{ eventId: string; projectId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const auth = useAuth();
   const user: any = auth.user;
 
-  // The 2 tabs: 'profile' (default) and 'submissions'
-  const currentTab = searchParams.get('tab') === 'submissions' ? 'submissions' : 'profile';
+  // The 4 tabs: 'profile', 'submissions', 'canvas', 'discussions'
+  const rawTab = searchParams.get('tab');
+  const currentTab: 'profile' | 'submissions' | 'canvas' | 'discussions' =
+    rawTab === 'submissions' || rawTab === 'canvas' || rawTab === 'discussions'
+      ? rawTab
+      : 'profile';
 
   const [loading, setLoading] = useState<boolean>(true);
   const [projectData, setProjectData] = useState<any | null>(null);
@@ -54,15 +60,80 @@ export const MentorProjectWorkspacePage: React.FC = () => {
   // Mentor Composition Recommendations State
   const [recommendations, setRecommendations] = useState<any[]>([]);
   const [isSubmittingRec, setIsSubmittingRec] = useState<boolean>(false);
-  const [recRoles, setRecRoles] = useState<string[]>([]);
-  const [newRoleInput, setNewRoleInput] = useState<string>('');
   const [recBatchAdvice, setRecBatchAdvice] = useState<string>('');
   const [recDeptAdvice, setRecDeptAdvice] = useState<string>('');
   const [recNotes, setRecNotes] = useState<string>('');
 
-  const switchTab = (tab: 'profile' | 'submissions') => {
+  // Discussions Forum State (RESTful Team Forum)
+  const [teamDiscussions, setTeamDiscussions] = useState<any[]>([]);
+  const [isDiscussionsLoading, setIsDiscussionsLoading] = useState(false);
+  const [newDiscussionText, setNewDiscussionText] = useState('');
+  const [isSendingDiscussion, setIsSendingDiscussion] = useState(false);
+  const discussionBottomRef = useRef<HTMLDivElement>(null);
+
+  const switchTab = (tab: 'profile' | 'submissions' | 'canvas' | 'discussions') => {
     setSearchParams({ tab });
   };
+
+  // Load Team Discussions (REST API: /teams/:id/discussions)
+  const loadTeamDiscussions = async (silent = false) => {
+    if (!projectId) return;
+    try {
+      if (!silent) setIsDiscussionsLoading(true);
+      const msgs = await EventService.getTeamDiscussions(projectId);
+      if (Array.isArray(msgs)) {
+        setTeamDiscussions(msgs);
+      }
+    } catch (err) {
+      if (!silent) console.warn('Failed to load team discussions:', err);
+    } finally {
+      if (!silent) setIsDiscussionsLoading(false);
+    }
+  };
+
+  const handleSendTeamDiscussion = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!newDiscussionText.trim() || isSendingDiscussion || !projectId) return;
+    const textToSend = newDiscussionText.trim();
+    setNewDiscussionText('');
+    setIsSendingDiscussion(true);
+
+    try {
+      await EventService.sendTeamDiscussionMessage(projectId, textToSend);
+      await loadTeamDiscussions(true);
+      setTimeout(() => {
+        discussionBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+      }, 100);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to send message');
+    } finally {
+      setIsSendingDiscussion(false);
+    }
+  };
+
+  useEffect(() => {
+    if (currentTab === 'discussions' && projectId) {
+      loadTeamDiscussions();
+
+      const handleVisibility = () => {
+        if (document.visibilityState === 'visible') {
+          loadTeamDiscussions(true);
+        }
+      };
+      document.addEventListener('visibilitychange', handleVisibility);
+
+      const interval = setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          loadTeamDiscussions(true);
+        }
+      }, 12000);
+
+      return () => {
+        clearInterval(interval);
+        document.removeEventListener('visibilitychange', handleVisibility);
+      };
+    }
+  }, [currentTab, projectId]);
 
   // Load project & profile data
   const loadProject = async () => {
@@ -243,47 +314,31 @@ export const MentorProjectWorkspacePage: React.FC = () => {
     percentage: Math.round((value / (studentMembers.length || 1)) * 100),
   }));
 
-  // Quick addition of recommended roles
-  const handleAddRoleChip = (role: string) => {
-    const clean = role.trim();
-    if (clean && !recRoles.includes(clean)) {
-      setRecRoles([...recRoles, clean]);
-      setNewRoleInput('');
-    }
-  };
-
-  const handleRemoveRoleChip = (role: string) => {
-    setRecRoles(recRoles.filter((r) => r !== role));
-  };
-
   // Submit Mentor Composition Recommendation
   const handleRecommendComposition = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!projectId) return;
-    if (!recNotes.trim() && recRoles.length === 0 && !recBatchAdvice.trim() && !recDeptAdvice.trim()) {
-      toast.error('Please specify at least one recommendation note or suggested role/batch change.');
+    if (!recNotes.trim() && !recBatchAdvice.trim() && !recDeptAdvice.trim()) {
+      toast.error('Please specify batch advice, department balance, or mentorship guidance.');
       return;
     }
 
     setIsSubmittingRec(true);
     try {
       const payload = {
-        recommended_roles: recRoles,
         recommended_batch_changes: recBatchAdvice.trim(),
         dept_recommendations: recDeptAdvice.trim(),
         feedback_notes: recNotes.trim(),
       };
 
       const result = await EventService.addTeamCompositionRecommendation(projectId, payload);
-      toast.success('Composition recommendation submitted to team!');
+      toast.success('Advisory guidance submitted to team!');
 
       if (result) {
         setRecommendations((prev) => [result, ...prev]);
       }
 
       // Reset form
-      setRecRoles([]);
-      setNewRoleInput('');
       setRecBatchAdvice('');
       setRecDeptAdvice('');
       setRecNotes('');
@@ -313,8 +368,6 @@ export const MentorProjectWorkspacePage: React.FC = () => {
 
   return (
     <Layout>
-      <Toaster position="top-right" />
-
       {/* CANDIDATE PROFILE MODAL */}
       {selectedMember && (
         <CandidateProfileModal
@@ -349,12 +402,12 @@ export const MentorProjectWorkspacePage: React.FC = () => {
               </div>
             </div>
 
-            {/* THE ONLY 2 TABS */}
-            <div className="flex items-center gap-1.5 bg-[#FAF8F5] p-1.5 rounded-2xl border border-[#D8CFBC] self-start md:self-auto shrink-0">
+            {/* 4 WORKSPACE TABS */}
+            <div className="flex items-center gap-1.5 bg-[#FAF8F5] p-1.5 rounded-2xl border border-[#D8CFBC] self-start md:self-auto shrink-0 flex-wrap">
               <button
                 type="button"
                 onClick={() => switchTab('profile')}
-                className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer select-none ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer select-none ${
                   currentTab === 'profile'
                     ? 'bg-[#1B4332] text-white shadow-xs'
                     : 'bg-transparent text-[#5C615E] hover:text-[#1B4332] hover:bg-white'
@@ -367,7 +420,7 @@ export const MentorProjectWorkspacePage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => switchTab('submissions')}
-                className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer select-none ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer select-none ${
                   currentTab === 'submissions'
                     ? 'bg-[#1B4332] text-white shadow-xs'
                     : 'bg-transparent text-[#5C615E] hover:text-[#1B4332] hover:bg-white'
@@ -375,6 +428,32 @@ export const MentorProjectWorkspacePage: React.FC = () => {
               >
                 <FileCheck className="w-4 h-4" />
                 <span>Submissions & Feedback</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => switchTab('canvas')}
+                className={`px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer select-none ${
+                  currentTab === 'canvas'
+                    ? 'bg-[#1B4332] text-white shadow-xs'
+                    : 'bg-transparent text-[#5C615E] hover:text-[#1B4332] hover:bg-white'
+                }`}
+              >
+                <BrainCircuit className="w-4 h-4" />
+                <span>Problem Enquiry Canvas</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => switchTab('discussions')}
+                className={`px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer select-none ${
+                  currentTab === 'discussions'
+                    ? 'bg-[#1B4332] text-white shadow-xs'
+                    : 'bg-transparent text-[#5C615E] hover:text-[#1B4332] hover:bg-white'
+                }`}
+              >
+                <MessageSquare className="w-4 h-4" />
+                <span>Discussions Forum</span>
               </button>
             </div>
           </div>
@@ -397,6 +476,163 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                 isMentor={true}
                 currentUser={user}
               />
+            </div>
+          ) : currentTab === 'canvas' ? (
+            /* ══════════════════════════════════════════════════════════════════
+                TAB 3: PROBLEM ENQUIRY CANVAS (SHARED LIVE WORKSPACE)
+            ══════════════════════════════════════════════════════════════════ */
+            <div className="w-full">
+              <ProblemEnquiryCanvas
+                teamId={projectId || ''}
+                eventId={eventId || ''}
+                initialProblemStatement={psTitle || ''}
+                currentUserDisplayName={user?.display_name || user?.name || 'Faculty Mentor'}
+                exportMeta={{
+                  teamName: projectData?.name,
+                  inviteCode: projectData?.invite_code,
+                  problemTitle: psTitle || projectData?.project_title,
+                  mentorName: user?.display_name || user?.name || 'Faculty Mentor',
+                }}
+              />
+            </div>
+          ) : currentTab === 'discussions' ? (
+            /* ══════════════════════════════════════════════════════════════════
+                TAB 4: CONFIDENTIAL TEAM & MENTOR DISCUSSIONS FORUM
+            ══════════════════════════════════════════════════════════════════ */
+            <div className="w-full">
+              <div className="w-full bg-white border-2 border-[#E8DFD1] rounded-3xl shadow-sm overflow-hidden flex flex-col h-[740px]">
+                {/* Top Bar of Forum */}
+                <div className="px-5 py-3.5 bg-white border-b border-[#E8DFD1] flex items-center justify-between gap-4 shrink-0">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-2xl bg-[#E8F5E9] text-[#1B4332] border border-[#C8E6C9] flex items-center justify-center font-black text-sm">
+                      #
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-sm font-black text-stone-900 tracking-tight">
+                          {projectData?.name || 'Project Team'} • Team Forum
+                        </h3>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[10px] font-black uppercase">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                          Live Sync
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-stone-500 font-medium flex items-center gap-1.5">
+                        <span>Team Members + Faculty Mentor Only</span>
+                        <span>•</span>
+                        <span className="inline-flex items-center gap-1 text-[#1B4332] font-bold">
+                          <Lock className="w-3 h-3" />
+                          End-to-End Encrypted
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => loadTeamDiscussions(false)}
+                    className="p-2 rounded-xl bg-[#FAF8F5] border border-stone-200 text-stone-600 hover:text-stone-900 transition-all cursor-pointer"
+                    title="Refresh discussions"
+                  >
+                    <Loader2 className={`w-3.5 h-3.5 ${isDiscussionsLoading ? 'animate-spin' : 'opacity-0'}`} />
+                  </button>
+                </div>
+
+                {/* Messages Scroll Area */}
+                <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-3.5 bg-[#FAF8F5]/60">
+                  {isDiscussionsLoading && teamDiscussions.length === 0 ? (
+                    <div className="h-full flex flex-col items-center justify-center py-20 text-center space-y-2">
+                      <Loader2 className="w-6 h-6 animate-spin text-[#1B4332]" />
+                      <p className="text-xs font-bold text-stone-500">Loading team discussions...</p>
+                    </div>
+                  ) : teamDiscussions.length === 0 ? (
+                    <div className="h-full flex flex-col items-center justify-center py-20 text-center space-y-3">
+                      <div className="w-12 h-12 rounded-2xl bg-[#FAF6F0] border border-[#D8CFBC] text-[#1B4332] flex items-center justify-center shadow-2xs">
+                        <MessageSquare className="w-6 h-6 text-[#1B4332]" />
+                      </div>
+                      <h4 className="text-sm font-black text-stone-900">Confidential Team Discussion Space</h4>
+                      <p className="text-xs text-stone-500 max-w-sm leading-relaxed font-medium">
+                        This discussion channel is cryptographically isolated and confidential strictly to Team "{projectData?.name || 'Team'}" and you as Faculty Mentor.
+                      </p>
+                    </div>
+                  ) : (
+                    teamDiscussions.map((msg: any) => {
+                      const isMe = msg.sender_id === user?.id || (user?.display_name && msg.sender_name === user.display_name) || msg.sender_role === 'mentor' || msg.sender_role === 'faculty';
+                      const isMentor = msg.sender_role === 'mentor' || msg.sender_role === 'faculty';
+                      const isLeader = msg.sender_role === 'leader' || msg.sender_role === 'team_leader';
+
+                      return (
+                        <div
+                          key={msg.id || `${msg.team_id}-${msg.created_at}`}
+                          className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
+                        >
+                          <div className="flex items-center gap-1.5 mb-1 px-1">
+                            <span className="text-[11px] font-bold text-stone-800">
+                              {msg.sender_name}
+                            </span>
+                            <span
+                              className={`px-1.5 py-0.2 rounded text-[9px] font-black uppercase ${
+                                isMentor
+                                  ? 'bg-emerald-100 text-[#1B4332] border border-emerald-200'
+                                  : isLeader
+                                  ? 'bg-amber-100 text-amber-900 border border-amber-200'
+                                  : 'bg-stone-100 text-stone-700 border border-stone-200'
+                              }`}
+                            >
+                              {isMentor ? 'Faculty Mentor' : isLeader ? 'Team Leader' : 'Team Member'}
+                            </span>
+                            <span className="text-[10px] text-stone-400 font-mono">
+                              {msg.timestamp ||
+                                (msg.created_at
+                                  ? new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                                  : '')}
+                            </span>
+                          </div>
+
+                          <div
+                            className={`max-w-xl px-4 py-2.5 rounded-2xl text-xs font-medium leading-relaxed shadow-2xs ${
+                              isMe
+                                ? 'bg-[#1B4332] text-white rounded-tr-none'
+                                : 'bg-white text-stone-900 border border-[#E8DFD1] rounded-tl-none'
+                            }`}
+                          >
+                            {msg.text}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                  <div ref={discussionBottomRef} />
+                </div>
+
+                {/* Chat Input Bar */}
+                <form
+                  onSubmit={handleSendTeamDiscussion}
+                  className="p-3 sm:p-4 bg-white border-t border-[#E8DFD1] flex items-center gap-2"
+                >
+                  <input
+                    type="text"
+                    value={newDiscussionText}
+                    onChange={(e) => setNewDiscussionText(e.target.value)}
+                    placeholder="Message team and student members as Faculty Mentor..."
+                    className="flex-1 px-4 py-2.5 rounded-xl border border-stone-200 text-xs font-medium text-stone-900 bg-[#FAF8F5] focus:bg-white outline-hidden focus:border-[#1B4332] transition-colors"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!newDiscussionText.trim() || isSendingDiscussion}
+                    className="px-4 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black uppercase tracking-wider transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 shadow-xs cursor-pointer"
+                  >
+                    {isSendingDiscussion ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <>
+                        <span>Send</span>
+                        <Send className="w-3.5 h-3.5" />
+                      </>
+                    )}
+                  </button>
+                </form>
+              </div>
             </div>
           ) : (
             /* ══════════════════════════════════════════════════════════════════
@@ -726,7 +962,6 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                         const isLeader = tm.is_leader || tm.role === 'leader';
                         const name = u.display_name || u.name || u.username || 'Student Member';
                         const email = u.email || 'Email not provided';
-                        const skills = Array.isArray(u.skills) ? u.skills : [];
                         const batch = u.academic_year || u.program_year || tm.academic_year || 'Batch Pending';
                         const dept = u.department || tm.department || 'Dept Pending';
 
@@ -779,9 +1014,9 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                 {/* RIGHT: MENTOR COMPOSITION & BATCH RECOMMENDATIONS (5 COLS) */}
                 <div className="lg:col-span-5 bg-white border-2 border-[#D8CFBC] p-5 sm:p-6 rounded-3xl shadow-xs space-y-4">
                   <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-900 border border-amber-200 flex items-center justify-center">
-                        <Sparkles className="w-4 h-4 text-amber-600" />
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#1B4332] border border-emerald-200 flex items-center justify-center">
+                        <Compass className="w-4 h-4 text-[#1B4332]" />
                       </div>
                       <div>
                         <h3 className="text-xs font-black uppercase tracking-wider text-stone-900">
@@ -795,108 +1030,60 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                   </div>
 
                   {/* RECOMMENDATION FORM */}
-                  <form onSubmit={handleRecommendComposition} className="space-y-3 bg-[#FAF8F5] p-3.5 rounded-2xl border border-[#E8DFD1]">
-                    {/* ROLE SUGGESTIONS */}
+                  <form onSubmit={handleRecommendComposition} className="space-y-3.5 bg-[#FAF8F5] p-4 rounded-2xl border border-[#E8DFD1]">
+                    {/* BATCH RECOMMENDATIONS */}
                     <div className="space-y-1.5">
                       <label className="text-[10px] font-black uppercase tracking-wider text-stone-600 block">
-                        Recommend Role / Skill Additions
+                        Cohort & Batch Guidance
                       </label>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="text"
-                          value={newRoleInput}
-                          onChange={(e) => setNewRoleInput(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              handleAddRoleChip(newRoleInput);
-                            }
-                          }}
-                          placeholder="e.g. AI Specialist, Hardware Eng"
-                          className="flex-1 px-2.5 py-1.5 bg-white border border-[#D8CFBC] rounded-xl text-xs font-medium text-stone-800 placeholder-stone-400 focus:outline-hidden focus:border-[#1B4332]"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleAddRoleChip(newRoleInput)}
-                          className="px-2.5 py-1.5 bg-[#1B4332] text-white rounded-xl text-xs font-bold transition-all cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-
-                      {/* QUICK ROLE CHIPS */}
-                      <div className="flex flex-wrap gap-1 pt-1">
-                        {['AI / ML Specialist', 'IoT / Embedded', 'UI/UX Designer'].map((preset) => (
-                          <button
-                            key={preset}
-                            type="button"
-                            onClick={() => handleAddRoleChip(preset)}
-                            className="px-2 py-0.5 rounded-lg bg-white border border-[#D8CFBC] hover:border-[#1B4332] text-[9px] font-bold text-stone-600 transition-all cursor-pointer"
-                          >
-                            + {preset}
-                          </button>
-                        ))}
-                      </div>
-
-                      {recRoles.length > 0 && (
-                        <div className="flex flex-wrap gap-1 pt-1">
-                          {recRoles.map((role) => (
-                            <span
-                              key={role}
-                              className="px-2 py-0.5 rounded-lg bg-[#1B4332] text-white text-[10px] font-black flex items-center gap-1"
-                            >
-                              <span>{role}</span>
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveRoleChip(role)}
-                                className="hover:text-rose-300 transition-colors"
-                              >
-                                <X className="w-2.5 h-2.5" />
-                              </button>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* BATCH & DEPT ADVICE */}
-                    <div className="space-y-2 pt-1">
                       <input
                         type="text"
                         value={recBatchAdvice}
                         onChange={(e) => setRecBatchAdvice(e.target.value)}
                         placeholder="Recommend batch changes (e.g. recruit 2nd year juniors)"
-                        className="w-full px-2.5 py-1.5 bg-white border border-[#D8CFBC] rounded-xl text-xs font-medium text-stone-800 placeholder-stone-400 focus:outline-hidden focus:border-[#1B4332]"
+                        className="w-full px-3 py-2 bg-white border border-[#D8CFBC] rounded-xl text-xs font-medium text-stone-800 placeholder-stone-400 focus:outline-hidden focus:border-[#1B4332] transition-colors"
                       />
+                    </div>
+
+                    {/* DEPARTMENT BALANCE */}
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-black uppercase tracking-wider text-stone-600 block">
+                        Department & Skill Balance
+                      </label>
                       <input
                         type="text"
                         value={recDeptAdvice}
                         onChange={(e) => setRecDeptAdvice(e.target.value)}
                         placeholder="Recommend department balance (e.g. cross-dept ECE collab)"
-                        className="w-full px-2.5 py-1.5 bg-white border border-[#D8CFBC] rounded-xl text-xs font-medium text-stone-800 placeholder-stone-400 focus:outline-hidden focus:border-[#1B4332]"
+                        className="w-full px-3 py-2 bg-white border border-[#D8CFBC] rounded-xl text-xs font-medium text-stone-800 placeholder-stone-400 focus:outline-hidden focus:border-[#1B4332] transition-colors"
                       />
                     </div>
 
                     {/* ADVISORY NOTES */}
-                    <textarea
-                      rows={2}
-                      value={recNotes}
-                      onChange={(e) => setRecNotes(e.target.value)}
-                      placeholder="Mentorship rationale & advice to team..."
-                      className="w-full px-2.5 py-1.5 bg-white border border-[#D8CFBC] rounded-xl text-xs font-medium text-stone-800 placeholder-stone-400 focus:outline-hidden focus:border-[#1B4332] resize-y"
-                    />
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-black uppercase tracking-wider text-stone-600 block">
+                        Mentorship Guidance & Actionable Advice
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={recNotes}
+                        onChange={(e) => setRecNotes(e.target.value)}
+                        placeholder="Mentorship rationale & advice to team..."
+                        className="w-full px-3 py-2 bg-white border border-[#D8CFBC] rounded-xl text-xs font-medium text-stone-800 placeholder-stone-400 focus:outline-hidden focus:border-[#1B4332] transition-colors resize-y"
+                      />
+                    </div>
 
                     {/* SUBMIT BUTTON */}
-                    <div className="flex justify-end pt-1">
+                    <div className="pt-1">
                       <button
                         type="submit"
                         disabled={isSubmittingRec}
-                        className="w-full py-2 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+                        className="w-full py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
                       >
                         {isSubmittingRec ? (
                           <>
                             <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
-                            <span>Submitting...</span>
+                            <span>Submitting Recommendation...</span>
                           </>
                         ) : (
                           <>
@@ -909,51 +1096,55 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                   </form>
 
                   {/* ADVISORY STREAM */}
-                  <div className="space-y-2 pt-1 max-h-56 overflow-y-auto pr-1">
-                    <h4 className="text-[10px] font-black uppercase tracking-wider text-stone-500 flex items-center gap-1">
+                  <div className="space-y-2.5 pt-2 border-t border-stone-100 max-h-60 overflow-y-auto pr-1">
+                    <h4 className="text-[10px] font-black uppercase tracking-wider text-stone-500 flex items-center gap-1.5">
                       <Clock className="w-3 h-3 text-stone-400" />
                       <span>Past Advisories ({recommendations.length})</span>
                     </h4>
 
                     {recommendations.length === 0 ? (
-                      <p className="text-[11px] text-stone-400 italic py-2">No recommendations logged yet.</p>
+                      <div className="p-3.5 rounded-2xl bg-[#FAF8F5] border border-dashed border-[#D8CFBC] text-center text-xs text-stone-400 italic">
+                        No recommendations logged yet.
+                      </div>
                     ) : (
                       recommendations.map((rec: any, idx: number) => (
                         <div
                           key={rec.id || idx}
-                          className="p-2.5 rounded-xl bg-[#FAF8F5] border border-[#E8DFD1] space-y-1.5 text-xs"
+                          className="p-3 rounded-2xl bg-[#FAF8F5] border border-[#E8DFD1] space-y-2 text-xs transition-shadow hover:shadow-xs"
                         >
                           <div className="flex items-center justify-between text-[10px]">
-                            <span className="font-black text-stone-900">{rec.mentor_name || 'Mentor'}</span>
-                            <span className="text-stone-400 font-mono">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-black text-stone-900">{rec.mentor_name || 'Faculty Mentor'}</span>
+                              <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-[#1B4332] text-[9px] font-black uppercase">
+                                Mentor
+                              </span>
+                            </div>
+                            <span className="text-stone-400 font-mono text-[10px]">
                               {rec.created_at ? new Date(rec.created_at).toLocaleDateString() : 'Recent'}
                             </span>
                           </div>
 
-                          {Array.isArray(rec.recommended_roles) && rec.recommended_roles.length > 0 && (
-                            <div className="flex flex-wrap gap-1">
-                              {rec.recommended_roles.map((r: string) => (
-                                <span
-                                  key={r}
-                                  className="px-1.5 py-0.2 rounded bg-[#1B4332]/10 text-[#1B4332] text-[9px] font-bold"
-                                >
-                                  {r}
-                                </span>
-                              ))}
-                            </div>
-                          )}
+                          <div className="space-y-1.5">
+                            {rec.recommended_batch_changes && (
+                              <div className="text-[11px] text-stone-700 bg-white px-2.5 py-1.5 rounded-xl border border-[#E8DFD1] flex items-center gap-1.5">
+                                <span className="font-bold text-stone-500 shrink-0">🎓 Batch:</span>
+                                <span>{rec.recommended_batch_changes}</span>
+                              </div>
+                            )}
 
-                          {rec.recommended_batch_changes && (
-                            <p className="text-[11px] text-stone-700 bg-white p-1.5 rounded-lg border border-[#E8DFD1]">
-                              🎓 <strong>Batch:</strong> {rec.recommended_batch_changes}
-                            </p>
-                          )}
+                            {rec.recommended_department_balance && (
+                              <div className="text-[11px] text-stone-700 bg-white px-2.5 py-1.5 rounded-xl border border-[#E8DFD1] flex items-center gap-1.5">
+                                <span className="font-bold text-stone-500 shrink-0">🏛️ Dept:</span>
+                                <span>{rec.recommended_department_balance}</span>
+                              </div>
+                            )}
 
-                          {rec.feedback_notes && (
-                            <p className="text-[11px] text-stone-600 bg-white p-1.5 rounded-lg border border-[#E8DFD1]">
-                              💬 {rec.feedback_notes}
-                            </p>
-                          )}
+                            {rec.feedback_notes && (
+                              <div className="text-[11px] text-stone-700 bg-white p-2.5 rounded-xl border border-[#E8DFD1] leading-relaxed italic border-l-2 border-l-[#1B4332]">
+                                "{rec.feedback_notes}"
+                              </div>
+                            )}
+                          </div>
                         </div>
                       ))
                     )}

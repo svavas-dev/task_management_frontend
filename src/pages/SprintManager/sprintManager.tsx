@@ -2373,7 +2373,6 @@ const SprintDetails: React.FC<SprintDetailsProps> = ({
 
         <SprintTasks
           tasks={sprintTasks}
-          onTaskClick={(task) => console.log("Task clicked", task)}
           onStatusChange={onUpdateTaskStatus}
           onRemoveTasks={handleRemoveFromSprint}
           onReorder={handleReorderTasks}

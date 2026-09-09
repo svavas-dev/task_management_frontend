@@ -50,7 +50,6 @@ const VacancyInvitationModal: React.FC<VacancyInvitationModalProps> = ({ isOpen,
     setTimeout(() => {
       setIsSending(false);
       setIsSuccess(true);
-      console.log(`Magic link invite sent to ${email} for role ${selectedRole}`);
     }, 1500);
   };
 

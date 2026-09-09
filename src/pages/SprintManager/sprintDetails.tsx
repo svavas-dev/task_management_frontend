@@ -88,8 +88,7 @@ const SprintDetails: React.FC<SprintDetailsProps> = ({
   };
 
   const handleEditSprint = () => {
-    // You can implement edit modal here
-    console.log('Edit sprint', sprint.id);
+    // Sprint edit handler
   };
 
   const handleDeleteSprint = () => {
@@ -137,7 +136,6 @@ const SprintDetails: React.FC<SprintDetailsProps> = ({
         {/* Sprint Tasks */}
         <SprintTasks
           tasks={sprintTasks}
-          onTaskClick={(task) => console.log('Task clicked', task)}
           onStatusChange={handleTaskStatusChange}
           onRemoveTasks={(taskIds) => handleRemoveFromSprint(taskIds)}
         />

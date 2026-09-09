@@ -443,6 +443,15 @@ export class EventService {
     return res.data?.data || res.data;
   }
 
+  static async getDirectInviteStatus(teamId: string) {
+    try {
+      const res = await eventApiClient.get(`/teams/${teamId}/direct-invite-status`);
+      return res.data?.data || res.data;
+    } catch {
+      return null;
+    }
+  }
+
   static async getTeamInvitationsForEvent(eventId: string) {
     try {
       const res = await eventApiClient.get(`/teams/events/${eventId}/invitations`);
@@ -631,5 +640,30 @@ export class EventService {
   }) {
     const res = await eventApiClient.post(`/teams/${teamId}/composition-recommendations`, payload);
     return res.data?.data || res.data;
+  }
+
+  // Realtime Collaborative Problem Enquiry Canvas
+  static async getTeamCanvas(teamId: string) {
+    try {
+      const res = await eventApiClient.get(`/teams/${teamId}/canvas`);
+      return res.data?.data || null;
+    } catch (err) {
+      console.warn('Failed to load team canvas:', err);
+      return null;
+    }
+  }
+
+  static async updateTeamCanvas(teamId: string, data: any) {
+    const res = await eventApiClient.put(`/teams/${teamId}/canvas`, data);
+    return res.data?.data || res.data;
+  }
+
+  static async notifyCanvasActivity(teamId: string, payload: { section?: string; status?: string }) {
+    try {
+      const res = await eventApiClient.post(`/teams/${teamId}/canvas/activity`, payload);
+      return res.data;
+    } catch {
+      return null;
+    }
   }
 }

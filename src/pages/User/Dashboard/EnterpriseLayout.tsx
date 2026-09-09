@@ -17,19 +17,13 @@ const EnterpriseLayout: React.FC = () => {
     user?.role === "MENTOR" ||
     (user?.role && user.role.toLowerCase().includes("mentor"));
 
-  console.log("=== EnterpriseLayout Render ===");
-  console.log("1. Memberships:", memberships);
-  console.log("2. Active Membership:", activeMembership);
-
   // Redirect to selection if no active membership but they have memberships
   if (!activeMembership && memberships.length > 1) {
-    console.log("3. Redirecting to /select-enterprise");
     return <Navigate to="/select-enterprise" replace />;
   }
 
   // Redirect to role-appropriate dashboard if no memberships at all
   if (memberships.length === 0) {
-    console.log(`4. 0 Memberships. Redirecting to ${isUserMentor ? "/mentor-dashboard" : "/user-dashboard"}`);
     return <Navigate to={isUserMentor ? "/mentor-dashboard" : "/user-dashboard"} replace />;
   }
 

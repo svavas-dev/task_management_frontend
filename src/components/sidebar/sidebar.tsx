@@ -227,8 +227,24 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(({ variant = "des
   useEffect(() => {
     if (variant === "drawer") {
       loadNotifications();
-      const interval = setInterval(loadNotifications, 30000);
-      return () => clearInterval(interval);
+
+      const handleVisibility = () => {
+        if (document.visibilityState === 'visible') {
+          loadNotifications();
+        }
+      };
+      document.addEventListener('visibilitychange', handleVisibility);
+
+      const interval = setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          loadNotifications();
+        }
+      }, 45000);
+
+      return () => {
+        clearInterval(interval);
+        document.removeEventListener('visibilitychange', handleVisibility);
+      };
     }
   }, [variant, loadNotifications]);
 

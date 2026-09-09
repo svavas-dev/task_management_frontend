@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams, useParams } from 'react-router-dom';
 import { EventService } from '@/services/event.service';
 import { Event } from '@/types';
 import Layout from '@/components/layout';
-import { Toaster } from 'react-hot-toast';
 import {
   ArrowLeft, Calendar, Layers, MapPin, Users,
   Compass, FileText, ArrowRight, BookOpen, UserCheck
@@ -84,8 +83,6 @@ export const EventLandingPage: React.FC = () => {
 
   return (
     <Layout>
-      <Toaster position="top-right" />
-
       {/* ══════════ LANDSCAPE EVENT OVERVIEW CANVAS ══════════ */}
       <div className="w-full min-h-screen bg-[#FAF6F0] text-stone-900 font-sans p-4 sm:p-6 lg:p-8 flex flex-col justify-start items-center select-none">
         

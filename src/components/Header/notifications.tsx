@@ -336,9 +336,24 @@ const Notifications: React.FC<NotificationsProps> = ({
     }
     loadProjectInvites();
 
-    // Refresh notifications every 30 seconds
-    const interval = setInterval(loadProjectInvites, 30000);
-    return () => clearInterval(interval);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        loadProjectInvites();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    // Refresh notifications every 45 seconds only when active
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadProjectInvites();
+      }
+    }, 45000);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [isEventParticipant]);
 
   const showProfileWarning = !isEventParticipant && localStorage.getItem("profileCompleteStatus") === "incomplete";

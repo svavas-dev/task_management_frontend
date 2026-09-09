@@ -14,7 +14,8 @@ import {
   Loader2,
   CheckCircle,
   ArrowRight,
-  ArrowLeft
+  ArrowLeft,
+  Copy
 } from 'lucide-react';
 import { EventService } from '@/services/event.service';
 import { StudentProfileService } from '@/services/studentProfile.service';
@@ -61,6 +62,7 @@ export interface RoleVacancyInviteModalProps {
   onMemberAdded?: (member: any) => void;
   onVacancyPublished?: (vacancy: any) => void;
   onInviteSuccess?: () => void;
+  inviteCode?: string;
 }
 
 export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
@@ -74,11 +76,22 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
   prefillCandidate,
   onVacancyPublished,
   onInviteSuccess,
+  inviteCode,
 }) => {
   const [activeTab, setActiveTab] = useState<'direct_invite' | 'post_vacancy'>('direct_invite');
 
   // Mobile 2-Step Form Flow
   const [mobileStep, setMobileStep] = useState<1 | 2>(1);
+
+  // Direct Invite Quota State (1 Free Direct Invite per person)
+  const [directInviteQuota, setDirectInviteQuota] = useState<{
+    free_direct_invites_total: number;
+    free_direct_invites_used: number;
+    free_direct_invites_remaining: number;
+    is_exhausted: boolean;
+    invite_code?: string;
+    message?: string;
+  } | null>(null);
 
   // Custom Role (Freeform Text Input - No Dropdown)
   const [customRole, setCustomRole] = useState('');
@@ -150,6 +163,29 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
     }
   }, [isOpen]);
 
+  // Fetch direct invite quota status when modal opens
+  useEffect(() => {
+    if (isOpen && teamId) {
+      EventService.getDirectInviteStatus(teamId)
+        .then((status) => {
+          if (status) {
+            setDirectInviteQuota(status);
+          }
+        })
+        .catch(() => null);
+    }
+  }, [isOpen, teamId]);
+
+// Helper to safely extract string error messages from backend responses ({ error: { message, statusCode } })
+const extractErrorMessage = (err: any, fallback: string): string => {
+  const errorField = err?.response?.data?.error;
+  if (typeof errorField === 'string') return errorField;
+  if (errorField && typeof errorField.message === 'string') return errorField.message;
+  if (typeof err?.response?.data?.message === 'string') return err.response.data.message;
+  if (typeof err?.message === 'string') return err.message;
+  return fallback;
+};
+
   // Verify email against dataset
   const handleVerifyEmail = async () => {
     const trimmed = inviteEmail.trim().toLowerCase();
@@ -178,7 +214,7 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
       }
     } catch (err: any) {
       setVerificationError(
-        err?.response?.data?.message || 'Verification service error. Please try again.'
+        extractErrorMessage(err, 'Verification service error. Please try again.')
       );
     } finally {
       setIsVerifyingEmail(false);
@@ -226,6 +262,13 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
         toast.error(`Team is at maximum capacity (${maxTeamSize} members).`);
         return;
       }
+      if (directInviteQuota?.is_exhausted) {
+        const teamCode = inviteCode || directInviteQuota?.invite_code || 'available on dashboard';
+        toast.error(
+          `You have exhausted your free direct invite options (3/3 used). Please use your Team Code (${teamCode}) to ask your members to join, or contact sales to access more of this resource.`
+        );
+        return;
+      }
       if (!verifiedCandidate) {
         setVerificationError('Please enter and verify the student email address first.');
         setMobileStep(2);
@@ -250,6 +293,15 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
           message: `Invitation to join Team as ${customRole.trim()}`,
         });
 
+        // Mark local quota as exhausted (1 free invite used)
+        setDirectInviteQuota({
+          free_direct_invites_total: 1,
+          free_direct_invites_used: 1,
+          free_direct_invites_remaining: 0,
+          is_exhausted: true,
+          invite_code: inviteCode || directInviteQuota?.invite_code,
+        });
+
         if (onInviteSuccess) {
           onInviteSuccess();
         }
@@ -267,7 +319,14 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
         toast.success(`Invitation sent to ${verifiedCandidate.name}! Awaiting candidate acceptance on their dashboard.`);
         onClose();
       } catch (err: any) {
-        const errorMsg = err?.response?.data?.error || err?.response?.data?.message || err?.message || 'Failed to send invitation';
+        const errorMsg = extractErrorMessage(err, 'Failed to send invitation');
+        if (errorMsg.toLowerCase().includes('exhausted your free direct invite')) {
+          setDirectInviteQuota((prev) => ({
+            ...(prev || { free_direct_invites_total: 1, free_direct_invites_used: 1, free_direct_invites_remaining: 0, is_exhausted: true }),
+            is_exhausted: true,
+            free_direct_invites_remaining: 0,
+          }));
+        }
         toast.error(errorMsg);
       } finally {
         setIsSubmitting(false);
@@ -298,7 +357,7 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
         toast.success(`Vacancy for "${customRole.trim()}" published to event Talent Feed!`);
         onClose();
       } catch (err: any) {
-        toast.error(err?.response?.data?.message || 'Failed to post vacancy.');
+        toast.error(extractErrorMessage(err, 'Failed to post vacancy.'));
       } finally {
         setIsSubmitting(false);
       }
@@ -483,6 +542,83 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
 
       {activeTab === 'direct_invite' ? (
         <div className="space-y-4">
+          {/* DIRECT INVITE QUOTA BANNER */}
+          {directInviteQuota?.is_exhausted ? (
+            <div className="p-4 rounded-xl border-2 border-amber-400 bg-amber-50/95 shadow-xs space-y-3">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+                <div>
+                  <h5 className="text-xs font-bold uppercase tracking-wider text-amber-900">
+                    Free Direct Invite Option Exhausted
+                  </h5>
+                  <p className="text-xs text-amber-800 mt-1 leading-relaxed">
+                    You have used your 3 free direct candidate invites (${directInviteQuota?.free_direct_invites_used || 3}/3 used). Please ask your teammates to join using your <strong>Team Code</strong>, or contact sales to access more direct invite resources.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-amber-200">
+                <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-amber-300 font-mono font-bold text-xs text-stone-900">
+                  <span>Code: {inviteCode || directInviteQuota?.invite_code || '••••••'}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const code = inviteCode || directInviteQuota?.invite_code;
+                      if (code) {
+                        navigator.clipboard.writeText(code);
+                        toast.success(`Team Code ${code} copied! Share with teammates to join.`);
+                      }
+                    }}
+                    className="hover:text-amber-700 text-stone-600 transition-colors p-0.5 cursor-pointer"
+                    title="Copy Team Code"
+                  >
+                    <Copy size={13} />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('post_vacancy')}
+                  className="px-3 py-1.5 rounded-lg bg-[#1B4332] text-white font-bold text-xs hover:bg-[#2D6A4F] transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Briefcase size={13} /> Post Vacancy to Feed
+                </button>
+
+                <a
+                  href="mailto:sales@sthitih.com?subject=Inquiry%20Regarding%20Direct%20Invite%20Quota"
+                  className="px-3 py-1.5 rounded-lg bg-amber-700 text-white font-bold text-xs hover:bg-amber-800 transition-colors flex items-center gap-1.5"
+                >
+                  Contact Sales
+                </a>
+              </div>
+            </div>
+          ) : (
+            <div className="p-3 rounded-xl border border-[#2D6A4F]/30 bg-emerald-50/70 text-[#1B4332] flex items-center justify-between text-xs">
+              <span className="flex items-center gap-1.5 font-semibold">
+                <span className="inline-block w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
+                {directInviteQuota?.free_direct_invites_remaining !== undefined
+                  ? `${directInviteQuota.free_direct_invites_remaining} of ${directInviteQuota.free_direct_invites_total || 3} Free Direct Invites Available`
+                  : '3 Free Direct Candidate Invites Available'}
+              </span>
+              {(inviteCode || directInviteQuota?.invite_code) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const code = inviteCode || directInviteQuota?.invite_code;
+                    if (code) {
+                      navigator.clipboard.writeText(code);
+                      toast.success(`Team Code ${code} copied!`);
+                    }
+                  }}
+                  className="text-stone-700 hover:text-stone-900 font-mono text-[11px] font-bold flex items-center gap-1 bg-white px-2 py-1 rounded border border-stone-200 cursor-pointer shadow-2xs"
+                  title="Copy Team Code"
+                >
+                  <span>Code: {inviteCode || directInviteQuota?.invite_code}</span>
+                  <Copy size={11} />
+                </button>
+              )}
+            </div>
+          )}
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-[#1B4332]">
               Student Institutional Email <span className="text-red-500">*</span>
@@ -752,7 +888,7 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
                   <button
                     type="button"
                     onClick={handleSubmit}
-                    disabled={isSubmitting || (activeTab === 'direct_invite' && (!verifiedCandidate || isMaxCapacityReached))}
+                    disabled={isSubmitting || (activeTab === 'direct_invite' && (!verifiedCandidate || isMaxCapacityReached || directInviteQuota?.is_exhausted))}
                     className="flex-[2] py-2.5 px-3 text-xs font-bold rounded-xl text-white shadow-sm disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
                     style={{ background: modalColors.gradientSuccess }}
                   >
@@ -762,10 +898,17 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
                         <span>Sending...</span>
                       </>
                     ) : activeTab === 'direct_invite' ? (
-                      <>
-                        <Send size={13} />
-                        <span>Send Invitation</span>
-                      </>
+                      directInviteQuota?.is_exhausted ? (
+                        <>
+                          <AlertTriangle size={13} />
+                          <span>Quota Exhausted</span>
+                        </>
+                      ) : (
+                        <>
+                          <Send size={13} />
+                          <span>Send Invitation</span>
+                        </>
+                      )
                     ) : (
                       <>
                         <Briefcase size={13} />
@@ -815,7 +958,7 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
             <button
               type="button"
               onClick={handleSubmit}
-              disabled={isSubmitting || (activeTab === 'direct_invite' && (!verifiedCandidate || isMaxCapacityReached))}
+              disabled={isSubmitting || (activeTab === 'direct_invite' && (!verifiedCandidate || isMaxCapacityReached || directInviteQuota?.is_exhausted))}
               className="flex-1 px-4 py-3 text-xs font-bold rounded-xl transition-all text-white shadow-md hover:shadow-lg disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
               style={{ background: modalColors.gradientSuccess }}
             >
@@ -825,10 +968,17 @@ export const RoleVacancyInviteModal: React.FC<RoleVacancyInviteModalProps> = ({
                   <span>Processing...</span>
                 </>
               ) : activeTab === 'direct_invite' ? (
-                <>
-                  <Send size={13} />
-                  <span>Send Invitation</span>
-                </>
+                directInviteQuota?.is_exhausted ? (
+                  <>
+                    <AlertTriangle size={13} />
+                    <span>Quota Exhausted (Use Team Code)</span>
+                  </>
+                ) : (
+                  <>
+                    <Send size={13} />
+                    <span>Send Invitation</span>
+                  </>
+                )
               ) : (
                 <>
                   <Briefcase size={13} />

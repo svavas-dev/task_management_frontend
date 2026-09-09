@@ -81,10 +81,12 @@ export const handleApiError = (
 ): string => {
   if (error && typeof error === "object" && "response" in error) {
     const err = error as {
-      response?: { data?: { message?: string; error?: string } };
+      response?: { data?: { message?: string; error?: string | { message?: string } } };
     };
+    const rawError = err.response?.data?.error;
+    const errorMsg = typeof rawError === 'string' ? rawError : rawError?.message;
     return (
-      err.response?.data?.message || err.response?.data?.error || defaultMessage
+      err.response?.data?.message || errorMsg || defaultMessage
     );
   }
   if (error instanceof Error) {

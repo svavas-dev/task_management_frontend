@@ -22,7 +22,7 @@ import Layout from '@/components/layout';
 import { FacultyProfileModal } from '@/components/FacultyProfileModal';
 import { EventService } from '@/services/event.service';
 import { StudentProfileService } from '@/services/studentProfile.service';
-import { toast, Toaster } from 'react-hot-toast';
+import { toast } from '@/utils/toast';
 import { emitRealtimeEvent } from '@/utils/realtimeSync';
 import { sanitizeExternalUrl } from '@/utils/urlUtils';
 
@@ -232,7 +232,6 @@ export const FacultyMentorsSelectPage: React.FC = () => {
 
   return (
     <Layout>
-      <Toaster position="top-right" />
       <div className="w-full px-3 sm:px-6 py-6 space-y-6 bg-[#FAF8F5] min-h-[90vh]">
         {/* HERO TITLE BANNER */}
         <div className="p-6 sm:p-8 rounded-3xl bg-white border border-[#E8DFD1] shadow-sm space-y-2">

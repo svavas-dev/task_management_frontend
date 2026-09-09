@@ -38,14 +38,11 @@ const FunctionalMentorPage: React.FC<FunctionalMentorPageProps> = ({ projectId }
   const handleProfileComplete = (data: any) => {
     setProfileData((prev: any) => ({ ...prev, ...data }));
     setViewState('tagging');
-    console.log("Profile core details captured:", data);
   };
 
   const handleTaggingComplete = (tags: string[]) => {
     setProfileData((prev: any) => ({ ...prev, nicTags: tags }));
     setViewState('dashboard');
-    console.log("NIC Tagging completed. Finalizing registration...", tags);
-    // api to be implemented here
   };
 
   return (

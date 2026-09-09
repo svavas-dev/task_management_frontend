@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import { toast, Toaster } from "react-hot-toast";
+import { toast } from "@/utils/toast";
 import { getMyProfile, updateMyProfile } from "@/services/auth.service";
 import { StudentProfileService } from "@/services/studentProfile.service";
 import { ProfilePageSkeleton } from "@/components/skeleton";
@@ -645,8 +645,6 @@ export default function ProfilePage() {
 
   return (
     <div className="w-full min-h-screen bg-[#FAF7F2] text-[#1A1D1B] pb-16 font-sans">
-      <Toaster position="top-right" />
-
       {/* FULL-WIDTH CONTAINER FILLING ENTIRE PAGE REAL ESTATE */}
       <div className="w-full px-4 sm:px-6 lg:px-8 py-5 space-y-5">
         

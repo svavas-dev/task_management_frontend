@@ -54,7 +54,6 @@ const GovernanceTab: React.FC<GovernanceTabProps> = ({ colors }) => {
         ? { ...action, status: 'Pending' } 
         : action
     ));
-    console.log(`Review undone for action ${id}`);
   };
 
   return (
