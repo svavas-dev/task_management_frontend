@@ -459,6 +459,11 @@ export const CreateTeamPage: React.FC = () => {
                     roleTitle: m.role || 'Member',
                     message: `Invitation to join Team "${name.trim()}" as ${m.role || 'Member'}`,
                   });
+                  await EventService.addTeamMember(myTeam.id, {
+                    email: m.email,
+                    role: m.role || 'Member',
+                    is_leader: false,
+                  }).catch(() => {});
                 } catch (inviteErr) {
                   console.warn('Failed to invite member during team edit:', inviteErr);
                 }
