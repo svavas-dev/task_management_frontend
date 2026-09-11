@@ -198,7 +198,14 @@ export default function ProfilePage() {
   const profileMode: 'student' | 'mentor' = isMentor ? 'mentor' : 'student';
 
   // Mentor Type Switch: 'faculty' vs 'industry' (For Mentors)
-  const [mentorType, setMentorType] = useState<'faculty' | 'industry'>('faculty');
+  const [mentorType, setMentorType] = useState<'faculty' | 'industry'>(() => {
+    const rawRole = (user?.role || '').toLowerCase();
+    const query = new URLSearchParams(window.location.search).get('role') || '';
+    if (rawRole.includes('industry') || query.includes('industry') || rawRole.includes('mentor')) {
+      return 'industry';
+    }
+    return 'industry';
+  });
   const [isRoleSaved, setIsRoleSaved] = useState<boolean>(false);
 
   // Input states for tag chips
@@ -331,16 +338,26 @@ export default function ProfilePage() {
       const lastName = merged.lastname || (merged.display_name ? merged.display_name.split(" ").slice(1).join(" ") : "") || "";
 
       // Determine mentor type & lock status from saved database profile
-      if (merged.mentor_type) {
-        setMentorType(merged.mentor_type === 'industry' ? 'industry' : 'faculty');
-        setIsRoleSaved(true);
-        setBackendRoleIsMentor(true);
-      } else if (merged.company_name || merged.industry_sector) {
+      const rawMentorType = (merged.mentor_type || '').toLowerCase();
+      const rawRole = ((user?.role || merged.role) || '').toLowerCase();
+      const isSthitihOrIndustry =
+        rawMentorType === 'industry' ||
+        rawMentorType.includes('industry') ||
+        rawMentorType === 'sthitih' ||
+        rawRole === 'industry_expert' ||
+        rawRole.includes('industry') ||
+        Boolean(merged.company_name || merged.industry_sector);
+
+      if (isSthitihOrIndustry) {
         setMentorType('industry');
         setIsRoleSaved(true);
         setBackendRoleIsMentor(true);
-      } else if (merged.highest_qualification) {
+      } else if (rawMentorType === 'faculty' || rawMentorType.includes('faculty') || Boolean(merged.highest_qualification && !merged.company_name)) {
         setMentorType('faculty');
+        setIsRoleSaved(true);
+        setBackendRoleIsMentor(true);
+      } else if (merged.mentor_type) {
+        setMentorType(merged.mentor_type === 'faculty' ? 'faculty' : 'industry');
         setIsRoleSaved(true);
         setBackendRoleIsMentor(true);
       }
@@ -722,57 +739,44 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* ═════════ OBSERVABLE MENTOR TYPE SWITCH (STRICT SINGLE-ROLE ENFORCEMENT) ═════════ */}
+        {/* ═════════ OBSERVABLE MENTOR TYPE SWITCH ═════════ */}
         {profileMode === 'mentor' && (
           <div className="w-full bg-white rounded-3xl p-5 sm:p-6 border-2 border-[#1B4332]/20 shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E4D8C8] pb-3">
               <div>
                 <span className="text-[11px] font-black uppercase tracking-wider text-[#C66B3D] flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  Mentor Classification — Strict Single Role
+                  Mentor Classification
                 </span>
                 <h3 className="text-base font-black text-[#1B4332] mt-0.5">
-                  {isRoleSaved
-                    ? `Active Role: ${mentorType === 'faculty' ? 'Faculty Mentor' : 'Industry Mentor'} (Locked)`
-                    : 'Choose Your Mentorship Type'}
+                  Active Profile: {mentorType === 'faculty' ? 'Faculty Mentor' : 'Industry Mentor'}
                 </h3>
               </div>
               <div className="flex items-center gap-3">
                 <span className="text-xs text-gray-500 font-medium hidden sm:inline">
-                  {isRoleSaved
-                    ? "Only one mentor classification is active per account."
-                    : "Selecting one will disable the other upon saving."}
+                  Select your mentorship classification to configure your profile details.
                 </span>
-                {isRoleSaved && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (window.confirm(`Switching your role from ${mentorType === 'faculty' ? 'Faculty Mentor' : 'Industry Mentor'} to ${mentorType === 'faculty' ? 'Industry Mentor' : 'Faculty Mentor'} will change your active profile fields. Proceed?`)) {
-                        setMentorType(mentorType === 'faculty' ? 'industry' : 'faculty');
-                      }
-                    }}
-                    className="text-xs text-[#C66B3D] hover:text-[#A8582E] font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer underline transition-all"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Switch Role</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setMentorType(mentorType === 'faculty' ? 'industry' : 'faculty')}
+                  className="text-xs text-[#C66B3D] hover:text-[#A8582E] font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer underline transition-all"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Switch to {mentorType === 'faculty' ? 'Industry Mentor' : 'Faculty Mentor'}</span>
+                </button>
               </div>
             </div>
 
-            {/* Observable Switch Buttons with Mutually Exclusive Disabling */}
+            {/* Observable Switch Buttons (Both Active & Enabled) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Option 1: Faculty Mentor */}
               <button
                 type="button"
-                disabled={isRoleSaved && mentorType === 'industry'}
                 onClick={() => setMentorType('faculty')}
-                className={`p-4 rounded-2xl border-2 text-left transition-all flex items-start gap-4 ${
+                className={`p-4 rounded-2xl border-2 text-left transition-all flex items-start gap-4 cursor-pointer ${
                   mentorType === 'faculty'
-                    ? 'border-[#1B4332] bg-[#FAF8F5] shadow-xs ring-2 ring-[#1B4332]/10 cursor-default'
-                    : isRoleSaved && mentorType === 'industry'
-                    ? 'border-stone-200 bg-stone-100/60 opacity-40 cursor-not-allowed'
-                    : 'border-[#E4D8C8] bg-white hover:border-[#D8CFBC] hover:bg-[#FAF7F2] cursor-pointer'
+                    ? 'border-[#1B4332] bg-[#FAF8F5] shadow-xs ring-2 ring-[#1B4332]/10'
+                    : 'border-[#E4D8C8] bg-white hover:border-[#D8CFBC] hover:bg-[#FAF7F2]'
                 }`}
               >
                 <div className={`p-3 rounded-xl shrink-0 ${
@@ -790,9 +794,9 @@ export default function ProfilePage() {
                         <Check className="w-3 h-3" />
                         {isRoleSaved ? 'Active (Saved Role)' : 'Active Selection'}
                       </span>
-                    ) : isRoleSaved && (
-                      <span className="px-2 py-0.5 rounded-full bg-stone-200 text-stone-600 text-[10px] font-bold">
-                        Disabled
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[10px] font-bold">
+                        Click to Activate
                       </span>
                     )}
                   </div>
@@ -805,14 +809,11 @@ export default function ProfilePage() {
               {/* Option 2: Industry Mentor */}
               <button
                 type="button"
-                disabled={isRoleSaved && mentorType === 'faculty'}
                 onClick={() => setMentorType('industry')}
-                className={`p-4 rounded-2xl border-2 text-left transition-all flex items-start gap-4 ${
+                className={`p-4 rounded-2xl border-2 text-left transition-all flex items-start gap-4 cursor-pointer ${
                   mentorType === 'industry'
-                    ? 'border-[#1B4332] bg-[#FAF8F5] shadow-xs ring-2 ring-[#1B4332]/10 cursor-default'
-                    : isRoleSaved && mentorType === 'faculty'
-                    ? 'border-stone-200 bg-stone-100/60 opacity-40 cursor-not-allowed'
-                    : 'border-[#E4D8C8] bg-white hover:border-[#D8CFBC] hover:bg-[#FAF7F2] cursor-pointer'
+                    ? 'border-[#1B4332] bg-[#FAF8F5] shadow-xs ring-2 ring-[#1B4332]/10'
+                    : 'border-[#E4D8C8] bg-white hover:border-[#D8CFBC] hover:bg-[#FAF7F2]'
                 }`}
               >
                 <div className={`p-3 rounded-xl shrink-0 ${
@@ -830,9 +831,9 @@ export default function ProfilePage() {
                         <Check className="w-3 h-3" />
                         {isRoleSaved ? 'Active (Saved Role)' : 'Active Selection'}
                       </span>
-                    ) : isRoleSaved && (
-                      <span className="px-2 py-0.5 rounded-full bg-stone-200 text-stone-600 text-[10px] font-bold">
-                        Disabled
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[10px] font-bold">
+                        Click to Activate
                       </span>
                     )}
                   </div>
