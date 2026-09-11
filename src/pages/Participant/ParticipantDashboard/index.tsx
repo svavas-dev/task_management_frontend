@@ -118,26 +118,77 @@ const ParticipantDashboard: React.FC = () => {
   const isCurrentUserLeader = useMemo(() => {
     if (!team) return false;
     if (user?.role === 'team_leader') return true;
-    if (user?.id && ((team as any).leader_id === user.id || (team as any).leader_iam_id === user.id || (team as any).created_by === user.id)) {
+    const currentUserId = user?.id;
+    const currentUserEmail = (user?.email || '').trim().toLowerCase();
+
+    // 1. Check direct team attribution
+    if (currentUserId && (
+      team.project_profile_assigned_to === currentUserId ||
+      (team as any).leader_id === currentUserId ||
+      (team as any).leader_iam_id === currentUserId ||
+      (team as any).created_by === currentUserId ||
+      (team as any).meta_data?.leader_id === currentUserId ||
+      (team as any).meta_data?.leader_iam_id === currentUserId
+    )) {
       return true;
     }
+
+    if (currentUserEmail && (
+      (team as any).leader_email?.toLowerCase() === currentUserEmail ||
+      (team as any).meta_data?.leader_email?.toLowerCase() === currentUserEmail
+    )) {
+      return true;
+    }
+
+    // 2. Check if user sent any invitations for this team
+    if (currentUserId && Array.isArray((team as any).TeamInvitations)) {
+      if ((team as any).TeamInvitations.some((inv: any) => inv.inviter_id === currentUserId)) {
+        return true;
+      }
+    }
+
+    // 3. Check TeamMember entry
     const currentMember = teamMembers.find((m: any) => 
-      (user?.id && (m.iam_user_id === user.id || m.user_id === user.id || m.User?.id === user.id)) ||
-      (m.User?.email && user?.email && m.User.email.toLowerCase() === user.email.toLowerCase())
+      (currentUserId && (m.iam_user_id === currentUserId || m.user_id === currentUserId || m.User?.id === currentUserId)) ||
+      (m.User?.email && currentUserEmail && m.User.email.toLowerCase() === currentUserEmail)
     );
-    return Boolean(currentMember?.is_leader || currentMember?.role === 'leader' || currentMember?.role === 'TEAM_LEADER');
+    return Boolean(
+      currentMember?.is_leader || 
+      currentMember?.role === 'leader' || 
+      currentMember?.role === 'team_leader' || 
+      currentMember?.role === 'TEAM_LEADER'
+    );
   }, [team, user?.id, user?.role, user?.email, teamMembers]);
 
   // Ensure all team members have resolved display names and the leader is explicitly included
   const allTeamMembers = useMemo(() => {
     if (!team) return teamMembers;
 
+    const currentUserId = user?.id;
+    const currentUserEmail = (user?.email || '').trim().toLowerCase();
+
     // Enrich teamMembers with freeAgents or teamApplicants if names are missing
     const enrichedMembers = (teamMembers || []).map((m: any) => {
       const mId = String(m.iam_user_id || m.user_id || m.User?.id || m.id || '').toLowerCase().replace(/^leader-/, '');
+      const mEmail = (m.User?.email || m.email || '').trim().toLowerCase();
+      const isThisMemberCurrentUser = Boolean(
+        (currentUserId && (m.iam_user_id === currentUserId || m.user_id === currentUserId || m.User?.id === currentUserId)) ||
+        (currentUserEmail && mEmail === currentUserEmail)
+      );
+
+      const isLeaderMember = Boolean(
+        m.is_leader ||
+        m.role === 'team_leader' ||
+        m.role === 'leader' ||
+        m.role === 'TEAM_LEADER' ||
+        (isCurrentUserLeader && isThisMemberCurrentUser) ||
+        (team.project_profile_assigned_to && (m.iam_user_id === team.project_profile_assigned_to || m.User?.id === team.project_profile_assigned_to)) ||
+        ((team as any).meta_data?.leader_id && (m.iam_user_id === (team as any).meta_data.leader_id || m.User?.id === (team as any).meta_data.leader_id))
+      );
+
       const matchAgent = (freeAgents || []).find((a: any) => 
         String(a.id || a.iam_user_id || '').toLowerCase() === mId ||
-        (m.User?.email && a.email && m.User.email.toLowerCase() === a.email.toLowerCase())
+        (mEmail && a.email && a.email.toLowerCase() === mEmail)
       );
       const matchApp = (teamApplicants || []).find((app: any) => 
         String(app.user_id || app.id || '').toLowerCase() === mId
@@ -155,41 +206,35 @@ const ParticipantDashboard: React.FC = () => {
         matchAgent?.username || 
         matchApp?.applicant_name || 
         matchApp?.name || 
-        (m.User?.email ? m.User.email.split('@')[0] : null) || 
-        (m.email ? m.email.split('@')[0] : null);
+        (isThisMemberCurrentUser ? (user?.display_name || user?.name) : null) ||
+        (mEmail ? mEmail.split('@')[0] : null);
 
       return {
         ...m,
         id: String(m.iam_user_id || m.user_id || m.User?.id || m.id || '').replace(/^leader-/, ''),
-        display_name: resolvedDisplayName || m.display_name || 'Team Member',
-        name: resolvedDisplayName || m.name || 'Team Member',
+        display_name: resolvedDisplayName || m.display_name || (isLeaderMember ? 'Team Leader' : 'Team Member'),
+        name: resolvedDisplayName || m.name || (isLeaderMember ? 'Team Leader' : 'Team Member'),
         email: m.User?.email || m.email || '',
+        is_leader: isLeaderMember,
+        role: isLeaderMember ? 'team_leader' : (m.role || 'member'),
         User: {
           ...(m.User || {}),
           id: String(m.iam_user_id || m.user_id || m.User?.id || m.id || '').replace(/^leader-/, ''),
-          display_name: resolvedDisplayName || m.User?.display_name || 'Team Member',
-          name: resolvedDisplayName || m.User?.name || 'Team Member',
+          display_name: resolvedDisplayName || m.User?.display_name || (isLeaderMember ? 'Team Leader' : 'Team Member'),
+          name: resolvedDisplayName || m.User?.name || (isLeaderMember ? 'Team Leader' : 'Team Member'),
           email: m.User?.email || m.email || '',
         }
       };
     });
 
-    const hasLeader = enrichedMembers.some((m: any) => 
-      m.is_leader || 
-      m.role === 'team_leader' || 
-      m.role === 'leader' ||
-      m.role === 'TEAM_LEADER' ||
-      (team.leader_id && (m.iam_user_id === team.leader_id || m.user_id === team.leader_id || m.User?.id === team.leader_id || m.id === team.leader_id)) ||
-      (team.leader_iam_id && (m.iam_user_id === team.leader_iam_id || m.user_id === team.leader_iam_id || m.User?.id === team.leader_iam_id)) ||
-      (team.created_by && (m.iam_user_id === team.created_by || m.user_id === team.created_by || m.User?.id === team.created_by))
-    );
+    const hasLeader = enrichedMembers.some((m: any) => m.is_leader);
 
     if (hasLeader) {
       return enrichedMembers;
     }
 
     const leaderUser = (team as any).Leader || (team as any).leader || (team as any).User || (isCurrentUserLeader ? user : null);
-    const rawLeaderId = String(team.leader_id || (team as any).leader_iam_id || (team as any).created_by || leaderUser?.id || user?.id || 'lead').replace(/^leader-/, '');
+    const rawLeaderId = String(team.project_profile_assigned_to || (team as any).leader_id || (team as any).leader_iam_id || (team as any).created_by || leaderUser?.id || user?.id || 'lead').replace(/^leader-/, '');
     const leaderDisplayName = leaderUser?.display_name || leaderUser?.name || (team as any).leader_name || user?.display_name || user?.name || 'Team Leader';
     const leaderEmail = leaderUser?.email || (team as any).leader_email || user?.email || '';
     const leaderMember = {

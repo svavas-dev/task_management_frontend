@@ -301,6 +301,15 @@ export const CreateTeamPage: React.FC = () => {
     const targetId = memberToRemove.teamMemberId || memberToRemove.id || memberToRemove.iamUserId;
     const targetEmail = (memberToRemove.email || '').trim().toLowerCase();
 
+    // Guard: Prevent leader from removing themselves
+    if (
+      (user?.id && (targetId === user.id || memberToRemove.iamUserId === user.id || memberToRemove.id === user.id)) ||
+      (user?.email && targetEmail && user.email.toLowerCase() === targetEmail)
+    ) {
+      toast.error('Cannot remove yourself as team leader.');
+      return;
+    }
+
     if (isEdit && eventId) {
       try {
         const myTeam = await EventService.getMyTeam(eventId);
@@ -476,44 +485,6 @@ export const CreateTeamPage: React.FC = () => {
             }
           } else if (addedMentors.length === 0 && (myTeam.mentor_id || myTeam.mentor_email)) {
             await EventService.removeMentor(myTeam.id).catch(() => {});
-          }
-
-          // Sync removed members during edit mode:
-          // SAFETY GUARD: Only sync deletions if addedMembers has items.
-          // NEVER wipe out existing members if addedMembers was empty due to a prefill glitch!
-          const nonLeaderExisting = existingMembersList.filter((m: any) => !m.is_leader && m.role !== 'team_leader' && m.role !== 'leader');
-          if (nonLeaderExisting.length > 0 && addedMembers.length === 0) {
-            console.warn('Safety guard: preserving existing roster members since addedMembers was empty.');
-          } else if (addedMembers.length > 0) {
-            const keptIds = new Set(
-              addedMembers
-                .map(m => m.teamMemberId || m.id || m.iamUserId)
-                .filter(Boolean)
-            );
-            const keptEmails = new Set(
-              addedMembers
-                .map(m => (m.email || '').trim().toLowerCase())
-                .filter(Boolean)
-            );
-
-            for (const existing of existingMembersList) {
-              const isLeader = existing.is_leader || existing.role === 'team_leader' || existing.role === 'leader';
-              if (isLeader) continue;
-
-              const existingId = existing.id;
-              const existingIamId = existing.iam_user_id || existing.User?.id;
-              const existingEmail = (existing.User?.email || existing.email || '').trim().toLowerCase();
-
-              const isKeptById = Boolean(
-                (existingId && keptIds.has(existingId)) ||
-                (existingIamId && keptIds.has(existingIamId))
-              );
-              const isKeptByEmail = Boolean(existingEmail && keptEmails.has(existingEmail));
-
-              if (!isKeptById && !isKeptByEmail) {
-                await EventService.removeTeamMember(myTeam.id, existingId || existingIamId).catch(() => {});
-              }
-            }
           }
 
           EventService.clearCache();
