@@ -92,8 +92,10 @@ function decodeJwtPayload(token?: string | null): any {
 }
 
 function AcceptInvite() {
-  const { token } = useParams<{ token: string }>();
+  const { token: routeToken } = useParams<{ token?: string }>();
   const [searchParams] = useSearchParams();
+  const queryToken = searchParams.get("token") || searchParams.get("inviteToken");
+  const token = routeToken || queryToken;
   const queryEventId = searchParams.get("eventId");
   const queryRole = searchParams.get("role");
   const navigate = useNavigate();

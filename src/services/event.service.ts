@@ -678,4 +678,25 @@ export class EventService {
       return null;
     }
   }
+
+  // Sthitih Mentor Multi-Institution Ecosystem
+  static async getSthitihMentorInstitutes() {
+    try {
+      const res = await eventApiClient.get('/teams/sthitih-mentor/institutes');
+      return res.data?.data || [];
+    } catch (err) {
+      console.warn('Failed to load Sthitih Mentor institutes:', err);
+      return [];
+    }
+  }
+
+  static async getSthitihMentorInstituteTeams(clientId: string) {
+    try {
+      const res = await eventApiClient.get(`/teams/sthitih-mentor/institutes/${clientId}/teams`);
+      return res.data?.data || null;
+    } catch (err) {
+      console.warn('Failed to load Sthitih Mentor institute teams:', err);
+      return null;
+    }
+  }
 }

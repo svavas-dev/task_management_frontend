@@ -5,6 +5,7 @@ export interface User {
   name: string | null;
   role: string | null;
   category?: string | null;
+  mentor_type?: string | null;
 }
 
 // Define a type for the user data from API
@@ -17,6 +18,7 @@ export interface UserDataFromAPI {
   username?: string;
   role?: string | null;
   category?: string | null;
+  mentor_type?: string | null;
 }
 
 export interface AuthContextType {

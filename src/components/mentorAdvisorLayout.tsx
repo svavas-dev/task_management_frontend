@@ -32,7 +32,7 @@ const MentorAdvisorLayout: React.FC<MentorAdvisorLayoutProps> = ({ children }) =
           className="flex-1 min-h-screen w-full pt-16 z-20"
           style={{ marginLeft: sidebarWidth }}
         >
-          <div className="p-2 max-w-[2500px] mx-auto">
+          <div className="w-full">
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}

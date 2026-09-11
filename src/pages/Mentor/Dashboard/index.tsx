@@ -8,42 +8,25 @@ import {
   BookOpen,
   Calendar,
   X,
-  TrendingUp,
   Clock,
-  CheckCircle,
   Activity,
   Send,
   Download,
-  ChevronLeft,
   ChevronRight,
-  Plus,
-  Trash2,
-  Bell,
   Check,
   Compass,
   Search,
   Key,
   Mail,
-  Inbox,
-  CheckCircle2
+  CheckCircle2,
+  Building2
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { subscribeRealtimeEvent, emitRealtimeEvent } from '@/utils/realtimeSync';
 import { useMentorProjects } from '@/hooks/useMentorProjects';
 import { EventService } from '@/services/event.service';
-import { getActiveBlockers } from '@/services/tms.service';
 import { StudentProfileService } from '@/services/studentProfile.service';
 import LeaderTasksTab from '@/pages/ProjectLeader/Dashboard/TasksTab/index';
-
-interface CalendarReminder {
-  id: string;
-  dateKey: string;
-  title: string;
-  time: string;
-  type: "Reminder" | "Review" | "Meeting" | "Deadline";
-  project?: string;
-  completed?: boolean;
-}
 
 const GeneralMentorDashboard: React.FC<{
   projects: any[];
@@ -53,7 +36,7 @@ const GeneralMentorDashboard: React.FC<{
   onRefresh?: () => void;
 }> = ({ projects = [], events = [], isLoading: _isLoading, onSelectProject, onRefresh }) => {
   const navigate = useNavigate();
-
+  const auth = useAuth();
   // Mentorship Discovery, Invitations & Join Code state
   const [showBrowseProjectsModal, setShowBrowseProjectsModal] = React.useState<boolean>(false);
   const [showJoinCodeModal, setShowJoinCodeModal] = React.useState<boolean>(false);
@@ -70,6 +53,74 @@ const GeneralMentorDashboard: React.FC<{
 
   const [joinCodeInput, setJoinCodeInput] = React.useState<string>("");
   const [joiningCode, setJoiningCode] = React.useState<boolean>(false);
+
+  // Sthitih Mentors: Multi-institution ecosystem state
+  const [sthitihInstitutes, setSthitihInstitutes] = React.useState<any[]>([]);
+  const [loadingInstitutes, setLoadingInstitutes] = React.useState<boolean>(true);
+  const [loadingInstituteTeams, setLoadingInstituteTeams] = React.useState<boolean>(false);
+  const [instituteTeamsData, setInstituteTeamsData] = React.useState<any | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedInstituteId = searchParams.get('institution');
+
+  const loadSthitihInstitutes = React.useCallback(async () => {
+    try {
+      setLoadingInstitutes(true);
+      const data = await EventService.getSthitihMentorInstitutes();
+      const list = Array.isArray(data) ? data : [];
+      setSthitihInstitutes(list);
+    } catch (err) {
+      console.warn("Failed to load Sthitih Mentor institutes:", err);
+    } finally {
+      setLoadingInstitutes(false);
+    }
+  }, []);
+
+  const hasInstitutions = sthitihInstitutes.length > 0;
+  const isSthitihMentor = Boolean(
+    hasInstitutions ||
+    auth.user?.mentor_type === 'sthitih' ||
+    auth.user?.role === 'industry_expert' ||
+    auth.user?.mentor_type === 'industry'
+  );
+
+  // Layer 2: Load institution teams when selectedInstituteId changes
+  React.useEffect(() => {
+    if (!selectedInstituteId) {
+      setInstituteTeamsData(null);
+      return;
+    }
+    let isCurrent = true;
+    setLoadingInstituteTeams(true);
+    EventService.getSthitihMentorInstituteTeams(selectedInstituteId)
+      .then((data) => {
+        if (isCurrent) {
+          setInstituteTeamsData(data);
+        }
+      })
+      .catch((err) => {
+        console.warn("Failed to load institution teams:", err);
+        if (isCurrent) toast.error("Failed to load institution teams");
+      })
+      .finally(() => {
+        if (isCurrent) setLoadingInstituteTeams(false);
+      });
+    return () => { isCurrent = false; };
+  }, [selectedInstituteId]);
+
+  const selectedInstitute = React.useMemo(() => {
+    if (!selectedInstituteId) return null;
+    const found = sthitihInstitutes.find((i: any) => i.client_id === selectedInstituteId);
+    if (found) return found;
+    if (instituteTeamsData?.grant) {
+      return {
+        client_id: selectedInstituteId,
+        client: instituteTeamsData.grant.client || instituteTeamsData.grant.Client || {},
+        allocated_teams_count: instituteTeamsData.allocated_teams_count || (instituteTeamsData.teams || []).length,
+        events: instituteTeamsData.events || []
+      };
+    }
+    return null;
+  }, [selectedInstituteId, sthitihInstitutes, instituteTeamsData]);
 
   const loadInvitations = React.useCallback(async () => {
     try {
@@ -96,6 +147,12 @@ const GeneralMentorDashboard: React.FC<{
   }, []);
 
   React.useEffect(() => {
+    if (showBrowseProjectsModal) {
+      loadDiscoverProjects();
+    }
+  }, [showBrowseProjectsModal, loadDiscoverProjects]);
+
+  React.useEffect(() => {
     StudentProfileService.getProfile().then((prof) => {
       if (prof && !prof.is_profile_complete) {
         navigate('/profile?returnTo=/mentor-dashboard&needProfile=true', { replace: true });
@@ -105,13 +162,14 @@ const GeneralMentorDashboard: React.FC<{
 
   React.useEffect(() => {
     loadInvitations();
+    loadSthitihInstitutes();
     const unsub = subscribeRealtimeEvent((event) => {
       if (event.type === 'mentor:invited') {
         loadInvitations();
       }
     });
     return unsub;
-  }, [loadInvitations]);
+  }, [loadInvitations, loadSthitihInstitutes]);
 
   const handleRequestToMentor = async (teamId: string) => {
     try {
@@ -184,248 +242,35 @@ const GeneralMentorDashboard: React.FC<{
     window.dispatchEvent(new CustomEvent("sthitih:auth-update", { detail: { activeView: "mentor" } }));
   }, []);
 
-  const today = new Date();
-  const [navDate, setNavDate] = React.useState<Date>(today);
-  const [selectedDate, setSelectedDate] = React.useState<number>(today.getDate());
-  const [feedActivity, setFeedActivity] = React.useState<any[]>([]);
-  const [calendarEvents, setCalendarEvents] = React.useState<Record<number, any[]>>({});
+  // For Sthitih mentors, event teams belong inside Layer 2 (under their respective client institution).
+  // Layer 1 should strictly display their assigned client institutions.
+  const directProjects = React.useMemo(() => {
+    if (hasInstitutions || isSthitihMentor) {
+      // Filter out event teams (which are organized inside Layer 2 under client institutions)
+      return projects.filter((p: any) => !p.isEventTeam && !p.lastActivity?.includes('Event: '));
+    }
+    return projects;
+  }, [hasInstitutions, isSthitihMentor, projects]);
 
-  // Reminders state with localStorage persistence
-  const [reminders, setReminders] = React.useState<CalendarReminder[]>(() => {
-    try {
-      const saved = localStorage.getItem("mentor_calendar_reminders");
-      return saved ? JSON.parse(saved) : [];
-    } catch (e) {
+  const directEvents = React.useMemo(() => {
+    if (hasInstitutions || isSthitihMentor) {
+      // Sthitih mentors access event workspaces through their client institutions in Layer 2
       return [];
     }
-  });
+    return events;
+  }, [hasInstitutions, isSthitihMentor, events]);
 
-  React.useEffect(() => {
-    try {
-      localStorage.setItem("mentor_calendar_reminders", JSON.stringify(reminders));
-    } catch (e) {}
-  }, [reminders]);
-
-  // Reminder form state
-  const [showAddReminder, setShowAddReminder] = React.useState<boolean>(false);
-  const [reminderTitle, setReminderTitle] = React.useState<string>("");
-  const [reminderTime, setReminderTime] = React.useState<string>("10:00 AM");
-  const [reminderType, setReminderType] = React.useState<"Reminder" | "Review" | "Meeting" | "Deadline">("Reminder");
-
-  const navYear = navDate.getFullYear();
-  const navMonth = navDate.getMonth();
-  const monthName = navDate.toLocaleString("default", { month: "long" }).toUpperCase();
-  const monthYearLabel = `${monthName} ${navYear}`;
-  const isCurrentMonth = navYear === today.getFullYear() && navMonth === today.getMonth();
-
-  const selectedDateKey = `${navYear}-${String(navMonth + 1).padStart(2, "0")}-${String(selectedDate).padStart(2, "0")}`;
-
-  const handlePrevMonth = () => {
-    setNavDate(prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
-    setSelectedDate(1);
-    setShowAddReminder(false);
-  };
-
-  const handleNextMonth = () => {
-    setNavDate(prev => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
-    setSelectedDate(1);
-    setShowAddReminder(false);
-  };
-
-  const handleJumpToday = () => {
-    const now = new Date();
-    setNavDate(now);
-    setSelectedDate(now.getDate());
-    setShowAddReminder(false);
-  };
-
-  const handleCreateReminder = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!reminderTitle.trim()) {
-      toast.error("Please enter a reminder title");
+  const handleCardClick = (idOrProject: any) => {
+    if (typeof idOrProject === 'object' && idOrProject !== null) {
+      if (idOrProject.isEventTeam && (idOrProject.eventId || idOrProject.event_id)) {
+        navigate(`/events/${idOrProject.eventId || idOrProject.event_id}/projects/${idOrProject.id}`);
+        return;
+      }
+      onSelectProject(idOrProject.id);
       return;
     }
-    const newRem: CalendarReminder = {
-      id: `rem-${Date.now()}`,
-      dateKey: selectedDateKey,
-      title: reminderTitle.trim(),
-      time: reminderTime,
-      type: reminderType,
-      project: events[0]?.name || "General Advisory",
-      completed: false
-    };
-    setReminders(prev => [newRem, ...prev]);
-    toast.success(`Reminder added for ${monthName.slice(0, 3)} ${selectedDate}`);
-    setReminderTitle("");
-    setShowAddReminder(false);
+    onSelectProject(idOrProject);
   };
-
-  const handleToggleReminder = (id: string) => {
-    setReminders(prev => prev.map(r => r.id === id ? { ...r, completed: !r.completed } : r));
-  };
-
-  const handleDeleteReminder = (id: string) => {
-    setReminders(prev => prev.filter(r => r.id !== id));
-    toast.success("Reminder removed");
-  };
-
-  React.useEffect(() => {
-    let isMounted = true;
-    const loadFeedAndSchedule = async () => {
-      const allActivities: any[] = [];
-      const dateEventsMap: Record<number, any[]> = {};
-
-      // 1. Fetch real QA threads and milestones from active events
-      if (events && events.length > 0) {
-        for (const ev of events) {
-          if (ev.id) {
-            try {
-              const threads = await EventService.getThreads(ev.id).catch(() => []);
-              if (Array.isArray(threads)) {
-                threads.slice(0, 5).forEach((th: any) => {
-                  allActivities.push({
-                    id: th.id || `th-${Math.random()}`,
-                    project: ev.name || "Event Workspace",
-                    user: th.author_name || th.author || "Participant",
-                    message: th.title || th.content || "Posted an advisory question.",
-                    timeLabel: th.created_at ? new Date(th.created_at).toLocaleDateString() : "Recent",
-                    isGreen: !th.is_resolved,
-                  });
-                });
-              }
-            } catch (e) {}
-
-            // Map real event dates onto the calendar for the navigated month & year
-            if (ev.start_date) {
-              try {
-                const d = new Date(ev.start_date);
-                if (d.getMonth() === navMonth && d.getFullYear() === navYear) {
-                  const dayNum = d.getDate();
-                  if (!dateEventsMap[dayNum]) dateEventsMap[dayNum] = [];
-                  dateEventsMap[dayNum].push({
-                    id: `ev-start-${ev.id}`,
-                    title: `${ev.name} - Kickoff & Review`,
-                    project: ev.name,
-                    time: d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                    type: "Event Milestone"
-                  });
-                }
-              } catch (e) {}
-            }
-            if (ev.end_date) {
-              try {
-                const d = new Date(ev.end_date);
-                if (d.getMonth() === navMonth && d.getFullYear() === navYear) {
-                  const dayNum = d.getDate();
-                  if (!dateEventsMap[dayNum]) dateEventsMap[dayNum] = [];
-                  dateEventsMap[dayNum].push({
-                    id: `ev-end-${ev.id}`,
-                    title: `${ev.name} - Final Submissions Review`,
-                    project: ev.name,
-                    time: d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                    type: "Event Milestone"
-                  });
-                }
-              } catch (e) {}
-            }
-          }
-        }
-      }
-
-      // 2. Fetch real roadblocks from PIS projects
-      if (projects && projects.length > 0) {
-        for (const prj of projects) {
-          if (prj.id) {
-            try {
-              const blockersRes = await getActiveBlockers(prj.id).catch(() => null);
-              const blockers = blockersRes?.data?.data || blockersRes?.data || [];
-              if (Array.isArray(blockers)) {
-                blockers.slice(0, 5).forEach((b: any) => {
-                  allActivities.push({
-                    id: b.id || `b-${Math.random()}`,
-                    project: prj.projectTitle || "Research Project",
-                    user: b.assigned_to_name || b.reported_by || "Team Member",
-                    message: b.description || b.title || "Reported task roadblock.",
-                    timeLabel: b.created_at ? new Date(b.created_at).toLocaleDateString() : "Recent",
-                    isGreen: false,
-                  });
-                });
-              }
-            } catch (e) {}
-          }
-        }
-      }
-
-      if (isMounted) {
-        setFeedActivity(allActivities);
-        setCalendarEvents(dateEventsMap);
-      }
-    };
-
-    loadFeedAndSchedule();
-    return () => {
-      isMounted = false;
-    };
-  }, [events, projects, navMonth, navYear]);
-
-  // Generate calendar days dynamically for navigated month
-  const calendarWeeks = React.useMemo(() => {
-    const firstDayIndex = new Date(navYear, navMonth, 1).getDay();
-    // Monday as index 0: (day + 6) % 7
-    const startOffset = (firstDayIndex + 6) % 7;
-    const daysInMonth = new Date(navYear, navMonth + 1, 0).getDate();
-
-    const weeks: (number | null)[][] = [];
-    let currentWeek: (number | null)[] = [];
-
-    for (let i = 0; i < startOffset; i++) {
-      currentWeek.push(null);
-    }
-
-    for (let day = 1; day <= daysInMonth; day++) {
-      currentWeek.push(day);
-      if (currentWeek.length === 7) {
-        weeks.push(currentWeek);
-        currentWeek = [];
-      }
-    }
-
-    if (currentWeek.length > 0) {
-      while (currentWeek.length < 7) {
-        currentWeek.push(null);
-      }
-      weeks.push(currentWeek);
-    }
-
-    return weeks;
-  }, [navYear, navMonth]);
-
-  const dotDates = React.useMemo(() => {
-    const set = new Set<number>();
-    Object.keys(calendarEvents).forEach(d => set.add(Number(d)));
-    reminders.forEach(r => {
-      const parts = r.dateKey.split("-").map(Number);
-      if (parts[0] === navYear && parts[1] === navMonth + 1) {
-        set.add(parts[2]);
-      }
-    });
-    return Array.from(set);
-  }, [calendarEvents, reminders, navYear, navMonth]);
-
-  const handleCardClick = (id: string) => {
-    onSelectProject(id);
-  };
-
-  const handleJoinSession = (title: string) => {
-    const loadingToast = toast.loading(`Connecting to "${title}" room...`);
-    setTimeout(() => {
-      toast.dismiss(loadingToast);
-      toast.success(`Successfully joined meeting!`);
-    }, 1500);
-  };
-
-  const activeBackendEvents = calendarEvents[selectedDate] || [];
-  const activeReminders = reminders.filter(r => r.dateKey === selectedDateKey);
 
   return (
     <div className="w-full text-left bg-transparent animate-in fade-in duration-300">
@@ -446,638 +291,237 @@ const GeneralMentorDashboard: React.FC<{
         }
       `}</style>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-        {/* Left Column: Research Initiatives Grid */}
-        <div className="lg:col-span-2">
-          <div
-            className="rounded-[2rem] p-6 border bg-[#FAF7F5]"
-            style={{ borderColor: "#EEDDCC" }}
-          >
-            <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 mb-6">
-              <div>
-                <h2
-                  className="text-xl font-extrabold text-left"
-                  style={{ color: "#2C1810" }}
-                >
-                  Projects &amp; Events Under Your Mentorship
-                </h2>
-                <p className="text-xs text-gray-450 font-semibold text-left mt-1">
-                  Oversee active event hackathons, research pipelines, and student advisory tracks.
-                </p>
-              </div>
-
-              {/* Action Buttons: Browse Projects, Join with Code, Invitations */}
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowBrowseProjectsModal(true);
-                    loadDiscoverProjects();
-                  }}
-                  className="px-3.5 py-2 bg-[#2D6A4F] text-white hover:bg-[#1B4332] text-xs font-black rounded-xl shadow-xs flex items-center gap-1.5 transition-all cursor-pointer hover:scale-105 active:scale-95"
-                >
-                  <Compass className="w-3.5 h-3.5" />
-                  <span>Browse Projects</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowJoinCodeModal(true)}
-                  className="px-3.5 py-2 bg-white hover:bg-gray-50 border border-[#E5DEC9] text-[#2C1810] text-xs font-black rounded-xl shadow-xs flex items-center gap-1.5 transition-all cursor-pointer hover:scale-105 active:scale-95"
-                >
-                  <Key className="w-3.5 h-3.5 text-[#C66B3D]" />
-                  <span>Join with Code</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowInvitationsModal(true);
-                    loadInvitations();
-                  }}
-                  className="px-3.5 py-2 bg-white hover:bg-gray-50 border border-[#E5DEC9] text-[#2C1810] text-xs font-black rounded-xl shadow-xs flex items-center gap-1.5 transition-all cursor-pointer relative hover:scale-105 active:scale-95"
-                >
-                  <Inbox className="w-3.5 h-3.5 text-[#2D6A4F]" />
-                  <span>Invitations</span>
-                  {incomingInvitations.length > 0 && (
-                    <span className="w-5 h-5 bg-[#C66B3D] text-white text-[10px] font-black rounded-full flex items-center justify-center -mr-1">
-                      {incomingInvitations.length}
-                    </span>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* 1. Real Events / Hackathons Assigned to Mentor */}
-              {events.map((event: any) => (
-                <div
-                  key={`event-${event.id}`}
-                  onClick={() => navigate(`/events/${event.id}`)}
-                  className="bg-[#FAF5EE] rounded-3xl p-6 shadow-sm border border-[#E5DEC9] border-l-[6px] border-l-[#2D6A4F] flex flex-col justify-between min-h-[260px] cursor-pointer hover:shadow-md hover:scale-[1.01] transition-all duration-300"
-                >
-                  {/* Top category & status */}
-                  <div>
-                    <div className="flex justify-between items-start mb-2">
-                      <span className="text-[10px] font-black tracking-widest text-left text-[#C66B3D] uppercase">
-                        {event.event_type || "EVENT / HACKATHON WORKSPACE"}
-                      </span>
-                      <span
-                        className="text-[9px] font-black px-2.5 py-0.5 rounded-md tracking-wider uppercase bg-[rgba(45,106,79,0.08)] text-[#2D6A4F]"
-                      >
-                        {event.status || "ACTIVE"}
-                      </span>
-                    </div>
-
-                    {/* Title & Subtitle */}
-                    <h3 className="text-lg font-black text-left mb-1.5 leading-snug" style={{ color: "#2C1810" }}>
-                      {event.name}
-                    </h3>
-                    <p className="text-xs font-bold text-left mb-4 text-gray-500">
-                      {event.institution_name || event.organizer || "Sthitih Event Platform"} • Role: <span className="text-[#2C1810] font-black">Faculty Advisor / Mentor</span>
-                    </p>
-
-                    {/* Milestones progress steps */}
-                    <div className="mb-4" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex justify-between items-center text-xs font-black text-[#2C1810] mb-2">
-                        <span>Advisory Governance</span>
-                        <span className="text-gray-400">Rosters &amp; Problem Statements</span>
-                      </div>
-                      <div className="flex items-center justify-between w-full gap-1">
-                        {[true, true, true, false, null, null].map((m, mIdx) => (
-                          <div
-                            key={mIdx}
-                            className={`w-3.5 h-3.5 rounded-full flex-shrink-0 flex items-center justify-center ${
-                              m === false ? "animate-pulse-orange" : ""
-                            }`}
-                            style={{
-                              backgroundColor: m === true ? "#2D6A4F" : "transparent",
-                              border: m === true ? "none" : m === false ? "none" : "2px solid #E5DEC9",
-                            }}
-                          >
-                            {m === false && <div className="w-1.5 h-1.5 rounded-full bg-[#C66B3D]" />}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Attention / Info box */}
-                  <div>
-                    <div
-                      className="flex items-center gap-2 py-2 px-3 rounded-xl mb-4 border bg-[rgba(45,106,79,0.05)] border-[#D1E2D9] text-[#2D6A4F]"
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-[#2D6A4F]" />
-                      <span className="text-xs font-semibold leading-normal text-left">
-                        Advisory Access: Team charter reviews, mentorship Q&amp;A, and participant governance.
-                      </span>
-                    </div>
-
-                    {/* Footer team metrics */}
-                    <div className="pt-3 border-t border-gray-100 flex justify-between items-center text-xs">
-                      <div className="flex items-center gap-1.5 text-xs font-black text-[#2C1810]/60">
-                        <Users className="w-4 h-4 text-gray-450" />
-                        <span>{event.teams_count || 1} Active Teams</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          navigate(`/events/${event.id}`);
-                        }}
-                        className="font-black text-xs tracking-widest uppercase flex items-center gap-1 text-[#2D6A4F] hover:opacity-80 transition-all cursor-pointer"
-                      >
-                        <span>ENTER WORKSPACE &gt;</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-
-              {/* 2. Real PIS Projects Assigned to Mentor */}
-              {projects.map((project: any) => (
-                <div
-                  key={`project-${project.id}`}
-                  onClick={() => handleCardClick(project.id)}
-                  className="bg-[#FAF5EE] rounded-3xl p-6 shadow-sm border border-[#E5DEC9] border-l-[6px] flex flex-col justify-between min-h-[260px] cursor-pointer hover:shadow-md hover:scale-[1.01] transition-all duration-300"
-                  style={{
-                    borderLeftColor: project.riskLevel === "Low" ? "#2D6A4F" : project.riskLevel === "Medium" ? "#C66B3D" : "#D9534F"
-                  }}
-                >
-                  {/* Top category & status */}
-                  <div>
-                    <div className="flex justify-between items-start mb-2">
-                      <span className="text-[10px] font-black tracking-widest text-left text-[#C66B3D] uppercase">
-                        {project.projectCategory || "RESEARCH PROJECT"}
-                      </span>
-                      <span
-                        className="text-[9px] font-black px-2.5 py-0.5 rounded-md tracking-wider uppercase"
-                        style={{
-                          backgroundColor: project.riskLevel === "Low"
-                            ? "rgba(45, 106, 79, 0.08)"
-                            : project.riskLevel === "Medium"
-                              ? "rgba(198, 107, 61, 0.08)"
-                              : "rgba(217, 83, 79, 0.08)",
-                          color: project.riskLevel === "Low"
-                            ? "#2D6A4F"
-                            : project.riskLevel === "Medium"
-                              ? "#C66B3D"
-                              : "#D9534F"
-                        }}
-                      >
-                        {project.riskLevel === "Low" ? "HEALTHY" : project.riskLevel === "Medium" ? "AT RISK" : "CRITICAL"}
-                      </span>
-                    </div>
-
-                    {/* Title & Subtitle */}
-                    <h3 className="text-lg font-black text-left mb-1.5 leading-snug" style={{ color: "#2C1810" }}>
-                      {project.projectTitle}
-                    </h3>
-                    <p className="text-xs font-bold text-left mb-4 text-gray-500">
-                      {project.Teamname} • Role: <span className="text-[#2C1810] font-black">{project.userRole || "Mentor"}</span>
-                    </p>
-
-                    {/* Milestones progress steps */}
-                    <div className="mb-4" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex justify-between items-center text-xs font-black text-[#2C1810] mb-2">
-                        <span>Lifecycle Milestones</span>
-                        <span className="text-gray-400">{project.progress || 0}% Maturity</span>
-                      </div>
-                      <div className="flex items-center justify-between w-full gap-0.5">
-                        {[true, true, false, null, null, null].map((m, mIdx) => (
-                          <div
-                            key={mIdx}
-                            className={`w-3.5 h-3.5 rounded-full flex-shrink-0 flex items-center justify-center ${
-                              m === false ? "animate-pulse-orange" : ""
-                            }`}
-                            style={{
-                              backgroundColor: m === true ? "#2D6A4F" : "transparent",
-                              border: m === true ? "none" : m === false ? "none" : "2px solid #E5DEC9",
-                            }}
-                          >
-                            {m === false && <div className="w-1.5 h-1.5 rounded-full bg-[#C66B3D]" />}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Attention / Info box */}
-                  <div>
-                    <div
-                      className="flex items-center gap-2 py-2 px-3 rounded-xl mb-4 border"
-                      style={{
-                        backgroundColor: project.riskLevel === "Low" ? "rgba(45, 106, 79, 0.05)" : "#FFF8F2",
-                        borderColor: project.riskLevel === "Low" ? "#D1E2D9" : "#FCE8D5",
-                        color: project.riskLevel === "Low" ? "#2D6A4F" : "#8B5A2B"
-                      }}
-                    >
-                      <span
-                        className="w-1.5 h-1.5 rounded-full shrink-0"
-                        style={{
-                          backgroundColor: project.riskLevel === "Low" ? "#2D6A4F" : "#C66B3D"
-                        }}
-                      />
-                      <span className="text-xs font-semibold leading-normal text-left">
-                        {project.lastActivity || "Research pipeline active and undergoing validation."}
-                      </span>
-                    </div>
-
-                    {/* Footer team metrics */}
-                    <div className="pt-3 border-t border-gray-100 flex justify-between items-center text-xs">
-                      <div className="flex items-center gap-1.5 text-xs font-black text-[#2C1810]/60">
-                        <Users className="w-4 h-4 text-gray-450" />
-                        <span>{project.memberCount} Team Members</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleCardClick(project.id);
-                        }}
-                        className="font-black text-xs tracking-widest uppercase flex items-center gap-1 text-[#2D6A4F] hover:opacity-80 transition-all cursor-pointer"
-                      >
-                        <span>ENTER WORKSPACE &gt;</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-
-              {/* Empty state if neither events nor projects are present */}
-              {events.length === 0 && projects.length === 0 && (
-                <div className="col-span-full py-12 px-6 text-center bg-[#FAF5EE] rounded-3xl border border-dashed border-[#E5DEC9] space-y-4">
-                  <div className="w-14 h-14 rounded-2xl bg-amber-100/60 border border-[#C66B3D]/30 flex items-center justify-center mx-auto text-[#C66B3D]">
-                    <Compass className="w-7 h-7" />
-                  </div>
-                  <div className="space-y-1">
-                    <h3 className="text-base font-black text-[#2C1810]">No Active Projects Under Mentorship</h3>
-                    <p className="text-xs text-gray-500 max-w-md mx-auto leading-relaxed">
-                      You are not currently assigned to any active event or project team. You can discover student teams seeking guidance, join directly with an invite code, or respond to pending invitations.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowBrowseProjectsModal(true);
-                        loadDiscoverProjects();
-                      }}
-                      className="px-4 py-2.5 bg-[#2D6A4F] text-white hover:bg-[#1B4332] text-xs font-black rounded-xl shadow-sm flex items-center gap-2 transition-all cursor-pointer hover:scale-105 active:scale-95"
-                    >
-                      <Compass className="w-4 h-4" />
-                      <span>Browse Projects to Mentor</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowJoinCodeModal(true)}
-                      className="px-4 py-2.5 bg-white hover:bg-gray-50 border border-[#E5DEC9] text-[#2C1810] text-xs font-black rounded-xl shadow-xs flex items-center gap-2 transition-all cursor-pointer hover:scale-105 active:scale-95"
-                    >
-                      <Key className="w-4 h-4 text-[#C66B3D]" />
-                      <span>Join with Invite Code</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowInvitationsModal(true);
-                        loadInvitations();
-                      }}
-                      className="px-4 py-2.5 bg-white hover:bg-gray-50 border border-[#E5DEC9] text-[#2C1810] text-xs font-black rounded-xl shadow-xs flex items-center gap-2 transition-all cursor-pointer relative hover:scale-105 active:scale-95"
-                    >
-                      <Inbox className="w-4 h-4 text-[#2D6A4F]" />
-                      <span>View Invitations</span>
-                      {incomingInvitations.length > 0 && (
-                        <span className="px-2 py-0.5 bg-[#C66B3D] text-white text-[10px] font-black rounded-full">
-                          {incomingInvitations.length}
-                        </span>
-                      )}
-                    </button>
-                  </div>
+      <div className="w-full space-y-6">
+        {/* ══════════════════════════════════════════════════════════════
+            STEP 2: SELECTED INSTITUTION - ONLY LOGO/NAME & EVENT CARDS
+        ══════════════════════════════════════════════════════════════ */}
+        {selectedInstituteId ? (
+          <div className="w-full space-y-6">
+            {/* Top: Institution Name & Logo */}
+            <div className="flex items-center gap-4 pb-4 border-b border-[#E5DEC9]">
+              {selectedInstitute?.client?.logo_url ? (
+                <img
+                  src={selectedInstitute.client.logo_url}
+                  alt={selectedInstitute?.client?.name}
+                  className="w-14 h-14 rounded-2xl object-contain border border-[#E5DEC9] bg-white p-1.5 shrink-0 shadow-xs"
+                />
+              ) : (
+                <div className="w-14 h-14 rounded-2xl bg-[#C66B3D]/10 text-[#C66B3D] font-black flex items-center justify-center border border-[#C66B3D]/20 shrink-0 shadow-xs">
+                  <Building2 className="w-7 h-7" />
                 </div>
               )}
-            </div>
-
-          </div>
-        </div>
-
-        {/* Right Column: Calendar Slots & Active Feed */}
-        <div className="space-y-6 text-left">
-          {/* Calendar Widget */}
-          <div
-            className="bg-white rounded-[2.25rem] p-7 md:p-8 border shadow-sm transition-all"
-            style={{ borderColor: "rgba(139, 105, 73, 0.15)" }}
-          >
-            {/* Header: Title, Active status & Month Navigation */}
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
               <div>
-                <span className="text-sm font-black text-[#2C1810] tracking-widest uppercase block">PORTFOLIO CALENDAR</span>
-                {isCurrentMonth ? (
-                  <span className="text-[10.5px] font-bold text-gray-400">Current active month</span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleJumpToday}
-                    className="text-[10.5px] font-black text-[#2D6A4F] hover:underline flex items-center gap-1 cursor-pointer transition-all mt-0.5"
-                  >
-                    <span>← Jump to Today</span>
-                  </button>
+                <h1 className="text-2xl font-black text-[#2C1810]">
+                  {selectedInstitute?.client?.name || 'Institution Workspace'}
+                </h1>
+                {(selectedInstitute?.client?.city || selectedInstitute?.client?.state) && (
+                  <p className="text-xs text-gray-500 font-semibold mt-0.5">
+                    {[selectedInstitute.client.city, selectedInstitute.client.state].filter(Boolean).join(', ')}
+                  </p>
                 )}
               </div>
-
-              {/* Month Navigation Controls */}
-              <div className="flex items-center gap-1.5 bg-[#FAF7F5] p-1 rounded-2xl border border-[#E5DEC9]/80 shadow-inner">
-                <button
-                  type="button"
-                  onClick={handlePrevMonth}
-                  className="w-7 h-7 rounded-xl flex items-center justify-center hover:bg-white text-gray-650 hover:text-gray-900 transition-all cursor-pointer hover:shadow-sm"
-                  title="Previous Month"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <span className="text-xs font-black text-[#2C1810] tracking-wider uppercase px-2 min-w-[96px] text-center select-none">
-                  {monthYearLabel}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleNextMonth}
-                  className="w-7 h-7 rounded-xl flex items-center justify-center hover:bg-white text-gray-650 hover:text-gray-900 transition-all cursor-pointer hover:shadow-sm"
-                  title="Next Month"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
             </div>
 
-            {/* Weekdays Row */}
-            <div className="grid grid-cols-7 gap-2.5 text-center mb-3 text-[11px] font-black text-gray-400 uppercase tracking-widest">
-              <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
-            </div>
+            {/* Below: Event Cards with proper heading */}
+            <div className="space-y-4">
+              <h2 className="text-xl font-black text-[#2C1810]">
+                Events
+              </h2>
 
-            {/* Spacious Days Grid */}
-            <div className="grid grid-cols-7 gap-2.5 text-center mb-6">
-              {calendarWeeks.flatMap((week) =>
-                week.map((day, idx) => {
-                  if (day === null) return <span key={`empty-${idx}`} className="w-10 h-10 mx-auto" />;
-                  const hasDot = dotDates.includes(day);
-                  const isSelected = selectedDate === day;
-                  const isToday = navYear === today.getFullYear() && navMonth === today.getMonth() && day === today.getDate();
-
-                  return (
-                    <button
-                      key={day}
-                      type="button"
-                      onClick={() => {
-                        setSelectedDate(day);
-                        setShowAddReminder(false);
-                      }}
-                      className={`w-10 h-10 mx-auto rounded-2xl flex flex-col items-center justify-center font-black text-xs transition-all hover:scale-105 active:scale-95 cursor-pointer relative ${
-                        isSelected
-                          ? "bg-[#2D6A4F] text-white shadow-md ring-2 ring-[#2D6A4F]/20 scale-105"
-                          : isToday
-                          ? "bg-[#FAF5EE] text-[#2D6A4F] border border-[#2D6A4F]/30 hover:bg-[#FAF7F5]"
-                          : "bg-[#FAF7F5] text-[#2C1810] hover:bg-[#F2ECE4]"
-                      }`}
-                    >
-                      <span className={hasDot ? "-mt-0.5" : ""}>{day}</span>
-                      {hasDot && (
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full absolute bottom-1 ${
-                            isSelected ? "bg-white" : "bg-[#C66B3D]"
-                          }`}
-                        />
-                      )}
-                    </button>
-                  );
-                })
-              )}
-            </div>
-
-            {/* Event & Reminder Ledger Section */}
-            <div className="border-t border-gray-150 pt-5 space-y-3.5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-[#C66B3D]" />
-                  <span className="text-[10px] font-black text-[#C66B3D] tracking-widest uppercase">
-                    Events &amp; Reminders for {monthName} {selectedDate}
-                  </span>
+              {loadingInstituteTeams ? (
+                <div className="py-12 text-center bg-white rounded-2xl border border-[#E5DEC9]">
+                  <Activity className="w-6 h-6 animate-spin mx-auto text-[#2D6A4F] mb-2" />
+                  <p className="text-xs font-black text-[#2C1810] uppercase tracking-wider">Loading Events...</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowAddReminder(!showAddReminder)}
-                  className="px-3 py-1 bg-green-50 hover:bg-green-100 text-[#2D6A4F] border border-green-200/60 rounded-full text-[10px] font-black tracking-wider uppercase flex items-center gap-1 transition-all cursor-pointer shadow-sm active:scale-95"
-                >
-                  <Plus className="w-3 h-3" />
-                  <span>{showAddReminder ? "Close" : "Add Reminder"}</span>
-                </button>
-              </div>
-
-              {/* Inline Add Reminder Composer */}
-              {showAddReminder && (
-                <form onSubmit={handleCreateReminder} className="p-4 bg-[#FAF7F5] border border-[#E5DEC9] rounded-2xl space-y-3 animate-in fade-in zoom-in-95 duration-200 text-left">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-[#2C1810] uppercase tracking-wider flex items-center gap-1.5">
-                      <Bell className="w-3.5 h-3.5 text-[#C66B3D]" />
-                      <span>New Reminder for {monthName.slice(0, 3)} {selectedDate}</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setShowAddReminder(false)}
-                      className="text-gray-400 hover:text-gray-600 cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <div>
-                    <input
-                      type="text"
-                      placeholder="e.g. Review team pitch deck, project charter check-in..."
-                      value={reminderTitle}
-                      onChange={(e) => setReminderTitle(e.target.value)}
-                      className="w-full px-3.5 py-2 text-xs bg-white rounded-xl border border-gray-200 outline-none font-semibold text-gray-800 placeholder:text-gray-400 focus:border-[#2D6A4F] transition-all shadow-inner"
-                      autoFocus
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="text-[9px] font-black text-gray-400 uppercase tracking-widest block mb-1">Time</label>
-                      <select
-                        value={reminderTime}
-                        onChange={(e) => setReminderTime(e.target.value)}
-                        className="w-full px-2.5 py-1.5 text-xs bg-white rounded-xl border border-gray-200 outline-none font-semibold text-gray-700 cursor-pointer"
-                      >
-                        <option>09:00 AM</option>
-                        <option>10:00 AM</option>
-                        <option>11:30 AM</option>
-                        <option>02:00 PM</option>
-                        <option>03:30 PM</option>
-                        <option>04:30 PM</option>
-                        <option>06:00 PM</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="text-[9px] font-black text-gray-400 uppercase tracking-widest block mb-1">Type</label>
-                      <select
-                        value={reminderType}
-                        onChange={(e) => setReminderType(e.target.value as any)}
-                        className="w-full px-2.5 py-1.5 text-xs bg-white rounded-xl border border-gray-200 outline-none font-semibold text-gray-700 cursor-pointer"
-                      >
-                        <option value="Reminder">Reminder</option>
-                        <option value="Review">Review Sync</option>
-                        <option value="Meeting">Advisory Meeting</option>
-                        <option value="Deadline">Milestone Deadline</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setShowAddReminder(false)}
-                      className="px-3 py-1.5 text-xs font-bold text-gray-500 hover:text-gray-700 cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      className="px-4 py-1.5 bg-[#2D6A4F] text-white rounded-xl text-xs font-black shadow hover:opacity-95 active:scale-95 transition-all cursor-pointer"
-                    >
-                      Save Reminder
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              {/* Combined Events & Reminders List */}
-              {activeBackendEvents.length === 0 && activeReminders.length === 0 ? (
-                <div className="flex items-center gap-2 text-gray-450 py-3.5 bg-gray-50 rounded-2xl px-4 text-xs font-semibold border border-dashed">
-                  <CheckCircle className="w-4 h-4 text-green-700 shrink-0" />
-                  <span>No events or reminders scheduled for this date. All systems nominal.</span>
+              ) : !Array.isArray(instituteTeamsData?.events) || instituteTeamsData.events.length === 0 ? (
+                <div className="py-12 px-6 text-center bg-white rounded-2xl border border-dashed border-[#E5DEC9] space-y-2">
+                  <Calendar className="w-8 h-8 text-gray-300 mx-auto" />
+                  <h3 className="text-sm font-black text-[#2C1810]">No Events Published</h3>
+                  <p className="text-xs text-gray-400">This institution has no active events at the moment.</p>
                 </div>
               ) : (
-                <div className="space-y-2.5">
-                  {/* Backend Event Milestones */}
-                  {activeBackendEvents.map((ev) => (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-5">
+                  {instituteTeamsData.events.map((ev: any) => (
                     <div
                       key={ev.id}
-                      className="p-4 rounded-2xl bg-white border border-gray-150 border-l-[5px] border-l-[#C66B3D] flex justify-between items-center shadow-sm"
+                      onClick={() => navigate(`/events/${ev.id}`)}
+                      className="bg-white rounded-2xl p-5 border border-[#E5DEC9] shadow-xs hover:shadow-md hover:border-[#2D6A4F] transition-all cursor-pointer flex flex-col justify-between min-h-[160px] text-left group"
                     >
-                      <div className="text-left">
-                        <div className="flex items-center gap-1.5 mb-0.5">
-                          <span className="text-[8.5px] font-black uppercase tracking-wider px-1.5 py-0.2 bg-amber-50 text-[#C66B3D] border border-[#C66B3D]/30 rounded">
-                            EVENT MILESTONE
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-md bg-emerald-50 text-[#2D6A4F] border border-emerald-200">
+                            {ev.event_type || ev.type || 'HACKATHON'}
+                          </span>
+                          <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-stone-100 text-stone-600">
+                            {ev.status || 'ACTIVE'}
                           </span>
                         </div>
-                        <h4 className="text-xs font-black text-[#2C1810] leading-snug">{ev.title}</h4>
-                        <p className="text-[10.5px] text-gray-400 font-semibold leading-relaxed mt-0.5">
-                          {ev.project} • {ev.time}
-                        </p>
+
+                        <h3 className="text-base font-black text-[#2C1810] group-hover:text-[#2D6A4F] transition-colors leading-snug line-clamp-2">
+                          {ev.name}
+                        </h3>
+
+                        {(ev.start_date || ev.end_date) && (
+                          <div className="flex items-center gap-1.5 text-xs text-gray-400 font-bold">
+                            <Clock className="w-3.5 h-3.5 text-gray-400" />
+                            <span>
+                              {[
+                                ev.start_date ? new Date(ev.start_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : null,
+                                ev.end_date ? new Date(ev.end_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : null
+                              ].filter(Boolean).join(' - ')}
+                            </span>
+                          </div>
+                        )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleJoinSession(ev.title)}
-                        className="px-3.5 py-1.5 bg-[#C66B3D] text-white text-[9.5px] font-black uppercase rounded-full tracking-wider hover:opacity-90 active:scale-95 transition-all shrink-0 ml-3 shadow-sm cursor-pointer"
-                      >
-                        JOIN
-                      </button>
+
+                      <div className="pt-3 border-t border-[#E5DEC9]/60 flex items-center justify-between mt-3">
+                        <span className="text-xs font-black text-[#2D6A4F]">View Event Hub &amp; Notices</span>
+                        <ChevronRight className="w-4 h-4 text-[#2D6A4F] group-hover:translate-x-0.5 transition-transform" />
+                      </div>
                     </div>
                   ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          /* ══════════════════════════════════════════════════════════════
+              STEP 1: SIMPLE HEADING & CLIENT CARDS ONLY
+          ══════════════════════════════════════════════════════════════ */
+          <div className="w-full space-y-6">
+            {/* Simple Heading */}
+            <div>
+              <h1 className="text-2xl font-black text-[#2C1810]">
+                {hasInstitutions || isSthitihMentor || loadingInstitutes
+                  ? "Client Institutions"
+                  : "Projects & Events Under Your Mentorship"}
+              </h1>
+            </div>
 
-                  {/* User Reminders */}
-                  {activeReminders.map((rem) => (
+            {/* Client Cards Grid */}
+            {loadingInstitutes ? (
+              <div className="py-12 text-center bg-white rounded-2xl border border-[#E5DEC9]">
+                <Activity className="w-6 h-6 animate-spin mx-auto text-[#2D6A4F] mb-2" />
+                <p className="text-xs font-black text-[#2C1810] uppercase tracking-wider">Loading Assigned Institutions...</p>
+              </div>
+            ) : sthitihInstitutes.length === 0 ? (
+              <div className="p-8 text-center bg-white rounded-2xl border border-dashed border-[#E5DEC9] space-y-2">
+                <Building2 className="w-8 h-8 text-gray-400 mx-auto" />
+                <h4 className="text-sm font-black text-[#2C1810]">No Institutions Allotted Yet</h4>
+                <p className="text-xs text-gray-500 max-w-md mx-auto leading-relaxed">
+                  Once partner institutions are allotted to your profile, their client cards will appear here.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-5">
+                {sthitihInstitutes.map((inst: any) => {
+                  const client = inst.client || {};
+                  return (
                     <div
-                      key={rem.id}
-                      className={`p-3.5 rounded-2xl bg-white border flex justify-between items-center shadow-sm transition-all ${
-                        rem.completed ? "opacity-60 bg-gray-50/80 border-gray-200" : "border-gray-150 border-l-[5px] border-l-[#2D6A4F]"
-                      }`}
+                      key={inst.client_id}
+                      onClick={() => {
+                        const next = new URLSearchParams(searchParams);
+                        next.set('institution', inst.client_id);
+                        setSearchParams(next);
+                      }}
+                      className="bg-white rounded-2xl p-5 shadow-xs border border-[#E5DEC9] border-l-[5px] border-l-[#C66B3D] flex flex-col justify-between min-h-[170px] cursor-pointer hover:shadow-md hover:border-[#C66B3D] transition-all duration-200 group text-left"
                     >
-                      <div className="flex items-start gap-2.5 text-left">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleReminder(rem.id)}
-                          className={`w-4 h-4 rounded-md border mt-0.5 flex items-center justify-center transition-all cursor-pointer ${
-                            rem.completed ? "bg-[#2D6A4F] border-[#2D6A4F] text-white" : "border-gray-300 hover:border-gray-400"
-                          }`}
-                          title={rem.completed ? "Mark incomplete" : "Mark completed"}
-                        >
-                          {rem.completed && <Check className="w-3 h-3 stroke-[3]" />}
-                        </button>
-                        <div>
-                          <div className="flex items-center gap-1.5 mb-0.5">
-                            <span className={`text-[8.5px] font-black uppercase tracking-wider px-1.5 py-0.2 rounded border ${
-                              rem.type === "Deadline"
-                                ? "bg-rose-50 text-rose-700 border-rose-200"
-                                : rem.type === "Meeting"
-                                ? "bg-green-50 text-[#2D6A4F] border-green-200"
-                                : rem.type === "Review"
-                                ? "bg-amber-50 text-[#C66B3D] border-amber-200"
-                                : "bg-blue-50 text-blue-700 border-blue-200"
-                            }`}>
-                              {rem.type}
-                            </span>
-                            <span className="text-[10px] text-gray-400 font-semibold">{rem.time}</span>
+                      <div>
+                        <div className="flex justify-between items-start mb-3">
+                          <span className="text-[10px] font-mono font-black tracking-widest text-[#C66B3D] uppercase bg-[#FAF5EE] px-2 py-0.5 rounded border border-[#E5DEC9]">
+                            {client.code || 'CLIENT'}
+                          </span>
+                          <span className="text-[9px] font-black px-2 py-0.5 rounded uppercase bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            Access Active
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          {client.logo_url ? (
+                            <img
+                              src={client.logo_url}
+                              alt={client.name}
+                              className="w-11 h-11 rounded-xl object-contain border border-[#E5DEC9] bg-white p-1 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-11 h-11 rounded-xl bg-[#C66B3D]/10 text-[#C66B3D] font-black flex items-center justify-center border border-[#C66B3D]/20 shrink-0">
+                              <Building2 className="w-5 h-5" />
+                            </div>
+                          )}
+                          <div>
+                            <h3 className="text-base font-black text-[#2C1810] group-hover:text-[#2D6A4F] transition-colors leading-snug">
+                              {client.name}
+                            </h3>
+                            {(client.city || client.state) && (
+                              <p className="text-[11px] text-gray-500 font-semibold mt-0.5">
+                                {[client.city, client.state].filter(Boolean).join(', ')}
+                              </p>
+                            )}
                           </div>
-                          <h4 className={`text-xs font-bold text-[#2C1810] leading-snug ${rem.completed ? "line-through text-gray-400" : ""}`}>
-                            {rem.title}
-                          </h4>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteReminder(rem.id)}
-                        className="p-1.5 text-gray-350 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-all cursor-pointer ml-2"
-                        title="Delete reminder"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
 
-          {/* Active Feed matching the image */}
-          <div
-            className="bg-white rounded-[2rem] p-6 border shadow-sm"
-            style={{ borderColor: "rgba(139, 105, 73, 0.15)" }}
-          >
-            <div className="flex items-center gap-2 mb-6">
-              <TrendingUp className="w-5 h-5 text-[#2C1810]" />
-              <span className="text-sm font-black tracking-wider text-[#2C1810] uppercase">
-                ACTIVE FEED &amp; ROADBLOCKS
-              </span>
-            </div>
-
-            <div className="relative border-l border-gray-150 pl-5 ml-2.5 space-y-6">
-              {feedActivity.length === 0 ? (
-                <div className="py-6 text-center text-xs text-gray-400 font-semibold">
-                  No active roadblocks or team alerts reported yet.
-                </div>
-              ) : (
-                feedActivity.map((item) => (
-                  <div key={item.id} className="relative">
-                    <div
-                      className={`absolute -left-[27px] top-[3.5px] w-3.5 h-3.5 rounded-full border-2 border-white ${
-                        item.isGreen ? "bg-[#1B4332]" : "bg-[#C66B3D]"
-                      }`}
-                    />
-                    <div className="flex items-center justify-between gap-3 mb-1">
-                      <span className="text-xs font-black text-[#2C1810] tracking-wide uppercase">{item.project}</span>
-                      <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{item.timeLabel}</span>
+                      <div className="pt-3 border-t border-[#E5DEC9]/80 flex items-center justify-between mt-4">
+                        <span className="text-xs font-bold text-gray-500">
+                          {inst.events_count || (inst.events || []).length || 0} Events
+                        </span>
+                        <span className="text-xs font-black text-[#C66B3D] group-hover:text-[#2D6A4F] group-hover:translate-x-0.5 transition-all flex items-center gap-1 uppercase tracking-wider">
+                          <span>Open Workspace &gt;</span>
+                        </span>
+                      </div>
                     </div>
-                    <p className="text-[13px] text-gray-600 font-semibold leading-relaxed text-left">
-                      <span className="font-extrabold text-[#2C1810] mr-1">{item.user}:</span> {item.message}
-                    </p>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Direct Assignments (Only for non-Sthitih mentors or standalone direct projects) */}
+            {!hasInstitutions && !loadingInstitutes && (!isSthitihMentor || directEvents.length > 0 || directProjects.length > 0) && (directEvents.length > 0 || directProjects.length > 0) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5 pt-2">
+                {directEvents.map((event: any) => (
+                  <div
+                    key={`event-${event.id}`}
+                    onClick={() => navigate(`/events/${event.id}`)}
+                    className="bg-white rounded-2xl p-5 shadow-xs border border-[#E5DEC9] border-l-[5px] border-l-[#2D6A4F] flex flex-col justify-between min-h-[170px] cursor-pointer hover:shadow-md transition-all text-left group"
+                  >
+                    <div>
+                      <span className="text-[10px] font-black text-[#C66B3D] uppercase block mb-1">
+                        {event.event_type || "EVENT"}
+                      </span>
+                      <h3 className="text-base font-black text-[#2C1810] group-hover:text-[#2D6A4F] transition-colors">
+                        {event.name}
+                      </h3>
+                    </div>
+                    <div className="pt-3 border-t border-[#E5DEC9] flex justify-between items-center mt-4">
+                      <span className="text-xs text-gray-400 font-bold">Event Hub</span>
+                      <span className="font-black text-xs text-[#2D6A4F]">ENTER &gt;</span>
+                    </div>
                   </div>
-                ))
-              )}
-            </div>
+                ))}
+                {directProjects.map((project: any) => (
+                  <div
+                    key={`proj-${project.id}`}
+                    onClick={() => handleCardClick(project)}
+                    className="bg-white rounded-2xl p-5 shadow-xs border border-[#E5DEC9] border-l-[5px] border-l-[#2D6A4F] flex flex-col justify-between min-h-[170px] cursor-pointer hover:shadow-md transition-all text-left group"
+                  >
+                    <div>
+                      <span className="text-[10px] font-black text-[#C66B3D] uppercase block mb-1">
+                        {project.category || "PROJECT"}
+                      </span>
+                      <h3 className="text-base font-black text-[#2C1810] group-hover:text-[#2D6A4F] transition-colors">
+                        {project.title}
+                      </h3>
+                    </div>
+                    <div className="pt-3 border-t border-[#E5DEC9] flex justify-between items-center mt-4">
+                      <span className="text-xs text-gray-400 font-bold">{project.members || 1} Mentees</span>
+                      <span className="font-black text-xs text-[#2D6A4F]">ENTER &gt;</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-
-        </div>
-
+        )}
       </div>
 
       {/* ══════════ PORTAL MODALS: BROWSE PROJECTS, JOIN CODE, INVITATIONS ══════════ */}
@@ -1366,6 +810,7 @@ const GeneralMentorDashboard: React.FC<{
               </div>
             </div>
           )}
+
         </>,
         document.body
       )}
@@ -1389,9 +834,17 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
   // Sync selectedProjectId with search parameters from React Router
   const activeProjectId = projectId || searchParams.get("projectId") || selectedProjectId;
 
+  // Fallback project loader when directly accessing via project ID
+  const [fallbackProject, setFallbackProject] = React.useState<any | null>(null);
+  const [isRedirectingToHub, setIsRedirectingToHub] = React.useState<boolean>(false);
+
   // If mentor has only one event and no standalone projects, directly enter that event workspace
+  // (Skip auto-redirect for industry or Sthitih mentors with multi-institution grants)
   React.useEffect(() => {
     if (loading) return;
+    if ((auth.user as any)?.mentor_type === 'sthitih' || (auth.user as any)?.mentor_type === 'industry') {
+      return;
+    }
 
     // Filter standalone PIS projects (exclude event team mappings)
     const pisProjects = (projects || []).filter((p: any) => !p.lastActivity?.includes('Event: ') && p.userRole !== 'Faculty Advisor / Mentor');
@@ -1399,7 +852,51 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
     if (events && events.length === 1 && events[0]?.id && pisProjects.length === 0) {
       navigate(`/events/${events[0].id}`, { replace: true });
     }
-  }, [loading, events, projects, navigate]);
+  }, [loading, events, projects, navigate, (auth.user as any)?.mentor_type]);
+
+  // If activeProjectId is an event hackathon team, immediately route to the real Project Mentorship Hub
+  React.useEffect(() => {
+    if (!activeProjectId) {
+      setIsRedirectingToHub(false);
+      return;
+    }
+
+    const matchedProject = projects.find((p: any) => p.id === activeProjectId);
+    const evId = (matchedProject as any)?.eventId || (matchedProject as any)?.event_id;
+    if (evId) {
+      setIsRedirectingToHub(true);
+      navigate(`/events/${evId}/projects/${activeProjectId}`, { replace: true });
+      return;
+    }
+
+    // If not found in loaded projects list, check via team details API
+    setIsRedirectingToHub(true);
+    EventService.getTeamDetails(activeProjectId).then((team) => {
+      const teamEvId = team?.event_id || team?.Event?.id;
+      if (teamEvId) {
+        navigate(`/events/${teamEvId}/projects/${activeProjectId}`, { replace: true });
+      } else {
+        setIsRedirectingToHub(false);
+        setFallbackProject({
+          id: team.id,
+          projectTitle: team.Challenge?.title || team.name || "Research Project",
+          Teamname: team.name || "Project Team",
+          projectCategory: "Standalone Project",
+          memberCount: Array.isArray(team.TeamMembers) ? team.TeamMembers.length : 1,
+          userRole: "Mentor",
+          progress: 50,
+          members: team.TeamMembers || [],
+          overdueTasks: 0,
+          totalTasks: 0,
+          riskLevel: "Low" as const,
+          csfAchievement: 50,
+          lastActivity: "Active recently",
+        });
+      }
+    }).catch(() => {
+      setIsRedirectingToHub(false);
+    });
+  }, [activeProjectId, projects, navigate]);
 
   // Inner workspace subview tab trigger
   const [subView, setSubView] = React.useState<"submissions" | "tasks" | "phases" | "chat" | "hours" | "charter">("submissions");
@@ -1437,7 +934,7 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
 
   const projectsList = projects;
   const currentProject = activeProjectId
-    ? projectsList.find((p) => p.id === activeProjectId)
+    ? (projectsList.find((p) => p.id === activeProjectId) || fallbackProject)
     : null;
 
   const activeItem = outcomes.find(o => o.id === activeReviewOutcomeId);
@@ -1453,8 +950,25 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
   }, []);
 
   const handleSelectProject = (id: string) => {
-    setSelectedProjectId(id);
-    setSearchParams({ projectId: id });
+    const matched = projects.find((p: any) => p.id === id);
+    const evId = (matched as any)?.eventId || (matched as any)?.event_id;
+    if (evId) {
+      navigate(`/events/${evId}/projects/${id}`);
+      return;
+    }
+
+    EventService.getTeamDetails(id).then((team) => {
+      const teamEvId = team?.event_id || team?.Event?.id;
+      if (teamEvId) {
+        navigate(`/events/${teamEvId}/projects/${id}`);
+      } else {
+        setSelectedProjectId(id);
+        setSearchParams({ projectId: id });
+      }
+    }).catch(() => {
+      setSelectedProjectId(id);
+      setSearchParams({ projectId: id });
+    });
   };
 
   const handleAddSlot = () => {
@@ -1571,8 +1085,14 @@ const MentorDashboardContent: React.FC<MentorDashboardContentProps> = ({ project
   ];
 
   return (
-    <div className="w-full p-8 text-left min-h-screen bg-[#F5F0E9] animate-in fade-in duration-300">
-      {!activeProjectId ? (
+    <div className="w-full px-5 py-4 text-left min-h-[calc(100vh-4rem)] bg-[#F5F0E9]">
+      {activeProjectId && isRedirectingToHub ? (
+        <div className="w-full min-h-[60vh] flex flex-col items-center justify-center p-8 text-center space-y-4">
+          <Activity className="w-8 h-8 animate-spin text-[#2D6A4F] mx-auto" />
+          <h3 className="text-base font-black text-[#2C1810]">Entering Project Mentorship Hub...</h3>
+          <p className="text-xs text-gray-500 font-semibold">Connecting to live team canvas, submissions, and discussions.</p>
+        </div>
+      ) : !activeProjectId ? (
         <GeneralMentorDashboard
           projects={projectsList}
           events={events}

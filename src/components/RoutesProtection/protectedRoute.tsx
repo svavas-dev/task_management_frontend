@@ -130,17 +130,29 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     location.pathname.startsWith("/technical-mentor-dashboard") ||
     location.pathname.startsWith("/advisor-dashboard");
 
-  // 1. Block access to mentor/advisor dashboard if user is not mentor or advisor in any projects
-  if (isMentorPath && !auth.isMentorOrAdvisor) {
+  // Allow access if auth says mentor or if user profile/role indicates mentor/industry_expert/sthitih
+  const userRole = (auth.user?.role || "").toLowerCase().trim();
+  const isMentorByRole =
+    userRole.includes("mentor") ||
+    userRole.includes("advisor") ||
+    userRole.includes("faculty") ||
+    userRole === "industry_expert" ||
+    auth.user?.mentor_type === "sthitih" ||
+    (auth.user as any)?.category === "MENTORSHIP_AND_ADVISORY" ||
+    auth.activeView === "mentor";
+
+  const isMentorAllowed = Boolean(auth.isMentorOrAdvisor || isMentorByRole);
+
+  // 1. Block access to mentor/advisor dashboard if user is not mentor or advisor in any form
+  if (isMentorPath && !isMentorAllowed) {
     return <Navigate to="/unauthorized" replace />;
   }
 
-  // 2. Route mentors/advisors to mentor dashboard if they have no normal student projects
+  // 2. Route mentors/advisors to mentor dashboard if they are on general dashboard
   if (
     location.pathname === routes.dashboard &&
-    !auth.isNormalUser &&
-    auth.userProjectsCount &&
-    auth.userProjectsCount > 0
+    isMentorAllowed &&
+    auth.activeView === "mentor"
   ) {
     return <Navigate to={auth.mentorDashboardPath || routes.mentorDashboard} replace />;
   }

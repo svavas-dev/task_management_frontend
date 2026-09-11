@@ -297,6 +297,9 @@ function App() {
 
               {/* Invite Route - Public (no auth required initially) */}
               <Route path={routes.acceptInvite} element={<AcceptInvite />} />
+              <Route path="/accept-invite" element={<AcceptInvite />} />
+              <Route path="/accept_invite" element={<AcceptInvite />} />
+              <Route path="/accept_invite/:token" element={<AcceptInvite />} />
 
               {/* Event Workspace & Participant Routes */}
               <Route

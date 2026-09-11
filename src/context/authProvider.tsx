@@ -158,16 +158,26 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       let hasEventMentor = false;
       for (const ev of allEvents) {
         const roleStr = ((ev as any).role || '').toLowerCase().trim();
-        if (roleStr.includes('mentor') || roleStr.includes('faculty') || roleStr.includes('advisor')) {
+        if (roleStr.includes('mentor') || roleStr.includes('faculty') || roleStr.includes('advisor') || roleStr === 'industry_expert') {
           hasEventMentor = true;
           break;
         }
       }
       if (authUser.role) {
         const globalRole = authUser.role.toLowerCase().trim();
-        if (globalRole.includes('mentor') || globalRole.includes('advisor') || globalRole.includes('faculty')) {
+        if (
+          globalRole.includes('mentor') ||
+          globalRole.includes('advisor') ||
+          globalRole.includes('faculty') ||
+          globalRole === 'industry_expert' ||
+          globalRole === 'industry_mentor' ||
+          globalRole === 'technical_mentor'
+        ) {
           hasEventMentor = true;
         }
+      }
+      if (authUser.mentor_type === 'sthitih' || (authUser as any)?.category === 'MENTORSHIP_AND_ADVISORY') {
+        hasEventMentor = true;
       }
 
       if (allProjects.length === 0) {
@@ -199,7 +209,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       for (const p of projectsWithRoles) {
         const roleStr = p.userRole?.toLowerCase().trim() || "";
-        if (roleStr.includes("mentor") || roleStr.includes("advisor")) {
+        if (roleStr.includes("mentor") || roleStr.includes("advisor") || roleStr === "industry_expert") {
           hasMentorOrAdvisor = true;
           detectedMentorPath = "/mentor-dashboard";
         } else {
@@ -210,7 +220,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       // Fallback mentor path check based on global user role
       if (!detectedMentorPath && authUser.role) {
         const globalRole = authUser.role.toLowerCase().trim();
-        if (globalRole.includes("mentor") || globalRole.includes("advisor") || globalRole.includes("faculty")) {
+        if (
+          globalRole.includes("mentor") ||
+          globalRole.includes("advisor") ||
+          globalRole.includes("faculty") ||
+          globalRole === "industry_expert" ||
+          authUser.mentor_type === "sthitih"
+        ) {
           detectedMentorPath = "/mentor-dashboard";
         }
       }
@@ -231,7 +247,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       const isMentorFromRole = Boolean(
         userRole.includes("mentor") || 
         userRole.includes("advisor") || 
-        userRole.includes("faculty")
+        userRole.includes("faculty") ||
+        userRole === "industry_expert" ||
+        authUser?.mentor_type === "sthitih" ||
+        (authUser as any)?.category === "MENTORSHIP_AND_ADVISORY"
       );
 
       if (isMounted.current) {
@@ -285,6 +304,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
         category:
           userData.category || null,
+
+        mentor_type:
+          userData.mentor_type || null,
       };
 
       localStorage.setItem(
@@ -349,6 +371,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 name: payload.name || payload.username || payload.display_name || null,
                 role: payload.role || null,
                 category: payload.category || null,
+                mentor_type: payload.mentor_type || null,
               };
               localStorage.setItem("user", JSON.stringify(decodedUser));
             }
@@ -382,6 +405,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             name: payload.name || payload.username || payload.display_name || null,
             role: payload.role || null,
             category: payload.category || null,
+            mentor_type: payload.mentor_type || null,
           };
           storedUser = JSON.stringify(decodedUser);
           localStorage.setItem("user", storedUser);
