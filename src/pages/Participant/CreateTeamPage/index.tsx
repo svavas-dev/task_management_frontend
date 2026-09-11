@@ -130,10 +130,19 @@ export const CreateTeamPage: React.FC = () => {
           }
 
           // Existing Team Members (Step 2)
-          if (Array.isArray(myTeam.TeamMembers)) {
-            const nonLeader = myTeam.TeamMembers.filter((m: any) => 
-              !m.is_leader && m.role !== 'team_leader' && m.role !== 'leader'
-            );
+          const membersList = (
+            (Array.isArray(myTeam.TeamMembers) && myTeam.TeamMembers.length > 0 ? myTeam.TeamMembers : null) ||
+            (Array.isArray((myTeam as any).team_members) && (myTeam as any).team_members.length > 0 ? (myTeam as any).team_members : null) ||
+            []
+          );
+
+          if (membersList.length > 0) {
+            const leaderId = String(myTeam.leader_id || (myTeam as any).leader_iam_id || (myTeam as any).created_by || '').toLowerCase();
+            const nonLeader = membersList.filter((m: any) => {
+              const mId = String(m.iam_user_id || m.user_id || m.User?.id || m.id || '').toLowerCase();
+              if (leaderId && mId === leaderId) return false;
+              return !m.is_leader && m.role !== 'team_leader' && m.role !== 'leader';
+            });
             const mappedMembers = nonLeader.map((m: any) => ({
               id: m.User?.id || m.iam_user_id || m.id,
               teamMemberId: m.id,
@@ -296,7 +305,8 @@ export const CreateTeamPage: React.FC = () => {
       try {
         const myTeam = await EventService.getMyTeam(eventId);
         if (myTeam?.id) {
-          const existing = (myTeam.TeamMembers || []).find((m: any) => {
+          const membersList = (myTeam.TeamMembers || (myTeam as any).team_members || (myTeam as any).members || []);
+          const existing = membersList.find((m: any) => {
             if (targetId && (m.id === targetId || m.iam_user_id === targetId || m.User?.id === targetId)) {
               return true;
             }
@@ -425,9 +435,10 @@ export const CreateTeamPage: React.FC = () => {
           }
 
           // If new members were added during edit mode:
+          const existingMembersList: any[] = (myTeam.TeamMembers || (myTeam as any).team_members || (myTeam as any).members || []);
           if (Array.isArray(addedMembers) && addedMembers.length > 0) {
             const existingMemberEmails = new Set(
-              (myTeam.TeamMembers || []).map((m: any) => (m.User?.email || m.email || '').toLowerCase())
+              existingMembersList.map((m: any) => (m.User?.email || m.email || '').toLowerCase())
             );
             for (const m of addedMembers) {
               if (m.email && !existingMemberEmails.has(m.email.toLowerCase())) {
@@ -468,33 +479,40 @@ export const CreateTeamPage: React.FC = () => {
           }
 
           // Sync removed members during edit mode:
-          const keptIds = new Set(
-            addedMembers
-              .map(m => m.teamMemberId || m.id || m.iamUserId)
-              .filter(Boolean)
-          );
-          const keptEmails = new Set(
-            addedMembers
-              .map(m => (m.email || '').trim().toLowerCase())
-              .filter(Boolean)
-          );
-
-          for (const existing of (myTeam.TeamMembers || [])) {
-            const isLeader = existing.is_leader || existing.role === 'team_leader' || existing.role === 'leader';
-            if (isLeader) continue;
-
-            const existingId = existing.id;
-            const existingIamId = existing.iam_user_id || existing.User?.id;
-            const existingEmail = (existing.User?.email || existing.email || '').trim().toLowerCase();
-
-            const isKeptById = Boolean(
-              (existingId && keptIds.has(existingId)) ||
-              (existingIamId && keptIds.has(existingIamId))
+          // SAFETY GUARD: Only sync deletions if addedMembers has items.
+          // NEVER wipe out existing members if addedMembers was empty due to a prefill glitch!
+          const nonLeaderExisting = existingMembersList.filter((m: any) => !m.is_leader && m.role !== 'team_leader' && m.role !== 'leader');
+          if (nonLeaderExisting.length > 0 && addedMembers.length === 0) {
+            console.warn('Safety guard: preserving existing roster members since addedMembers was empty.');
+          } else if (addedMembers.length > 0) {
+            const keptIds = new Set(
+              addedMembers
+                .map(m => m.teamMemberId || m.id || m.iamUserId)
+                .filter(Boolean)
             );
-            const isKeptByEmail = Boolean(existingEmail && keptEmails.has(existingEmail));
+            const keptEmails = new Set(
+              addedMembers
+                .map(m => (m.email || '').trim().toLowerCase())
+                .filter(Boolean)
+            );
 
-            if (!isKeptById && !isKeptByEmail) {
-              await EventService.removeTeamMember(myTeam.id, existingId || existingIamId).catch(() => {});
+            for (const existing of existingMembersList) {
+              const isLeader = existing.is_leader || existing.role === 'team_leader' || existing.role === 'leader';
+              if (isLeader) continue;
+
+              const existingId = existing.id;
+              const existingIamId = existing.iam_user_id || existing.User?.id;
+              const existingEmail = (existing.User?.email || existing.email || '').trim().toLowerCase();
+
+              const isKeptById = Boolean(
+                (existingId && keptIds.has(existingId)) ||
+                (existingIamId && keptIds.has(existingIamId))
+              );
+              const isKeptByEmail = Boolean(existingEmail && keptEmails.has(existingEmail));
+
+              if (!isKeptById && !isKeptByEmail) {
+                await EventService.removeTeamMember(myTeam.id, existingId || existingIamId).catch(() => {});
+              }
             }
           }
 

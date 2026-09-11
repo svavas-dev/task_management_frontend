@@ -163,11 +163,13 @@ const ParticipantDashboard: React.FC = () => {
         id: String(m.iam_user_id || m.user_id || m.User?.id || m.id || '').replace(/^leader-/, ''),
         display_name: resolvedDisplayName || m.display_name || 'Team Member',
         name: resolvedDisplayName || m.name || 'Team Member',
+        email: m.User?.email || m.email || '',
         User: {
           ...(m.User || {}),
           id: String(m.iam_user_id || m.user_id || m.User?.id || m.id || '').replace(/^leader-/, ''),
           display_name: resolvedDisplayName || m.User?.display_name || 'Team Member',
           name: resolvedDisplayName || m.User?.name || 'Team Member',
+          email: m.User?.email || m.email || '',
         }
       };
     });
@@ -425,6 +427,8 @@ const ParticipantDashboard: React.FC = () => {
         setMentorInvitations(invs || []);
         if (refreshedTeam) {
           setTeam(refreshedTeam);
+          const resolvedMembers = refreshedTeam.TeamMembers || (refreshedTeam as any).team_members || (refreshedTeam as any).members || [];
+          setTeamMembers(resolvedMembers);
         } else {
           await handleSelectEvent(selectedEvent);
         }
@@ -507,7 +511,8 @@ const ParticipantDashboard: React.FC = () => {
       const freshTeam = await EventService.getMyTeam(selectedEvent.id);
       if (freshTeam) {
         setTeam(freshTeam);
-        setTeamMembers(freshTeam.TeamMembers || []);
+        const resolvedMembers = freshTeam.TeamMembers || (freshTeam as any).team_members || [];
+        setTeamMembers(resolvedMembers);
         let resolvedMeta: any = freshTeam.meta_data;
         if (typeof resolvedMeta === 'string') {
           try { resolvedMeta = JSON.parse(resolvedMeta); } catch {}
@@ -865,7 +870,8 @@ const ParticipantDashboard: React.FC = () => {
           ps_title: resolvedPsTitle,
           challenge_id: initialPs?.id || liveTeam.challenge_id,
         });
-        setTeamMembers(liveTeam.TeamMembers || []);
+        const resolvedMembers = liveTeam.TeamMembers || (liveTeam as any).team_members || (liveTeam as any).members || [];
+        setTeamMembers(resolvedMembers);
         let resolvedMeta: any = liveTeam.meta_data;
         if (typeof resolvedMeta === 'string') {
           try { resolvedMeta = JSON.parse(resolvedMeta); } catch {}
@@ -988,7 +994,8 @@ const ParticipantDashboard: React.FC = () => {
 
         if (freshTeam) {
           setTeam(freshTeam);
-          setTeamMembers(freshTeam.TeamMembers || []);
+          const resolvedMembers = freshTeam.TeamMembers || (freshTeam as any).team_members || (freshTeam as any).members || [];
+          setTeamMembers(resolvedMembers);
           let resolvedFreshMeta: any = freshTeam.meta_data;
           if (typeof resolvedFreshMeta === 'string') {
             try { resolvedFreshMeta = JSON.parse(resolvedFreshMeta); } catch {}
@@ -3259,7 +3266,8 @@ const ParticipantDashboard: React.FC = () => {
         const fresh = await EventService.getMyTeam(selectedEvent.id);
         if (fresh) {
           setTeam(fresh);
-          setTeamMembers(fresh.TeamMembers || []);
+          const resolvedMembers = fresh.TeamMembers || (fresh as any).team_members || (fresh as any).members || [];
+          setTeamMembers(resolvedMembers);
         }
       }
 
@@ -3296,7 +3304,8 @@ const ParticipantDashboard: React.FC = () => {
         const fresh = await EventService.getMyTeam(selectedEvent.id);
         if (fresh) {
           setTeam(fresh);
-          setTeamMembers(fresh.TeamMembers || []);
+          const resolvedMembers = fresh.TeamMembers || (fresh as any).team_members || (fresh as any).members || [];
+          setTeamMembers(resolvedMembers);
         }
       }
 
