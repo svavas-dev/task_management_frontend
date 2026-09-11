@@ -97,6 +97,10 @@ export default defineConfig(function (_a) {
                     target: 'http://localhost:5000',
                     changeOrigin: true,
                 },
+                '/uploads': {
+                    target: 'http://localhost:5000',
+                    changeOrigin: true,
+                },
             },
         },
         build: {
@@ -111,23 +115,19 @@ export default defineConfig(function (_a) {
                     manualChunks: function (id) {
                         var normalized = id.replace(/\\/g, '/');
                         var lastNodeModulesIndex = normalized.lastIndexOf('/node_modules/');
-                        if (lastNodeModulesIndex === -1) return;
-
+                        if (lastNodeModulesIndex === -1)
+                            return;
                         var afterNodeModules = normalized.slice(lastNodeModulesIndex + 14);
                         var parts = afterNodeModules.split('/');
-                        var pkg = parts[0].startsWith('@') ? parts[0] + '/' + parts[1] : parts[0];
-
+                        var pkg = parts[0].startsWith('@') ? "".concat(parts[0], "/").concat(parts[1]) : parts[0];
                         // 1. React core runtime & routing must always be unified first to prevent multiple reconciler instances
-                        if (
-                            pkg === 'react' ||
+                        if (pkg === 'react' ||
                             pkg === 'react-dom' ||
                             pkg === 'scheduler' ||
                             pkg === 'react-router' ||
-                            pkg === 'react-router-dom'
-                        ) {
+                            pkg === 'react-router-dom') {
                             return 'vendor-react';
                         }
-
                         // 2. Heavy UI and visualization libraries
                         if (pkg.startsWith('@mui/') || pkg.startsWith('@emotion/')) {
                             return 'vendor-mui';

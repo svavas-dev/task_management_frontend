@@ -10,8 +10,6 @@ import {
   Send,
   Download,
   History,
-  ChevronDown,
-  ChevronUp,
   Image as ImageIcon,
   Presentation,
   BookOpen,
@@ -19,9 +17,12 @@ import {
   Award,
   X,
   Loader2,
-  FileCheck
+  FileCheck,
+  Trash2,
+  Eye,
+  ExternalLink,
+  FileText
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { subscribeRealtimeEvent } from '@/utils/realtimeSync';
 
 interface SubmissionsFeedbackTabProps {
@@ -149,8 +150,20 @@ export const SubmissionsFeedbackTab: React.FC<SubmissionsFeedbackTabProps> = ({
   const [mentorFeedbackText, setMentorFeedbackText] = useState('');
   const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false);
 
-  // Version History Toggle State
-  const [openHistoryMap, setOpenHistoryMap] = useState<Record<string, boolean>>({});
+
+  // In-App Document / Image Preview Modal State
+  const [previewModal, setPreviewModal] = useState<{
+    url: string;
+    fileName: string;
+    version?: number;
+  } | null>(null);
+
+  // Confirm Delete Modal State
+  const [deleteConfirmModal, setDeleteConfirmModal] = useState<{
+    submission: SubmissionItem;
+    versionNumber: number;
+  } | null>(null);
+  const [isDeleting, setIsDeleting] = useState<boolean>(false);
 
   // Q&A Comment Input State per Feedback ID
   const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
@@ -181,6 +194,22 @@ export const SubmissionsFeedbackTab: React.FC<SubmissionsFeedbackTabProps> = ({
     }
   };
 
+  // Delete Submission Handler (Leader only, before review)
+  const handleDeleteSubmission = async () => {
+    if (!eventId || !teamId || !deleteConfirmModal?.submission?.id) return;
+    setIsDeleting(true);
+    try {
+      const res = await EventService.deleteTeamSubmission(eventId, teamId, deleteConfirmModal.submission.id);
+      toast.success(res?.message || 'Deliverable submission deleted successfully.');
+      setDeleteConfirmModal(null);
+      await fetchSubmissions();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete submission');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   useEffect(() => {
     fetchSubmissions();
   }, [eventId, teamId]);
@@ -192,7 +221,9 @@ export const SubmissionsFeedbackTab: React.FC<SubmissionsFeedbackTabProps> = ({
       if (
         (event.type === 'TEAM_SUBMISSION_UPDATED' ||
           event.type === 'TEAM_SUBMISSION_FEEDBACK' ||
-          event.type === 'TEAM_FEEDBACK_COMMENT') &&
+          event.type === 'TEAM_FEEDBACK_COMMENT' ||
+          event.type === 'TEAM_SUBMISSION_DELETED' ||
+          event.type === 'TEAM_SUBMISSION_ROLLED_BACK') &&
         (event.payload?.teamId === teamId || (event as any).teamId === teamId)
       ) {
         fetchSubmissions();
@@ -499,45 +530,38 @@ export const SubmissionsFeedbackTab: React.FC<SubmissionsFeedbackTabProps> = ({
         const feedbacks = sub?.TeamSubmissionFeedbacks || [];
 
         return (
-          <div
-            key={catKey}
-            className="bg-white border-2 border-[#E8DFD1] rounded-3xl shadow-sm p-6 sm:p-8 space-y-6 transition-all"
-          >
-            {/* TOP CARD HEADER */}
-            <div className="space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-[#FAF8F5] border border-[#E8DFD1] flex items-center justify-center text-[#1B4332] shrink-0 shadow-2xs">
-                    <Icon className="w-6 h-6 text-[#1B4332]" />
+          <div key={catKey} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start transition-all">
+            {/* ══════════ LEFT COLUMN: DELIVERABLE & VERSION CONTROL (lg:col-span-6) ══════════ */}
+            <div className="lg:col-span-6 bg-white border-2 border-[#E8DFD1] rounded-3xl shadow-sm p-5 sm:p-7 space-y-6">
+              {/* Top Deliverable Header */}
+              <div className="space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-2xl bg-[#FAF8F5] border border-[#E8DFD1] flex items-center justify-center text-[#1B4332] shrink-0 shadow-2xs">
+                      <Icon className="w-5 h-5 text-[#1B4332]" />
+                    </div>
+                    <div>
+                      <h3 className="text-base sm:text-lg font-black text-stone-900 leading-snug">{config.title}</h3>
+                      <span className="text-[11px] text-stone-500 font-semibold block">
+                        Limit: {config.maxSizeLabel} • Formats: {config.allowedExts.join(', ')}
+                      </span>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="text-lg font-black text-stone-900 leading-snug">{config.title}</h3>
-                    <span className="text-xs text-stone-500 font-semibold block">
-                      Limit: {config.maxSizeLabel} • Supported Formats: {config.allowedExts.join(', ')}
-                    </span>
+
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {getStatusBadge(sub)}
+                    {sub && (
+                      <span className="px-2.5 py-1 rounded-xl text-xs font-mono font-black bg-stone-900 text-white shadow-2xs">
+                        v{sub.current_version}
+                      </span>
+                    )}
                   </div>
                 </div>
 
-                {/* CURRENT STATUS & VERSION PILL */}
-                <div className="flex items-center gap-2 flex-wrap">
-                  {getStatusBadge(sub)}
-                  {sub && (
-                    <span className="px-3 py-1 rounded-xl text-xs font-mono font-black bg-stone-900 text-white shadow-2xs">
-                      v{sub.current_version}
-                    </span>
-                  )}
-                  {sub && config.isEvaluatedPpt && sub.is_moved_to_evaluation && (
-                    <span className="px-2.5 py-1 rounded-full bg-purple-100 text-purple-900 border border-purple-300 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
-                      <Award className="w-3.5 h-3.5 text-purple-700" />
-                      <span>In Official Evaluator Queue</span>
-                    </span>
-                  )}
-                </div>
+                <p className="text-xs text-stone-600 font-medium leading-relaxed">{config.description}</p>
               </div>
 
-              <p className="text-xs text-stone-600 font-medium leading-relaxed max-w-3xl">{config.description}</p>
-
-              {/* FILE DETAILS (IF SUBMITTED) */}
+              {/* Active Deliverable File Details Card */}
               {sub ? (
                 <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8DFD1] space-y-3">
                   <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -558,33 +582,76 @@ export const SubmissionsFeedbackTab: React.FC<SubmissionsFeedbackTabProps> = ({
                     </p>
                   )}
 
-                  <div className="flex items-center justify-between pt-1 text-xs">
-                    <a
-                      href={sub.file_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 text-[#1B4332] font-black hover:underline"
-                    >
-                      <Download className="w-4 h-4" />
-                      <span>Download Deliverable File (v{sub.current_version})</span>
-                    </a>
-                    <span className="text-stone-400 font-medium">
-                      Uploaded on {new Date(sub.updated_at || sub.created_at).toLocaleDateString()}
-                    </span>
+                  {/* Actions: View, Download, and Leader Delete (Before Review) */}
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-stone-200/80 flex-wrap text-xs">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewModal({
+                            url: sub.file_url,
+                            fileName: sub.file_name,
+                            version: sub.current_version,
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#D8CFBC] hover:bg-stone-50 text-[#1B4332] font-black shadow-2xs transition-all cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>View</span>
+                      </button>
+
+                      <a
+                        href={sub.file_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#D8CFBC] hover:bg-stone-50 text-stone-700 font-bold shadow-2xs transition-all"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Download (v{sub.current_version})</span>
+                      </a>
+                    </div>
+
+                    {isLeader && sub.status !== 'accepted' && feedbacks.filter((fb) => Number(fb.version) === Number(sub.current_version)).length === 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDeleteConfirmModal({
+                            submission: sub,
+                            versionNumber: sub.current_version,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-black hover:bg-rose-100 transition-all cursor-pointer"
+                        title="Delete this submission before mentor review"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex justify-between items-center text-[10px] text-stone-400 font-semibold pt-1">
+                    <span>Uploaded on {new Date(sub.updated_at || sub.created_at).toLocaleDateString()}</span>
+                    {config.isEvaluatedPpt && sub.is_moved_to_evaluation && (
+                      <span className="text-purple-800 font-black flex items-center gap-1">
+                        <Award className="w-3.5 h-3.5 text-purple-700" />
+                        <span>In Official Evaluator Queue</span>
+                      </span>
+                    )}
                   </div>
                 </div>
               ) : (
-                <div className="p-6 rounded-2xl bg-[#FAF8F5] border border-dashed border-[#D8CFBC] text-center text-xs text-stone-400 italic">
-                  No deliverable uploaded yet for this channel.
+                <div className="p-8 rounded-2xl bg-[#FAF8F5] border border-dashed border-[#D8CFBC] text-center space-y-2">
+                  <Upload className="w-8 h-8 text-stone-350 mx-auto" />
+                  <h4 className="text-sm font-black text-stone-800">No deliverable uploaded yet</h4>
+                  <p className="text-xs text-stone-500 max-w-sm mx-auto">
+                    The designated Team Leader can upload the official deliverable for this channel below.
+                  </p>
                 </div>
               )}
-            </div>
 
-            {/* CARD ACTIONS & FOOTER */}
-            <div className="space-y-4 pt-4 border-t border-stone-100">
-              {/* 1. TEAM LEADER UPLOAD / REVISE BUTTON */}
+              {/* Leader Upload / Revise Button */}
               {isLeader && (
-                <div>
+                <div className="pt-1">
                   {!sub ? (
                     <button
                       type="button"
@@ -599,50 +666,183 @@ export const SubmissionsFeedbackTab: React.FC<SubmissionsFeedbackTabProps> = ({
                       <Upload className="w-4 h-4" />
                       <span>Upload Deliverable</span>
                     </button>
-                  ) : (
-                    <div className="space-y-2">
-                      {isAccepted ? (
-                        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-center text-xs font-bold text-emerald-800 flex items-center justify-center gap-2">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                          <span>Accepted by Mentor. Version Locked.</span>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveUploadCategory(catKey);
-                            setUploadTitle(sub.title || config.title);
-                            setSelectedFile(null);
-                            setFileError(null);
-                            setRevisionNotes('');
-                          }}
-                          className={`w-full py-3 rounded-xl text-xs font-black uppercase tracking-wider shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                            isRevisionRequested
-                              ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                              : 'bg-stone-900 hover:bg-stone-800 text-white'
-                          }`}
-                        >
-                          <Upload className="w-4 h-4" />
-                          <span>{isRevisionRequested ? 'Upload Requested Revision (v' + (sub.current_version + 1) + ')' : 'Upload New Version (v' + (sub.current_version + 1) + ')'}</span>
-                        </button>
-                      )}
+                  ) : isAccepted ? (
+                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-center text-xs font-bold text-emerald-800 flex items-center justify-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                      <span>Accepted by Mentor. Version Locked.</span>
                     </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveUploadCategory(catKey);
+                        setUploadTitle(sub.title || config.title);
+                        setSelectedFile(null);
+                        setFileError(null);
+                        setRevisionNotes('');
+                      }}
+                      className={`w-full py-3 rounded-xl text-xs font-black uppercase tracking-wider shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                        isRevisionRequested
+                          ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                          : 'bg-stone-900 hover:bg-stone-800 text-white'
+                      }`}
+                    >
+                      <Upload className="w-4 h-4" />
+                      <span>
+                        {isRevisionRequested
+                          ? `Upload Requested Revision (v${sub.current_version + 1})`
+                          : `Upload New Version (v${sub.current_version + 1})`}
+                      </span>
+                    </button>
                   )}
                 </div>
               )}
 
-              {/* 2. TEAM MEMBER READ ONLY BADGE */}
               {!isLeader && !isMentor && (
                 <div className="p-3 rounded-xl bg-stone-100 border border-stone-200 text-center text-xs font-bold text-stone-600 flex items-center justify-center gap-2">
                   <Lock className="w-4 h-4 text-stone-500" />
-                  <span>Uploads reserved for Team Leader. Feedback and discussion active below.</span>
+                  <span>Uploads reserved for Team Leader.</span>
                 </div>
               )}
 
-              {/* 3. MENTOR EVALUATION & REVIEW CONTROLS */}
+              {/* Version Control History Stack */}
+              <div className="pt-3 border-t border-stone-100 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-black text-stone-900 flex items-center gap-1.5 uppercase tracking-wider">
+                    <History className="w-4 h-4 text-[#1B4332]" />
+                    <span>Version Control Stack</span>
+                  </h4>
+                  <span className="text-[10px] font-bold text-stone-400">
+                    {sub ? `${1 + (sub.versions?.length || 0)} Total Version(s)` : '0 Versions'}
+                  </span>
+                </div>
+
+                {sub && Array.isArray(sub.versions) && sub.versions.length > 0 ? (
+                  <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                    {/* Current Active Version Card */}
+                    <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200 flex items-center justify-between gap-3 text-xs">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="px-2 py-0.5 rounded-md bg-[#1B4332] text-white font-mono font-black text-[10px] shrink-0">
+                          v{sub.current_version}
+                        </span>
+                        <span className="font-black text-stone-900 truncate" title={sub.file_name}>
+                          {sub.file_name}
+                        </span>
+                        <span className="text-[9px] font-bold text-emerald-800 uppercase px-1.5 py-0.5 rounded bg-white border border-emerald-300 shrink-0">
+                          Current
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreviewModal({
+                              url: sub.file_url,
+                              fileName: sub.file_name,
+                              version: sub.current_version,
+                            })
+                          }
+                          className="p-1.5 rounded-lg bg-white hover:bg-stone-100 text-[#1B4332] border border-stone-200 transition-all cursor-pointer"
+                          title="View File"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        <a
+                          href={sub.file_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="p-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-700 border border-stone-200 transition-all"
+                          title="Download File"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    </div>
+
+                    {/* Historical Prior Versions */}
+                    {sub.versions.map((ver: any) => (
+                      <div
+                        key={ver.version}
+                        className="p-3 rounded-xl bg-[#FAF8F5] border border-stone-200 flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="px-2 py-0.5 rounded-md bg-stone-200 text-stone-800 font-mono font-black text-[10px] shrink-0">
+                              v{ver.version}
+                            </span>
+                            <span className="text-stone-700 font-bold truncate" title={ver.file_name}>
+                              {ver.file_name}
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-stone-400 font-medium pl-0.5">
+                            Archived on {new Date(ver.submitted_at).toLocaleDateString()}
+                            {ver.notes && <span className="italic ml-1 font-normal text-stone-500">"{ver.notes}"</span>}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPreviewModal({
+                                url: ver.file_url,
+                                fileName: ver.file_name,
+                                version: ver.version,
+                              })
+                            }
+                            className="p-1.5 rounded-lg bg-white hover:bg-stone-100 text-[#1B4332] border border-stone-200 transition-all cursor-pointer"
+                            title="View Historical Version"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <a
+                            href={ver.file_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="p-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-700 border border-stone-200 transition-all"
+                            title="Download Historical Version"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                          </a>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="p-3 rounded-xl bg-[#FAF8F5] border border-stone-200 text-[11px] text-stone-500 font-medium italic text-center">
+                    {sub
+                      ? 'Current file is Version 1 (Initial Release). Prior revisions will be archived here.'
+                      : 'No revisions logged yet.'}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* ══════════ RIGHT COLUMN: MENTOR FEEDBACK & DISCUSSION THREADS (lg:col-span-6) ══════════ */}
+            <div className="lg:col-span-6 bg-white border-2 border-[#E8DFD1] rounded-3xl shadow-sm p-5 sm:p-7 space-y-5">
+              {/* Header */}
+              <div className="flex items-center justify-between gap-3 border-b border-stone-100 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#1B4332] flex items-center justify-center border border-emerald-200 shrink-0">
+                    <MessageSquare className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black text-stone-900 leading-snug">
+                      Mentor Feedback & Discussion Threads
+                    </h3>
+                    <p className="text-[11px] text-stone-500 font-medium">
+                      Multi-mentor advisory reviews and student Q&A threads
+                    </p>
+                  </div>
+                </div>
+                <span className="px-2.5 py-1 rounded-full text-xs font-mono font-black bg-stone-100 text-stone-700 shrink-0">
+                  {feedbacks.length} Review{feedbacks.length === 1 ? '' : 's'}
+                </span>
+              </div>
+
+              {/* Mentor Review Controls (Visible to Mentor Only) */}
               {isMentor && sub && !isAccepted && (
-                <div className="space-y-3 p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200">
-                  <span className="text-xs font-black uppercase tracking-wider text-emerald-900 block text-center">
+                <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3">
+                  <span className="text-xs font-black uppercase tracking-wider text-emerald-900 block">
                     Mentor Evaluation Actions (v{sub.current_version})
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -673,161 +873,121 @@ export const SubmissionsFeedbackTab: React.FC<SubmissionsFeedbackTabProps> = ({
                 </div>
               )}
 
-              {/* 4. VERSION HISTORY ACCORDION */}
-              {sub && Array.isArray(sub.versions) && sub.versions.length > 0 && (
-                <div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setOpenHistoryMap((prev) => ({ ...prev, [catKey]: !prev[catKey] }))
-                    }
-                    className="w-full py-2 px-3.5 rounded-xl bg-[#FAF8F5] hover:bg-stone-100 border border-stone-200 text-stone-700 text-xs font-bold flex items-center justify-between transition-all cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2">
-                      <History className="w-4 h-4 text-stone-500" />
-                      <span>Version History ({sub.versions.length} previous)</span>
-                    </span>
-                    {openHistoryMap[catKey] ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                  </button>
-
-                  <AnimatePresence>
-                    {openHistoryMap[catKey] && (
-                      <motion.div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        exit={{ opacity: 0, height: 0 }}
-                        className="space-y-2 mt-2 pt-2 border-t border-stone-100 text-xs"
-                      >
-                        {sub.versions.map((ver) => (
-                          <div
-                            key={ver.version}
-                            className="p-2.5 rounded-xl bg-[#FAF8F5] border border-stone-200 flex items-center justify-between gap-3"
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className="font-mono font-black text-stone-800 shrink-0">v{ver.version}</span>
-                              <span className="text-stone-600 truncate font-medium">
-                                {ver.file_name}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-3 shrink-0">
-                              <span className="text-stone-400 font-medium">
-                                {new Date(ver.submitted_at).toLocaleDateString()}
-                              </span>
-                              <a
-                                href={ver.file_url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-[#1B4332] font-black hover:underline"
-                              >
-                                View File
-                              </a>
-                            </div>
-                          </div>
-                        ))}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-              )}
-
-              {/* 5. MENTOR FEEDBACK & Q&A THREAD SECTION */}
-              {feedbacks.length > 0 && (
-                <div className="pt-2 border-t border-stone-100 space-y-3">
-                  <h4 className="text-xs font-black text-stone-900 flex items-center gap-2">
-                    <MessageSquare className="w-4 h-4 text-[#1B4332]" />
-                    <span>Mentor Feedback & Discussion Threads</span>
-                  </h4>
-
-                  <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
-                    {feedbacks.map((fb) => (
-                      <div
-                        key={fb.id}
-                        className={`p-4 rounded-2xl border text-xs space-y-2.5 ${
-                          fb.action === 'accept'
-                            ? 'bg-emerald-50/70 border-emerald-200'
-                            : fb.action === 'recommend_revision'
-                            ? 'bg-amber-50/70 border-amber-200'
-                            : 'bg-stone-50 border-stone-200'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="font-black text-stone-900">{fb.mentor_name}</span>
-                            <span className="px-2 py-0.5 rounded-lg text-[9px] font-black uppercase bg-white border border-stone-200 text-stone-700">
-                              {fb.mentor_type === 'industry_mentor' ? 'Industry Mentor' : 'Faculty Mentor'}
-                            </span>
-                          </div>
-                          <span className="font-mono text-xs font-bold text-stone-500">v{fb.version}</span>
-                        </div>
-
-                        <p className="text-stone-800 font-medium leading-relaxed bg-white/80 p-3 rounded-xl border border-stone-200/60">
-                          "{fb.feedback_text}"
-                        </p>
-
-                        {/* NESTED Q&A THREAD */}
-                        <div className="space-y-2 pt-1">
-                          <span className="text-[10px] font-black uppercase tracking-wider text-stone-500 block">
-                            Q&A Thread ({Array.isArray(fb.qna_thread) ? fb.qna_thread.length : 0} replies)
+              {/* Feedback Feed & Threaded Discussion */}
+              {feedbacks.length > 0 ? (
+                <div className="space-y-4 max-h-[620px] overflow-y-auto pr-1">
+                  {feedbacks.map((fb) => (
+                    <div
+                      key={fb.id}
+                      className={`p-4 rounded-2xl border text-xs space-y-3 transition-all ${
+                        fb.action === 'accept'
+                          ? 'bg-emerald-50/70 border-emerald-200'
+                          : fb.action === 'recommend_revision'
+                          ? 'bg-amber-50/70 border-amber-200'
+                          : 'bg-stone-50 border-stone-200'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <span className="font-black text-stone-900 text-sm">{fb.mentor_name}</span>
+                          <span className="px-2 py-0.5 rounded-md text-[9px] font-black uppercase bg-white border border-stone-200 text-stone-700">
+                            {fb.mentor_type === 'industry_mentor' ? 'Industry Mentor' : 'Faculty Mentor'}
                           </span>
-
-                          {Array.isArray(fb.qna_thread) && fb.qna_thread.length > 0 && (
-                            <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                              {fb.qna_thread.map((comment) => (
-                                <div
-                                  key={comment.id}
-                                  className="p-2.5 rounded-xl bg-white border border-stone-200 text-xs space-y-0.5"
-                                >
-                                  <div className="flex justify-between items-center text-[10px] text-stone-500">
-                                    <span className="font-bold text-stone-800">
-                                      {comment.sender_name} ({comment.sender_role})
-                                    </span>
-                                    <span>{new Date(comment.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                                  </div>
-                                  <p className="text-stone-700 font-medium">{comment.message}</p>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-
-                          {/* Post reply in Q&A thread */}
-                          <div className="flex items-center gap-2 pt-1">
-                            <input
-                              type="text"
-                              value={commentInputs[fb.id] || ''}
-                              onChange={(e) =>
-                                setCommentInputs((prev) => ({ ...prev, [fb.id]: e.target.value }))
-                              }
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' && sub?.id) {
-                                  e.preventDefault();
-                                  handleSendComment(sub.id, fb.id);
-                                }
-                              }}
-                              placeholder="Ask a clarifying question or reply..."
-                              className="flex-1 px-3 py-1.5 bg-white border border-stone-300 rounded-xl text-xs text-stone-900 placeholder-stone-400 focus:outline-hidden focus:border-[#1B4332]"
-                            />
-                            <button
-                              type="button"
-                              disabled={!commentInputs[fb.id]?.trim() || sendingCommentMap[fb.id] || !sub?.id}
-                              onClick={() => {
-                                if (sub?.id) {
-                                  handleSendComment(sub.id, fb.id);
-                                }
-                              }}
-                              className="p-2 rounded-xl bg-[#1B4332] text-white hover:bg-[#123124] transition-all disabled:opacity-50 cursor-pointer"
-                              title="Send question/reply"
-                            >
-                              {sendingCommentMap[fb.id] ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <Send className="w-3.5 h-3.5" />
-                              )}
-                            </button>
-                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-black text-stone-500 bg-white px-2 py-0.5 rounded-md border border-stone-200">
+                            v{fb.version}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider ${
+                              fb.action === 'accept'
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-amber-600 text-white'
+                            }`}
+                          >
+                            {fb.action === 'accept' ? 'Accepted' : 'Revision Recommended'}
+                          </span>
                         </div>
                       </div>
-                    ))}
-                  </div>
+
+                      <p className="text-stone-800 font-medium leading-relaxed bg-white/90 p-3.5 rounded-xl border border-stone-200/70 shadow-2xs">
+                        "{fb.feedback_text}"
+                      </p>
+
+                      {/* Nested Q&A Thread */}
+                      <div className="space-y-2 pt-1 border-t border-stone-200/60">
+                        <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-stone-500">
+                          <span>Discussion Thread ({Array.isArray(fb.qna_thread) ? fb.qna_thread.length : 0} replies)</span>
+                          <span className="font-normal text-stone-400">
+                            {new Date(fb.created_at).toLocaleDateString()}
+                          </span>
+                        </div>
+
+                        {Array.isArray(fb.qna_thread) && fb.qna_thread.length > 0 && (
+                          <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                            {fb.qna_thread.map((comment) => (
+                              <div
+                                key={comment.id}
+                                className="p-2.5 rounded-xl bg-white border border-stone-200 text-xs space-y-1 shadow-2xs"
+                              >
+                                <div className="flex justify-between items-center text-[10px] text-stone-500">
+                                  <span className="font-black text-stone-800">
+                                    {comment.sender_name} <span className="font-normal text-stone-500">({comment.sender_role})</span>
+                                  </span>
+                                  <span>{new Date(comment.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                                </div>
+                                <p className="text-stone-700 font-medium leading-normal">{comment.message}</p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Reply Input Box */}
+                        <div className="flex items-center gap-2 pt-1">
+                          <input
+                            type="text"
+                            value={commentInputs[fb.id] || ''}
+                            onChange={(e) =>
+                              setCommentInputs((prev) => ({ ...prev, [fb.id]: e.target.value }))
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' && sub?.id) {
+                                e.preventDefault();
+                                handleSendComment(sub.id, fb.id);
+                              }
+                            }}
+                            placeholder="Ask a clarifying question or reply..."
+                            className="flex-1 px-3 py-2 bg-white border border-stone-300 rounded-xl text-xs text-stone-900 placeholder-stone-400 focus:outline-hidden focus:border-[#1B4332] shadow-2xs"
+                          />
+                          <button
+                            type="button"
+                            disabled={!commentInputs[fb.id]?.trim() || sendingCommentMap[fb.id] || !sub?.id}
+                            onClick={() => {
+                              if (sub?.id) {
+                                handleSendComment(sub.id, fb.id);
+                              }
+                            }}
+                            className="p-2.5 rounded-xl bg-[#1B4332] text-white hover:bg-[#123124] transition-all disabled:opacity-50 cursor-pointer shadow-xs"
+                            title="Send reply"
+                          >
+                            {sendingCommentMap[fb.id] ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Send className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-14 px-6 rounded-2xl bg-[#FAF8F5] border border-dashed border-[#D8CFBC] text-center space-y-2">
+                  <MessageSquare className="w-8 h-8 text-stone-350 mx-auto" />
+                  <h4 className="text-sm font-black text-stone-800">Awaiting Mentor Review</h4>
+                  <p className="text-xs text-stone-500 max-w-sm mx-auto leading-relaxed">
+                    Assigned Faculty & Industry Mentors will review this deliverable and provide guidance, recommendations, or approvals here.
+                  </p>
                 </div>
               )}
             </div>
@@ -1056,6 +1216,251 @@ export const SubmissionsFeedbackTab: React.FC<SubmissionsFeedbackTabProps> = ({
           </div>
         </div>
       )}
+
+      {/* ══════════ FILE PREVIEW MODAL ══════════ */}
+      {previewModal && (() => {
+        const fileUrl = previewModal.url?.startsWith('http://') || previewModal.url?.startsWith('https://') || previewModal.url?.startsWith('blob:')
+          ? previewModal.url
+          : previewModal.url?.startsWith('/')
+          ? previewModal.url
+          : `/${previewModal.url}`;
+        const fileName = previewModal.fileName || 'file';
+        const ext = fileName.split('.').pop()?.toLowerCase() || '';
+        const isImage = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'].includes(ext);
+        const isPdf = ext === 'pdf';
+        const isOfficeDoc = ['ppt', 'pptx', 'doc', 'docx', 'xls', 'xlsx'].includes(ext);
+        const isLocal = fileUrl.includes('localhost') || fileUrl.includes('127.0.0.1') || fileUrl.startsWith('/uploads');
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/75 backdrop-blur-xs animate-in fade-in">
+            <div className="w-full max-w-5xl h-[88vh] bg-white rounded-3xl border-2 border-[#E8DFD1] shadow-2xl flex flex-col overflow-hidden">
+              {/* Preview Header */}
+              <div className="flex items-center justify-between px-6 py-4 border-b border-stone-200 bg-[#FAF8F5]">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-white border border-[#E8DFD1] flex items-center justify-center text-[#1B4332] shrink-0 shadow-2xs">
+                    {isImage ? (
+                      <ImageIcon className="w-4 h-4" />
+                    ) : isPdf ? (
+                      <FileCheck className="w-4 h-4" />
+                    ) : (
+                      <Presentation className="w-4 h-4" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm sm:text-base font-black text-stone-900 truncate" title={fileName}>
+                        {fileName}
+                      </h3>
+                      {previewModal.version && (
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-black bg-stone-900 text-white shrink-0">
+                          v{previewModal.version}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-stone-500 font-medium">Deliverable In-App Preview</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <a
+                    href={fileUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-stone-200 hover:bg-stone-50 text-stone-700 text-xs font-bold shadow-2xs transition-all"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Open in Tab</span>
+                  </a>
+                  <a
+                    href={fileUrl}
+                    download={fileName}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black shadow-2xs transition-all"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Download</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewModal(null)}
+                    className="p-1.5 rounded-xl hover:bg-stone-100 text-stone-400 hover:text-stone-700 transition-colors cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Preview Body */}
+              <div className="flex-1 overflow-auto bg-stone-100/70 p-4 flex items-center justify-center">
+                {isImage ? (
+                  <div className="max-w-full max-h-full flex items-center justify-center p-2">
+                    <img
+                      src={fileUrl}
+                      alt={fileName}
+                      className="max-w-full max-h-[75vh] object-contain rounded-2xl shadow-md border border-stone-200 bg-white"
+                    />
+                  </div>
+                ) : isPdf ? (
+                  <iframe
+                    src={fileUrl}
+                    title={fileName}
+                    className="w-full h-full rounded-2xl border border-stone-200 bg-white shadow-xs"
+                  />
+                ) : isOfficeDoc ? (
+                  !isLocal ? (
+                    <iframe
+                      src={`https://docs.google.com/viewer?url=${encodeURIComponent(fileUrl)}&embedded=true`}
+                      title={fileName}
+                      className="w-full h-full rounded-2xl border border-stone-200 bg-white shadow-xs"
+                    />
+                  ) : (
+                    <div className="max-w-md w-full bg-white rounded-3xl border border-[#E8DFD1] p-8 text-center space-y-4 shadow-md">
+                      <div className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-800 mx-auto">
+                        <Presentation className="w-8 h-8" />
+                      </div>
+                      <div className="space-y-1">
+                        <h4 className="text-base font-black text-stone-900">{fileName}</h4>
+                        <p className="text-xs text-stone-500 font-medium">
+                          PowerPoint / Word Presentation File ({ext.toUpperCase()})
+                        </p>
+                      </div>
+                      <p className="text-xs text-stone-600 bg-stone-50 p-3.5 rounded-xl border border-stone-200 leading-relaxed">
+                        Direct in-browser embedded rendering for office files requires Microsoft PowerPoint or Keynote. Click below to download and view or open in a new tab.
+                      </p>
+                      <div className="flex flex-col sm:flex-row gap-2 justify-center pt-2">
+                        <a
+                          href={fileUrl}
+                          download={fileName}
+                          className="px-5 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black shadow-xs flex items-center justify-center gap-1.5 transition-all"
+                        >
+                          <Download className="w-4 h-4" />
+                          <span>Download & View Presentation</span>
+                        </a>
+                        <a
+                          href={fileUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+                        >
+                          <ExternalLink className="w-4 h-4" />
+                          <span>Open File</span>
+                        </a>
+                      </div>
+                    </div>
+                  )
+                ) : (
+                  <div className="max-w-md w-full bg-white rounded-3xl border border-[#E8DFD1] p-8 text-center space-y-4 shadow-md">
+                    <div className="w-16 h-16 rounded-2xl bg-stone-100 border border-stone-200 flex items-center justify-center text-stone-700 mx-auto">
+                      <FileText className="w-8 h-8" />
+                    </div>
+                    <div className="space-y-1">
+                      <h4 className="text-base font-black text-stone-900">{fileName}</h4>
+                      <p className="text-xs text-stone-500 font-medium">{ext.toUpperCase()} File</p>
+                    </div>
+                    <p className="text-xs text-stone-600 bg-stone-50 p-3.5 rounded-xl border border-stone-200 leading-relaxed">
+                      This file format cannot be rendered inline in the browser. You can download it directly to view on your device.
+                    </p>
+                    <a
+                      href={fileUrl}
+                      download={fileName}
+                      className="inline-flex px-5 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black shadow-xs items-center gap-1.5 transition-all mx-auto"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>Download File</span>
+                    </a>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ══════════ LEADER DELETE CONFIRMATION MODAL ══════════ */}
+      {deleteConfirmModal && (() => {
+        const sub = deleteConfirmModal.submission;
+        const hasPreviousVersions = sub.versions && sub.versions.length > 0;
+        const targetVersion = deleteConfirmModal.versionNumber;
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+            <div className="w-full max-w-md bg-white rounded-3xl border-2 border-rose-200 shadow-2xl p-6 space-y-4">
+              <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
+                    <Trash2 className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black text-stone-900">Delete Submission</h3>
+                    <p className="text-[11px] text-stone-500 font-medium">Deliverable: {sub.title || sub.file_name}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => !isDeleting && setDeleteConfirmModal(null)}
+                  disabled={isDeleting}
+                  className="p-1.5 rounded-xl hover:bg-stone-100 text-stone-400 hover:text-stone-700 transition-colors cursor-pointer disabled:opacity-40"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="space-y-3 text-xs text-stone-600 leading-relaxed">
+                {hasPreviousVersions ? (
+                  <p>
+                    Are you sure you want to delete <strong className="text-stone-900">Version {targetVersion}</strong>?
+                    The deliverable will be rolled back to{' '}
+                    <strong className="text-stone-900">Version {targetVersion - 1}</strong> and its previous file will be
+                    restored.
+                  </p>
+                ) : (
+                  <p>
+                    Are you sure you want to delete this submission? All uploaded files and submission records for this deliverable channel will be completely removed.
+                  </p>
+                )}
+
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] space-y-1">
+                  <div className="font-black flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 text-amber-700" />
+                    <span>Submission Deletion Policy</span>
+                  </div>
+                  <p>
+                    Deliverables can only be deleted by the Team Leader prior to mentor review or official acceptance. Once mentor feedback has been recorded, deliverables are locked for evaluation.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-stone-100">
+                <button
+                  type="button"
+                  onClick={() => setDeleteConfirmModal(null)}
+                  disabled={isDeleting}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-stone-600 hover:bg-stone-100 transition-colors cursor-pointer disabled:opacity-40"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDeleteSubmission}
+                  disabled={isDeleting}
+                  className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-sm transition-all cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                >
+                  {isDeleting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Deleting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="w-4 h-4" />
+                      <span>{hasPreviousVersions ? `Delete v${targetVersion} & Rollback` : 'Confirm Delete'}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

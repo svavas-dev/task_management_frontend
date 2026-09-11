@@ -394,6 +394,11 @@ export class EventService {
     return res.data?.data || res.data || [];
   }
 
+  static async deleteTeamSubmission(eventId: string, teamId: string, submissionId: string) {
+    const res = await eventApiClient.delete(`/events/${eventId}/teams/${teamId}/submissions/${submissionId}`);
+    return res.data?.data || res.data;
+  }
+
   // Marketing & Registration Dataset Verification
   static async verifyParticipantEmail(eventId: string, email: string) {
     try {
