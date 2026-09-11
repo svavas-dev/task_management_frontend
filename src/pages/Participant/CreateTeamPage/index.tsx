@@ -329,7 +329,12 @@ export const CreateTeamPage: React.FC = () => {
           });
           if (existing) {
             const deleteId = existing.id || existing.iam_user_id || targetId;
-            await EventService.removeTeamMember(myTeam.id, deleteId);
+            const existingEmail = existing.User?.email || existing.email || targetEmail;
+            await EventService.removeTeamMember(myTeam.id, deleteId, {
+              email: existingEmail,
+              invitationId: existing.invitation_id,
+              teamMemberId: existing.team_member_id || existing.id
+            });
             toast.success(`Removed ${memberToRemove.name || 'Member'} from team roster.`);
           }
         }

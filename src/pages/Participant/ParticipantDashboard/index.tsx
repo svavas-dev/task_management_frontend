@@ -211,7 +211,9 @@ const ParticipantDashboard: React.FC = () => {
 
       return {
         ...m,
-        id: String(m.iam_user_id || m.user_id || m.User?.id || m.id || '').replace(/^leader-/, ''),
+        id: String(m.id || m.iam_user_id || m.user_id || m.User?.id || '').replace(/^leader-/, ''),
+        team_member_id: m.team_member_id || m.id,
+        invitation_id: m.invitation_id,
         display_name: resolvedDisplayName || m.display_name || (isLeaderMember ? 'Team Leader' : 'Team Member'),
         name: resolvedDisplayName || m.name || (isLeaderMember ? 'Team Leader' : 'Team Member'),
         email: m.User?.email || m.email || '',
@@ -3278,7 +3280,15 @@ const ParticipantDashboard: React.FC = () => {
     setIsDeletingMember(true);
     try {
       const memberId = memberToDelete.id || memberToDelete.iam_user_id || memberToDelete.User?.id;
-      await EventService.removeTeamMember(team.id, memberId);
+      const memberEmail = (memberToDelete.User?.email || memberToDelete.email || '').trim().toLowerCase();
+      const invitationId = memberToDelete.invitation_id || memberToDelete.invitationId;
+      const teamMemberId = memberToDelete.team_member_id || memberToDelete.teamMemberId;
+
+      await EventService.removeTeamMember(team.id, memberId, {
+        email: memberEmail,
+        invitationId,
+        teamMemberId
+      });
       toast.success(`${memberToDelete.User?.display_name || memberToDelete.User?.name || 'Member'} removed from team.`);
       
       const targetMemberId = memberToDelete.id;

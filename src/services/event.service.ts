@@ -433,8 +433,15 @@ export class EventService {
     return res.data?.data || res.data;
   }
 
-  static async removeTeamMember(teamId: string, memberId: string) {
-    const res = await eventApiClient.delete(`/teams/${teamId}/members/${memberId}`);
+  static async removeTeamMember(teamId: string, memberId: string, extra?: { email?: string; invitationId?: string; teamMemberId?: string }) {
+    const params = new URLSearchParams();
+    if (extra?.email) params.set('email', extra.email);
+    if (extra?.invitationId) params.set('invitationId', extra.invitationId);
+    if (extra?.teamMemberId) params.set('teamMemberId', extra.teamMemberId);
+    const queryString = params.toString() ? `?${params.toString()}` : '';
+    const res = await eventApiClient.delete(`/teams/${teamId}/members/${memberId}${queryString}`, {
+      data: extra
+    });
     return res.data?.data || res.data;
   }
 
