@@ -16,6 +16,8 @@ import {
 
 export interface VerifiedStudentMember {
   id?: string;
+  teamMemberId?: string;
+  iamUserId?: string;
   name: string;
   email: string;
   studentId?: string;
@@ -134,6 +136,8 @@ export const CreateTeamPage: React.FC = () => {
             );
             const mappedMembers = nonLeader.map((m: any) => ({
               id: m.User?.id || m.iam_user_id || m.id,
+              teamMemberId: m.id,
+              iamUserId: m.iam_user_id || m.User?.id,
               name: m.User?.display_name || m.User?.name || m.display_name || m.name || 'Team Member',
               email: m.User?.email || m.email || '',
               department: m.User?.department || m.department || '',
@@ -277,28 +281,55 @@ export const CreateTeamPage: React.FC = () => {
     toast.success(`Added ${newMember.name} as ${newMember.role}!`);
   };
 
-  const handleRemoveStudentMember = async (emailToRemove: string) => {
+  const handleRemoveStudentMember = async (target: VerifiedStudentMember | string) => {
     const isEdit = searchParams.get('mode') === 'edit';
-    const memberToRemove = addedMembers.find(m => m.email.toLowerCase() === emailToRemove.toLowerCase());
-    
-    if (isEdit && eventId && memberToRemove) {
+    const memberToRemove = typeof target === 'string'
+      ? addedMembers.find(m => (m.email && m.email.toLowerCase() === target.toLowerCase()) || m.id === target || m.teamMemberId === target)
+      : target;
+
+    if (!memberToRemove) return;
+
+    const targetId = memberToRemove.teamMemberId || memberToRemove.id || memberToRemove.iamUserId;
+    const targetEmail = (memberToRemove.email || '').trim().toLowerCase();
+
+    if (isEdit && eventId) {
       try {
         const myTeam = await EventService.getMyTeam(eventId);
         if (myTeam?.id) {
-          const existing = (myTeam.TeamMembers || []).find((m: any) =>
-            (m.User?.email && m.User.email.toLowerCase() === emailToRemove.toLowerCase()) ||
-            (m.email && m.email.toLowerCase() === emailToRemove.toLowerCase())
-          );
+          const existing = (myTeam.TeamMembers || []).find((m: any) => {
+            if (targetId && (m.id === targetId || m.iam_user_id === targetId || m.User?.id === targetId)) {
+              return true;
+            }
+            if (targetEmail && (
+              (m.User?.email && m.User.email.toLowerCase() === targetEmail) ||
+              (m.email && m.email.toLowerCase() === targetEmail)
+            )) {
+              return true;
+            }
+            return false;
+          });
           if (existing) {
-            await EventService.removeTeamMember(myTeam.id, existing.id || existing.iam_user_id);
-            toast.success(`Removed ${memberToRemove.name} from team roster.`);
+            const deleteId = existing.id || existing.iam_user_id || targetId;
+            await EventService.removeTeamMember(myTeam.id, deleteId);
+            toast.success(`Removed ${memberToRemove.name || 'Member'} from team roster.`);
           }
         }
       } catch (err: any) {
         console.warn('Notice removing member during team edit:', err);
       }
     }
-    setAddedMembers(addedMembers.filter((m) => m.email.toLowerCase() !== emailToRemove.toLowerCase()));
+
+    setAddedMembers((prev) => prev.filter((m) => {
+      if (targetId && (m.teamMemberId || m.id || m.iamUserId)) {
+        const mId = m.teamMemberId || m.id || m.iamUserId;
+        if (mId === targetId) return false;
+      } else if (targetEmail && m.email) {
+        if (m.email.trim().toLowerCase() === targetEmail) return false;
+      } else if (m === memberToRemove) {
+        return false;
+      }
+      return true;
+    }));
   };
 
   // ───────────────── MENTOR VERIFICATION HANDLER ─────────────────
@@ -437,11 +468,33 @@ export const CreateTeamPage: React.FC = () => {
           }
 
           // Sync removed members during edit mode:
-          const keptEmails = new Set(addedMembers.map(m => m.email.toLowerCase()));
+          const keptIds = new Set(
+            addedMembers
+              .map(m => m.teamMemberId || m.id || m.iamUserId)
+              .filter(Boolean)
+          );
+          const keptEmails = new Set(
+            addedMembers
+              .map(m => (m.email || '').trim().toLowerCase())
+              .filter(Boolean)
+          );
+
           for (const existing of (myTeam.TeamMembers || [])) {
-            const existingEmail = (existing.User?.email || existing.email || '').toLowerCase();
-            if (existingEmail && !keptEmails.has(existingEmail) && !existing.is_leader && existing.role !== 'team_leader') {
-              await EventService.removeTeamMember(myTeam.id, existing.id || existing.iam_user_id).catch(() => {});
+            const isLeader = existing.is_leader || existing.role === 'team_leader' || existing.role === 'leader';
+            if (isLeader) continue;
+
+            const existingId = existing.id;
+            const existingIamId = existing.iam_user_id || existing.User?.id;
+            const existingEmail = (existing.User?.email || existing.email || '').trim().toLowerCase();
+
+            const isKeptById = Boolean(
+              (existingId && keptIds.has(existingId)) ||
+              (existingIamId && keptIds.has(existingIamId))
+            );
+            const isKeptByEmail = Boolean(existingEmail && keptEmails.has(existingEmail));
+
+            if (!isKeptById && !isKeptByEmail) {
+              await EventService.removeTeamMember(myTeam.id, existingId || existingIamId).catch(() => {});
             }
           }
 
@@ -973,7 +1026,7 @@ export const CreateTeamPage: React.FC = () => {
 
                                 <button
                                   type="button"
-                                  onClick={() => handleRemoveStudentMember(m.email)}
+                                  onClick={() => handleRemoveStudentMember(m)}
                                   className="p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
                                 >
                                   <Trash2 className="w-4 h-4" />

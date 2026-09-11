@@ -126,7 +126,7 @@ export const MentorProjectWorkspacePage: React.FC = () => {
         if (document.visibilityState === 'visible') {
           loadTeamDiscussions(true);
         }
-      }, 12000);
+      }, 30000);
 
       return () => {
         clearInterval(interval);

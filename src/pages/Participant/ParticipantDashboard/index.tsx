@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate, useParams, useLocation, useSearchParams } from 'react-router-dom';
@@ -76,6 +76,7 @@ const ParticipantDashboard: React.FC = () => {
     );
   }, [user?.role, user?.mentor_type, (selectedEvent as any)?.role, auth.isMentorOrAdvisor, auth.activeView]);
   const location = useLocation();
+  const lastSyncTimeRef = useRef<number>(0);
 
   const [team, setTeam] = useState<Team | null>(null);
   const [teamMembers, setTeamMembers] = useState<any[]>([]);
@@ -949,6 +950,13 @@ const ParticipantDashboard: React.FC = () => {
 
     // Helper to silently revalidate all dynamic event and team data in the background
     const syncEventData = async () => {
+      // Throttle: ignore if last sync occurred within the last 5 seconds
+      const now = Date.now();
+      if (now - lastSyncTimeRef.current < 5000) {
+        return;
+      }
+      lastSyncTimeRef.current = now;
+
       try {
         const [freshTeam, freshEventDetails, freshMentored, freshActive, freshInvs] = await Promise.all([
           EventService.getMyTeam(currentEventId).catch(() => null),
@@ -1041,12 +1049,12 @@ const ParticipantDashboard: React.FC = () => {
     window.addEventListener('focus', handleFocus);
     document.addEventListener('visibilitychange', handleFocus);
 
-    // 4. Background heartbeat poll to guarantee real-time sync across any network condition
+    // 4. Background heartbeat poll to guarantee real-time sync across any network condition (every 45s)
     const heartbeatInterval = setInterval(() => {
       if (document.visibilityState === 'visible') {
         syncEventData();
       }
-    }, 10000);
+    }, 45000);
 
     return () => {
       clearInterval(heartbeatInterval);
@@ -1055,7 +1063,7 @@ const ParticipantDashboard: React.FC = () => {
       window.removeEventListener('focus', handleFocus);
       document.removeEventListener('visibilitychange', handleFocus);
     };
-  }, [selectedEvent?.id, location.pathname, location.key]);
+  }, [selectedEvent?.id, location.pathname]);
 
   useEffect(() => {
     let isMounted = true;
@@ -1174,7 +1182,7 @@ const ParticipantDashboard: React.FC = () => {
         if (document.visibilityState === 'visible') {
           loadTeamDiscussions(true);
         }
-      }, 12000);
+      }, 30000);
 
       return () => {
         clearInterval(interval);
@@ -3221,15 +3229,28 @@ const ParticipantDashboard: React.FC = () => {
       await EventService.removeTeamMember(team.id, memberId);
       toast.success(`${memberToDelete.User?.display_name || memberToDelete.User?.name || 'Member'} removed from team.`);
       
-      const targetUserId = memberToDelete.iam_user_id || memberToDelete.User?.id || memberToDelete.id;
-      const updatedMembers = teamMembers.filter((m: any) => 
-        (m.id !== memberToDelete.id) && 
-        (m.iam_user_id !== targetUserId) && 
-        (m.User?.id !== targetUserId)
-      );
+      const targetMemberId = memberToDelete.id;
+      const targetIamId = memberToDelete.iam_user_id || memberToDelete.User?.id || memberToDelete.user_id;
+      const targetEmail = (memberToDelete.User?.email || memberToDelete.email || '').trim().toLowerCase();
+
+      const updatedMembers = teamMembers.filter((m: any) => {
+        const isLeader = m.is_leader || m.role === 'team_leader' || m.role === 'leader';
+        if (isLeader) return true;
+
+        if (targetMemberId && m.id && m.id === targetMemberId) return false;
+        if (targetIamId) {
+          const mIamId = m.iam_user_id || m.user_id || m.User?.id;
+          if (mIamId && mIamId === targetIamId) return false;
+        }
+        if (targetEmail) {
+          const mEmail = (m.User?.email || m.email || '').trim().toLowerCase();
+          if (mEmail && mEmail === targetEmail) return false;
+        }
+        return true;
+      });
       setTeamMembers(updatedMembers);
 
-      if (isMentorMember(memberToDelete) || team.mentor_id === targetUserId) {
+      if (isMentorMember(memberToDelete) || (targetIamId && team.mentor_id === targetIamId)) {
         setOnboardedMentor(null);
         setTeam((prev: any) => prev ? { ...prev, mentor_id: null, mentor_name: null, mentor_email: null, mentor_status: null } : prev);
       }
