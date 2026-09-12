@@ -11,6 +11,7 @@ interface MultiTagSelectProps {
   placeholder?: string;
   icon?: React.ElementType;
   required?: boolean;
+  disabled?: boolean;
   error?: string;
   maxTags?: number;
   helperText?: string;
@@ -25,6 +26,7 @@ export const MultiTagSelect: React.FC<MultiTagSelectProps> = ({
   placeholder = "Add tags & press Enter...",
   icon: Icon,
   required = false,
+  disabled = false,
   error,
   maxTags = 25,
   helperText,
@@ -104,11 +106,15 @@ export const MultiTagSelect: React.FC<MultiTagSelectProps> = ({
 
       {/* INPUT & ACTIVE TAGS CONTAINER (Sthitih Forest Green & Sage Theme) */}
       <div
-        onClick={() => inputRef.current?.focus()}
-        className={`min-h-[40px] w-full p-1.5 bg-white border rounded-xl flex flex-wrap items-center gap-1.5 transition-all cursor-text ${
-          error
-            ? "border-red-400 ring-1 ring-red-400"
-            : "border-[#E2E8F0] focus-within:border-[#2D6A4F] focus-within:ring-1 focus-within:ring-[#2D6A4F]/20"
+        onClick={() => {
+          if (!disabled) inputRef.current?.focus();
+        }}
+        className={`min-h-[40px] w-full p-1.5 border rounded-xl flex flex-wrap items-center gap-1.5 transition-all ${
+          disabled
+            ? "bg-slate-50 border-slate-200 cursor-not-allowed"
+            : error
+            ? "bg-white border-red-400 ring-1 ring-red-400 cursor-text"
+            : "bg-white border-[#E2E8F0] focus-within:border-[#2D6A4F] focus-within:ring-1 focus-within:ring-[#2D6A4F]/20 cursor-text"
         }`}
       >
         {Icon && values.length === 0 && !query && (
@@ -124,22 +130,24 @@ export const MultiTagSelect: React.FC<MultiTagSelectProps> = ({
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EAF4EE] border border-[#A4C3B2] text-[#1B4332] text-xs font-semibold shadow-2xs group"
           >
             <span>{tag}</span>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleRemoveTag(idx);
-              }}
-              className="text-slate-400 hover:text-red-600 rounded-sm transition-colors p-0.5 cursor-pointer"
-              title={`Remove ${tag}`}
-            >
-              <X className="w-3 h-3" />
-            </button>
+            {!disabled && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleRemoveTag(idx);
+                }}
+                className="text-slate-400 hover:text-red-600 rounded-sm transition-colors p-0.5 cursor-pointer"
+                title={`Remove ${tag}`}
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
           </span>
         ))}
 
         {/* TEXT INPUT */}
-        {values.length < maxTags && (
+        {!disabled && values.length < maxTags && (
           <div className="flex-1 min-w-[130px] relative">
             <input
               id={id}

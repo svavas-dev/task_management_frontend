@@ -19,8 +19,10 @@ import {
   Building,
   Building2,
   Layers,
-  User
+  User,
+  Edit3
 } from "lucide-react";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import { getMyMentorProfile, updateMyMentorProfile } from "@/services/auth.service";
 import { StudentProfileService } from "@/services/studentProfile.service";
 import { useAuth } from "@/hooks/useAuth";
@@ -46,8 +48,12 @@ const MAX_IMAGE_SIZE = 500 * 1024; // 500 KB limit
 
 export const MentorAdvisorProfile: React.FC = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [isEditing, setIsEditing] = useState<boolean>(false);
+  const [isFirstTime, setIsFirstTime] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Mentor type selection: Faculty vs Industry Mentor
@@ -254,6 +260,16 @@ export const MentorAdvisorProfile: React.FC = () => {
           phoneNumber: parsedPhone.number,
         };
 
+        // Determine whether profile is complete or if this is first-time onboarding
+        const isComplete = Boolean(
+          data.is_profile_complete ||
+          (data.Firstname && data.lastname && (data.contact_number || data.phone) && data.about && (data.institution || data.organization))
+        );
+        const forceNeedProfile = searchParams.get("needProfile") === "true";
+        const firstTime = !isComplete || forceNeedProfile;
+        setIsFirstTime(firstTime);
+        setIsEditing(firstTime); // First-time users start in edit mode; existing saved users start in view mode!
+
         // Check if there is an unsaved draft in sessionStorage from a page reload
         const savedDraft = sessionStorage.getItem("mentor_profile_draft");
         if (savedDraft) {
@@ -270,6 +286,7 @@ export const MentorAdvisorProfile: React.FC = () => {
               } else if (data.profilePhoto || data.avatar_url) {
                 setImagePreview(data.profilePhoto || data.avatar_url);
               }
+              setIsEditing(true);
               return;
             }
           } catch (e) {
@@ -294,8 +311,9 @@ export const MentorAdvisorProfile: React.FC = () => {
     }
   };
 
-  // Determine if there are unsaved changes
+  // Determine if there are unsaved changes (only tracked when actively editing)
   const isDirty = Boolean(
+    isEditing &&
     !loading &&
     initialServerData.current &&
     (JSON.stringify(formData) !== JSON.stringify(initialServerData.current.formData) ||
@@ -321,6 +339,9 @@ export const MentorAdvisorProfile: React.FC = () => {
       setImagePreview(initialServerData.current.formData.profilePhoto || "");
       setProfileImage(null);
       setErrors({});
+      if (!isFirstTime) {
+        setIsEditing(false);
+      }
       toast.success("All unsaved changes discarded.");
     } else {
       fetchProfile();
@@ -487,10 +508,26 @@ export const MentorAdvisorProfile: React.FC = () => {
         phoneNumber,
       };
 
+      const returnTo = searchParams.get("returnTo");
+      if (isFirstTime) {
+        toast.success(
+          mentorType === "faculty"
+            ? "Faculty Mentor profile saved! Redirecting to dashboard..."
+            : "Industry Mentor profile saved! Redirecting to dashboard..."
+        );
+        setIsFirstTime(false);
+        setIsEditing(false);
+        setTimeout(() => {
+          navigate(returnTo ? decodeURIComponent(returnTo) : "/mentor-dashboard", { replace: true });
+        }, 800);
+        return;
+      }
+
+      setIsEditing(false);
       toast.success(
         mentorType === "faculty"
-          ? "Faculty Mentor profile saved successfully!"
-          : "Industry Mentor profile saved successfully!"
+          ? "Faculty Mentor profile updated successfully!"
+          : "Industry Mentor profile updated successfully!"
       );
     } catch (err) {
       console.error("Save mentor profile error:", err);
@@ -595,30 +632,45 @@ export const MentorAdvisorProfile: React.FC = () => {
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={handleDiscard}
-              disabled={loading || saving}
-              className="h-[38px] px-4 rounded-xl border border-[#CBD5E1] bg-white text-xs font-semibold text-[#334155] hover:bg-slate-50 hover:text-[#1B4332] transition-all flex items-center gap-2 shadow-2xs cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Discard Changes</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleSubmit}
-              disabled={saving}
-              className="h-[38px] px-5 rounded-xl bg-[#2D6A4F] hover:bg-[#1B4332] text-white text-xs font-bold tracking-wider uppercase shadow-xs hover:shadow-sm transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              <Save className="w-3.5 h-3.5" />
-              <span>{saving ? "Saving..." : "Save Changes"}</span>
-            </button>
+            {!isEditing ? (
+              <button
+                type="button"
+                onClick={() => setIsEditing(true)}
+                className="h-[38px] px-6 rounded-xl bg-[#2D6A4F] hover:bg-[#1B4332] text-white text-xs font-bold tracking-wider uppercase shadow-xs hover:shadow-sm transition-all flex items-center gap-2 cursor-pointer"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Edit Profile</span>
+              </button>
+            ) : (
+              <>
+                {!isFirstTime && (
+                  <button
+                    type="button"
+                    onClick={handleDiscard}
+                    disabled={loading || saving}
+                    className="h-[38px] px-4 rounded-xl border border-[#CBD5E1] bg-white text-xs font-semibold text-[#334155] hover:bg-slate-50 hover:text-[#1B4332] transition-all flex items-center gap-2 shadow-2xs cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Cancel</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleSubmit}
+                  disabled={saving}
+                  className="h-[38px] px-5 rounded-xl bg-[#2D6A4F] hover:bg-[#1B4332] text-white text-xs font-bold tracking-wider uppercase shadow-xs hover:shadow-sm transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{saving ? "Saving..." : isFirstTime ? "Save Profile" : "Save Changes"}</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
 
         {/* 12-COLUMN RESPONSIVE LAYOUT WITH COMPACT GAPS */}
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <form onSubmit={handleSubmit} className="relative">
+          <fieldset disabled={!isEditing} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start disabled:opacity-95">
           
           {/* ================================================================ */}
           {/* LEFT COLUMN (lg:col-span-4 xl:col-span-3): Identity & Contacts */}
@@ -643,14 +695,16 @@ export const MentorAdvisorProfile: React.FC = () => {
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="absolute bottom-0 right-0 p-2 rounded-full bg-[#2D6A4F] hover:bg-[#1B4332] text-white shadow-md transition-all cursor-pointer"
-                  title="Upload profile picture"
-                >
-                  <Camera className="w-3.5 h-3.5" />
-                </button>
+                {isEditing && (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="absolute bottom-0 right-0 p-2 rounded-full bg-[#2D6A4F] hover:bg-[#1B4332] text-white shadow-md transition-all cursor-pointer"
+                    title="Upload profile picture"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
 
               <input
@@ -679,7 +733,7 @@ export const MentorAdvisorProfile: React.FC = () => {
 
               <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-[#64748B]">
                 <span>Photo limit: <strong className="text-[#1B4332]">500 KB</strong></span>
-                {imagePreview && (
+                {isEditing && imagePreview && (
                   <button
                     type="button"
                     onClick={handleRemovePhoto}
@@ -1153,6 +1207,7 @@ export const MentorAdvisorProfile: React.FC = () => {
                     placeholder="Select or type custom & press Enter..."
                     icon={BookOpen}
                     required
+                    disabled={!isEditing}
                   />
 
                   <SingleTagSelect
@@ -1164,6 +1219,7 @@ export const MentorAdvisorProfile: React.FC = () => {
                     placeholder="Select or type custom & press Enter..."
                     icon={Layers}
                     required
+                    disabled={!isEditing}
                     error={errors.department}
                   />
                 </div>
@@ -1178,6 +1234,7 @@ export const MentorAdvisorProfile: React.FC = () => {
                     placeholder="e.g. Professor, Dean, HOD"
                     icon={Award}
                     required
+                    disabled={!isEditing}
                     error={errors.designation}
                   />
 
@@ -1190,6 +1247,7 @@ export const MentorAdvisorProfile: React.FC = () => {
                     placeholder="e.g. Ph.D. / Doctorate, Master's"
                     icon={GraduationCap}
                     required
+                    disabled={!isEditing}
                     error={errors.highest_qualification}
                   />
                 </div>
@@ -1285,6 +1343,7 @@ export const MentorAdvisorProfile: React.FC = () => {
                     placeholder="Select domain or type custom & press Enter..."
                     icon={Globe}
                     required
+                    disabled={!isEditing}
                   />
 
                   <SingleTagSelect
@@ -1296,6 +1355,7 @@ export const MentorAdvisorProfile: React.FC = () => {
                     placeholder="Select sector or type custom & press Enter..."
                     icon={Layers}
                     required
+                    disabled={!isEditing}
                     error={errors.industry_sector}
                   />
                 </div>
@@ -1400,6 +1460,7 @@ export const MentorAdvisorProfile: React.FC = () => {
                 suggestions={activeExpertise}
                 placeholder="Type custom expertise & press Enter..."
                 required
+                disabled={!isEditing}
                 error={errors.areas_of_expertise}
               />
 
@@ -1410,30 +1471,47 @@ export const MentorAdvisorProfile: React.FC = () => {
                 onChange={(vals) => setFormData((prev) => ({ ...prev, mentorship_areas: vals }))}
                 suggestions={MENTORSHIP_AREAS_SUGGESTIONS}
                 placeholder="e.g. Architecture Review, Pitch Deck, Go-To-Market..."
+                disabled={!isEditing}
               />
             </div>
 
             {/* BOTTOM ACTION BAR */}
             <div className="flex items-center justify-end gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={handleDiscard}
-                disabled={loading || saving}
-                className="h-[38px] px-4 rounded-xl border border-[#CBD5E1] bg-white text-xs font-semibold text-[#334155] hover:bg-slate-50 hover:text-[#1B4332] transition-all flex items-center gap-2 shadow-2xs cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Discard Changes</span>
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="h-[38px] px-6 rounded-xl bg-[#2D6A4F] hover:bg-[#1B4332] text-white text-xs font-bold tracking-wider uppercase shadow-xs hover:shadow-sm transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                <Save className="w-3.5 h-3.5" />
-                <span>{saving ? "Saving..." : "Save Changes"}</span>
-              </button>
+              {!isEditing ? (
+                <button
+                  type="button"
+                  onClick={() => setIsEditing(true)}
+                  className="h-[38px] px-6 rounded-xl bg-[#2D6A4F] hover:bg-[#1B4332] text-white text-xs font-bold tracking-wider uppercase shadow-xs hover:shadow-sm transition-all flex items-center gap-2 cursor-pointer"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>Edit Profile</span>
+                </button>
+              ) : (
+                <>
+                  {!isFirstTime && (
+                    <button
+                      type="button"
+                      onClick={handleDiscard}
+                      disabled={loading || saving}
+                      className="h-[38px] px-4 rounded-xl border border-[#CBD5E1] bg-white text-xs font-semibold text-[#334155] hover:bg-slate-50 hover:text-[#1B4332] transition-all flex items-center gap-2 shadow-2xs cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Cancel</span>
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="h-[38px] px-6 rounded-xl bg-[#2D6A4F] hover:bg-[#1B4332] text-white text-xs font-bold tracking-wider uppercase shadow-xs hover:shadow-sm transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{saving ? "Saving..." : isFirstTime ? "Save Profile" : "Save Changes"}</span>
+                  </button>
+                </>
+              )}
             </div>
           </div>
+          </fieldset>
         </form>
       </div>
     </div>

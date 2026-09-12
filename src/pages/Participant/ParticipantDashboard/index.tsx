@@ -105,9 +105,12 @@ const ParticipantDashboard: React.FC = () => {
       m.role === 'mentor' ||
       m.role === 'advisor' ||
       m.role === 'faculty_mentor' ||
+      m.role === 'industry_expert' ||
+      m.role === 'industry_mentor' ||
       m.User?.role === 'faculty' ||
       m.User?.role === 'mentor' ||
       m.User?.role === 'industry_expert' ||
+      m.User?.role === 'industry_mentor' ||
       Boolean(m.User?.mentor_type) ||
       Boolean(m.mentor_type) ||
       (team?.mentor_id && (m.iam_user_id === team.mentor_id || m.User?.id === team.mentor_id || m.user_id === team.mentor_id)) ||
@@ -4095,7 +4098,7 @@ const ParticipantDashboard: React.FC = () => {
                     const isLeader = m.is_leader || m.role === 'team_leader' || m.role === 'leader';
                     const isMentor = isMentorMember(m);
 
-                    const mentorLabel = m.User?.mentor_type === 'industry' || m.User?.role === 'industry_expert'
+                    const mentorLabel = m.User?.mentor_type === 'industry' || m.User?.role === 'industry_expert' || m.role === 'industry_expert' || m.role === 'industry_mentor'
                       ? 'Industry Mentor'
                       : (m.User?.role === 'faculty' || m.User?.mentor_type === 'faculty' ? 'Faculty Mentor' : 'Mentor');
 

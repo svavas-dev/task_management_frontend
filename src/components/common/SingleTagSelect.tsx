@@ -11,6 +11,7 @@ interface SingleTagSelectProps {
   placeholder?: string;
   icon?: React.ElementType;
   required?: boolean;
+  disabled?: boolean;
   error?: string;
   helperText?: string;
 }
@@ -24,6 +25,7 @@ export const SingleTagSelect: React.FC<SingleTagSelectProps> = ({
   placeholder = "Select from suggestions or type custom & press Enter...",
   icon: Icon,
   required = false,
+  disabled = false,
   error,
   helperText,
 }) => {
@@ -101,14 +103,16 @@ export const SingleTagSelect: React.FC<SingleTagSelectProps> = ({
                 <span className="truncate">{value}</span>
               </span>
             </div>
-            <button
-              type="button"
-              onClick={handleClear}
-              className="p-1 rounded-md text-slate-400 hover:text-red-600 hover:bg-white transition-colors shrink-0 cursor-pointer"
-              title="Clear entry"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
+            {!disabled && (
+              <button
+                type="button"
+                onClick={handleClear}
+                className="p-1 rounded-md text-slate-400 hover:text-red-600 hover:bg-white transition-colors shrink-0 cursor-pointer"
+                title="Clear entry"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         ) : (
           /* INPUT BOX FOR SELECTION OR CUSTOM ENTRY */
@@ -123,18 +127,24 @@ export const SingleTagSelect: React.FC<SingleTagSelectProps> = ({
                 id={id}
                 ref={inputRef}
                 type="text"
+                disabled={disabled}
                 value={query}
                 onChange={(e) => {
+                  if (disabled) return;
                   setQuery(e.target.value);
                   setIsOpen(true);
                 }}
-                onFocus={() => setIsOpen(true)}
+                onFocus={() => {
+                  if (!disabled) setIsOpen(true);
+                }}
                 onKeyDown={handleKeyDown}
-                placeholder={placeholder}
+                placeholder={disabled ? "" : placeholder}
                 className={`h-[40px] w-full text-xs font-medium text-[#1B4332] bg-white border rounded-xl transition-all outline-none pr-9 ${
                   Icon ? "pl-10" : "pl-3.5"
                 } ${
-                  error
+                  disabled
+                    ? "bg-slate-50 text-slate-500 border-slate-200 cursor-not-allowed"
+                    : error
                     ? "border-red-400 focus:ring-1 focus:ring-red-400"
                     : "border-[#E2E8F0] focus:border-[#2D6A4F] focus:ring-1 focus:ring-[#2D6A4F]/20"
                 }`}
