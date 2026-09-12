@@ -3,6 +3,7 @@ import React, { ReactNode } from 'react';
 import MentorAdvisorSidebar from '@/components/sidebar/mentorAdvisorSidebar';
 import MentorAdvisorHeader from '@/components/Header/mentorAdvisorHeader';
 import { motion } from 'framer-motion';
+import { ProfileIncompleteBanner } from '@/components/common/ProfileIncompleteBanner';
 
 interface MentorAdvisorLayoutProps {
   children: ReactNode;
@@ -32,6 +33,7 @@ const MentorAdvisorLayout: React.FC<MentorAdvisorLayoutProps> = ({ children }) =
           className="flex-1 min-h-screen w-full pt-16 z-20"
           style={{ marginLeft: sidebarWidth }}
         >
+          <ProfileIncompleteBanner />
           <div className="w-full">
             <motion.div
               initial={{ opacity: 0, y: 12 }}

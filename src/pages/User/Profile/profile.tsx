@@ -1,484 +1,365 @@
+// @/pages/User/Profile/profile.tsx
 import React, { useState, useEffect, useRef } from "react";
 import {
   GraduationCap,
-  Briefcase,
-  Link as LinkIcon,
   Globe,
   Linkedin,
   Github,
   Mail,
-  Check,
-  Upload,
   Camera,
   Trash2,
-  Plus,
-  ArrowRight,
+  Save,
   Phone,
-  X,
-  AlertTriangle,
-  RotateCcw,
   Building,
-  Building2,
-  AlertCircle,
-  BookOpen,
-  Code2,
-  Palette,
-  Lightbulb,
-  ShieldCheck
+  RotateCcw,
+  Lock,
+  MapPin,
+  Calendar,
+  Layers,
+  Award,
+  User,
+  BookOpen
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import { useSearchParams, useNavigate } from "react-router-dom";
-import { toast } from "@/utils/toast";
+import { useSearchParams } from "react-router-dom";
+import { toast } from "react-hot-toast";
 import { getMyProfile, updateMyProfile } from "@/services/auth.service";
 import { StudentProfileService } from "@/services/studentProfile.service";
 import { ProfilePageSkeleton } from "@/components/skeleton";
+import { SingleTagSelect } from "@/components/common/SingleTagSelect";
+import { MultiTagSelect } from "@/components/common/MultiTagSelect";
+import MentorAdvisorProfile from "@/components/MentorAdvisorProfile/mentorAdvisorProfile";
+import { UnsavedChangesModal } from "@/components/common/UnsavedChangesModal";
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
+import {
+  PRIMARY_DISCIPLINES,
+  DEGREES_BY_DISCIPLINE,
+  DEPARTMENTS_BY_DISCIPLINE,
+  SKILLS_BY_DISCIPLINE,
+  ACADEMIC_YEARS,
+  GENDER_OPTIONS,
+  COMMON_LANGUAGES,
+  COUNTRY_CODES,
+} from "@/constants/profileVocabulary";
 
-// Common pre-suggested options
-const POPULAR_SKILLS = [
-  "React", "TypeScript", "Node.js", "Python", "Next.js", "Machine Learning",
-  "UI/UX Design", "Docker", "TailwindCSS", "PostgreSQL", "FastAPI", "Flutter",
-  "Solidity / Web3", "IoT / Hardware", "Kubernetes", "GraphQL"
-];
+const MAX_IMAGE_SIZE = 500 * 1024; // 500 KB limit
 
-const COMMON_DEPARTMENTS = [
-  "Computer Science & Engineering",
-  "Information Technology",
-  "Artificial Intelligence & Data Science",
-  "Electronics & Communication Engineering",
-  "Electrical & Electronics Engineering",
-  "Mechanical Engineering",
-  "Civil Engineering",
-  "Biotechnology & HealthTech",
-  "Management / MBA",
-  "Other Specialization"
-];
-
-const ACADEMIC_YEARS = [
-  "1st Year (Freshman)",
-  "2nd Year (Sophomore)",
-  "3rd Year (Junior)",
-  "4th Year (Senior)",
-  "Post-Graduate / Masters",
-  "PhD / Research Scholar"
-];
-
-const DOMAIN_TRACKS = [
-  "Software Engineering (Full-Stack / Web)",
-  "Frontend Engineering & UI Systems",
-  "Backend Architecture & Distributed Systems",
-  "AI / Machine Learning & Deep Learning",
-  "Data Science & Big Data Analytics",
-  "Mobile App Development (Flutter / React Native / iOS / Android)",
-  "Cloud Computing & DevOps / SRE",
-  "Cybersecurity, Network Security & Forensics",
-  "Blockchain, Smart Contracts & Web3",
-  "UI/UX Product Design & User Research",
-  "IoT, Robotics & Embedded Systems",
-  "Game Development & AR / VR / XR",
-  "BioInformatics & HealthTech",
-  "FinTech & Algorithmic Systems",
-  "Natural Language Processing & LLMs",
-  "Computer Vision & Autonomous Systems",
-  "Open Source Tools & Developer Infrastructure"
-];
-
-const PROGRAMMING_LANGUAGES_LIST = [
-  "TypeScript", "Python", "JavaScript", "C++", "Java", "Go", "Rust", "C#", "C", "Kotlin", "Swift", "Dart", "SQL", "Solidity"
-];
-
-const DESIGN_CAPABILITIES_LIST = [
-  "UI/UX Design", "Figma", "Design Systems", "Wireframing & Flowcharts", "Rapid Prototyping", "User Research", "3D Modeling (Blender)", "Graphic Design & Branding"
-];
-
-const HARDWARE_SKILLS_LIST = [
-  "IoT Sensors & Actuators", "Arduino", "ESP32 / NodeMCU", "Raspberry Pi", "Embedded C / C++", "Robotics & Mechatronics", "PCB Design (Eagle/KiCad)", "FPGA / Verilog"
-];
-
-const RESEARCH_INTERESTS_LIST = [
-  "Autonomous AI Agents", "Natural Language Processing", "Computer Vision", "Edge & Distributed Computing", "Zero-Knowledge Cryptography", "Quantum Information", "Sustainable Computing"
-];
-
-const INNOVATION_INTERESTS_LIST = [
-  "Generative AI & LLMs", "Sustainable CleanTech & EV", "Decentralized Finance (DeFi)", "Smart Healthcare & MedTech", "Smart Cities & Autonomous Mobility", "GovTech & Public Goods", "Cyber Defense"
-];
-
-const AVAILABILITY_OPTIONS = [
-  "Actively Seeking Team",
-  "Full-time Active (Hackathon Sprint)",
-  "Part-time Contributor",
-  "Available for Leadership & Guidance",
-  "Weekends & Evenings Only",
-  "10+ hrs/week Advisory",
-  "Flexible Advisory Hours"
-];
-
-const COMMON_LANGUAGES = [
-  "English", "Hindi", "Marathi", "Tamil", "Telugu", "Kannada", "Bengali", "Gujarati", "Malayalam", "French", "German", "Spanish", "Japanese"
-];
-
-const FACULTY_EXPERTISE_SUGGESTIONS = [
-  "Distributed Systems", "Cloud Computing", "AI/ML Algorithms", "Compiler Design", "Network Security", "Data Mining", "VLSI Design", "Embedded Systems", "Computer Vision"
-];
-
-const FACULTY_MENTORSHIP_AREAS = [
-  "Problem Statement Validation", "System Architecture Review", "Algorithmic Optimization", "Research Paper Guidance", "Proof-of-Concept Verification", "Academic Ethics & Rigor"
-];
-
-const INDUSTRY_EXPERTISE_SUGGESTIONS = [
-  "High-Scale Distributed Systems", "Cloud Infrastructure (AWS/GCP/Azure)", "Microservices & Kubernetes", "Product Management & Strategy", "Zero-to-One Product Development", "Engineering Leadership", "FinTech & Payment Gateways", "Enterprise SaaS"
-];
-
-const INDUSTRY_MENTORSHIP_AREAS = [
-  "Production Readiness & Scalability", "Pitch Deck & Business Viability", "Investor & Judging Preparation", "Architecture & Code Review", "UI/UX & Product Market Fit", "Career & Industry Transition"
-];
-
-const INDUSTRY_SECTORS = [
-  "Cloud & Enterprise SaaS",
-  "FinTech & Payments",
-  "Artificial Intelligence & Machine Learning",
-  "Cybersecurity & Zero Trust",
-  "HealthTech & BioInformatics",
-  "CleanTech & Renewable Energy",
-  "E-Commerce & Retail Tech",
-  "Logistics & Supply Chain",
-  "EdTech & Learning Platforms",
-  "Gaming, AR / VR & Metaverse",
-  "Automotive & Autonomous Systems",
-  "Telecommunications & 5G"
-];
-
-export default function ProfilePage() {
+export const Profile: React.FC = () => {
   const { user, isMentorOrAdvisor, activeView } = useAuth();
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const returnTo = searchParams.get("returnTo");
-  const needProfile = searchParams.get("needProfile") === "true";
-  const queryRole = searchParams.get("role");
 
-  // Multi-layered mentor check to prevent any accidental participant view or hard-refresh requirement
-  const storedActiveView = (() => {
-    try {
-      return localStorage.getItem("activeView");
-    } catch (_) {
-      return null;
-    }
-  })();
-
+  // Strict role check: ONLY users invited or designated as mentor see the Mentor Profile
+  const queryRole = (searchParams.get("role") || "").toLowerCase();
   const userRole = (user?.role || "").toLowerCase();
-  const isMentorRoleMatch = Boolean(
-    userRole === 'mentor' ||
-    userRole === 'faculty' ||
-    userRole === 'faculty_coordinator' ||
-    userRole === 'industry_expert' ||
-    userRole === 'event_manager' ||
-    userRole === 'event_chair' ||
-    userRole === 'event_convenor' ||
-    userRole === 'convenor' ||
-    userRole.includes('mentor') ||
-    userRole.includes('advisor')
-  );
-
-  const [backendRoleIsMentor, setBackendRoleIsMentor] = useState(false);
-
-  const isMentor = Boolean(
-    isMentorRoleMatch ||
+  const isMentorUser = Boolean(
     isMentorOrAdvisor ||
-    activeView === 'mentor' ||
-    storedActiveView === 'mentor' ||
-    backendRoleIsMentor ||
-    queryRole === 'mentor' ||
-    queryRole === 'faculty' ||
-    (queryRole && queryRole.toLowerCase().includes('mentor'))
+    activeView === "mentor" ||
+    userRole === "mentor" ||
+    userRole === "faculty" ||
+    userRole === "industry_expert" ||
+    userRole === "industry-mentor" ||
+    userRole === "technical-mentor" ||
+    userRole.includes("mentor") ||
+    userRole.includes("advisor") ||
+    queryRole.includes("mentor") ||
+    queryRole.includes("faculty")
   );
 
+  // If the user is a mentor, directly render MentorAdvisorProfile without any arbitrary switch tabs
+  if (isMentorUser) {
+    return <MentorAdvisorProfile />;
+  }
+
+  return <StudentUserProfile />;
+};
+
+// ============================================================================
+// STUDENT / GENERAL USER PROFILE (Sthitih Forest Green & Sage Theme)
+// ============================================================================
+const StudentUserProfile: React.FC = () => {
+  const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Profile Type is determined strictly by the user's role (No manual student/mentor switch)
-  const profileMode: 'student' | 'mentor' = isMentor ? 'mentor' : 'student';
+  // Discipline state (initialized empty, populated only from DB)
+  const [primaryDiscipline, setPrimaryDiscipline] = useState<string>("");
 
-  // Mentor Type Switch: 'faculty' vs 'industry' (For Mentors)
-  const [mentorType, setMentorType] = useState<'faculty' | 'industry'>(() => {
-    const rawRole = (user?.role || '').toLowerCase();
-    const query = new URLSearchParams(window.location.search).get('role') || '';
-    if (rawRole.includes('industry') || query.includes('industry') || rawRole.includes('mentor')) {
-      return 'industry';
-    }
-    return 'industry';
-  });
-  const [isRoleSaved, setIsRoleSaved] = useState<boolean>(false);
+  // Phone number split states
+  const [countryCode, setCountryCode] = useState<string>("+91");
+  const [phoneNumber, setPhoneNumber] = useState<string>("");
 
-  // Input states for tag chips
-  const [tagInputs, setTagInputs] = useState<{
-    skills: string;
-    programming_languages: string;
-    design_capabilities: string;
-    hardware_skills: string;
-    research_interests: string;
-    innovation_interests: string;
-    areas_of_expertise: string;
-    mentorship_areas: string;
-    languages: string;
-  }>({
-    skills: "",
-    programming_languages: "",
-    design_capabilities: "",
-    hardware_skills: "",
-    research_interests: "",
-    innovation_interests: "",
-    areas_of_expertise: "",
-    mentorship_areas: "",
-    languages: "",
-  });
+  // Initial server baseline snapshot for unsaved changes detection
+  const initialServerData = useRef<{
+    formData: any;
+    primaryDiscipline: string;
+    countryCode: string;
+    phoneNumber: string;
+  } | null>(null);
 
-  // Comprehensive Profile Form State
+  // Form data initialized strictly EMPTY (no dummy prefilled data)
   const [formData, setFormData] = useState({
-    // Common Identity
     Firstname: "",
+    middlename: "",
     lastname: "",
-    display_name: "",
+    username: "",
     email: user?.email || "",
-    gender: ((user as any)?.gender as any) || "",
+    gender: "",
     contact_number: "",
+    country: "",
+    state: "",
+    city: "",
+    pincode: "",
     about: "",
     profilePhoto: "",
-    verification_status: "VERIFIED",
-    availability_status: "Full-time Active (Hackathon Sprint)",
-    languages: ["English", "Hindi"] as string[],
 
-    // Links & Socials
+    // Academic details
+    institute: "",
+    course: "",
+    department: "",
+    academic_year: "",
+    yearofpassing: "",
+
+    // Competencies
+    skills: [] as string[],
+    domain_expertise: [] as string[],
+    languages: [] as string[],
+
+    // Experience & Socials
+    project_experience: "",
     links: {
       portfolio: "",
       linkedin: "",
       github: "",
-      twitter: "",
       resume: "",
     },
-
-    // Student Specific
-    institute: "",
-    course: "",
-    academic_year: "",
-    skills: [] as string[],
-    technical_skills: [] as string[],
-    domain_expertise: [] as string[],
-    programming_languages: [] as string[],
-    design_capabilities: [] as string[],
-    hardware_skills: [] as string[],
-    research_interests: [] as string[],
-    innovation_interests: [] as string[],
-
-    // Mentor Common
-    designation: "",
-    highest_qualification: "",
-    years_of_experience: "",
-    areas_of_expertise: [] as string[],
-    mentorship_areas: [] as string[],
-
-    // Faculty Mentor Specific
-    department: "",
-    institution: "",
-    institution_location: "",
-    publications: "",
-
-    // Industry Mentor Specific
-    company_name: "",
-    industry_sector: "",
-    company_location: "",
-    professional_background: "",
-    projects_worked_on: "",
-    key_achievements: "",
   });
 
-  const [profileImage, setProfileImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>("");
-  const [resumeFile, setResumeFile] = useState<File | null>(null);
-  const [resumeName, setResumeName] = useState<string>("");
+  const [profileImage, setProfileImage] = useState<File | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
-  // Validation state
-  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
-
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const resumeInputRef = useRef<HTMLInputElement>(null);
+  // Parse any existing full phone string into countryCode and phoneNumber
+  const splitPhone = (fullPhone: string) => {
+    if (!fullPhone) return { countryCode: "+91", number: "" };
+    const trimmed = fullPhone.trim();
+    for (const item of COUNTRY_CODES) {
+      if (trimmed.startsWith(item.code)) {
+        return {
+          countryCode: item.code,
+          number: trimmed.slice(item.code.length).trim(),
+        };
+      }
+    }
+    if (trimmed.startsWith("+")) {
+      const parts = trimmed.split(" ");
+      if (parts.length > 1) {
+        return { countryCode: parts[0], number: parts.slice(1).join(" ").trim() };
+      }
+    }
+    return { countryCode: "+91", number: trimmed };
+  };
 
   useEffect(() => {
-    fetchProfileData();
+    fetchProfile();
   }, []);
 
-  const fetchProfileData = async () => {
+  // Persist draft to sessionStorage across page reloads (cleared only on explicit discard, save, or tab close)
+  useEffect(() => {
+    if (loading) return;
+    try {
+      sessionStorage.setItem(
+        "student_profile_draft",
+        JSON.stringify({
+          formData,
+          primaryDiscipline,
+          countryCode,
+          phoneNumber,
+        })
+      );
+    } catch (e) {
+      console.warn("Failed to persist profile draft to sessionStorage:", e);
+    }
+  }, [formData, primaryDiscipline, countryCode, phoneNumber, loading]);
+
+  const fetchProfile = async () => {
     try {
       setLoading(true);
-      const [authProf, studentProf] = await Promise.all([
+
+      // Fetch from both IAM Team Profile and Event Management Profile
+      const [iamData, eventData] = await Promise.all([
         getMyProfile().catch(() => null),
         StudentProfileService.getProfile().catch(() => null),
       ]);
 
-      const merged = { ...(authProf || {}), ...(studentProf || {}) };
+      const data = iamData || eventData || {};
 
-      const extractArray = (field: any): string[] => {
-        if (Array.isArray(field)) return field;
-        if (typeof field === "string" && field.trim()) {
-          return field.split(",").map((s: string) => s.trim()).filter(Boolean);
+      if (data) {
+        const disciplineVal = data.primary_discipline || "";
+
+        const resolvedSkills = Array.isArray(data.skills)
+          ? data.skills
+          : typeof data.skills === "string" && data.skills
+          ? data.skills.split(",").map((s: string) => s.trim())
+          : [];
+
+        const resolvedDomains = Array.isArray(data.domain_expertise)
+          ? data.domain_expertise
+          : Array.isArray(data.interests)
+          ? data.interests
+          : [];
+
+        const resolvedLanguages = Array.isArray(data.languages)
+          ? data.languages
+          : [];
+
+        const userEmail = data.email || user?.email || "";
+        const rawPhone = data.contact_number || data.phone || "";
+        const parsedPhone = splitPhone(rawPhone);
+
+        const serverFormData = {
+          Firstname: data.Firstname || data.firstName || (data.display_name ? data.display_name.split(" ")[0] : ""),
+          middlename: data.middlename || "",
+          lastname: data.lastname || data.lastName || (data.display_name ? data.display_name.split(" ").slice(1).join(" ") : ""),
+          username: data.username || "",
+          email: userEmail,
+          gender: data.gender || "",
+          contact_number: rawPhone,
+          country: data.country || "",
+          state: data.state || "",
+          city: data.city || "",
+          pincode: data.pincode || "",
+          about: data.about || data.bio || "",
+          profilePhoto: data.profilePhoto || data.avatar_url || "",
+
+          // Academic
+          institute: data.institute || data.college_institution || "",
+          course: data.course || data.degree || "",
+          department: data.department || "",
+          academic_year: data.academic_year || (data.year ? String(data.year) : ""),
+          yearofpassing: data.yearofpassing ? String(data.yearofpassing) : "",
+
+          // Skills
+          skills: resolvedSkills,
+          domain_expertise: resolvedDomains,
+          languages: resolvedLanguages,
+
+          // Socials
+          project_experience: data.project_experience || "",
+          links: {
+            portfolio: data.links?.portfolio || data.portfolio_url || "",
+            linkedin: data.links?.linkedin || data.linkedin_url || "",
+            github: data.links?.github || data.github_url || "",
+            resume: data.links?.resume || data.resume_url || "",
+          },
+        };
+
+        // Save server baseline for unsaved changes detection
+        initialServerData.current = {
+          formData: serverFormData,
+          primaryDiscipline: disciplineVal,
+          countryCode: parsedPhone.countryCode,
+          phoneNumber: parsedPhone.number,
+        };
+
+        // Check if there is an unsaved draft in sessionStorage from a page reload
+        const savedDraft = sessionStorage.getItem("student_profile_draft");
+        if (savedDraft) {
+          try {
+            const parsedDraft = JSON.parse(savedDraft);
+            if (parsedDraft && parsedDraft.formData) {
+              setFormData(parsedDraft.formData);
+              if (parsedDraft.primaryDiscipline !== undefined) setPrimaryDiscipline(parsedDraft.primaryDiscipline);
+              if (parsedDraft.countryCode) setCountryCode(parsedDraft.countryCode);
+              if (parsedDraft.phoneNumber !== undefined) setPhoneNumber(parsedDraft.phoneNumber);
+              if (parsedDraft.formData.profilePhoto) {
+                setImagePreview(parsedDraft.formData.profilePhoto);
+              } else if (data.profilePhoto || data.avatar_url) {
+                setImagePreview(data.profilePhoto || data.avatar_url);
+              }
+              return;
+            }
+          } catch (e) {
+            console.warn("Could not parse saved draft from sessionStorage:", e);
+          }
         }
-        return [];
-      };
 
-      const existingSkills = extractArray(merged.skills || merged.technical_skills);
-      const progLanguages = extractArray(merged.programming_languages);
-      const designCaps = extractArray(merged.design_capabilities);
-      const hwSkills = extractArray(merged.hardware_skills);
-      const resInterests = extractArray(merged.research_interests);
-      const innovInterests = extractArray(merged.innovation_interests);
-      const areasExpertise = extractArray(merged.areas_of_expertise);
-      const mentorAreas = extractArray(merged.mentorship_areas);
-      const userLangs = extractArray(merged.languages);
-      const domainExp = extractArray(merged.domain_expertise);
+        // Otherwise populate with fresh server data
+        setPrimaryDiscipline(disciplineVal);
+        setFormData(serverFormData);
+        setCountryCode(parsedPhone.countryCode);
+        setPhoneNumber(parsedPhone.number);
 
-      const firstName = merged.Firstname || (merged.display_name ? merged.display_name.split(" ")[0] : "") || user?.name || "";
-      const lastName = merged.lastname || (merged.display_name ? merged.display_name.split(" ").slice(1).join(" ") : "") || "";
-
-      // Determine mentor type & lock status from saved database profile
-      const rawMentorType = (merged.mentor_type || '').toLowerCase();
-      const rawRole = ((user?.role || merged.role) || '').toLowerCase();
-      const isSthitihOrIndustry =
-        rawMentorType === 'industry' ||
-        rawMentorType.includes('industry') ||
-        rawMentorType === 'sthitih' ||
-        rawRole === 'industry_expert' ||
-        rawRole.includes('industry') ||
-        Boolean(merged.company_name || merged.industry_sector);
-
-      if (isSthitihOrIndustry) {
-        setMentorType('industry');
-        setIsRoleSaved(true);
-        setBackendRoleIsMentor(true);
-      } else if (rawMentorType === 'faculty' || rawMentorType.includes('faculty') || Boolean(merged.highest_qualification && !merged.company_name)) {
-        setMentorType('faculty');
-        setIsRoleSaved(true);
-        setBackendRoleIsMentor(true);
-      } else if (merged.mentor_type) {
-        setMentorType(merged.mentor_type === 'faculty' ? 'faculty' : 'industry');
-        setIsRoleSaved(true);
-        setBackendRoleIsMentor(true);
-      }
-
-      setFormData({
-        Firstname: firstName,
-        lastname: lastName,
-        display_name: merged.display_name || `${firstName} ${lastName}`.trim() || user?.name || "",
-        email: merged.email || user?.email || "",
-        gender: (merged.gender as any) || "",
-        contact_number: merged.contact_number || "",
-        about: merged.about || merged.bio || "",
-        profilePhoto: merged.profilePhoto || "",
-        verification_status: merged.verification_status || "VERIFIED",
-        availability_status: merged.availability_status || "Full-time Active (Hackathon Sprint)",
-        languages: userLangs.length > 0 ? userLangs : ["English", "Hindi"],
-
-        links: {
-          portfolio: merged.links?.portfolio || "",
-          linkedin: merged.links?.linkedin || merged.linkedin_url || merged.linkedin_github_url || "",
-          github: merged.links?.github || "",
-          twitter: merged.links?.twitter || "",
-          resume: merged.links?.resume || "",
-        },
-
-        institute: merged.institute || merged.college_institution || "",
-        course: merged.course || merged.department || "",
-        academic_year: merged.academic_year || "",
-        skills: existingSkills.length > 0 ? existingSkills : ["React", "TypeScript"],
-        technical_skills: existingSkills.length > 0 ? existingSkills : ["React", "TypeScript"],
-        domain_expertise: domainExp.length > 0 ? domainExp : ["Software Engineering (Full-Stack / Web)"],
-        programming_languages: progLanguages.length > 0 ? progLanguages : ["TypeScript", "Python"],
-        design_capabilities: designCaps.length > 0 ? designCaps : ["UI/UX Design", "Figma"],
-        hardware_skills: hwSkills,
-        research_interests: resInterests,
-        innovation_interests: innovInterests,
-
-        designation: merged.designation || (isMentor ? "Senior Faculty Advisor" : ""),
-        highest_qualification: merged.highest_qualification || "",
-        years_of_experience: merged.years_of_experience || "",
-        areas_of_expertise: areasExpertise.length > 0 ? areasExpertise : ["Distributed Systems", "Cloud Computing", "AI/ML"],
-        mentorship_areas: mentorAreas.length > 0 ? mentorAreas : ["System Architecture Review", "Problem Statement Validation"],
-
-        department: merged.department || merged.course || "Computer Science & Engineering",
-        institution: merged.institution || merged.college_institution || merged.institute || "",
-        institution_location: merged.institution_location || "",
-        publications: typeof merged.publications === 'string' ? merged.publications : Array.isArray(merged.publications) ? merged.publications.join('\n') : "",
-
-        company_name: merged.company_name || "",
-        industry_sector: merged.industry_sector || "Cloud & Enterprise SaaS",
-        company_location: merged.company_location || "",
-        professional_background: merged.professional_background || "",
-        projects_worked_on: typeof merged.projects_worked_on === 'string' ? merged.projects_worked_on : Array.isArray(merged.projects_worked_on) ? merged.projects_worked_on.join('\n') : "",
-        key_achievements: typeof merged.key_achievements === 'string' ? merged.key_achievements : Array.isArray(merged.key_achievements) ? merged.key_achievements.join('\n') : "",
-      });
-
-      if (merged.profilePhoto) {
-        setImagePreview(merged.profilePhoto);
-      }
-      if (merged.links?.resume) {
-        setResumeName(merged.links.resume.split("/").pop() || "Resume.pdf");
+        if (data.profilePhoto || data.avatar_url) {
+          setImagePreview(data.profilePhoto || data.avatar_url);
+        }
       }
     } catch (err) {
-      console.error("Failed to load profile details:", err);
-      toast.error("Failed to load existing profile");
+      console.error("Failed to load user profile:", err);
+      toast.error("Could not load user profile details.");
     } finally {
       setLoading(false);
     }
   };
 
-  const validateFields = () => {
-    const errors: Record<string, string> = {};
+  // Determine if there are unsaved changes
+  const isDirty = Boolean(
+    !loading &&
+    initialServerData.current &&
+    (JSON.stringify(formData) !== JSON.stringify(initialServerData.current.formData) ||
+      primaryDiscipline !== initialServerData.current.primaryDiscipline ||
+      countryCode !== initialServerData.current.countryCode ||
+      phoneNumber !== initialServerData.current.phoneNumber)
+  );
 
-    if (!formData.display_name.trim()) {
-      errors.name = "Full display name is required.";
+  // Hook handles beforeunload (browser refresh/close), link clicks, and browser back/forward
+  const { showModal, confirmLeave, cancelLeave } = useUnsavedChanges(isDirty, () => {
+    sessionStorage.removeItem("student_profile_draft");
+  });
+
+  const handleDiscard = () => {
+    sessionStorage.removeItem("student_profile_draft");
+    if (initialServerData.current) {
+      setFormData(initialServerData.current.formData);
+      setPrimaryDiscipline(initialServerData.current.primaryDiscipline);
+      setCountryCode(initialServerData.current.countryCode);
+      setPhoneNumber(initialServerData.current.phoneNumber);
+      setImagePreview(initialServerData.current.formData.profilePhoto || "");
+      setProfileImage(null);
+      setErrors({});
+      toast.success("All unsaved changes discarded.");
+    } else {
+      fetchProfile();
+    }
+  };
+
+  const handleInputChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+  ) => {
+    const { name, value } = e.target;
+    if (name.startsWith("links.")) {
+      const linkKey = name.split(".")[1] as keyof typeof formData.links;
+      setFormData((prev) => ({
+        ...prev,
+        links: {
+          ...prev.links,
+          [linkKey]: value,
+        },
+      }));
+    } else {
+      setFormData((prev) => ({
+        ...prev,
+        [name]: value,
+      }));
     }
 
-    if (profileMode === 'student') {
-      if (!formData.institute.trim()) {
-        errors.institute = "College / Institution name is required.";
-      }
-      if (!formData.course.trim()) {
-        errors.course = "Department / Academic branch is required.";
-      }
-      if (!formData.academic_year.trim()) {
-        errors.academic_year = "Academic year is required.";
-      }
-      if (!formData.gender) {
-        errors.gender = "Gender selection is required.";
-      }
-      if (!formData.skills || formData.skills.length === 0) {
-        errors.skills = "At least one technical skill is required.";
-      }
-    } else if (profileMode === 'mentor') {
-      if (!formData.designation.trim()) {
-        errors.designation = "Professional designation is required.";
-      }
-
-      if (mentorType === 'faculty') {
-        if (!formData.institution.trim()) {
-          errors.institution = "Academic Institution name is required.";
-        }
-        if (!formData.department.trim()) {
-          errors.department = "Department is required.";
-        }
-        if (!formData.highest_qualification.trim()) {
-          errors.highest_qualification = "Highest Qualification is required.";
-        }
-      } else {
-        // Industry Mentor
-        if (!formData.company_name.trim()) {
-          errors.company_name = "Company name is required.";
-        }
-        if (!formData.industry_sector.trim()) {
-          errors.industry_sector = "Industry / Sector is required.";
-        }
-      }
+    if (errors[name]) {
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next[name];
+        return next;
+      });
     }
-
-    setValidationErrors(errors);
-    return Object.keys(errors).length === 0;
   };
 
   const convertToBase64 = (file: File): Promise<string> => {
@@ -490,16 +371,18 @@ export default function ProfilePage() {
     });
   };
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Image size must be less than 5MB");
+    if (file.size > MAX_IMAGE_SIZE) {
+      const sizeKb = (file.size / 1024).toFixed(1);
+      toast.error(`Image size is ${sizeKb} KB. Maximum allowed size is 500 KB.`);
       return;
     }
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please upload a valid image file (PNG, JPG, WebP)");
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      toast.error("Please upload a valid image file (JPEG, PNG, or WebP).");
       return;
     }
 
@@ -507,56 +390,50 @@ export default function ProfilePage() {
     setImagePreview(URL.createObjectURL(file));
   };
 
-  const handleResumeUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error("Resume file size must be less than 10MB");
-      return;
-    }
-    if (file.type !== "application/pdf") {
-      toast.error("Please upload a valid PDF document");
-      return;
-    }
-
-    setResumeFile(file);
-    setResumeName(file.name);
-    toast.success(`Attached ${file.name}`);
+  const handleRemovePhoto = () => {
+    setProfileImage(null);
+    setImagePreview("");
+    setFormData((prev) => ({ ...prev, profilePhoto: "" }));
   };
 
-  // Helper to add/remove tags
-  const handleAddTag = (field: keyof typeof tagInputs, listKey: keyof typeof formData, valueToAdd?: string) => {
-    const val = (valueToAdd || tagInputs[field]).trim();
-    if (!val) return;
-    const currentList = (formData[listKey] as string[]) || [];
-    if (currentList.includes(val)) {
-      setTagInputs((prev) => ({ ...prev, [field]: "" }));
-      return;
+  // Mandatory Client Validations
+  const validateForm = (): boolean => {
+    const newErrors: Record<string, string> = {};
+
+    if (!formData.Firstname.trim()) newErrors.Firstname = "First name is mandatory.";
+    if (!formData.lastname.trim()) newErrors.lastname = "Last name is mandatory.";
+    if (!phoneNumber.trim()) newErrors.contact_number = "Phone number is mandatory.";
+    if (!formData.country.trim()) newErrors.country = "Country is mandatory.";
+    if (!formData.state.trim()) newErrors.state = "State is mandatory.";
+    if (!formData.city.trim()) newErrors.city = "City is mandatory.";
+    if (!formData.pincode.trim()) newErrors.pincode = "Pincode is mandatory.";
+    if (!formData.gender) newErrors.gender = "Gender selection is mandatory.";
+    if (!formData.about.trim()) newErrors.about = "About / Bio summary is mandatory.";
+    if (formData.about.length > 5000) newErrors.about = "About / Bio cannot exceed 5,000 characters.";
+    if (formData.project_experience.length > 3000) newErrors.project_experience = "Project experience cannot exceed 3,000 characters.";
+    if (!formData.institute.trim()) newErrors.institute = "College / University name is mandatory.";
+    if (!formData.course.trim()) newErrors.course = "Degree / Program is mandatory.";
+    if (!formData.department.trim()) newErrors.department = "Department is mandatory.";
+    if (!formData.academic_year) newErrors.academic_year = "Academic year is mandatory.";
+    if (!formData.yearofpassing) newErrors.yearofpassing = "Passing year is mandatory.";
+    if (!formData.skills || formData.skills.length === 0) {
+      newErrors.skills = "Please add at least one core skill.";
     }
-    setFormData((prev) => ({
-      ...prev,
-      [listKey]: [...currentList, val],
-    }));
-    setTagInputs((prev) => ({ ...prev, [field]: "" }));
+
+    setErrors(newErrors);
+
+    if (Object.keys(newErrors).length > 0) {
+      const firstError = Object.values(newErrors)[0];
+      toast.error(firstError);
+      return false;
+    }
+    return true;
   };
 
-  const handleRemoveTag = (listKey: keyof typeof formData, itemToRemove: string) => {
-    const currentList = (formData[listKey] as string[]) || [];
-    setFormData((prev) => ({
-      ...prev,
-      [listKey]: currentList.filter((item) => item !== itemToRemove),
-    }));
-  };
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
 
-  const handleFormSubmit = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-
-    const isValid = validateFields();
-    if (!isValid) {
-      toast.error("Please complete all mandatory fields marked with * before proceeding.");
-      return;
-    }
+    if (!validateForm()) return;
 
     try {
       setSaving(true);
@@ -566,91 +443,44 @@ export default function ProfilePage() {
         photoBase64 = await convertToBase64(profileImage);
       }
 
-      let resumeBase64 = formData.links.resume;
-      if (resumeFile) {
-        resumeBase64 = await convertToBase64(resumeFile);
-      }
+      const fullName = `${formData.Firstname.trim()} ${formData.lastname.trim()}`.trim();
+      const combinedPhone = phoneNumber.trim() ? `${countryCode} ${phoneNumber.trim()}`.trim() : "";
 
-      const fullName = formData.display_name.trim() || `${formData.Firstname} ${formData.lastname}`.trim();
-
-      // Comprehensive Event Management / Participant / Mentor Profile Payload
-      const profilePayload = {
+      const payload = {
+        ...formData,
+        contact_number: combinedPhone,
+        primary_discipline: primaryDiscipline,
         display_name: fullName,
-        name: fullName,
-        email: formData.email,
-        gender: formData.gender,
-        contact_number: formData.contact_number,
-        about: formData.about,
-        bio: formData.about,
+        college_institution: formData.institute,
         profilePhoto: photoBase64,
-        verification_status: formData.verification_status,
-        availability_status: formData.availability_status,
-        languages: formData.languages,
-        linkedin_url: formData.links.linkedin,
-        linkedin_github_url: formData.links.linkedin || formData.links.github,
-        resume_url: resumeBase64,
-        links: {
-          ...formData.links,
-          resume: resumeBase64,
-        },
+        avatar_url: photoBase64,
+        role: "participant",
         is_profile_complete: true,
-
-        // Student Profile Fields
-        college_institution: formData.institute || formData.institution,
-        department: profileMode === 'mentor' && mentorType === 'faculty' ? formData.department : formData.course,
-        academic_year: formData.academic_year,
-        skills: formData.skills,
-        technical_skills: formData.skills,
-        domain_expertise: formData.domain_expertise,
-        programming_languages: formData.programming_languages,
-        design_capabilities: formData.design_capabilities,
-        hardware_skills: formData.hardware_skills,
-        research_interests: profileMode === 'mentor' ? formData.research_interests : formData.research_interests,
-        innovation_interests: formData.innovation_interests,
-
-        // Mentor Profile Fields
-        mentor_type: profileMode === 'mentor' ? mentorType : null,
-        designation: formData.designation,
-        institution_location: formData.institution_location,
-        company_name: formData.company_name,
-        company_location: formData.company_location,
-        industry_sector: formData.industry_sector,
-        highest_qualification: formData.highest_qualification,
-        years_of_experience: formData.years_of_experience,
-        areas_of_expertise: formData.areas_of_expertise,
-        publications: formData.publications,
-        mentorship_areas: formData.mentorship_areas,
-        professional_background: formData.professional_background,
-        projects_worked_on: formData.projects_worked_on,
-        key_achievements: formData.key_achievements,
       };
 
-      // 1. Save profile in Event Management backend
-      await StudentProfileService.updateProfile(profilePayload);
-      // 2. Also sync to IAM Auth backend
-      await updateMyProfile(profilePayload).catch(() => null);
+      // 1. Save to IAM Team Profile endpoint
+      await updateMyProfile(payload).catch((err) => {
+        console.warn("IAM user profile save notice:", err);
+      });
 
-      setIsRoleSaved(true);
+      // 2. Sync to Event Management backend
+      await StudentProfileService.updateProfile(payload).catch((err) => {
+        console.warn("Event management participant sync notice:", err);
+      });
 
-      toast.success(
-        profileMode === 'mentor'
-          ? `${mentorType === 'faculty' ? 'Faculty Mentor' : 'Industry Mentor'} Profile saved successfully!`
-          : "Student Participant Profile saved successfully!"
-      );
+      // Clear draft on successful save & update baseline
+      sessionStorage.removeItem("student_profile_draft");
+      initialServerData.current = {
+        formData: { ...formData, contact_number: combinedPhone, profilePhoto: photoBase64 },
+        primaryDiscipline,
+        countryCode,
+        phoneNumber,
+      };
 
-      setTimeout(() => {
-        if (returnTo) {
-          const destination = decodeURIComponent(returnTo);
-          navigate(destination, { replace: true });
-        } else if (profileMode === 'mentor') {
-          navigate('/mentor-dashboard', { replace: true });
-        } else {
-          navigate('/user-dashboard', { replace: true });
-        }
-      }, 500);
-    } catch (err: any) {
-      console.error("Error saving profile:", err);
-      toast.error(err?.message || "Failed to save profile. Please try again.");
+      toast.success("Profile saved successfully!");
+    } catch (err) {
+      console.error("Save user profile error:", err);
+      toast.error("Failed to save profile. Please check all fields.");
     } finally {
       setSaving(false);
     }
@@ -660,1708 +490,755 @@ export default function ProfilePage() {
     return <ProfilePageSkeleton />;
   }
 
-  return (
-    <div className="w-full min-h-screen bg-[#FAF7F2] text-[#1A1D1B] pb-16 font-sans">
-      {/* FULL-WIDTH CONTAINER FILLING ENTIRE PAGE REAL ESTATE */}
-      <div className="w-full px-4 sm:px-6 lg:px-8 py-5 space-y-5">
-        
-        {/* ACTION REQUIRED NOTICE BAR */}
-        {needProfile && (
-          <div className="w-full bg-amber-50 border border-amber-300/80 rounded-2xl p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-amber-950 shadow-2xs">
-            <div className="flex items-center gap-2.5 text-xs font-bold">
-              <span className="p-1 rounded-lg bg-amber-200 text-amber-900 shrink-0">
-                <AlertTriangle className="w-4 h-4" />
-              </span>
-              <span>
-                Action Required: Please complete your mandatory profile credentials (
-                <span className="text-amber-700 font-extrabold">*</span>) to access the Event Governance Dashboard.
-              </span>
-            </div>
-            {returnTo && (
-              <span className="px-3 py-1 bg-amber-100 text-amber-900 border border-amber-300 rounded-xl text-[10px] font-black uppercase tracking-wider shrink-0">
-                Auto-Returns on Save
-              </span>
-            )}
-          </div>
-        )}
+  // Suggestion vocabulary filtered by chosen discipline
+  const activeDegrees = primaryDiscipline && DEGREES_BY_DISCIPLINE[primaryDiscipline]
+    ? DEGREES_BY_DISCIPLINE[primaryDiscipline]
+    : Object.values(DEGREES_BY_DISCIPLINE).flat();
 
-        {/* TOP BAR / PAGE HEADER WITH OBSERVABLE PROFILE & MENTOR SWITCH */}
-        <div className="w-full bg-white rounded-3xl p-5 sm:p-6 border border-[#E4D8C8] shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-xl sm:text-2xl font-black text-[#1B4332] tracking-tight">
-                {profileMode === 'mentor'
-                  ? mentorType === 'faculty'
-                    ? "Faculty Mentor Profile"
-                    : "Industry Mentor Profile"
-                  : "Student Participant Profile"}
-              </h1>
-              <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${
-                profileMode === 'mentor'
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                  : 'bg-amber-50 text-amber-800 border-amber-200'
-              }`}>
-                {profileMode === 'mentor' ? 'Verified Mentor' : 'Event Participant'}
+  const activeDepartments = primaryDiscipline && DEPARTMENTS_BY_DISCIPLINE[primaryDiscipline]
+    ? DEPARTMENTS_BY_DISCIPLINE[primaryDiscipline]
+    : Object.values(DEPARTMENTS_BY_DISCIPLINE).flat();
+
+  const activeSkills = primaryDiscipline && SKILLS_BY_DISCIPLINE[primaryDiscipline]
+    ? SKILLS_BY_DISCIPLINE[primaryDiscipline]
+    : Object.values(SKILLS_BY_DISCIPLINE).flat();
+
+  return (
+    <div className="w-full min-h-screen bg-[#FBF9F5] text-[#1B4332] pb-12 font-sans">
+      {/* UNSAVED CHANGES MODAL */}
+      <UnsavedChangesModal
+        isOpen={showModal}
+        onConfirm={confirmLeave}
+        onCancel={cancelLeave}
+        title="Unsaved Changes"
+        message="You have unsaved changes on your profile. If you leave without saving, your edits will be discarded. Do you want to proceed?"
+        confirmText="Discard & Leave"
+        cancelText="Stay on Page"
+      />
+
+      {/* TIGHT, FULL-VIEWPORT CONTAINER REDUCING UNNECESSARY GAPS */}
+      <div className="w-full px-2.5 sm:px-4 lg:px-5 py-2.5 space-y-3.5">
+        
+        {/* HEADER BAR */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E2E8F0]">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="p-1.5 rounded-lg bg-[#EAF4EE] border border-[#A4C3B2] text-[#2D6A4F]">
+                <GraduationCap className="w-4 h-4" />
               </span>
+              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-[#1B4332]">
+                User Profile
+              </h1>
             </div>
-            <p className="text-xs text-[#5C615E] font-medium">
-              {profileMode === 'mentor'
-                ? "Configure your mentorship domains, academic credentials, industry track record, and advisory availability."
-                : "Manage your institutional affiliation, technical skill stack, design/hardware capabilities, and team availability."}
+            <p className="text-xs text-[#475569] mt-0.5">
+              Manage your personal identity, institution affiliation, and core competencies.
             </p>
           </div>
 
-          <div className="flex items-center gap-3 self-start lg:self-center">
-            {/* Quick Submit Button */}
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={handleFormSubmit}
-              disabled={saving}
-              className="px-6 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 shadow-xs hover:shadow-sm cursor-pointer disabled:opacity-50"
+              onClick={handleDiscard}
+              disabled={loading || saving}
+              className="h-[38px] px-4 rounded-xl border border-[#CBD5E1] bg-white text-xs font-semibold text-[#334155] hover:bg-slate-50 hover:text-[#1B4332] transition-all flex items-center gap-2 shadow-2xs cursor-pointer"
             >
-              {saving ? (
-                <>
-                  <RotateCcw className="w-3.5 h-3.5 animate-spin" />
-                  <span>Saving...</span>
-                </>
-              ) : returnTo ? (
-                <>
-                  <span>Save & Return to Event</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </>
-              ) : (
-                <>
-                  <Check className="w-3.5 h-3.5" />
-                  <span>Save Profile</span>
-                </>
-              )}
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Discard Changes</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={saving}
+              className="h-[38px] px-6 rounded-xl bg-[#2D6A4F] hover:bg-[#1B4332] text-white text-xs font-bold tracking-wider uppercase shadow-xs hover:shadow-sm transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{saving ? "Saving..." : "Save Changes"}</span>
             </button>
           </div>
         </div>
 
-        {/* ═════════ OBSERVABLE MENTOR TYPE SWITCH ═════════ */}
-        {profileMode === 'mentor' && (
-          <div className="w-full bg-white rounded-3xl p-5 sm:p-6 border-2 border-[#1B4332]/20 shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E4D8C8] pb-3">
-              <div>
-                <span className="text-[11px] font-black uppercase tracking-wider text-[#C66B3D] flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  Mentor Classification
-                </span>
-                <h3 className="text-base font-black text-[#1B4332] mt-0.5">
-                  Active Profile: {mentorType === 'faculty' ? 'Faculty Mentor' : 'Industry Mentor'}
-                </h3>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-gray-500 font-medium hidden sm:inline">
-                  Select your mentorship classification to configure your profile details.
-                </span>
+        {/* 12-COLUMN RESPONSIVE LAYOUT WITH COMPACT GAPS */}
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          
+          {/* ================================================================ */}
+          {/* LEFT COLUMN (lg:col-span-4 xl:col-span-3): Identity & Contacts */}
+          {/* ================================================================ */}
+          <div className="lg:col-span-4 xl:col-span-3 space-y-4">
+            
+            {/* AVATAR CARD */}
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-2xs text-center">
+              <div className="relative inline-block mx-auto mb-3">
+                <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-2 border-[#A4C3B2] bg-[#EAF4EE] mx-auto shadow-inner flex items-center justify-center">
+                  {imagePreview ? (
+                    <img
+                      src={imagePreview}
+                      alt="Profile preview"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center justify-center text-[#2D6A4F]">
+                      <GraduationCap className="w-9 h-9 mb-1 opacity-80" />
+                      <span className="text-[10px] font-bold uppercase tracking-wider">No Photo</span>
+                    </div>
+                  )}
+                </div>
+
                 <button
                   type="button"
-                  onClick={() => setMentorType(mentorType === 'faculty' ? 'industry' : 'faculty')}
-                  className="text-xs text-[#C66B3D] hover:text-[#A8582E] font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer underline transition-all"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="absolute bottom-0 right-0 p-2 rounded-full bg-[#2D6A4F] hover:bg-[#1B4332] text-white shadow-md transition-all cursor-pointer"
+                  title="Upload profile picture"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Switch to {mentorType === 'faculty' ? 'Industry Mentor' : 'Faculty Mentor'}</span>
+                  <Camera className="w-3.5 h-3.5" />
                 </button>
               </div>
-            </div>
 
-            {/* Observable Switch Buttons (Both Active & Enabled) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Option 1: Faculty Mentor */}
-              <button
-                type="button"
-                onClick={() => setMentorType('faculty')}
-                className={`p-4 rounded-2xl border-2 text-left transition-all flex items-start gap-4 cursor-pointer ${
-                  mentorType === 'faculty'
-                    ? 'border-[#1B4332] bg-[#FAF8F5] shadow-xs ring-2 ring-[#1B4332]/10'
-                    : 'border-[#E4D8C8] bg-white hover:border-[#D8CFBC] hover:bg-[#FAF7F2]'
-                }`}
-              >
-                <div className={`p-3 rounded-xl shrink-0 ${
-                  mentorType === 'faculty' ? 'bg-[#1B4332] text-white' : 'bg-stone-100 text-stone-600'
-                }`}>
-                  <GraduationCap className="w-6 h-6" />
-                </div>
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <h4 className={`text-sm font-black ${mentorType === 'faculty' ? 'text-[#1B4332]' : 'text-stone-700'}`}>
-                      Faculty Mentor
-                    </h4>
-                    {mentorType === 'faculty' ? (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold flex items-center gap-1">
-                        <Check className="w-3 h-3" />
-                        {isRoleSaved ? 'Active (Saved Role)' : 'Active Selection'}
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[10px] font-bold">
-                        Click to Activate
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-[#5C615E] leading-relaxed">
-                    For University Professors, Assistant Professors, Deans, HODs, and Academic Research Heads providing academic & technical validation.
-                  </p>
-                </div>
-              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleImageChange}
+                className="hidden"
+              />
 
-              {/* Option 2: Industry Mentor */}
-              <button
-                type="button"
-                onClick={() => setMentorType('industry')}
-                className={`p-4 rounded-2xl border-2 text-left transition-all flex items-start gap-4 cursor-pointer ${
-                  mentorType === 'industry'
-                    ? 'border-[#1B4332] bg-[#FAF8F5] shadow-xs ring-2 ring-[#1B4332]/10'
-                    : 'border-[#E4D8C8] bg-white hover:border-[#D8CFBC] hover:bg-[#FAF7F2]'
-                }`}
-              >
-                <div className={`p-3 rounded-xl shrink-0 ${
-                  mentorType === 'industry' ? 'bg-[#1B4332] text-white' : 'bg-stone-100 text-stone-600'
-                }`}>
-                  <Briefcase className="w-6 h-6" />
-                </div>
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <h4 className={`text-sm font-black ${mentorType === 'industry' ? 'text-[#1B4332]' : 'text-stone-700'}`}>
-                      Industry Mentor
-                    </h4>
-                    {mentorType === 'industry' ? (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold flex items-center gap-1">
-                        <Check className="w-3 h-3" />
-                        {isRoleSaved ? 'Active (Saved Role)' : 'Active Selection'}
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[10px] font-bold">
-                        Click to Activate
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-[#5C615E] leading-relaxed">
-                    For Staff Engineers, Product Directors, VPs of Eng, CTOs, Founders, and Corporate Tech Leaders providing product & architecture review.
-                  </p>
-                </div>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* ═════════ FORM CONTAINER (2-COLUMN GRID) ═════════ */}
-        <form onSubmit={handleFormSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          
-          {/* ═════════ LEFT COLUMN: IDENTITY, CONTACT & CREDENTIALS (col-span-4) ═════════ */}
-          <div className="lg:col-span-4 space-y-5">
-            
-            {/* Profile Photo & Primary Identity Card */}
-            <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#E4D8C8] shadow-2xs space-y-5">
-              <div className="flex items-center gap-4 border-b border-[#E4D8C8] pb-4">
-                {/* Avatar with upload trigger */}
-                <div className="relative group shrink-0">
-                  <div className="w-20 h-20 rounded-2xl overflow-hidden border-2 border-[#D8CFBC] bg-[#FAF7F2] flex items-center justify-center relative shadow-inner">
-                    {imagePreview ? (
-                      <img src={imagePreview} alt="Profile" className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-[#1B4332] text-white font-black text-2xl uppercase tracking-wider">
-                        {formData.display_name ? formData.display_name.slice(0, 2) : "ST"}
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="absolute inset-0 bg-black/50 text-white flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer text-[10px] font-bold"
-                    >
-                      <Camera className="w-5 h-5 mb-0.5" />
-                      <span>Change</span>
-                    </button>
-                  </div>
-
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handleImageUpload}
-                    className="hidden"
-                  />
-
-                  {imagePreview && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProfileImage(null);
-                        setImagePreview("");
-                        setFormData((prev) => ({ ...prev, profilePhoto: "" }));
-                      }}
-                      className="absolute -bottom-1 -right-1 p-1 bg-rose-50 border border-rose-200 text-rose-600 rounded-lg hover:bg-rose-100 transition-all cursor-pointer shadow-xs"
-                      title="Remove photo"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  )}
-                </div>
-
-                <div className="min-w-0 flex-1 space-y-1">
-                  <h3 className="text-base font-black text-[#1B4332] truncate">
-                    {formData.display_name || "New Profile"}
-                  </h3>
-                  <p className="text-xs text-[#5C615E] truncate flex items-center gap-1.5">
-                    <Mail className="w-3.5 h-3.5 text-[#C66B3D] shrink-0" />
-                    <span className="truncate">{formData.email}</span>
-                  </p>
-                  
-                  {/* Verification Status Badge */}
-                  <div className="pt-1">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[10px] font-extrabold text-emerald-800 uppercase tracking-wider">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>
-                        {profileMode === 'mentor'
-                          ? mentorType === 'faculty'
-                            ? "Verified Faculty"
-                            : "Verified Industry"
-                          : "Verified Candidate"}
-                      </span>
-                    </span>
-                  </div>
-                </div>
+              <div className="space-y-0.5">
+                <h3 className="text-sm font-bold text-[#1B4332] truncate">
+                  {formData.Firstname || formData.lastname
+                    ? `${formData.Firstname} ${formData.lastname}`.trim()
+                    : "Your Name"}
+                </h3>
+                <p className="text-xs text-[#475569] truncate">
+                  {formData.username ? `@${formData.username}` : "Student Innovator"}
+                </p>
+                <p className="text-xs font-semibold text-[#2D6A4F] truncate">
+                  {formData.institute || "Affiliated Institution"}
+                </p>
               </div>
 
-              {/* Personal & Contact Details */}
-              <div className="space-y-4">
-                {/* Full Name */}
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                    Full Name <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.display_name}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      const parts = val.split(" ");
-                      setFormData((prev) => ({
-                        ...prev,
-                        display_name: val,
-                        Firstname: parts[0] || "",
-                        lastname: parts.slice(1).join(" ") || "",
-                      }));
-                      if (validationErrors.name) {
-                        setValidationErrors((prev) => {
-                          const next = { ...prev };
-                          delete next.name;
-                          return next;
-                        });
-                      }
-                    }}
-                    placeholder="e.g. Dr. Hitansh Oswal"
-                    className={`w-full p-2.5 rounded-xl border ${
-                      validationErrors.name ? "border-rose-400 ring-2 ring-rose-200" : "border-[#D8CFBC]"
-                    } bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all`}
-                  />
-                  {validationErrors.name && (
-                    <p className="text-[10px] text-rose-600 font-bold flex items-center gap-1">
-                      <AlertCircle className="w-3 h-3" /> {validationErrors.name}
-                    </p>
-                  )}
-                </div>
+              <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-[#64748B]">
+                <span>Photo limit: <strong className="text-[#1B4332]">500 KB</strong></span>
+                {imagePreview && (
+                  <button
+                    type="button"
+                    onClick={handleRemovePhoto}
+                    className="text-red-500 hover:text-red-700 font-semibold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>Remove</span>
+                  </button>
+                )}
+              </div>
+            </div>
 
-                {/* Email Address (Read-only verified) */}
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
+            {/* CONTACT & LOCATION CARD */}
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-2xs space-y-3.5">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#1B4332] pb-2 border-b border-slate-100 flex items-center gap-2">
+                <Mail className="w-3.5 h-3.5 text-[#2D6A4F]" />
+                <span>Contact & Location</span>
+              </h4>
+
+              {/* EMAIL FIELD: AUTO-FETCHED AND LOCKED DIRECTLY ABOVE PHONE NUMBER */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-bold tracking-wider text-[#334155] uppercase flex items-center gap-1">
                     Email Address
+                    <span className="text-red-500 font-black">*</span>
                   </label>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                    <Lock className="w-2.5 h-2.5" />
+                    <span>Locked</span>
+                  </span>
+                </div>
+                <div className="relative flex items-center">
+                  <div className="absolute left-3 text-slate-400 pointer-events-none">
+                    <Mail className="w-4 h-4" />
+                  </div>
                   <input
                     type="email"
-                    disabled
                     value={formData.email}
-                    className="w-full p-2.5 rounded-xl border border-[#D8CFBC] bg-[#F5EFE6] text-xs font-semibold text-gray-600 cursor-not-allowed"
+                    disabled
+                    readOnly
+                    placeholder="Please enter your email"
+                    className="h-[38px] w-full pl-9 pr-8 text-xs font-semibold text-slate-600 bg-slate-100/80 border border-slate-200 rounded-xl cursor-not-allowed select-none outline-none"
                   />
-                </div>
-
-                {/* Contact / WhatsApp Number */}
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                    Contact Number
-                  </label>
-                  <div className="relative">
-                    <Phone className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-3" />
-                    <input
-                      type="tel"
-                      value={formData.contact_number}
-                      onChange={(e) => setFormData({ ...formData, contact_number: e.target.value })}
-                      placeholder="+91 98765 43210"
-                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all"
-                    />
+                  <div className="absolute right-3 text-slate-400 pointer-events-none" title="Email is locked to your account">
+                    <Lock className="w-3.5 h-3.5" />
                   </div>
                 </div>
+                <p className="text-[10px] text-slate-400">Linked to authentication account.</p>
+              </div>
 
-                {/* LinkedIn Profile */}
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                    LinkedIn Profile
-                  </label>
-                  <div className="relative">
-                    <Linkedin className="w-3.5 h-3.5 text-[#0A66C2] absolute left-3 top-3" />
-                    <input
-                      type="url"
-                      value={formData.links.linkedin}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          links: { ...formData.links, linkedin: e.target.value },
-                        })
-                      }
-                      placeholder="https://linkedin.com/in/username"
-                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all"
-                    />
-                  </div>
-                </div>
-
-                {/* Availability Selector */}
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                    Availability & Advisory Bandwidth
-                  </label>
+              {/* PHONE NUMBER (MANDATORY) - TWO FIELDS: COUNTRY CODE + NUMBER */}
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold tracking-wider text-[#334155] uppercase flex items-center gap-1">
+                  Phone Number
+                  <span className="text-red-500 font-black">*</span>
+                </label>
+                <div className="flex gap-2">
                   <select
-                    value={formData.availability_status}
-                    onChange={(e) => setFormData({ ...formData, availability_status: e.target.value })}
-                    className="w-full p-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all"
+                    value={countryCode}
+                    onChange={(e) => {
+                      setCountryCode(e.target.value);
+                      const combined = e.target.value + " " + phoneNumber;
+                      setFormData((prev) => ({ ...prev, contact_number: combined.trim() }));
+                    }}
+                    className="h-[38px] w-28 px-2 text-xs font-semibold text-[#1B4332] bg-white border border-[#E2E8F0] rounded-xl outline-none focus:border-[#2D6A4F] cursor-pointer shrink-0"
                   >
-                    {AVAILABILITY_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
+                    {COUNTRY_CODES.map((item) => (
+                      <option key={item.code} value={item.code}>
+                        {item.label}
                       </option>
                     ))}
                   </select>
-                </div>
-
-                {/* Languages Spoken (Tag Selector) */}
-                <div className="space-y-1.5">
-                  <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                    Languages Spoken
-                  </label>
-                  <div className="flex flex-wrap gap-1.5 mb-2">
-                    {formData.languages.map((lang) => (
-                      <span
-                        key={lang}
-                        className="px-2.5 py-1 rounded-lg bg-[#FAF7F2] border border-[#D8CFBC] text-xs font-bold text-[#1B4332] flex items-center gap-1.5"
-                      >
-                        <span>{lang}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveTag('languages', lang)}
-                          className="text-stone-400 hover:text-rose-600 transition-colors"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="flex gap-2">
+                  <div className="relative flex-1 flex items-center">
+                    <div className="absolute left-3 text-slate-400 pointer-events-none">
+                      <Phone className="w-4 h-4" />
+                    </div>
                     <input
-                      type="text"
-                      value={tagInputs.languages}
-                      onChange={(e) => setTagInputs({ ...tagInputs, languages: e.target.value })}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === ",") {
-                          e.preventDefault();
-                          handleAddTag('languages', 'languages');
-                        }
-                      }}
-                      placeholder="Add language (e.g. English, Hindi)"
-                      className="flex-1 p-2 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-semibold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleAddTag('languages', 'languages')}
-                      className="px-3 py-2 rounded-xl bg-[#1B4332] text-white text-xs font-black"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-
-                  {/* Common Language Suggestions */}
-                  <div className="flex flex-wrap gap-1 pt-1">
-                    {COMMON_LANGUAGES.filter(l => !formData.languages.includes(l)).slice(0, 5).map((l) => (
-                      <button
-                        key={l}
-                        type="button"
-                        onClick={() => handleAddTag('languages', 'languages', l)}
-                        className="px-2 py-0.5 rounded-md bg-stone-100 hover:bg-stone-200 text-[10px] font-bold text-stone-700 transition-colors"
-                      >
-                        + {l}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Gender (Student only) */}
-                {profileMode === 'student' && (
-                  <div className="space-y-1">
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                      Gender <span className="text-rose-500">*</span>
-                    </label>
-                    <select
-                      value={formData.gender}
+                      type="tel"
+                      name="phoneNumber"
+                      value={phoneNumber}
                       onChange={(e) => {
-                        setFormData({ ...formData, gender: e.target.value as any });
-                        if (validationErrors.gender) {
-                          setValidationErrors((prev) => {
+                        const val = e.target.value.replace(/[^\d\s-]/g, "");
+                        setPhoneNumber(val);
+                        setFormData((prev) => ({
+                          ...prev,
+                          contact_number: val ? `${countryCode} ${val}`.trim() : "",
+                        }));
+                        if (errors.contact_number) {
+                          setErrors((prev) => {
                             const next = { ...prev };
-                            delete next.gender;
+                            delete next.contact_number;
                             return next;
                           });
                         }
                       }}
-                      className={`w-full p-2.5 rounded-xl border ${
-                        validationErrors.gender ? "border-rose-400 ring-2 ring-rose-200" : "border-[#D8CFBC]"
-                      } bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all`}
-                    >
-                      <option value="">-- Select Gender --</option>
-                      <option value="MALE">Male</option>
-                      <option value="FEMALE">Female</option>
-                      <option value="OTHER">Other / Prefer not to say</option>
-                    </select>
-                    {validationErrors.gender && (
-                      <p className="text-[10px] text-rose-600 font-bold flex items-center gap-1">
-                        <AlertCircle className="w-3 h-3" /> {validationErrors.gender}
-                      </p>
-                    )}
+                      maxLength={15}
+                      placeholder="Enter phone number"
+                      className={`h-[38px] w-full pl-9 pr-3 text-xs font-medium text-[#1B4332] bg-white border rounded-xl outline-none transition-all ${
+                        errors.contact_number
+                          ? "border-red-400 focus:ring-1 focus:ring-red-400"
+                          : "border-[#E2E8F0] focus:border-[#2D6A4F] focus:ring-1 focus:ring-[#2D6A4F]/20"
+                      }`}
+                    />
                   </div>
+                </div>
+                {errors.contact_number && (
+                  <p className="text-[11px] text-red-500 font-medium">{errors.contact_number}</p>
                 )}
+              </div>
 
-                {/* Short Bio / Overview */}
+              {/* ADDRESS: COUNTRY (MANDATORY) */}
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold tracking-wider text-[#334155] uppercase flex items-center gap-1">
+                  Country
+                  <span className="text-red-500 font-black">*</span>
+                </label>
+                <div className="relative flex items-center">
+                  <div className="absolute left-3 text-slate-400 pointer-events-none">
+                    <Globe className="w-4 h-4" />
+                  </div>
+                  <input
+                    type="text"
+                    name="country"
+                    value={formData.country}
+                    onChange={handleInputChange}
+                    placeholder="Please enter your country"
+                    className={`h-[38px] w-full pl-9 pr-3 text-xs font-medium text-[#1B4332] bg-white border rounded-xl outline-none transition-all ${
+                      errors.country
+                        ? "border-red-400 focus:ring-1 focus:ring-red-400"
+                        : "border-[#E2E8F0] focus:border-[#2D6A4F] focus:ring-1 focus:ring-[#2D6A4F]/20"
+                    }`}
+                  />
+                </div>
+                {errors.country && (
+                  <p className="text-[11px] text-red-500 font-medium">{errors.country}</p>
+                )}
+              </div>
+
+              {/* ADDRESS: STATE & CITY (MANDATORY) */}
+              <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                    {profileMode === 'mentor' ? "Advisory Bio / Executive Summary" : "Short Bio"}
+                  <label className="text-[11px] font-bold tracking-wider text-[#334155] uppercase flex items-center gap-1">
+                    State
+                    <span className="text-red-500 font-black">*</span>
                   </label>
-                  <textarea
-                    rows={3}
-                    value={formData.about}
-                    onChange={(e) => setFormData({ ...formData, about: e.target.value })}
-                    placeholder={
-                      profileMode === 'mentor'
-                        ? "Brief summary of your academic background or engineering expertise..."
-                        : "Brief intro, technical passions, or hackathon aspirations..."
-                    }
-                    className="w-full p-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-medium text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all"
+                  <input
+                    type="text"
+                    name="state"
+                    value={formData.state}
+                    onChange={handleInputChange}
+                    placeholder="Please enter your state"
+                    className={`h-[38px] w-full px-3 text-xs font-medium text-[#1B4332] bg-white border rounded-xl outline-none transition-all ${
+                      errors.state
+                        ? "border-red-400 focus:ring-1 focus:ring-red-400"
+                        : "border-[#E2E8F0] focus:border-[#2D6A4F] focus:ring-1 focus:ring-[#2D6A4F]/20"
+                    }`}
+                  />
+                  {errors.state && (
+                    <p className="text-[10px] text-red-500 font-medium">{errors.state}</p>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold tracking-wider text-[#334155] uppercase flex items-center gap-1">
+                    City
+                    <span className="text-red-500 font-black">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="city"
+                    value={formData.city}
+                    onChange={handleInputChange}
+                    placeholder="Please enter your city"
+                    className={`h-[38px] w-full px-3 text-xs font-medium text-[#1B4332] bg-white border rounded-xl outline-none transition-all ${
+                      errors.city
+                        ? "border-red-400 focus:ring-1 focus:ring-red-400"
+                        : "border-[#E2E8F0] focus:border-[#2D6A4F] focus:ring-1 focus:ring-[#2D6A4F]/20"
+                    }`}
+                  />
+                  {errors.city && (
+                    <p className="text-[10px] text-red-500 font-medium">{errors.city}</p>
+                  )}
+                </div>
+              </div>
+
+              {/* ADDRESS: PINCODE (MANDATORY) */}
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold tracking-wider text-[#334155] uppercase flex items-center gap-1">
+                  Pincode / Postal Code
+                  <span className="text-red-500 font-black">*</span>
+                </label>
+                <div className="relative flex items-center">
+                  <div className="absolute left-3 text-slate-400 pointer-events-none">
+                    <MapPin className="w-4 h-4" />
+                  </div>
+                  <input
+                    type="text"
+                    name="pincode"
+                    value={formData.pincode}
+                    onChange={handleInputChange}
+                    maxLength={10}
+                    placeholder="Please enter your pincode"
+                    className={`h-[38px] w-full pl-9 pr-3 text-xs font-medium text-[#1B4332] bg-white border rounded-xl outline-none transition-all ${
+                      errors.pincode
+                        ? "border-red-400 focus:ring-1 focus:ring-red-400"
+                        : "border-[#E2E8F0] focus:border-[#2D6A4F] focus:ring-1 focus:ring-[#2D6A4F]/20"
+                    }`}
+                  />
+                </div>
+                {errors.pincode && (
+                  <p className="text-[11px] text-red-500 font-medium">{errors.pincode}</p>
+                )}
+              </div>
+            </div>
+
+            {/* SOCIALS & PORTFOLIO */}
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-2xs space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#1B4332] pb-2 border-b border-slate-100 flex items-center gap-2">
+                <Globe className="w-3.5 h-3.5 text-[#2D6A4F]" />
+                <span>Links & Portfolios</span>
+              </h4>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-semibold text-[#475569] uppercase">Portfolio / Website</label>
+                <div className="relative flex items-center">
+                  <Globe className="w-3.5 h-3.5 absolute left-3 text-slate-400 pointer-events-none" />
+                  <input
+                    type="url"
+                    name="links.portfolio"
+                    value={formData.links.portfolio}
+                    onChange={handleInputChange}
+                    placeholder="Please enter your portfolio URL"
+                    className="h-[36px] w-full pl-8 pr-3 text-xs text-[#1B4332] border border-[#E2E8F0] rounded-lg outline-none focus:border-[#2D6A4F]"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-semibold text-[#475569] uppercase">LinkedIn</label>
+                <div className="relative flex items-center">
+                  <Linkedin className="w-3.5 h-3.5 absolute left-3 text-slate-400 pointer-events-none" />
+                  <input
+                    type="url"
+                    name="links.linkedin"
+                    value={formData.links.linkedin}
+                    onChange={handleInputChange}
+                    placeholder="Please enter your LinkedIn profile URL"
+                    className="h-[36px] w-full pl-8 pr-3 text-xs text-[#1B4332] border border-[#E2E8F0] rounded-lg outline-none focus:border-[#2D6A4F]"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-semibold text-[#475569] uppercase">GitHub</label>
+                <div className="relative flex items-center">
+                  <Github className="w-3.5 h-3.5 absolute left-3 text-slate-400 pointer-events-none" />
+                  <input
+                    type="url"
+                    name="links.github"
+                    value={formData.links.github}
+                    onChange={handleInputChange}
+                    placeholder="Please enter your GitHub profile URL"
+                    className="h-[36px] w-full pl-8 pr-3 text-xs text-[#1B4332] border border-[#E2E8F0] rounded-lg outline-none focus:border-[#2D6A4F]"
                   />
                 </div>
               </div>
             </div>
-
-            {/* Social & Portfolio Links (GitHub, Portfolio, Resume) */}
-            {profileMode === 'student' && (
-              <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#E4D8C8] shadow-2xs space-y-4">
-                <div className="border-b border-[#E4D8C8] pb-2.5">
-                  <h4 className="text-xs font-black text-[#1B4332] uppercase tracking-wider flex items-center gap-1.5">
-                    <LinkIcon className="w-3.5 h-3.5 text-[#1B4332]" />
-                    Portfolio & Profiles
-                  </h4>
-                </div>
-
-                <div className="space-y-3">
-                  {/* GitHub */}
-                  <div className="space-y-1">
-                    <label className="block text-[10px] font-black uppercase tracking-wider text-gray-600">
-                      GitHub URL
-                    </label>
-                    <div className="relative">
-                      <Github className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-3" />
-                      <input
-                        type="url"
-                        value={formData.links.github}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            links: { ...formData.links, github: e.target.value },
-                          })
-                        }
-                        placeholder="https://github.com/username"
-                        className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Portfolio */}
-                  <div className="space-y-1">
-                    <label className="block text-[10px] font-black uppercase tracking-wider text-gray-600">
-                      Personal Website / Demo
-                    </label>
-                    <div className="relative">
-                      <Globe className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-3" />
-                      <input
-                        type="url"
-                        value={formData.links.portfolio}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            links: { ...formData.links, portfolio: e.target.value },
-                          })
-                        }
-                        placeholder="https://portfolio.dev"
-                        className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Resume Upload */}
-                  <div className="space-y-1 pt-1">
-                    <label className="block text-[10px] font-black uppercase tracking-wider text-gray-600">
-                      Resume / CV (PDF)
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => resumeInputRef.current?.click()}
-                        className="flex-1 py-2 px-3 bg-[#FAF7F2] border border-[#D8CFBC] hover:bg-[#FAF5EE] rounded-xl text-xs font-bold text-[#1B4332] flex items-center justify-center gap-2 transition-all cursor-pointer"
-                      >
-                        <Upload className="w-3.5 h-3.5 text-[#C66B3D]" />
-                        <span>{resumeName ? "Replace PDF" : "Upload PDF"}</span>
-                      </button>
-                      {resumeName && (
-                        <span className="text-[10px] font-mono text-emerald-800 bg-emerald-50 px-2 py-1.5 rounded-lg border border-emerald-200 truncate max-w-[120px]">
-                          {resumeName}
-                        </span>
-                      )}
-                      <input
-                        ref={resumeInputRef}
-                        type="file"
-                        accept="application/pdf"
-                        onChange={handleResumeUpload}
-                        className="hidden"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
 
-          {/* ═════════ RIGHT COLUMN: MAIN FORM SECTIONS (col-span-8) ═════════ */}
-          <div className="lg:col-span-8 space-y-5">
+          {/* ================================================================ */}
+          {/* RIGHT COLUMN (lg:col-span-8 xl:col-span-9): Academic & Skills */}
+          {/* ================================================================ */}
+          <div className="lg:col-span-8 xl:col-span-9 space-y-4">
             
-            {/* ═══════════════════════════════════════════════════════════════════ */}
-            {/* MODE 1: FACULTY MENTOR PROFILE                                     */}
-            {/* ═══════════════════════════════════════════════════════════════════ */}
-            {profileMode === 'mentor' && mentorType === 'faculty' && (
-              <div className="space-y-5">
-                
-                {/* 1. Academic & Institutional Affiliation */}
-                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#E4D8C8] shadow-2xs space-y-4">
-                  <div className="border-b border-[#E4D8C8] pb-3">
-                    <h3 className="text-sm font-black text-[#1B4332] uppercase tracking-wide flex items-center gap-2">
-                      <GraduationCap className="w-4 h-4 text-[#1B4332]" />
-                      Academic & Institutional Affiliation
-                    </h3>
-                    <p className="text-[11px] text-[#5C615E] font-medium mt-0.5">
-                      Academic department, university leadership credentials, and institutional standing.
-                    </p>
-                  </div>
+            {/* SECTION 1: PERSONAL IDENTITY */}
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 shadow-2xs space-y-3.5">
+              <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100">
+                <span className="p-1.5 rounded-lg bg-[#EAF4EE] border border-[#A4C3B2] text-[#2D6A4F]">
+                  <User className="w-4 h-4" />
+                </span>
+                <h3 className="text-sm font-bold uppercase tracking-wider text-[#1B4332]">
+                  Personal Identity
+                </h3>
+              </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* Designation */}
-                    <div className="space-y-1">
-                      <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                        Designation <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={formData.designation}
-                        onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
-                        placeholder="e.g. Professor & Research Head"
-                        className={`w-full p-2.5 rounded-xl border ${
-                          validationErrors.designation ? "border-rose-400 ring-2 ring-rose-200" : "border-[#D8CFBC]"
-                        } bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all`}
-                      />
-                    </div>
-
-                    {/* Department */}
-                    <div className="space-y-1">
-                      <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                        Department <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={formData.department}
-                        onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                        placeholder="e.g. Computer Science & Engineering"
-                        className={`w-full p-2.5 rounded-xl border ${
-                          validationErrors.department ? "border-rose-400 ring-2 ring-rose-200" : "border-[#D8CFBC]"
-                        } bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all`}
-                      />
-                    </div>
-
-                    {/* Institution Name */}
-                    <div className="space-y-1 sm:col-span-2">
-                      <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                        Institution <span className="text-rose-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <Building className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-3" />
-                        <input
-                          type="text"
-                          required
-                          value={formData.institution}
-                          onChange={(e) => setFormData({ ...formData, institution: e.target.value })}
-                          placeholder="e.g. National Institute of Technology & Engineering"
-                          className={`w-full pl-9 pr-3 py-2.5 rounded-xl border ${
-                            validationErrors.institution ? "border-rose-400 ring-2 ring-rose-200" : "border-[#D8CFBC]"
-                          } bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all`}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Institution Location */}
-                    <div className="space-y-1">
-                      <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                        Institution Location
-                      </label>
-                      <input
-                        type="text"
-                        value={formData.institution_location}
-                        onChange={(e) => setFormData({ ...formData, institution_location: e.target.value })}
-                        placeholder="e.g. Pune, Maharashtra, India"
-                        className="w-full p-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all"
-                      />
-                    </div>
-
-                    {/* Highest Qualification */}
-                    <div className="space-y-1">
-                      <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                        Highest Qualification <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={formData.highest_qualification}
-                        onChange={(e) => setFormData({ ...formData, highest_qualification: e.target.value })}
-                        placeholder="e.g. Ph.D. in Computer Science"
-                        className={`w-full p-2.5 rounded-xl border ${
-                          validationErrors.highest_qualification ? "border-rose-400 ring-2 ring-rose-200" : "border-[#D8CFBC]"
-                        } bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all`}
-                      />
-                    </div>
-
-                    {/* Years of Experience */}
-                    <div className="space-y-1 sm:col-span-2">
-                      <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                        Years of Experience
-                      </label>
-                      <input
-                        type="text"
-                        value={formData.years_of_experience}
-                        onChange={(e) => setFormData({ ...formData, years_of_experience: e.target.value })}
-                        placeholder="e.g. 14+ Years"
-                        className="w-full p-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all"
-                      />
-                    </div>
-                  </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold tracking-wider text-[#334155] uppercase flex items-center gap-1">
+                    First Name
+                    <span className="text-red-500 font-black">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="Firstname"
+                    value={formData.Firstname}
+                    onChange={handleInputChange}
+                    maxLength={50}
+                    placeholder="Please enter your first name"
+                    className={`h-[38px] w-full px-3 text-xs font-medium text-[#1B4332] bg-white border rounded-xl outline-none transition-all ${
+                      errors.Firstname
+                        ? "border-red-400 ring-1 ring-red-400"
+                        : "border-[#E2E8F0] focus:border-[#2D6A4F] focus:ring-1 focus:ring-[#2D6A4F]/20"
+                    }`}
+                  />
+                  {errors.Firstname && <p className="text-[11px] text-red-500 font-medium">{errors.Firstname}</p>}
                 </div>
 
-                {/* 2. Faculty Expertise & Research Interests */}
-                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#E4D8C8] shadow-2xs space-y-5">
-                  <div className="border-b border-[#E4D8C8] pb-3">
-                    <h3 className="text-sm font-black text-[#1B4332] uppercase tracking-wide flex items-center gap-2">
-                      <BookOpen className="w-4 h-4 text-[#1B4332]" />
-                      Areas of Expertise & Research Interests
-                    </h3>
-                    <p className="text-[11px] text-[#5C615E] font-medium mt-0.5">
-                      Highlight your technical specializations, research focus areas, and publications.
-                    </p>
-                  </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold tracking-wider text-[#334155] uppercase">
+                    Middle Name
+                  </label>
+                  <input
+                    type="text"
+                    name="middlename"
+                    value={formData.middlename}
+                    onChange={handleInputChange}
+                    maxLength={50}
+                    placeholder="Please enter your middle name (optional)"
+                    className="h-[38px] w-full px-3 text-xs font-medium text-[#1B4332] bg-white border border-[#E2E8F0] rounded-xl outline-none focus:border-[#2D6A4F] focus:ring-1 focus:ring-[#2D6A4F]/20 transition-all"
+                  />
+                </div>
 
-                  {/* Areas of Expertise (Chips) */}
-                  <div className="space-y-2">
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                      Areas of Expertise <span className="text-rose-500">*</span>
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {formData.areas_of_expertise.map((exp) => (
-                        <span
-                          key={exp}
-                          className="px-3 py-1 rounded-xl bg-[#FAF7F2] border border-[#D8CFBC] text-xs font-bold text-[#1B4332] flex items-center gap-1.5"
-                        >
-                          <span>{exp}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTag('areas_of_expertise', exp)}
-                            className="text-stone-400 hover:text-rose-600 transition-colors"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={tagInputs.areas_of_expertise}
-                        onChange={(e) => setTagInputs({ ...tagInputs, areas_of_expertise: e.target.value })}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === ",") {
-                            e.preventDefault();
-                            handleAddTag('areas_of_expertise', 'areas_of_expertise');
-                          }
-                        }}
-                        placeholder="Add expertise area (e.g. Distributed Cloud, ML Systems)..."
-                        className="flex-1 p-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-semibold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleAddTag('areas_of_expertise', 'areas_of_expertise')}
-                        className="px-4 py-2.5 rounded-xl bg-[#1B4332] text-white text-xs font-black"
-                      >
-                        Add
-                      </button>
-                    </div>
-
-                    {/* Suggestions */}
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {FACULTY_EXPERTISE_SUGGESTIONS.filter(s => !formData.areas_of_expertise.includes(s)).slice(0, 6).map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => handleAddTag('areas_of_expertise', 'areas_of_expertise', s)}
-                          className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-[11px] font-bold text-stone-700 transition-colors"
-                        >
-                          + {s}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Research Interests (Chips) */}
-                  <div className="space-y-2 pt-2 border-t border-stone-100">
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                      Research Interests
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {formData.research_interests.map((res) => (
-                        <span
-                          key={res}
-                          className="px-3 py-1 rounded-xl bg-[#FAF7F2] border border-[#D8CFBC] text-xs font-bold text-[#1B4332] flex items-center gap-1.5"
-                        >
-                          <span>{res}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTag('research_interests', res)}
-                            className="text-stone-400 hover:text-rose-600 transition-colors"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={tagInputs.research_interests}
-                        onChange={(e) => setTagInputs({ ...tagInputs, research_interests: e.target.value })}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === ",") {
-                            e.preventDefault();
-                            handleAddTag('research_interests', 'research_interests');
-                          }
-                        }}
-                        placeholder="Add research topic (e.g. Edge AI, LLM Fine-Tuning)..."
-                        className="flex-1 p-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-semibold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleAddTag('research_interests', 'research_interests')}
-                        className="px-4 py-2.5 rounded-xl bg-[#1B4332] text-white text-xs font-black"
-                      >
-                        Add
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Publications / Research Work */}
-                  <div className="space-y-1.5 pt-2 border-t border-stone-100">
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                      Publications / Research Work
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={formData.publications}
-                      onChange={(e) => setFormData({ ...formData, publications: e.target.value })}
-                      placeholder="List your key publications, conference papers (IEEE/ACM), DOI links, or patents..."
-                      className="w-full p-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-medium text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none"
-                    />
-                  </div>
-
-                  {/* Mentorship Areas */}
-                  <div className="space-y-2 pt-2 border-t border-stone-100">
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                      Mentorship Areas
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {formData.mentorship_areas.map((m) => (
-                        <span
-                          key={m}
-                          className="px-3 py-1 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900 flex items-center gap-1.5"
-                        >
-                          <span>{m}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTag('mentorship_areas', m)}
-                            className="text-stone-400 hover:text-rose-600 transition-colors"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {FACULTY_MENTORSHIP_AREAS.filter(m => !formData.mentorship_areas.includes(m)).map((m) => (
-                        <button
-                          key={m}
-                          type="button"
-                          onClick={() => handleAddTag('mentorship_areas', 'mentorship_areas', m)}
-                          className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-[11px] font-bold text-stone-700 transition-colors"
-                        >
-                          + {m}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold tracking-wider text-[#334155] uppercase flex items-center gap-1">
+                    Last Name
+                    <span className="text-red-500 font-black">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="lastname"
+                    value={formData.lastname}
+                    onChange={handleInputChange}
+                    maxLength={50}
+                    placeholder="Please enter your last name"
+                    className={`h-[38px] w-full px-3 text-xs font-medium text-[#1B4332] bg-white border rounded-xl outline-none transition-all ${
+                      errors.lastname
+                        ? "border-red-400 ring-1 ring-red-400"
+                        : "border-[#E2E8F0] focus:border-[#2D6A4F] focus:ring-1 focus:ring-[#2D6A4F]/20"
+                    }`}
+                  />
+                  {errors.lastname && <p className="text-[11px] text-red-500 font-medium">{errors.lastname}</p>}
                 </div>
               </div>
-            )}
 
-            {/* ═══════════════════════════════════════════════════════════════════ */}
-            {/* MODE 2: INDUSTRY MENTOR PROFILE                                     */}
-            {/* ═══════════════════════════════════════════════════════════════════ */}
-            {profileMode === 'mentor' && mentorType === 'industry' && (
-              <div className="space-y-5">
-                
-                {/* 1. Corporate Affiliation & Industry Track Record */}
-                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#E4D8C8] shadow-2xs space-y-4">
-                  <div className="border-b border-[#E4D8C8] pb-3">
-                    <h3 className="text-sm font-black text-[#1B4332] uppercase tracking-wide flex items-center gap-2">
-                      <Building2 className="w-4 h-4 text-[#1B4332]" />
-                      Corporate Affiliation & Industry Track Record
-                    </h3>
-                    <p className="text-[11px] text-[#5C615E] font-medium mt-0.5">
-                      Company background, leadership title, sector focus, and corporate standing.
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* Designation */}
-                    <div className="space-y-1">
-                      <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                        Designation <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={formData.designation}
-                        onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
-                        placeholder="e.g. Principal Architect / VP of Engineering"
-                        className={`w-full p-2.5 rounded-xl border ${
-                          validationErrors.designation ? "border-rose-400 ring-2 ring-rose-200" : "border-[#D8CFBC]"
-                        } bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all`}
-                      />
-                    </div>
-
-                    {/* Company */}
-                    <div className="space-y-1">
-                      <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                        Company <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={formData.company_name}
-                        onChange={(e) => setFormData({ ...formData, company_name: e.target.value })}
-                        placeholder="e.g. Google / Microsoft / Tech Startup"
-                        className={`w-full p-2.5 rounded-xl border ${
-                          validationErrors.company_name ? "border-rose-400 ring-2 ring-rose-200" : "border-[#D8CFBC]"
-                        } bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all`}
-                      />
-                    </div>
-
-                    {/* Industry / Sector */}
-                    <div className="space-y-1">
-                      <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                        Industry / Sector <span className="text-rose-500">*</span>
-                      </label>
-                      <select
-                        value={formData.industry_sector}
-                        onChange={(e) => setFormData({ ...formData, industry_sector: e.target.value })}
-                        className="w-full p-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all"
-                      >
-                        {INDUSTRY_SECTORS.map((sec) => (
-                          <option key={sec} value={sec}>
-                            {sec}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* Company Location */}
-                    <div className="space-y-1">
-                      <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                        Company Location
-                      </label>
-                      <input
-                        type="text"
-                        value={formData.company_location}
-                        onChange={(e) => setFormData({ ...formData, company_location: e.target.value })}
-                        placeholder="e.g. Bengaluru, India / San Francisco, CA"
-                        className="w-full p-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all"
-                      />
-                    </div>
-
-                    {/* Years of Experience */}
-                    <div className="space-y-1 sm:col-span-2">
-                      <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                        Years of Experience
-                      </label>
-                      <input
-                        type="text"
-                        value={formData.years_of_experience}
-                        onChange={(e) => setFormData({ ...formData, years_of_experience: e.target.value })}
-                        placeholder="e.g. 12+ Years"
-                        className="w-full p-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all"
-                      />
-                    </div>
-                  </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold tracking-wider text-[#334155] uppercase">
+                    Username
+                  </label>
+                  <input
+                    type="text"
+                    name="username"
+                    value={formData.username}
+                    onChange={handleInputChange}
+                    maxLength={50}
+                    placeholder="Please enter your username"
+                    className="h-[38px] w-full px-3 text-xs font-medium text-[#1B4332] bg-white border border-[#E2E8F0] rounded-xl outline-none focus:border-[#2D6A4F] focus:ring-1 focus:ring-[#2D6A4F]/20 transition-all"
+                  />
                 </div>
 
-                {/* 2. Industry Expertise & Portfolio */}
-                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#E4D8C8] shadow-2xs space-y-5">
-                  <div className="border-b border-[#E4D8C8] pb-3">
-                    <h3 className="text-sm font-black text-[#1B4332] uppercase tracking-wide flex items-center gap-2">
-                      <Briefcase className="w-4 h-4 text-[#1B4332]" />
-                      Industry Expertise, Products & Achievements
-                    </h3>
-                    <p className="text-[11px] text-[#5C615E] font-medium mt-0.5">
-                      Detailed overview of your product track record, architecture background, and achievements.
-                    </p>
-                  </div>
-
-                  {/* Areas of Expertise (Chips) */}
-                  <div className="space-y-2">
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                      Areas of Expertise <span className="text-rose-500">*</span>
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {formData.areas_of_expertise.map((exp) => (
-                        <span
-                          key={exp}
-                          className="px-3 py-1 rounded-xl bg-[#FAF7F2] border border-[#D8CFBC] text-xs font-bold text-[#1B4332] flex items-center gap-1.5"
-                        >
-                          <span>{exp}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTag('areas_of_expertise', exp)}
-                            className="text-stone-400 hover:text-rose-600 transition-colors"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={tagInputs.areas_of_expertise}
-                        onChange={(e) => setTagInputs({ ...tagInputs, areas_of_expertise: e.target.value })}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === ",") {
-                            e.preventDefault();
-                            handleAddTag('areas_of_expertise', 'areas_of_expertise');
-                          }
-                        }}
-                        placeholder="Add industry expertise (e.g. Distributed Scaling, Microservices)..."
-                        className="flex-1 p-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-semibold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleAddTag('areas_of_expertise', 'areas_of_expertise')}
-                        className="px-4 py-2.5 rounded-xl bg-[#1B4332] text-white text-xs font-black"
-                      >
-                        Add
-                      </button>
-                    </div>
-
-                    {/* Suggestions */}
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {INDUSTRY_EXPERTISE_SUGGESTIONS.filter(s => !formData.areas_of_expertise.includes(s)).slice(0, 6).map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => handleAddTag('areas_of_expertise', 'areas_of_expertise', s)}
-                          className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-[11px] font-bold text-stone-700 transition-colors"
-                        >
-                          + {s}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Professional Background */}
-                  <div className="space-y-1.5 pt-2 border-t border-stone-100">
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                      Professional Background
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={formData.professional_background}
-                      onChange={(e) => setFormData({ ...formData, professional_background: e.target.value })}
-                      placeholder="Brief summary of your professional journey, engineering roles, and leadership experience..."
-                      className="w-full p-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-medium text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none"
-                    />
-                  </div>
-
-                  {/* Products / Projects Worked On */}
-                  <div className="space-y-1.5 pt-2 border-t border-stone-100">
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                      Products / Projects Worked On
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={formData.projects_worked_on}
-                      onChange={(e) => setFormData({ ...formData, projects_worked_on: e.target.value })}
-                      placeholder="List major products, enterprise systems, or high-scale architectures you have built or led..."
-                      className="w-full p-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-medium text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none"
-                    />
-                  </div>
-
-                  {/* Key Achievements */}
-                  <div className="space-y-1.5 pt-2 border-t border-stone-100">
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                      Key Achievements
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={formData.key_achievements}
-                      onChange={(e) => setFormData({ ...formData, key_achievements: e.target.value })}
-                      placeholder="List notable patents, company awards, zero-to-one launches, hackathon judging experiences..."
-                      className="w-full p-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-medium text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none"
-                    />
-                  </div>
-
-                  {/* Mentorship Areas */}
-                  <div className="space-y-2 pt-2 border-t border-stone-100">
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                      Mentorship Areas
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {formData.mentorship_areas.map((m) => (
-                        <span
-                          key={m}
-                          className="px-3 py-1 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900 flex items-center gap-1.5"
-                        >
-                          <span>{m}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTag('mentorship_areas', m)}
-                            className="text-stone-400 hover:text-rose-600 transition-colors"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {INDUSTRY_MENTORSHIP_AREAS.filter(m => !formData.mentorship_areas.includes(m)).map((m) => (
-                        <button
-                          key={m}
-                          type="button"
-                          onClick={() => handleAddTag('mentorship_areas', 'mentorship_areas', m)}
-                          className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-[11px] font-bold text-stone-700 transition-colors"
-                        >
-                          + {m}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold tracking-wider text-[#334155] uppercase flex items-center gap-1">
+                    Gender
+                    <span className="text-red-500 font-black">*</span>
+                  </label>
+                  <select
+                    name="gender"
+                    value={formData.gender}
+                    onChange={handleInputChange}
+                    className={`h-[38px] w-full px-3 text-xs font-medium text-[#1B4332] bg-white border rounded-xl outline-none transition-all cursor-pointer ${
+                      errors.gender
+                        ? "border-red-400 ring-1 ring-red-400"
+                        : "border-[#E2E8F0] focus:border-[#2D6A4F] focus:ring-1 focus:ring-[#2D6A4F]/20"
+                    }`}
+                  >
+                    <option value="">Select Gender</option>
+                    {GENDER_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  {errors.gender && <p className="text-[11px] text-red-500 font-medium">{errors.gender}</p>}
                 </div>
               </div>
-            )}
 
-            {/* ═══════════════════════════════════════════════════════════════════ */}
-            {/* MODE 3: STUDENT PARTICIPANT PROFILE                                */}
-            {/* ═══════════════════════════════════════════════════════════════════ */}
-            {profileMode === 'student' && (
-              <div className="space-y-5">
-                
-                {/* 1. Academic & Institutional Affiliation */}
-                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#E4D8C8] shadow-2xs space-y-4">
-                  <div className="border-b border-[#E4D8C8] pb-3">
-                    <h3 className="text-sm font-black text-[#1B4332] uppercase tracking-wide flex items-center gap-2">
-                      <GraduationCap className="w-4 h-4 text-[#1B4332]" />
-                      Academic & Institutional Affiliation
-                    </h3>
-                    <p className="text-[11px] text-[#5C615E] font-medium mt-0.5">
-                      Official verification details for event participation, team allocation, and certificates.
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* College / Institution */}
-                    <div className="space-y-1 sm:col-span-2">
-                      <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                        College / University Institution <span className="text-rose-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <Building className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-3" />
-                        <input
-                          type="text"
-                          required
-                          value={formData.institute}
-                          onChange={(e) => {
-                            setFormData({ ...formData, institute: e.target.value });
-                            if (validationErrors.institute) {
-                              setValidationErrors((prev) => {
-                                const next = { ...prev };
-                                delete next.institute;
-                                return next;
-                              });
-                            }
-                          }}
-                          placeholder="e.g. National Institute of Technology"
-                          className={`w-full pl-9 pr-3 py-2.5 rounded-xl border ${
-                            validationErrors.institute ? "border-rose-400 ring-2 ring-rose-200" : "border-[#D8CFBC]"
-                          } bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all`}
-                        />
-                      </div>
-                      {validationErrors.institute && (
-                        <p className="text-[10px] text-rose-600 font-bold flex items-center gap-1">
-                          <AlertCircle className="w-3 h-3" /> {validationErrors.institute}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Department / Branch */}
-                    <div className="space-y-1">
-                      <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                        Department / Branch <span className="text-rose-500">*</span>
-                      </label>
-                      <select
-                        value={formData.course}
-                        onChange={(e) => {
-                          setFormData({ ...formData, course: e.target.value });
-                          if (validationErrors.course) {
-                            setValidationErrors((prev) => {
-                              const next = { ...prev };
-                              delete next.course;
-                              return next;
-                            });
-                          }
-                        }}
-                        className={`w-full p-2.5 rounded-xl border ${
-                          validationErrors.course ? "border-rose-400 ring-2 ring-rose-200" : "border-[#D8CFBC]"
-                        } bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all`}
-                      >
-                        <option value="">-- Select Department / Branch --</option>
-                        {COMMON_DEPARTMENTS.map((dept) => (
-                          <option key={dept} value={dept}>
-                            {dept}
-                          </option>
-                        ))}
-                      </select>
-                      {validationErrors.course && (
-                        <p className="text-[10px] text-rose-600 font-bold flex items-center gap-1">
-                          <AlertCircle className="w-3 h-3" /> {validationErrors.course}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Academic Year */}
-                    <div className="space-y-1">
-                      <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                        Academic Year / Standing <span className="text-rose-500">*</span>
-                      </label>
-                      <select
-                        value={formData.academic_year}
-                        onChange={(e) => {
-                          setFormData({ ...formData, academic_year: e.target.value });
-                          if (validationErrors.academic_year) {
-                            setValidationErrors((prev) => {
-                              const next = { ...prev };
-                              delete next.academic_year;
-                              return next;
-                            });
-                          }
-                        }}
-                        className={`w-full p-2.5 rounded-xl border ${
-                          validationErrors.academic_year ? "border-rose-400 ring-2 ring-rose-200" : "border-[#D8CFBC]"
-                        } bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all`}
-                      >
-                        <option value="">-- Select Academic Year / Standing --</option>
-                        {ACADEMIC_YEARS.map((yr) => (
-                          <option key={yr} value={yr}>
-                            {yr}
-                          </option>
-                        ))}
-                      </select>
-                      {validationErrors.academic_year && (
-                        <p className="text-[10px] text-rose-600 font-bold flex items-center gap-1">
-                          <AlertCircle className="w-3 h-3" /> {validationErrors.academic_year}
-                        </p>
-                      )}
-                    </div>
-                  </div>
+              {/* BIO / ABOUT (MANDATORY) WITH 500 CHARACTER LIMIT & COUNTER */}
+              <div className="space-y-1 pt-1">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-bold tracking-wider text-[#334155] uppercase flex items-center gap-1">
+                    About / Bio
+                    <span className="text-red-500 font-black">*</span>
+                  </label>
+                  <span className="text-[10px] text-slate-400">{formData.about.length} / 500 characters</span>
                 </div>
+                <textarea
+                  name="about"
+                  rows={3}
+                  value={formData.about}
+                  onChange={handleInputChange}
+                  maxLength={500}
+                  placeholder="Please write a concise background summary, your academic focus, or professional goals..."
+                  className={`w-full p-2.5 text-xs font-medium text-[#1B4332] bg-white border rounded-xl outline-none transition-all ${
+                    errors.about
+                      ? "border-red-400 ring-1 ring-red-400"
+                      : "border-[#E2E8F0] focus:border-[#2D6A4F] focus:ring-1 focus:ring-[#2D6A4F]/20"
+                  }`}
+                />
+                {errors.about && <p className="text-[11px] text-red-500 font-medium">{errors.about}</p>}
+              </div>
+            </div>
 
-                {/* 2. Technical Skills & Domain Specialization */}
-                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#E4D8C8] shadow-2xs space-y-5">
-                  <div className="border-b border-[#E4D8C8] pb-3">
-                    <h3 className="text-sm font-black text-[#1B4332] uppercase tracking-wide flex items-center gap-2">
-                      <Code2 className="w-4 h-4 text-[#1B4332]" />
-                      Technical Skills & Domain Expertise
-                    </h3>
-                    <p className="text-[11px] text-[#5C615E] font-medium mt-0.5">
-                      Used by matchmaking algorithms to recommend complementary team members.
-                    </p>
-                  </div>
+            {/* SECTION 2: ACADEMIC DETAILS & INSTITUTION */}
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 shadow-2xs space-y-4">
+              <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100">
+                <span className="p-1.5 rounded-lg bg-[#EAF4EE] border border-[#A4C3B2] text-[#2D6A4F]">
+                  <GraduationCap className="w-4 h-4" />
+                </span>
+                <h3 className="text-sm font-bold uppercase tracking-wider text-[#1B4332]">
+                  Academic Affiliation
+                </h3>
+              </div>
 
-                  {/* Primary Domain Track */}
-                  <div className="space-y-1.5">
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                      Primary Domain Track
-                    </label>
-                    <select
-                      value={formData.domain_expertise[0] || ""}
-                      onChange={(e) => setFormData({ ...formData, domain_expertise: [e.target.value] })}
-                      className="w-full p-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-bold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none transition-all"
-                    >
-                      <option value="">-- Select Primary Domain --</option>
-                      {DOMAIN_TRACKS.map((track) => (
-                        <option key={track} value={track}>
-                          {track}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Technical Skills (Chips) */}
-                  <div className="space-y-2">
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                      Technical Skills <span className="text-rose-500">*</span>
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {formData.skills.map((skill) => (
-                        <span
-                          key={skill}
-                          className="px-3 py-1 rounded-xl bg-[#FAF7F2] border border-[#D8CFBC] text-xs font-bold text-[#1B4332] flex items-center gap-1.5"
-                        >
-                          <span>{skill}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTag('skills', skill)}
-                            className="text-stone-400 hover:text-rose-600 transition-colors"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={tagInputs.skills}
-                        onChange={(e) => setTagInputs({ ...tagInputs, skills: e.target.value })}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === ",") {
-                            e.preventDefault();
-                            handleAddTag('skills', 'skills');
-                          }
-                        }}
-                        placeholder="Type skill & press Enter (e.g. React, Docker, FastAPI)..."
-                        className="flex-1 p-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-semibold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleAddTag('skills', 'skills')}
-                        className="px-4 py-2.5 rounded-xl bg-[#1B4332] text-white text-xs font-black"
-                      >
-                        Add
-                      </button>
-                    </div>
-
-                    {/* Quick Add Suggestions */}
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {POPULAR_SKILLS.filter(s => !formData.skills.includes(s)).slice(0, 8).map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => handleAddTag('skills', 'skills', s)}
-                          className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-[11px] font-bold text-stone-700 transition-colors"
-                        >
-                          + {s}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Programming Languages (Chips) */}
-                  <div className="space-y-2 pt-2 border-t border-stone-100">
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                      Programming Languages
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {formData.programming_languages.map((lang) => (
-                        <span
-                          key={lang}
-                          className="px-3 py-1 rounded-xl bg-[#FAF7F2] border border-[#D8CFBC] text-xs font-bold text-[#1B4332] flex items-center gap-1.5"
-                        >
-                          <span>{lang}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTag('programming_languages', lang)}
-                            className="text-stone-400 hover:text-rose-600 transition-colors"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={tagInputs.programming_languages}
-                        onChange={(e) => setTagInputs({ ...tagInputs, programming_languages: e.target.value })}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === ",") {
-                            e.preventDefault();
-                            handleAddTag('programming_languages', 'programming_languages');
-                          }
-                        }}
-                        placeholder="Add programming language (e.g. Python, Rust, Go)..."
-                        className="flex-1 p-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-semibold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleAddTag('programming_languages', 'programming_languages')}
-                        className="px-4 py-2.5 rounded-xl bg-[#1B4332] text-white text-xs font-black"
-                      >
-                        Add
-                      </button>
-                    </div>
-
-                    {/* Programming Languages Suggestions */}
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {PROGRAMMING_LANGUAGES_LIST.filter(l => !formData.programming_languages.includes(l)).slice(0, 7).map((l) => (
-                        <button
-                          key={l}
-                          type="button"
-                          onClick={() => handleAddTag('programming_languages', 'programming_languages', l)}
-                          className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-[11px] font-bold text-stone-700 transition-colors"
-                        >
-                          + {l}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+              {/* UNIVERSITY / INSTITUTION FIELD */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-bold tracking-wider text-[#334155] uppercase flex items-center gap-1">
+                    College / University / Institution
+                    <span className="text-red-500 font-black">*</span>
+                  </label>
+                  <span className="text-[10px] text-slate-400">Direct input</span>
                 </div>
-
-                {/* 3. Design Capabilities & Hardware Skills */}
-                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#E4D8C8] shadow-2xs space-y-5">
-                  <div className="border-b border-[#E4D8C8] pb-3">
-                    <h3 className="text-sm font-black text-[#1B4332] uppercase tracking-wide flex items-center gap-2">
-                      <Palette className="w-4 h-4 text-[#1B4332]" />
-                      Design Capabilities & Hardware Skills
-                    </h3>
-                    <p className="text-[11px] text-[#5C615E] font-medium mt-0.5">
-                      Specialized cross-disciplinary skills for UI/UX prototypes, IoT devices, and physical computing.
-                    </p>
-                  </div>
-
-                  {/* Design Capabilities */}
-                  <div className="space-y-2">
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                      Design Capabilities
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {formData.design_capabilities.map((des) => (
-                        <span
-                          key={des}
-                          className="px-3 py-1 rounded-xl bg-purple-50 border border-purple-200 text-xs font-bold text-purple-900 flex items-center gap-1.5"
-                        >
-                          <span>{des}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTag('design_capabilities', des)}
-                            className="text-stone-400 hover:text-rose-600 transition-colors"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={tagInputs.design_capabilities}
-                        onChange={(e) => setTagInputs({ ...tagInputs, design_capabilities: e.target.value })}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === ",") {
-                            e.preventDefault();
-                            handleAddTag('design_capabilities', 'design_capabilities');
-                          }
-                        }}
-                        placeholder="Add design skill (e.g. Figma, 3D Blender, Wireframing)..."
-                        className="flex-1 p-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-semibold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleAddTag('design_capabilities', 'design_capabilities')}
-                        className="px-4 py-2.5 rounded-xl bg-[#1B4332] text-white text-xs font-black"
-                      >
-                        Add
-                      </button>
-                    </div>
-
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {DESIGN_CAPABILITIES_LIST.filter(d => !formData.design_capabilities.includes(d)).map((d) => (
-                        <button
-                          key={d}
-                          type="button"
-                          onClick={() => handleAddTag('design_capabilities', 'design_capabilities', d)}
-                          className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-[11px] font-bold text-stone-700 transition-colors"
-                        >
-                          + {d}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Hardware Skills */}
-                  <div className="space-y-2 pt-2 border-t border-stone-100">
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                      Hardware & IoT Skills
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {formData.hardware_skills.map((hw) => (
-                        <span
-                          key={hw}
-                          className="px-3 py-1 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900 flex items-center gap-1.5"
-                        >
-                          <span>{hw}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTag('hardware_skills', hw)}
-                            className="text-stone-400 hover:text-rose-600 transition-colors"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={tagInputs.hardware_skills}
-                        onChange={(e) => setTagInputs({ ...tagInputs, hardware_skills: e.target.value })}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === ",") {
-                            e.preventDefault();
-                            handleAddTag('hardware_skills', 'hardware_skills');
-                          }
-                        }}
-                        placeholder="Add hardware skill (e.g. Raspberry Pi, Arduino, PCB Design)..."
-                        className="flex-1 p-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-semibold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleAddTag('hardware_skills', 'hardware_skills')}
-                        className="px-4 py-2.5 rounded-xl bg-[#1B4332] text-white text-xs font-black"
-                      >
-                        Add
-                      </button>
-                    </div>
-
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {HARDWARE_SKILLS_LIST.filter(h => !formData.hardware_skills.includes(h)).map((h) => (
-                        <button
-                          key={h}
-                          type="button"
-                          onClick={() => handleAddTag('hardware_skills', 'hardware_skills', h)}
-                          className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-[11px] font-bold text-stone-700 transition-colors"
-                        >
-                          + {h}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                <div className="relative flex items-center">
+                  <Building className="w-4 h-4 absolute left-3.5 text-slate-400 pointer-events-none" />
+                  <input
+                    type="text"
+                    name="institute"
+                    value={formData.institute}
+                    onChange={handleInputChange}
+                    placeholder="Please enter your college or university name"
+                    className={`h-[38px] w-full pl-10 pr-3 text-xs font-medium text-[#1B4332] bg-white border rounded-xl outline-none transition-all ${
+                      errors.institute
+                        ? "border-red-400 ring-1 ring-red-400"
+                        : "border-[#E2E8F0] focus:border-[#2D6A4F] focus:ring-1 focus:ring-[#2D6A4F]/20"
+                    }`}
+                  />
                 </div>
+                {errors.institute && (
+                  <p className="text-[11px] text-red-500 font-medium">{errors.institute}</p>
+                )}
+              </div>
 
-                {/* 4. Research & Innovation Interests */}
-                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#E4D8C8] shadow-2xs space-y-5">
-                  <div className="border-b border-[#E4D8C8] pb-3">
-                    <h3 className="text-sm font-black text-[#1B4332] uppercase tracking-wide flex items-center gap-2">
-                      <Lightbulb className="w-4 h-4 text-[#1B4332]" />
-                      Research & Innovation Interests
-                    </h3>
-                    <p className="text-[11px] text-[#5C615E] font-medium mt-0.5">
-                      Explore emerging tech domains and themes for problem statement matchmaking.
-                    </p>
-                  </div>
+              {/* FIELD OF STUDY BROUGHT DOWN INTO FIELDS WITH CUSTOM TAG SUPPORT */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <SingleTagSelect
+                  id="primaryDiscipline"
+                  label="Field of Study / Discipline"
+                  value={primaryDiscipline}
+                  onChange={(val) => setPrimaryDiscipline(val)}
+                  suggestions={PRIMARY_DISCIPLINES}
+                  placeholder="Select or type custom & press Enter..."
+                  icon={BookOpen}
+                  required
+                />
 
-                  {/* Research Interests */}
-                  <div className="space-y-2">
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                      Research Interests
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {formData.research_interests.map((res) => (
-                        <span
-                          key={res}
-                          className="px-3 py-1 rounded-xl bg-blue-50 border border-blue-200 text-xs font-bold text-blue-900 flex items-center gap-1.5"
-                        >
-                          <span>{res}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTag('research_interests', res)}
-                            className="text-stone-400 hover:text-rose-600 transition-colors"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
+                <SingleTagSelect
+                  id="course"
+                  label="Degree / Program"
+                  value={formData.course}
+                  onChange={(val) => setFormData((prev) => ({ ...prev, course: val }))}
+                  suggestions={activeDegrees}
+                  placeholder="e.g. B.Tech, B.Com, MBBS, B.A."
+                  icon={GraduationCap}
+                  required
+                  error={errors.course}
+                />
+              </div>
 
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={tagInputs.research_interests}
-                        onChange={(e) => setTagInputs({ ...tagInputs, research_interests: e.target.value })}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === ",") {
-                            e.preventDefault();
-                            handleAddTag('research_interests', 'research_interests');
-                          }
-                        }}
-                        placeholder="Add research topic (e.g. Natural Language Processing, Zero-Knowledge)..."
-                        className="flex-1 p-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-semibold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleAddTag('research_interests', 'research_interests')}
-                        className="px-4 py-2.5 rounded-xl bg-[#1B4332] text-white text-xs font-black"
-                      >
-                        Add
-                      </button>
-                    </div>
+              {/* DEPARTMENT & ACADEMIC YEAR */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <SingleTagSelect
+                  id="department"
+                  label="Department / Specialization"
+                  value={formData.department}
+                  onChange={(val) => setFormData((prev) => ({ ...prev, department: val }))}
+                  suggestions={activeDepartments}
+                  placeholder="Select or type custom & press Enter..."
+                  icon={Layers}
+                  required
+                  error={errors.department}
+                />
 
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {RESEARCH_INTERESTS_LIST.filter(r => !formData.research_interests.includes(r)).map((r) => (
-                        <button
-                          key={r}
-                          type="button"
-                          onClick={() => handleAddTag('research_interests', 'research_interests', r)}
-                          className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-[11px] font-bold text-stone-700 transition-colors"
-                        >
-                          + {r}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Innovation Interests */}
-                  <div className="space-y-2 pt-2 border-t border-stone-100">
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-gray-700">
-                      Innovation Interests
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {formData.innovation_interests.map((inv) => (
-                        <span
-                          key={inv}
-                          className="px-3 py-1 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900 flex items-center gap-1.5"
-                        >
-                          <span>{inv}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTag('innovation_interests', inv)}
-                            className="text-stone-400 hover:text-rose-600 transition-colors"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={tagInputs.innovation_interests}
-                        onChange={(e) => setTagInputs({ ...tagInputs, innovation_interests: e.target.value })}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === ",") {
-                            e.preventDefault();
-                            handleAddTag('innovation_interests', 'innovation_interests');
-                          }
-                        }}
-                        placeholder="Add innovation track (e.g. Generative AI, Sustainable Tech)..."
-                        className="flex-1 p-2.5 rounded-xl border border-[#D8CFBC] bg-[#FAF7F2] text-xs font-semibold text-[#1A1D1B] focus:bg-white focus:border-[#1B4332] outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleAddTag('innovation_interests', 'innovation_interests')}
-                        className="px-4 py-2.5 rounded-xl bg-[#1B4332] text-white text-xs font-black"
-                      >
-                        Add
-                      </button>
-                    </div>
-
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {INNOVATION_INTERESTS_LIST.filter(i => !formData.innovation_interests.includes(i)).map((i) => (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={() => handleAddTag('innovation_interests', 'innovation_interests', i)}
-                          className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-[11px] font-bold text-stone-700 transition-colors"
-                        >
-                          + {i}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold tracking-wider text-[#334155] uppercase flex items-center gap-1">
+                    Current Academic Year
+                    <span className="text-red-500 font-black">*</span>
+                  </label>
+                  <select
+                    name="academic_year"
+                    value={formData.academic_year}
+                    onChange={handleInputChange}
+                    className={`h-[38px] w-full px-3 text-xs font-medium text-[#1B4332] bg-white border rounded-xl outline-none transition-all cursor-pointer ${
+                      errors.academic_year
+                        ? "border-red-400 ring-1 ring-red-400"
+                        : "border-[#E2E8F0] focus:border-[#2D6A4F] focus:ring-1 focus:ring-[#2D6A4F]/20"
+                    }`}
+                  >
+                    <option value="">Select Academic Year</option>
+                    {ACADEMIC_YEARS.map((yr) => (
+                      <option key={yr} value={yr}>
+                        {yr}
+                      </option>
+                    ))}
+                  </select>
+                  {errors.academic_year && (
+                    <p className="text-[11px] text-red-500 font-medium">{errors.academic_year}</p>
+                  )}
                 </div>
               </div>
-            )}
 
-            {/* Bottom Form Action Buttons */}
-            <div className="flex items-center justify-end gap-3 pt-3">
+              {/* PASSING YEAR */}
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold tracking-wider text-[#334155] uppercase flex items-center gap-1">
+                  Expected / Year of Passing
+                  <span className="text-red-500 font-black">*</span>
+                </label>
+                <div className="relative flex items-center">
+                  <Calendar className="w-4 h-4 absolute left-3.5 text-slate-400 pointer-events-none" />
+                  <input
+                    type="number"
+                    name="yearofpassing"
+                    value={formData.yearofpassing}
+                    onChange={handleInputChange}
+                    placeholder="e.g. 2026"
+                    min={2000}
+                    max={2035}
+                    className={`h-[38px] w-full pl-10 pr-3 text-xs font-medium text-[#1B4332] bg-white border rounded-xl outline-none transition-all ${
+                      errors.yearofpassing
+                        ? "border-red-400 ring-1 ring-red-400"
+                        : "border-[#E2E8F0] focus:border-[#2D6A4F] focus:ring-1 focus:ring-[#2D6A4F]/20"
+                    }`}
+                  />
+                </div>
+                {errors.yearofpassing && (
+                  <p className="text-[11px] text-red-500 font-medium">{errors.yearofpassing}</p>
+                )}
+              </div>
+            </div>
+
+            {/* SECTION 3: SKILLS & COMPETENCIES */}
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 shadow-2xs space-y-4">
+              <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100">
+                <span className="p-1.5 rounded-lg bg-[#EAF4EE] border border-[#A4C3B2] text-[#2D6A4F]">
+                  <Award className="w-4 h-4" />
+                </span>
+                <h3 className="text-sm font-bold uppercase tracking-wider text-[#1B4332]">
+                  Competencies & Skills
+                </h3>
+              </div>
+
+              {/* CORE SKILLS TAG SELECTOR */}
+              <MultiTagSelect
+                id="skills"
+                label="Core Technical & Domain Skills"
+                values={formData.skills}
+                onChange={(vals) => setFormData((prev) => ({ ...prev, skills: vals }))}
+                suggestions={activeSkills}
+                placeholder="Type custom skill & press Enter..."
+                required
+                error={errors.skills}
+                helperText="Select discipline-aligned recommendations or enter custom technical competencies."
+              />
+
+              {/* LANGUAGES SPOKEN */}
+              <MultiTagSelect
+                id="languages"
+                label="Languages Spoken & Written"
+                values={formData.languages}
+                onChange={(vals) => setFormData((prev) => ({ ...prev, languages: vals }))}
+                suggestions={COMMON_LANGUAGES}
+                placeholder="Add languages & press Enter..."
+              />
+
+              {/* PROJECT EXPERIENCE SUMMARY WITH 300 CHARACTER LIMIT & COUNTER */}
+              <div className="space-y-1 pt-1">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-bold tracking-wider text-[#334155] uppercase">
+                    Notable Project Experience / Hackathons
+                  </label>
+                  <span className="text-[10px] text-slate-400">{formData.project_experience.length} / 300 characters</span>
+                </div>
+                <textarea
+                  name="project_experience"
+                  rows={3}
+                  value={formData.project_experience}
+                  onChange={handleInputChange}
+                  maxLength={3000}
+                  placeholder="Please describe your notable projects, hackathons won, open source contributions, or internships..."
+                  className="w-full p-2.5 text-xs font-medium text-[#1B4332] bg-white border border-[#E2E8F0] rounded-xl outline-none focus:border-[#2D6A4F] focus:ring-1 focus:ring-[#2D6A4F]/20 transition-all"
+                />
+              </div>
+            </div>
+
+            {/* BOTTOM ACTION BAR */}
+            <div className="flex items-center justify-end gap-2.5 pt-1">
               <button
                 type="button"
-                onClick={handleFormSubmit}
-                disabled={saving}
-                className="w-full sm:w-auto px-8 py-3 rounded-2xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-xs hover:shadow-sm cursor-pointer disabled:opacity-50"
+                onClick={handleDiscard}
+                disabled={loading || saving}
+                className="h-[38px] px-4 rounded-xl border border-[#CBD5E1] bg-white text-xs font-semibold text-[#334155] hover:bg-slate-50 hover:text-[#1B4332] transition-all flex items-center gap-2 shadow-2xs cursor-pointer"
               >
-                {saving ? (
-                  <>
-                    <RotateCcw className="w-4 h-4 animate-spin" />
-                    <span>Saving Profile...</span>
-                  </>
-                ) : returnTo ? (
-                  <>
-                    <span>Save & Return to Event Dashboard</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                ) : (
-                  <>
-                    <Check className="w-4 h-4" />
-                    <span>Save Profile Changes</span>
-                  </>
-                )}
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Discard Changes</span>
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="h-[38px] px-6 rounded-xl bg-[#2D6A4F] hover:bg-[#1B4332] text-white text-xs font-bold tracking-wider uppercase shadow-xs hover:shadow-sm transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{saving ? "Saving..." : "Save Changes"}</span>
               </button>
             </div>
           </div>
@@ -2369,4 +1246,6 @@ export default function ProfilePage() {
       </div>
     </div>
   );
-}
+};
+
+export default Profile;

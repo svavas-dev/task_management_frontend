@@ -165,3 +165,21 @@ export const getAllUsers = async () => {
   return data.users || data || [];
 };
 
+/**
+ * Get my mentor profile
+ * GET /mentor/me
+ */
+export const getMyMentorProfile = async () => {
+  const res = await apiClient.get("/iam/mentor/me");
+  return res.data;
+};
+
+/**
+ * Update my mentor profile
+ * PUT /mentor/me
+ */
+export const updateMyMentorProfile = async (payload: any) => {
+  const { data } = await apiClient.put("/iam/mentor/me", payload);
+  return data;
+};
+

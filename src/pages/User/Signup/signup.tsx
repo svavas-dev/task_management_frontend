@@ -11,6 +11,8 @@ import {
   Users,
   Globe,
   Zap,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { routes } from "@/config/routes";
 import { registerTeam } from "@/services/auth.service";
@@ -153,6 +155,7 @@ const ModernInput = ({
   autoFocus,
   maxLength,
   id,
+  rightElement,
 }: {
   icon: React.ElementType;
   type: string;
@@ -165,6 +168,7 @@ const ModernInput = ({
   autoFocus?: boolean;
   maxLength?: number;
   id: string;
+  rightElement?: React.ReactNode;
 }) => {
   const [isFocused, setIsFocused] = useState(false);
 
@@ -190,10 +194,10 @@ const ModernInput = ({
               : `${colors.weatheredSaddle}30`,
           }}
           transition={{ duration: 0.2 }}
-          className="relative rounded-xl overflow-hidden border"
+          className="relative rounded-xl overflow-hidden border flex items-center"
           style={{ backgroundColor: "white" }}
         >
-          <div className="absolute left-4 top-1/2 transform -translate-y-1/2">
+          <div className="absolute left-4 top-1/2 transform -translate-y-1/2 pointer-events-none">
             <Icon
               className="w-5 h-5 transition-all duration-300"
               style={{
@@ -211,7 +215,7 @@ const ModernInput = ({
             disabled={disabled}
             autoFocus={autoFocus}
             maxLength={maxLength}
-            className="w-full pl-12 pr-4 py-3.5 md:py-4 text-sm md:text-base outline-none transition-all duration-300 disabled:opacity-50"
+            className={`w-full pl-12 ${rightElement ? "pr-12" : "pr-4"} py-3.5 md:py-4 text-sm md:text-base outline-none transition-all duration-300 disabled:opacity-50`}
             style={{
               background: "transparent",
               color: colors.espresso,
@@ -221,6 +225,11 @@ const ModernInput = ({
             aria-invalid={!!error}
             aria-describedby={error ? `${id}-error` : undefined}
           />
+          {rightElement && (
+            <div className="absolute right-3.5 top-1/2 transform -translate-y-1/2 flex items-center">
+              {rightElement}
+            </div>
+          )}
         </motion.div>
         {error && (
           <motion.p
@@ -413,6 +422,8 @@ const Register: React.FC = () => {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
 
   // UI State
@@ -812,8 +823,8 @@ const handleSuccessfulRegistration = async (_response: any) => {
             transition={{ delay: 0.5 }}
             className="grid grid-cols-3 gap-3 xl:gap-4 max-w-md"
           >
-            <StatCard icon={Users} value="10k+" label="Active Members" />
-            <StatCard icon={Globe} value="50+" label="Countries" />
+            <StatCard icon={Users} value="100" label="Active Members" />
+            <StatCard icon={Globe} value="10" label="Active Projects" />
             <StatCard icon={Zap} value="99.9%" label="Uptime" />
           </motion.div>
         </div>
@@ -828,7 +839,7 @@ const handleSuccessfulRegistration = async (_response: any) => {
             className="font-['Cormorant_Garamond'] text-lg italic"
             style={{ color: colors.weatheredSaddle }}
           >
-            "Together, we rise."
+            Beyond Project Management....
           </p>
         </motion.div>
       </motion.div>
@@ -1032,7 +1043,7 @@ const handleSuccessfulRegistration = async (_response: any) => {
             <ModernInput
               id="password"
               icon={Lock}
-              type="password"
+              type={showPassword ? "text" : "password"}
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
@@ -1045,12 +1056,26 @@ const handleSuccessfulRegistration = async (_response: any) => {
               placeholder="Create a password"
               error={errors.password}
               label="Password"
+              rightElement={
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="p-1 rounded-md text-stone-500 hover:text-stone-800 transition-colors focus:outline-none cursor-pointer"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? (
+                    <EyeOff className="w-4 h-4 text-stone-500" />
+                  ) : (
+                    <Eye className="w-4 h-4 text-stone-500" />
+                  )}
+                </button>
+              }
             />
 
             <ModernInput
               id="confirm-password"
               icon={Lock}
-              type="password"
+              type={showConfirmPassword ? "text" : "password"}
               value={confirmPassword}
               onChange={(e) => {
                 setConfirmPassword(e.target.value);
@@ -1059,6 +1084,20 @@ const handleSuccessfulRegistration = async (_response: any) => {
               placeholder="Confirm your password"
               error={errors.confirmPassword}
               label="Confirm Password"
+              rightElement={
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  className="p-1 rounded-md text-stone-500 hover:text-stone-800 transition-colors focus:outline-none cursor-pointer"
+                  aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff className="w-4 h-4 text-stone-500" />
+                  ) : (
+                    <Eye className="w-4 h-4 text-stone-500" />
+                  )}
+                </button>
+              }
             />
 
             {/* Terms Agreement */}

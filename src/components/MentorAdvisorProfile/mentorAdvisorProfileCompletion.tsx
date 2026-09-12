@@ -8,19 +8,19 @@ import {
   ShieldCheck,
   Award
 } from "lucide-react";
-import { updateMyProfile } from "@/services/auth.service";
+import { updateMyProfile, updateMyMentorProfile } from "@/services/auth.service";
 import { toast } from "react-hot-toast";
 
-// Savanna Earthy Palette
+// Sthitih Forest Green & Sage Palette
 const colors = {
-  espresso: "#2C1810",
-  weatheredSaddle: "#8B5A2B",
-  desertSaddle: "#C66B3D",
-  cream: "#FDF6E9",
-  beige: "#FAF3E5",
+  espresso: "#0F172A",
+  weatheredSaddle: "#475569",
+  desertSaddle: "#2D6A4F",
+  cream: "#FAF9F6",
+  beige: "#FFFBEB",
   surface: "#FFFFFF",
-  border: "rgba(139, 105, 73, 0.15)",
-  borderDark: "rgba(139, 105, 73, 0.3)",
+  border: "#E2E8F0",
+  borderDark: "#CBD5E1",
 };
 
 interface MentorAdvisorProfileCompletionProps {
@@ -80,17 +80,29 @@ const MentorAdvisorProfileCompletion: React.FC<MentorAdvisorProfileCompletionPro
         country: formData.country,
         pincode: formData.pincode,
         gender: formData.gender,
-        institute: formData.organization, // Maps organization to institute
-        course: formData.position, // Maps position to course
-        yearofpassing: Number(formData.yearsInIndustry) || 0, // Maps years to yearofpassing
+        institute: formData.organization,
+        organization: formData.organization,
+        course: formData.position,
+        designation: formData.position,
+        yearofpassing: Number(formData.yearsInIndustry) || 0,
+        years_of_experience: Number(formData.yearsInIndustry) || 0,
         about: formData.about || `Professional in ${formData.position} at ${formData.organization}`,
         skills: formData.skills
+          ? formData.skills.split(",").map((s) => s.trim()).filter((s) => s)
+          : ["Mentorship"],
+        areas_of_expertise: formData.skills
           ? formData.skills.split(",").map((s) => s.trim()).filter((s) => s)
           : ["Mentorship"],
         avatarType: "upload" as const,
       };
 
       await updateMyProfile(payload);
+      await updateMyMentorProfile({
+        ...payload,
+        mentor_type: "industry",
+        role: "industry_expert",
+      }).catch((e) => console.warn("Failed to sync mentor table:", e));
+
       toast.success("Profile initialized successfully!");
       onComplete();
     } catch (err) {
@@ -107,8 +119,8 @@ const MentorAdvisorProfileCompletion: React.FC<MentorAdvisorProfileCompletionPro
       
       {/* Header section with theme background */}
       <div className="p-6 text-center border-b" style={{ backgroundColor: colors.cream, borderColor: colors.border }}>
-        <div className="w-12 h-12 bg-[#2C1810] text-white rounded-xl flex items-center justify-center mx-auto mb-3 shadow-md">
-          <ShieldCheck className="w-6 h-6" style={{ color: colors.cream }} />
+        <div className="w-12 h-12 bg-[#2D6A4F] text-white rounded-xl flex items-center justify-center mx-auto mb-3 shadow-md">
+          <ShieldCheck className="w-6 h-6 text-white" />
         </div>
         <h3 className="text-lg font-bold" style={{ color: colors.espresso }}>Complete Your Professional Profile</h3>
         <p className="text-xs font-semibold mt-1" style={{ color: colors.weatheredSaddle }}>
@@ -119,7 +131,7 @@ const MentorAdvisorProfileCompletion: React.FC<MentorAdvisorProfileCompletionPro
         <div className="flex space-x-1 mt-4 justify-center">
           {[1, 2].map((i) => (
             <div key={i} className={`h-1.5 rounded-full transition-all duration-300 ${i <= step ? 'w-10' : 'w-3.5'}`} 
-                 style={{ backgroundColor: i <= step ? colors.desertSaddle : "rgba(139, 105, 73, 0.15)" }} />
+                 style={{ backgroundColor: i <= step ? colors.desertSaddle : "#E2E8F0" }} />
           ))}
         </div>
       </div>
@@ -143,7 +155,7 @@ const MentorAdvisorProfileCompletion: React.FC<MentorAdvisorProfileCompletionPro
                     value={formData.Firstname}
                     onChange={(e) => setFormData({ ...formData, Firstname: e.target.value })}
                     placeholder="Jane"
-                    className="w-full px-3 py-2 text-xs rounded-xl border focus:outline-none focus:border-[#C66B3D]"
+                    className="w-full px-3 py-2 text-xs rounded-xl border focus:outline-none focus:border-[#2D6A4F]"
                     style={{ borderColor: colors.border }}
                   />
                 </div>
@@ -155,7 +167,7 @@ const MentorAdvisorProfileCompletion: React.FC<MentorAdvisorProfileCompletionPro
                     value={formData.lastname}
                     onChange={(e) => setFormData({ ...formData, lastname: e.target.value })}
                     placeholder="Doe"
-                    className="w-full px-3 py-2 text-xs rounded-xl border focus:outline-none focus:border-[#C66B3D]"
+                    className="w-full px-3 py-2 text-xs rounded-xl border focus:outline-none focus:border-[#2D6A4F]"
                     style={{ borderColor: colors.border }}
                   />
                 </div>
@@ -180,7 +192,7 @@ const MentorAdvisorProfileCompletion: React.FC<MentorAdvisorProfileCompletionPro
                   value={formData.username}
                   onChange={(e) => setFormData({ ...formData, username: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "") })}
                   placeholder="janesmith"
-                  className="w-full px-3 py-2 text-xs rounded-xl border focus:outline-none focus:border-[#C66B3D]"
+                  className="w-full px-3 py-2 text-xs rounded-xl border focus:outline-none focus:border-[#2D6A4F]"
                   style={{ borderColor: colors.border }}
                 />
               </div>
@@ -191,7 +203,7 @@ const MentorAdvisorProfileCompletion: React.FC<MentorAdvisorProfileCompletionPro
                   <select
                     value={formData.gender}
                     onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                    className="w-full px-3 py-2 text-xs rounded-xl border focus:outline-none"
+                    className="w-full px-3 py-2 text-xs rounded-xl border focus:outline-none focus:border-[#2D6A4F]"
                     style={{ borderColor: colors.border }}
                   >
                     <option value="MALE">Male</option>
@@ -206,8 +218,8 @@ const MentorAdvisorProfileCompletion: React.FC<MentorAdvisorProfileCompletionPro
                     required
                     value={formData.country}
                     onChange={(e) => setFormData({ ...formData, country: e.target.value })}
-                    placeholder="United States"
-                    className="w-full px-3 py-2 text-xs rounded-xl border focus:outline-none focus:border-[#C66B3D]"
+                    placeholder="India"
+                    className="w-full px-3 py-2 text-xs rounded-xl border focus:outline-none focus:border-[#2D6A4F]"
                     style={{ borderColor: colors.border }}
                   />
                 </div>
@@ -219,7 +231,7 @@ const MentorAdvisorProfileCompletion: React.FC<MentorAdvisorProfileCompletionPro
                     value={formData.pincode}
                     onChange={(e) => setFormData({ ...formData, pincode: e.target.value })}
                     placeholder="94016"
-                    className="w-full px-3 py-2 text-xs rounded-xl border focus:outline-none focus:border-[#C66B3D]"
+                    className="w-full px-3 py-2 text-xs rounded-xl border focus:outline-none focus:border-[#2D6A4F]"
                     style={{ borderColor: colors.border }}
                   />
                 </div>

@@ -6,6 +6,7 @@ import Header from '@/components/Header/index';
 import { routes } from '@/config/routes';
 import { BarChart3, LayoutGrid, MessageSquare, FileText, User } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { ProfileIncompleteBanner } from '@/components/common/ProfileIncompleteBanner';
 
 interface LayoutProps {
   children: ReactNode;
@@ -68,6 +69,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         <div 
           className="flex-grow min-w-0 min-h-screen w-full pt-16 pb-16 xl:pb-0 z-20 ml-0 xl:ml-20"
         >
+          <ProfileIncompleteBanner />
           <main className="p-1 md:p-2">
             <div className="max-w-[2500px] mx-auto">
               <motion.div
