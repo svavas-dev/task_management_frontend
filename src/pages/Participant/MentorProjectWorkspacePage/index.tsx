@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
-import Layout from '@/components/layout';
-import { EventService } from '@/services/event.service';
-import { CandidateProfileModal } from '@/components/CandidateProfileModal';
-import { useAuth } from '@/hooks/useAuth';
-import { toast } from '@/utils/toast';
+import React, { useState, useEffect, useRef } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
+import Layout from "@/components/layout";
+import { EventService } from "@/services/event.service";
+import { CandidateProfileModal } from "@/components/CandidateProfileModal";
+import { useAuth } from "@/hooks/useAuth";
+import { toast } from "@/utils/toast";
 import {
   Users,
   FileCheck,
@@ -17,41 +17,58 @@ import {
   Clock,
   ChevronDown,
   ChevronUp,
-  ChevronLeft,
   Loader2,
   ShieldCheck,
   BrainCircuit,
   MessageSquare,
   Send,
   Lock,
-} from 'lucide-react';
+} from "lucide-react";
 import {
   ResponsiveContainer,
   PieChart,
   Pie,
   Cell,
-  Tooltip as RechartsTooltip
-} from 'recharts';
-import SubmissionsFeedbackTab from '@/components/SubmissionsFeedback/SubmissionsFeedbackTab';
-import { ProblemEnquiryCanvas } from '@/components/ProblemEnquiryCanvas';
+  Tooltip as RechartsTooltip,
+} from "recharts";
+import SubmissionsFeedbackTab from "@/components/SubmissionsFeedback/SubmissionsFeedbackTab";
+import { ProblemEnquiryCanvas } from "@/components/ProblemEnquiryCanvas";
 
 // Harmonious, high-contrast color palettes for Recharts Pie Charts
-const BATCH_PALETTE = ['#1B4332', '#2D6A4F', '#40916C', '#D97706', '#6366F1', '#EC4899', '#8B5CF6'];
-const DEPT_PALETTE = ['#0F766E', '#0D9488', '#2563EB', '#D97706', '#9333EA', '#DC2626', '#059669'];
+const BATCH_PALETTE = [
+  "#1B4332",
+  "#2D6A4F",
+  "#40916C",
+  "#D97706",
+  "#6366F1",
+  "#EC4899",
+  "#8B5CF6",
+];
+const DEPT_PALETTE = [
+  "#0F766E",
+  "#0D9488",
+  "#2563EB",
+  "#D97706",
+  "#9333EA",
+  "#DC2626",
+  "#059669",
+];
 
 export const MentorProjectWorkspacePage: React.FC = () => {
-  const navigate = useNavigate();
-  const { eventId, projectId } = useParams<{ eventId: string; projectId: string }>();
+  const { eventId, projectId } = useParams<{
+    eventId: string;
+    projectId: string;
+  }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const auth = useAuth();
   const user: any = auth.user;
 
   // The 4 tabs: 'profile', 'submissions', 'canvas', 'discussions'
-  const rawTab = searchParams.get('tab');
-  const currentTab: 'profile' | 'submissions' | 'canvas' | 'discussions' =
-    rawTab === 'submissions' || rawTab === 'canvas' || rawTab === 'discussions'
+  const rawTab = searchParams.get("tab");
+  const currentTab: "profile" | "submissions" | "canvas" | "discussions" =
+    rawTab === "submissions" || rawTab === "canvas" || rawTab === "discussions"
       ? rawTab
-      : 'profile';
+      : "profile";
 
   const [loading, setLoading] = useState<boolean>(true);
   const [projectData, setProjectData] = useState<any | null>(null);
@@ -62,18 +79,20 @@ export const MentorProjectWorkspacePage: React.FC = () => {
   // Mentor Composition Recommendations State
   const [recommendations, setRecommendations] = useState<any[]>([]);
   const [isSubmittingRec, setIsSubmittingRec] = useState<boolean>(false);
-  const [recBatchAdvice, setRecBatchAdvice] = useState<string>('');
-  const [recDeptAdvice, setRecDeptAdvice] = useState<string>('');
-  const [recNotes, setRecNotes] = useState<string>('');
+  const [recBatchAdvice, setRecBatchAdvice] = useState<string>("");
+  const [recDeptAdvice, setRecDeptAdvice] = useState<string>("");
+  const [recNotes, setRecNotes] = useState<string>("");
 
   // Discussions Forum State (RESTful Team Forum)
   const [teamDiscussions, setTeamDiscussions] = useState<any[]>([]);
   const [isDiscussionsLoading, setIsDiscussionsLoading] = useState(false);
-  const [newDiscussionText, setNewDiscussionText] = useState('');
+  const [newDiscussionText, setNewDiscussionText] = useState("");
   const [isSendingDiscussion, setIsSendingDiscussion] = useState(false);
   const discussionBottomRef = useRef<HTMLDivElement>(null);
 
-  const switchTab = (tab: 'profile' | 'submissions' | 'canvas' | 'discussions') => {
+  const switchTab = (
+    tab: "profile" | "submissions" | "canvas" | "discussions",
+  ) => {
     setSearchParams({ tab });
   };
 
@@ -87,7 +106,7 @@ export const MentorProjectWorkspacePage: React.FC = () => {
         setTeamDiscussions(msgs);
       }
     } catch (err) {
-      if (!silent) console.warn('Failed to load team discussions:', err);
+      if (!silent) console.warn("Failed to load team discussions:", err);
     } finally {
       if (!silent) setIsDiscussionsLoading(false);
     }
@@ -97,42 +116,42 @@ export const MentorProjectWorkspacePage: React.FC = () => {
     if (e) e.preventDefault();
     if (!newDiscussionText.trim() || isSendingDiscussion || !projectId) return;
     const textToSend = newDiscussionText.trim();
-    setNewDiscussionText('');
+    setNewDiscussionText("");
     setIsSendingDiscussion(true);
 
     try {
       await EventService.sendTeamDiscussionMessage(projectId, textToSend);
       await loadTeamDiscussions(true);
       setTimeout(() => {
-        discussionBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+        discussionBottomRef.current?.scrollIntoView({ behavior: "smooth" });
       }, 100);
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Failed to send message');
+      toast.error(err?.response?.data?.message || "Failed to send message");
     } finally {
       setIsSendingDiscussion(false);
     }
   };
 
   useEffect(() => {
-    if (currentTab === 'discussions' && projectId) {
+    if (currentTab === "discussions" && projectId) {
       loadTeamDiscussions();
 
       const handleVisibility = () => {
-        if (document.visibilityState === 'visible') {
+        if (document.visibilityState === "visible") {
           loadTeamDiscussions(true);
         }
       };
-      document.addEventListener('visibilitychange', handleVisibility);
+      document.addEventListener("visibilitychange", handleVisibility);
 
       const interval = setInterval(() => {
-        if (document.visibilityState === 'visible') {
+        if (document.visibilityState === "visible") {
           loadTeamDiscussions(true);
         }
       }, 30000);
 
       return () => {
         clearInterval(interval);
-        document.removeEventListener('visibilitychange', handleVisibility);
+        document.removeEventListener("visibilitychange", handleVisibility);
       };
     }
   }, [currentTab, projectId]);
@@ -145,7 +164,9 @@ export const MentorProjectWorkspacePage: React.FC = () => {
       const [team, prof, recs] = await Promise.all([
         EventService.getTeamDetails(projectId).catch(() => null),
         EventService.getProjectProfile(projectId).catch(() => null),
-        EventService.getTeamCompositionRecommendations(projectId).catch(() => []),
+        EventService.getTeamCompositionRecommendations(projectId).catch(
+          () => [],
+        ),
       ]);
       setProjectData(team);
       setProfileData(prof);
@@ -160,8 +181,8 @@ export const MentorProjectWorkspacePage: React.FC = () => {
         setRecommendations([]);
       }
     } catch (err) {
-      console.error('Failed to load project details:', err);
-      toast.error('Failed to load project details');
+      console.error("Failed to load project details:", err);
+      toast.error("Failed to load project details");
     } finally {
       setLoading(false);
     }
@@ -175,26 +196,28 @@ export const MentorProjectWorkspacePage: React.FC = () => {
   const allMembers = Array.isArray(projectData?.team_members)
     ? projectData.team_members
     : Array.isArray(projectData?.TeamMembers)
-    ? projectData.TeamMembers
-    : [];
+      ? projectData.TeamMembers
+      : [];
 
   const studentMembers = allMembers.filter((tm: any) => {
     const isMentor =
-      tm.role === 'mentor' ||
-      tm.role === 'advisor' ||
-      tm.User?.role === 'faculty' ||
-      tm.User?.role === 'mentor' ||
-      tm.User?.role === 'industry_expert' ||
+      tm.role === "mentor" ||
+      tm.role === "advisor" ||
+      tm.User?.role === "faculty" ||
+      tm.User?.role === "mentor" ||
+      tm.User?.role === "industry_expert" ||
       Boolean(tm.User?.mentor_type) ||
       (user?.id && (tm.iam_user_id === user.id || tm.User?.id === user.id)) ||
-      (user?.email && tm.User?.email && tm.User.email.toLowerCase() === user.email.toLowerCase());
+      (user?.email &&
+        tm.User?.email &&
+        tm.User.email.toLowerCase() === user.email.toLowerCase());
     return !isMentor;
   });
 
   // Identify Leader
   const leaderMember =
-    studentMembers.find((tm: any) => tm.is_leader || tm.role === 'leader') ||
-    allMembers.find((tm: any) => tm.is_leader || tm.role === 'leader');
+    studentMembers.find((tm: any) => tm.is_leader || tm.role === "leader") ||
+    allMembers.find((tm: any) => tm.is_leader || tm.role === "leader");
 
   const leaderUser = leaderMember?.User || leaderMember?.user || {};
   const leaderName =
@@ -202,22 +225,26 @@ export const MentorProjectWorkspacePage: React.FC = () => {
     leaderUser.name ||
     leaderUser.username ||
     leaderMember?.display_name ||
-    'Student Leader';
-  const leaderEmail = leaderUser.email || leaderMember?.email || 'Leader Contact Available';
+    "Student Leader";
+  const leaderEmail =
+    leaderUser.email || leaderMember?.email || "Leader Contact Available";
   const leaderDept =
     leaderUser.department ||
     leaderMember?.department ||
     leaderUser.course ||
-    'Department Registered';
+    "Department Registered";
   const leaderBatch =
     leaderUser.academic_year ||
     leaderUser.program_year ||
     leaderMember?.academic_year ||
-    'Batch Registered';
+    "Batch Registered";
 
   // Derived Problem Statement & SIH Dossier (Real Data Only)
-  const linkedPs = projectData?.problem_statement || projectData?.TeamProblemStatements?.[0]?.ProblemStatement;
-  const challengeObj = projectData?.Challenge || projectData?.challenge || profileData?.challenge;
+  const linkedPs =
+    projectData?.problem_statement ||
+    projectData?.TeamProblemStatements?.[0]?.ProblemStatement;
+  const challengeObj =
+    projectData?.Challenge || projectData?.challenge || profileData?.challenge;
 
   const psTitle =
     linkedPs?.title ||
@@ -226,13 +253,10 @@ export const MentorProjectWorkspacePage: React.FC = () => {
     projectData?.project_title ||
     profileData?.project_title ||
     projectData?.name ||
-    'Selected Problem Statement';
+    "Selected Problem Statement";
 
   const psId =
-    linkedPs?.ps_id ||
-    projectData?.ps_id ||
-    challengeObj?.ps_id ||
-    '';
+    linkedPs?.ps_id || projectData?.ps_id || challengeObj?.ps_id || "";
 
   const psDomain =
     linkedPs?.theme ||
@@ -240,31 +264,32 @@ export const MentorProjectWorkspacePage: React.FC = () => {
     challengeObj?.track ||
     challengeObj?.category ||
     projectData?.track ||
-    'General Innovation';
+    "General Innovation";
 
   const psMinistry =
     linkedPs?.organization ||
     challengeObj?.submitting_entity ||
     challengeObj?.organization ||
-    'Smart India Hackathon';
+    "Smart India Hackathon";
 
   const psDescription =
     linkedPs?.description ||
     challengeObj?.description ||
     projectData?.project_description ||
     profileData?.project_description ||
-    '';
+    "";
 
   // SIH official portal link
   const rawSihLink =
     linkedPs?.additional_info?.sih_link ||
     linkedPs?.sih_link ||
     challengeObj?.additional_info?.sih_link ||
-    '';
+    "";
 
-  const sihLink = rawSihLink && rawSihLink.startsWith('http')
-    ? rawSihLink
-    : 'https://sih.gov.in/sih2024PS';
+  const sihLink =
+    rawSihLink && rawSihLink.startsWith("http")
+      ? rawSihLink
+      : "https://sih.gov.in/sih2024PS";
 
   // =========================================================================
   // 1. COMPUTE BATCH COMPOSITION DATA FOR PIE CHART
@@ -279,9 +304,9 @@ export const MentorProjectWorkspacePage: React.FC = () => {
       tm.academic_year ||
       tm.program_year ||
       tm.batch ||
-      ''
+      ""
     ).trim();
-    const label = raw || 'Batch Pending';
+    const label = raw || "Batch Pending";
     batchCounts[label] = (batchCounts[label] || 0) + 1;
   });
 
@@ -304,9 +329,9 @@ export const MentorProjectWorkspacePage: React.FC = () => {
       tm.department ||
       tm.course ||
       tm.branch ||
-      ''
+      ""
     ).trim();
-    const label = raw || 'Dept Pending';
+    const label = raw || "Dept Pending";
     deptCounts[label] = (deptCounts[label] || 0) + 1;
   });
 
@@ -321,7 +346,9 @@ export const MentorProjectWorkspacePage: React.FC = () => {
     e.preventDefault();
     if (!projectId) return;
     if (!recNotes.trim() && !recBatchAdvice.trim() && !recDeptAdvice.trim()) {
-      toast.error('Please specify batch advice, department balance, or mentorship guidance.');
+      toast.error(
+        "Please specify batch advice, department balance, or mentorship guidance.",
+      );
       return;
     }
 
@@ -333,20 +360,25 @@ export const MentorProjectWorkspacePage: React.FC = () => {
         feedback_notes: recNotes.trim(),
       };
 
-      const result = await EventService.addTeamCompositionRecommendation(projectId, payload);
-      toast.success('Advisory guidance submitted to team!');
+      const result = await EventService.addTeamCompositionRecommendation(
+        projectId,
+        payload,
+      );
+      toast.success("Advisory guidance submitted to team!");
 
       if (result) {
         setRecommendations((prev) => [result, ...prev]);
       }
 
       // Reset form
-      setRecBatchAdvice('');
-      setRecDeptAdvice('');
-      setRecNotes('');
+      setRecBatchAdvice("");
+      setRecDeptAdvice("");
+      setRecNotes("");
     } catch (err: any) {
-      console.error('Failed to submit composition recommendation:', err);
-      toast.error(err?.response?.data?.message || 'Failed to submit recommendation');
+      console.error("Failed to submit composition recommendation:", err);
+      toast.error(
+        err?.response?.data?.message || "Failed to submit recommendation",
+      );
     } finally {
       setIsSubmittingRec(false);
     }
@@ -360,7 +392,8 @@ export const MentorProjectWorkspacePage: React.FC = () => {
         <div className="bg-stone-900 text-white px-3 py-2 rounded-xl text-xs shadow-xl border border-stone-700">
           <p className="font-black">{data.name}</p>
           <p className="text-emerald-400 font-mono text-[11px] mt-0.5">
-            {data.value} {data.value === 1 ? 'member' : 'members'} ({data.percentage}%)
+            {data.value} {data.value === 1 ? "member" : "members"} (
+            {data.percentage}%)
           </p>
         </div>
       );
@@ -382,44 +415,6 @@ export const MentorProjectWorkspacePage: React.FC = () => {
 
       <div className="w-full min-h-screen bg-[#FAF8F5] text-stone-900 font-sans pb-16">
         <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 space-y-5">
-
-          {/* ══════════════════════════════════════════════════════════════════
-              TOP NAVIGATION & BREADCRUMBS
-          ══════════════════════════════════════════════════════════════════ */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1">
-            <button
-              type="button"
-              onClick={() => {
-                const instId = projectData?.Event?.client_id || (projectData as any)?.client_id;
-                if (instId) {
-                  navigate(`/mentor-dashboard?institution=${instId}`);
-                } else {
-                  navigate('/mentor-dashboard');
-                }
-              }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white border border-[#D8CFBC] text-xs font-black text-stone-700 hover:bg-[#FAF6F0] hover:text-[#1B4332] transition-all cursor-pointer shadow-2xs group w-fit"
-            >
-              <ChevronLeft className="w-4 h-4 text-stone-500 group-hover:text-[#1B4332] group-hover:-translate-x-0.5 transition-transform" />
-              <span>Back to Mentor Dashboard</span>
-            </button>
-
-            <div className="flex items-center gap-2 text-xs font-bold text-stone-500">
-              <span className="text-[#1B4332] font-black uppercase tracking-wider">Project Mentorship Hub</span>
-              {projectData?.Event?.name && (
-                <>
-                  <span className="text-stone-300">•</span>
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/events/${projectData.event_id || eventId}`)}
-                    className="hover:text-[#1B4332] hover:underline cursor-pointer"
-                  >
-                    Event: {projectData.Event.name}
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-
           {/* ══════════════════════════════════════════════════════════════════
               1. TOP HEADER & 4-TAB BAR
           ══════════════════════════════════════════════════════════════════ */}
@@ -436,7 +431,7 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                   </span>
                 </div>
                 <h1 className="text-xl sm:text-2xl font-black text-[#1B4332] tracking-tight mt-0.5">
-                  {projectData?.name || 'Project Team Workspace'}
+                  {projectData?.name || "Project Team Workspace"}
                 </h1>
               </div>
             </div>
@@ -445,11 +440,11 @@ export const MentorProjectWorkspacePage: React.FC = () => {
             <div className="flex items-center gap-1.5 bg-[#FAF8F5] p-1.5 rounded-2xl border border-[#D8CFBC] self-start md:self-auto shrink-0 flex-wrap">
               <button
                 type="button"
-                onClick={() => switchTab('profile')}
+                onClick={() => switchTab("profile")}
                 className={`px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer select-none ${
-                  currentTab === 'profile'
-                    ? 'bg-[#1B4332] text-white shadow-xs'
-                    : 'bg-transparent text-[#5C615E] hover:text-[#1B4332] hover:bg-white'
+                  currentTab === "profile"
+                    ? "bg-[#1B4332] text-white shadow-xs"
+                    : "bg-transparent text-[#5C615E] hover:text-[#1B4332] hover:bg-white"
                 }`}
               >
                 <Users className="w-4 h-4" />
@@ -458,11 +453,11 @@ export const MentorProjectWorkspacePage: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => switchTab('submissions')}
+                onClick={() => switchTab("submissions")}
                 className={`px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer select-none ${
-                  currentTab === 'submissions'
-                    ? 'bg-[#1B4332] text-white shadow-xs'
-                    : 'bg-transparent text-[#5C615E] hover:text-[#1B4332] hover:bg-white'
+                  currentTab === "submissions"
+                    ? "bg-[#1B4332] text-white shadow-xs"
+                    : "bg-transparent text-[#5C615E] hover:text-[#1B4332] hover:bg-white"
                 }`}
               >
                 <FileCheck className="w-4 h-4" />
@@ -471,24 +466,24 @@ export const MentorProjectWorkspacePage: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => switchTab('canvas')}
+                onClick={() => switchTab("canvas")}
                 className={`px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer select-none ${
-                  currentTab === 'canvas'
-                    ? 'bg-[#1B4332] text-white shadow-xs'
-                    : 'bg-transparent text-[#5C615E] hover:text-[#1B4332] hover:bg-white'
+                  currentTab === "canvas"
+                    ? "bg-[#1B4332] text-white shadow-xs"
+                    : "bg-transparent text-[#5C615E] hover:text-[#1B4332] hover:bg-white"
                 }`}
               >
                 <BrainCircuit className="w-4 h-4" />
-                <span>Problem Enquiry Canvas</span>
+                <span>Problem Inquiry Canvas</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => switchTab('discussions')}
+                onClick={() => switchTab("discussions")}
                 className={`px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer select-none ${
-                  currentTab === 'discussions'
-                    ? 'bg-[#1B4332] text-white shadow-xs'
-                    : 'bg-transparent text-[#5C615E] hover:text-[#1B4332] hover:bg-white'
+                  currentTab === "discussions"
+                    ? "bg-[#1B4332] text-white shadow-xs"
+                    : "bg-transparent text-[#5C615E] hover:text-[#1B4332] hover:bg-white"
                 }`}
               >
                 <MessageSquare className="w-4 h-4" />
@@ -500,41 +495,46 @@ export const MentorProjectWorkspacePage: React.FC = () => {
           {loading ? (
             <div className="p-16 text-center bg-white rounded-3xl border border-[#E8DFD1] space-y-3 shadow-xs">
               <Loader2 className="w-8 h-8 animate-spin text-[#1B4332] mx-auto" />
-              <p className="text-xs font-bold text-stone-500">Loading team overview...</p>
+              <p className="text-xs font-bold text-stone-500">
+                Loading team overview...
+              </p>
             </div>
-          ) : currentTab === 'submissions' ? (
+          ) : currentTab === "submissions" ? (
             /* ══════════════════════════════════════════════════════════════════
                 TAB 2: SUBMISSIONS & FEEDBACK (EVALUATION PUSH & REVISION FLOW)
             ══════════════════════════════════════════════════════════════════ */
             <div className="w-full">
               <SubmissionsFeedbackTab
-                teamId={projectId || ''}
+                teamId={projectId || ""}
                 eventId={eventId}
-                teamName={projectData?.name || 'Project Team'}
+                teamName={projectData?.name || "Project Team"}
                 isLeader={false}
                 isMentor={true}
                 currentUser={user}
               />
             </div>
-          ) : currentTab === 'canvas' ? (
+          ) : currentTab === "canvas" ? (
             /* ══════════════════════════════════════════════════════════════════
-                TAB 3: PROBLEM ENQUIRY CANVAS (SHARED LIVE WORKSPACE)
+                TAB 3: Problem Inquiry Canvas (SHARED LIVE WORKSPACE)
             ══════════════════════════════════════════════════════════════════ */
             <div className="w-full">
               <ProblemEnquiryCanvas
-                teamId={projectId || ''}
-                eventId={eventId || ''}
-                initialProblemStatement={psTitle || ''}
-                currentUserDisplayName={user?.display_name || user?.name || 'Faculty Mentor'}
+                teamId={projectId || ""}
+                eventId={eventId || ""}
+                initialProblemStatement={psTitle || ""}
+                currentUserDisplayName={
+                  user?.display_name || user?.name || "Faculty Mentor"
+                }
                 exportMeta={{
                   teamName: projectData?.name,
                   inviteCode: projectData?.invite_code,
                   problemTitle: psTitle || projectData?.project_title,
-                  mentorName: user?.display_name || user?.name || 'Faculty Mentor',
+                  mentorName:
+                    user?.display_name || user?.name || "Faculty Mentor",
                 }}
               />
             </div>
-          ) : currentTab === 'discussions' ? (
+          ) : currentTab === "discussions" ? (
             /* ══════════════════════════════════════════════════════════════════
                 TAB 4: CONFIDENTIAL TEAM & MENTOR DISCUSSIONS FORUM
             ══════════════════════════════════════════════════════════════════ */
@@ -549,7 +549,7 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                     <div>
                       <div className="flex items-center gap-2">
                         <h3 className="text-sm font-black text-stone-900 tracking-tight">
-                          {projectData?.name || 'Project Team'} • Team Forum
+                          {projectData?.name || "Project Team"} • Team Forum
                         </h3>
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[10px] font-black uppercase">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
@@ -573,7 +573,9 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                     className="p-2 rounded-xl bg-[#FAF8F5] border border-stone-200 text-stone-600 hover:text-stone-900 transition-all cursor-pointer"
                     title="Refresh discussions"
                   >
-                    <Loader2 className={`w-3.5 h-3.5 ${isDiscussionsLoading ? 'animate-spin' : 'opacity-0'}`} />
+                    <Loader2
+                      className={`w-3.5 h-3.5 ${isDiscussionsLoading ? "animate-spin" : "opacity-0"}`}
+                    />
                   </button>
                 </div>
 
@@ -582,28 +584,44 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                   {isDiscussionsLoading && teamDiscussions.length === 0 ? (
                     <div className="h-full flex flex-col items-center justify-center py-20 text-center space-y-2">
                       <Loader2 className="w-6 h-6 animate-spin text-[#1B4332]" />
-                      <p className="text-xs font-bold text-stone-500">Loading team discussions...</p>
+                      <p className="text-xs font-bold text-stone-500">
+                        Loading team discussions...
+                      </p>
                     </div>
                   ) : teamDiscussions.length === 0 ? (
                     <div className="h-full flex flex-col items-center justify-center py-20 text-center space-y-3">
                       <div className="w-12 h-12 rounded-2xl bg-[#FAF6F0] border border-[#D8CFBC] text-[#1B4332] flex items-center justify-center shadow-2xs">
                         <MessageSquare className="w-6 h-6 text-[#1B4332]" />
                       </div>
-                      <h4 className="text-sm font-black text-stone-900">Confidential Team Discussion Space</h4>
+                      <h4 className="text-sm font-black text-stone-900">
+                        Confidential Team Discussion Space
+                      </h4>
                       <p className="text-xs text-stone-500 max-w-sm leading-relaxed font-medium">
-                        This discussion channel is cryptographically isolated and confidential strictly to Team "{projectData?.name || 'Team'}" and you as Faculty Mentor.
+                        This discussion channel is cryptographically isolated
+                        and confidential strictly to Team "
+                        {projectData?.name || "Team"}" and you as Faculty
+                        Mentor.
                       </p>
                     </div>
                   ) : (
                     teamDiscussions.map((msg: any) => {
-                      const isMe = msg.sender_id === user?.id || (user?.display_name && msg.sender_name === user.display_name) || msg.sender_role === 'mentor' || msg.sender_role === 'faculty';
-                      const isMentor = msg.sender_role === 'mentor' || msg.sender_role === 'faculty';
-                      const isLeader = msg.sender_role === 'leader' || msg.sender_role === 'team_leader';
+                      const isMe =
+                        msg.sender_id === user?.id ||
+                        (user?.display_name &&
+                          msg.sender_name === user.display_name) ||
+                        msg.sender_role === "mentor" ||
+                        msg.sender_role === "faculty";
+                      const isMentor =
+                        msg.sender_role === "mentor" ||
+                        msg.sender_role === "faculty";
+                      const isLeader =
+                        msg.sender_role === "leader" ||
+                        msg.sender_role === "team_leader";
 
                       return (
                         <div
                           key={msg.id || `${msg.team_id}-${msg.created_at}`}
-                          className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
+                          className={`flex flex-col ${isMe ? "items-end" : "items-start"}`}
                         >
                           <div className="flex items-center gap-1.5 mb-1 px-1">
                             <span className="text-[11px] font-bold text-stone-800">
@@ -612,27 +630,34 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                             <span
                               className={`px-1.5 py-0.2 rounded text-[9px] font-black uppercase ${
                                 isMentor
-                                  ? 'bg-emerald-100 text-[#1B4332] border border-emerald-200'
+                                  ? "bg-emerald-100 text-[#1B4332] border border-emerald-200"
                                   : isLeader
-                                  ? 'bg-amber-100 text-amber-900 border border-amber-200'
-                                  : 'bg-stone-100 text-stone-700 border border-stone-200'
+                                    ? "bg-amber-100 text-amber-900 border border-amber-200"
+                                    : "bg-stone-100 text-stone-700 border border-stone-200"
                               }`}
                             >
-                              {isMentor ? 'Faculty Mentor' : isLeader ? 'Team Leader' : 'Team Member'}
+                              {isMentor
+                                ? "Faculty Mentor"
+                                : isLeader
+                                  ? "Team Leader"
+                                  : "Team Member"}
                             </span>
                             <span className="text-[10px] text-stone-400 font-mono">
                               {msg.timestamp ||
                                 (msg.created_at
-                                  ? new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                                  : '')}
+                                  ? new Date(msg.created_at).toLocaleTimeString(
+                                      [],
+                                      { hour: "2-digit", minute: "2-digit" },
+                                    )
+                                  : "")}
                             </span>
                           </div>
 
                           <div
                             className={`max-w-xl px-4 py-2.5 rounded-2xl text-xs font-medium leading-relaxed shadow-2xs ${
                               isMe
-                                ? 'bg-[#1B4332] text-white rounded-tr-none'
-                                : 'bg-white text-stone-900 border border-[#E8DFD1] rounded-tl-none'
+                                ? "bg-[#1B4332] text-white rounded-tr-none"
+                                : "bg-white text-stone-900 border border-[#E8DFD1] rounded-tl-none"
                             }`}
                           >
                             {msg.text}
@@ -681,13 +706,11 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                 - Intent Group 3: Team Roster & Mentor Advisory Engine
             ══════════════════════════════════════════════════════════════════ */
             <div className="w-full space-y-6">
-
               {/* ══════════════════════════════════════════════════════════════════
                   INTENT GROUP 1: UNIFIED CHALLENGE & LEADER OVERVIEW (COMPACT HERO)
               ══════════════════════════════════════════════════════════════════ */}
               <div className="bg-white border-2 border-[#D8CFBC] p-5 sm:p-6 rounded-3xl shadow-xs">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-
                   {/* LEFT: PROBLEM STATEMENT OVERVIEW (NO UNNECESSARY OVERSIZED CHARTS) */}
                   <div className="lg:col-span-8 space-y-2.5">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -722,17 +745,29 @@ export const MentorProjectWorkspacePage: React.FC = () => {
 
                     {psDescription && (
                       <div>
-                        <p className={`text-xs text-stone-600 leading-relaxed ${expandDescription ? '' : 'line-clamp-2'}`}>
+                        <p
+                          className={`text-xs text-stone-600 leading-relaxed ${expandDescription ? "" : "line-clamp-2"}`}
+                        >
                           {psDescription}
                         </p>
                         {psDescription.length > 140 && (
                           <button
                             type="button"
-                            onClick={() => setExpandDescription(!expandDescription)}
+                            onClick={() =>
+                              setExpandDescription(!expandDescription)
+                            }
                             className="inline-flex items-center gap-1 text-[11px] font-black text-[#1B4332] hover:underline mt-1 cursor-pointer"
                           >
-                            <span>{expandDescription ? 'Show less' : 'Read full scope'}</span>
-                            {expandDescription ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                            <span>
+                              {expandDescription
+                                ? "Show less"
+                                : "Read full scope"}
+                            </span>
+                            {expandDescription ? (
+                              <ChevronUp className="w-3 h-3" />
+                            ) : (
+                              <ChevronDown className="w-3 h-3" />
+                            )}
                           </button>
                         )}
                       </div>
@@ -760,7 +795,9 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                             Lead
                           </span>
                         </div>
-                        <p className="text-[10px] text-stone-500 truncate">{leaderEmail}</p>
+                        <p className="text-[10px] text-stone-500 truncate">
+                          {leaderEmail}
+                        </p>
                         <p className="text-[10px] font-semibold text-emerald-800 truncate mt-0.5">
                           {leaderDept} • {leaderBatch}
                         </p>
@@ -785,7 +822,6 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                   INTENT GROUP 2: THE 2 COMPOSITIONS AS PIE CHARTS (SIDE BY SIDE)
               ══════════════════════════════════════════════════════════════════ */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-
                 {/* PIE CHART 1: BATCH COMPOSITION */}
                 <div className="bg-white border-2 border-[#D8CFBC] p-5 sm:p-6 rounded-3xl shadow-xs space-y-4">
                   <div className="flex items-center justify-between border-b border-stone-100 pb-3">
@@ -804,7 +840,8 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                     </div>
 
                     <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-900 border border-indigo-200 text-[10px] font-bold">
-                      {batchPieData.length} {batchPieData.length === 1 ? 'Batch' : 'Batches'}
+                      {batchPieData.length}{" "}
+                      {batchPieData.length === 1 ? "Batch" : "Batches"}
                     </span>
                   </div>
 
@@ -831,7 +868,9 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                               {batchPieData.map((_, index) => (
                                 <Cell
                                   key={`batch-cell-${index}`}
-                                  fill={BATCH_PALETTE[index % BATCH_PALETTE.length]}
+                                  fill={
+                                    BATCH_PALETTE[index % BATCH_PALETTE.length]
+                                  }
                                   stroke="#FFFFFF"
                                   strokeWidth={2}
                                 />
@@ -860,9 +899,15 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                             <div className="flex items-center gap-2 min-w-0">
                               <span
                                 className="w-2.5 h-2.5 rounded-full shrink-0"
-                                style={{ backgroundColor: BATCH_PALETTE[idx % BATCH_PALETTE.length] }}
+                                style={{
+                                  backgroundColor:
+                                    BATCH_PALETTE[idx % BATCH_PALETTE.length],
+                                }}
                               />
-                              <span className="font-black text-stone-800 truncate text-[11px]" title={item.name}>
+                              <span
+                                className="font-black text-stone-800 truncate text-[11px]"
+                                title={item.name}
+                              >
                                 {item.name}
                               </span>
                             </div>
@@ -894,7 +939,8 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                     </div>
 
                     <span className="px-2 py-0.5 rounded-full bg-teal-50 text-teal-900 border border-teal-200 text-[10px] font-bold">
-                      {deptPieData.length} {deptPieData.length === 1 ? 'Branch' : 'Branches'}
+                      {deptPieData.length}{" "}
+                      {deptPieData.length === 1 ? "Branch" : "Branches"}
                     </span>
                   </div>
 
@@ -921,7 +967,9 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                               {deptPieData.map((_, index) => (
                                 <Cell
                                   key={`dept-cell-${index}`}
-                                  fill={DEPT_PALETTE[index % DEPT_PALETTE.length]}
+                                  fill={
+                                    DEPT_PALETTE[index % DEPT_PALETTE.length]
+                                  }
                                   stroke="#FFFFFF"
                                   strokeWidth={2}
                                 />
@@ -950,9 +998,15 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                             <div className="flex items-center gap-2 min-w-0">
                               <span
                                 className="w-2.5 h-2.5 rounded-full shrink-0"
-                                style={{ backgroundColor: DEPT_PALETTE[idx % DEPT_PALETTE.length] }}
+                                style={{
+                                  backgroundColor:
+                                    DEPT_PALETTE[idx % DEPT_PALETTE.length],
+                                }}
                               />
-                              <span className="font-black text-stone-800 truncate text-[11px]" title={item.name}>
+                              <span
+                                className="font-black text-stone-800 truncate text-[11px]"
+                                title={item.name}
+                              >
                                 {item.name}
                               </span>
                             </div>
@@ -971,7 +1025,6 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                   INTENT GROUP 3: ROSTER & MENTOR ADVISORY (ACTIONABLE OVERVIEW)
               ══════════════════════════════════════════════════════════════════ */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-
                 {/* LEFT: TEAM MEMBERS ROSTER (7 COLS) */}
                 <div className="lg:col-span-7 bg-white border-2 border-[#D8CFBC] p-5 sm:p-6 rounded-3xl shadow-xs space-y-4">
                   <div className="flex items-center justify-between border-b border-stone-100 pb-3">
@@ -984,7 +1037,10 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                           Team Members Roster
                         </h3>
                         <p className="text-[10px] text-stone-400 font-medium">
-                          {studentMembers.length} {studentMembers.length === 1 ? 'Student Participant' : 'Student Participants'}
+                          {studentMembers.length}{" "}
+                          {studentMembers.length === 1
+                            ? "Student Participant"
+                            : "Student Participants"}
                         </p>
                       </div>
                     </div>
@@ -992,17 +1048,28 @@ export const MentorProjectWorkspacePage: React.FC = () => {
 
                   {studentMembers.length === 0 ? (
                     <div className="p-8 text-center bg-[#FAF8F5] rounded-2xl border border-[#E8DFD1]">
-                      <p className="text-xs text-stone-500 font-medium">No student members found in this team.</p>
+                      <p className="text-xs text-stone-500 font-medium">
+                        No student members found in this team.
+                      </p>
                     </div>
                   ) : (
                     <div className="space-y-2.5">
                       {studentMembers.map((tm: any, idx: number) => {
                         const u = tm.User || tm.user || {};
-                        const isLeader = tm.is_leader || tm.role === 'leader';
-                        const name = u.display_name || u.name || u.username || 'Student Member';
-                        const email = u.email || 'Email not provided';
-                        const batch = u.academic_year || u.program_year || tm.academic_year || 'Batch Pending';
-                        const dept = u.department || tm.department || 'Dept Pending';
+                        const isLeader = tm.is_leader || tm.role === "leader";
+                        const name =
+                          u.display_name ||
+                          u.name ||
+                          u.username ||
+                          "Student Member";
+                        const email = u.email || "Email not provided";
+                        const batch =
+                          u.academic_year ||
+                          u.program_year ||
+                          tm.academic_year ||
+                          "Batch Pending";
+                        const dept =
+                          u.department || tm.department || "Dept Pending";
 
                         return (
                           <div
@@ -1024,7 +1091,9 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-[10px] text-stone-500 truncate">{email}</p>
+                                <p className="text-[10px] text-stone-500 truncate">
+                                  {email}
+                                </p>
                                 <div className="flex items-center gap-1.5 pt-1 text-[10px] text-stone-600">
                                   <span className="font-semibold bg-white px-1.5 py-0.2 rounded border border-[#E8DFD1]">
                                     🎓 {batch}
@@ -1069,7 +1138,10 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                   </div>
 
                   {/* RECOMMENDATION FORM */}
-                  <form onSubmit={handleRecommendComposition} className="space-y-3.5 bg-[#FAF8F5] p-4 rounded-2xl border border-[#E8DFD1]">
+                  <form
+                    onSubmit={handleRecommendComposition}
+                    className="space-y-3.5 bg-[#FAF8F5] p-4 rounded-2xl border border-[#E8DFD1]"
+                  >
                     {/* BATCH RECOMMENDATIONS */}
                     <div className="space-y-1.5">
                       <label className="text-[10px] font-black uppercase tracking-wider text-stone-600 block">
@@ -1153,28 +1225,38 @@ export const MentorProjectWorkspacePage: React.FC = () => {
                         >
                           <div className="flex items-center justify-between text-[10px]">
                             <div className="flex items-center gap-1.5">
-                              <span className="font-black text-stone-900">{rec.mentor_name || 'Faculty Mentor'}</span>
+                              <span className="font-black text-stone-900">
+                                {rec.mentor_name || "Faculty Mentor"}
+                              </span>
                               <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-[#1B4332] text-[9px] font-black uppercase">
                                 Mentor
                               </span>
                             </div>
                             <span className="text-stone-400 font-mono text-[10px]">
-                              {rec.created_at ? new Date(rec.created_at).toLocaleDateString() : 'Recent'}
+                              {rec.created_at
+                                ? new Date(rec.created_at).toLocaleDateString()
+                                : "Recent"}
                             </span>
                           </div>
 
                           <div className="space-y-1.5">
                             {rec.recommended_batch_changes && (
                               <div className="text-[11px] text-stone-700 bg-white px-2.5 py-1.5 rounded-xl border border-[#E8DFD1] flex items-center gap-1.5">
-                                <span className="font-bold text-stone-500 shrink-0">🎓 Batch:</span>
+                                <span className="font-bold text-stone-500 shrink-0">
+                                  🎓 Batch:
+                                </span>
                                 <span>{rec.recommended_batch_changes}</span>
                               </div>
                             )}
 
                             {rec.recommended_department_balance && (
                               <div className="text-[11px] text-stone-700 bg-white px-2.5 py-1.5 rounded-xl border border-[#E8DFD1] flex items-center gap-1.5">
-                                <span className="font-bold text-stone-500 shrink-0">🏛️ Dept:</span>
-                                <span>{rec.recommended_department_balance}</span>
+                                <span className="font-bold text-stone-500 shrink-0">
+                                  🏛️ Dept:
+                                </span>
+                                <span>
+                                  {rec.recommended_department_balance}
+                                </span>
                               </div>
                             )}
 

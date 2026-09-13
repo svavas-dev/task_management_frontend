@@ -533,6 +533,16 @@ function App() {
                 }
               />
               <Route
+                path="/events/:eventId/my-teams"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<DashboardSkeleton />}>
+                      <ParticipantDashboard />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/participant-dashboard"
                 element={
                   <ProtectedRoute>

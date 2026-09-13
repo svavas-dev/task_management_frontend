@@ -480,7 +480,7 @@ export const MentorAdvisorProfile: React.FC = () => {
         profilePhoto: photoBase64,
         avatar_url: photoBase64,
         display_name: fullName,
-        role: mentorType === "faculty" ? "faculty" : "industry_expert",
+        role: "mentor",
         mentor_role: mentorType,
         is_profile_complete: true,
       };

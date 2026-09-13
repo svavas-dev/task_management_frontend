@@ -70,7 +70,6 @@ export const CreateTeamPage: React.FC = () => {
   const [mentorEmailInput, setMentorEmailInput] = useState<string>('');
   const [verifyingMentor, setVerifyingMentor] = useState<boolean>(false);
   const [verifiedMentorResult, setVerifiedMentorResult] = useState<any | null>(null);
-  const [mentorType, setMentorType] = useState<'faculty' | 'industry'>('faculty');
   const [mentorError, setMentorError] = useState<string | null>(null);
   const [addedMentors, setAddedMentors] = useState<VerifiedMentor[]>([]);
 
@@ -374,9 +373,6 @@ export const CreateTeamPage: React.FC = () => {
           return;
         }
         setVerifiedMentorResult(res.user);
-        if (res.user.mentorType) {
-          setMentorType(res.user.mentorType);
-        }
       } else {
         setMentorError(
           res?.message || 'Email not found in verified faculty/mentor dataset for this event.'
@@ -398,14 +394,14 @@ export const CreateTeamPage: React.FC = () => {
       email: verifiedMentorResult.email,
       empCode: verifiedMentorResult.empCode,
       department: verifiedMentorResult.department,
-      mentorType: mentorType,
+      mentorType: 'faculty',
     };
 
     setAddedMentors([...addedMentors, newMentor]);
     setMentorEmailInput('');
     setVerifiedMentorResult(null);
     setMentorError(null);
-    toast.success(`Added ${newMentor.name} as ${newMentor.mentorType === 'faculty' ? 'Faculty Mentor' : 'Industry Mentor'}!`);
+    toast.success(`Added ${newMentor.name} as Faculty Mentor!`);
   };
 
   const handleRemoveMentor = async (emailToRemove: string) => {
@@ -1111,29 +1107,25 @@ export const CreateTeamPage: React.FC = () => {
                             </div>
                           </div>
 
-                          {/* Compulsory Mentor Role Selection */}
-                          <div className="pt-2 border-t border-amber-200 flex flex-col sm:flex-row sm:items-center gap-3">
-                            <label className="text-xs font-black text-stone-800 uppercase tracking-wider shrink-0">
-                              Mentor Role <span className="text-red-500">*</span>
-                            </label>
-
-                            <select
-                              value={mentorType}
-                              onChange={(e) => setMentorType(e.target.value as 'faculty' | 'industry')}
-                              className="flex-1 px-3 py-2 text-xs rounded-xl border border-amber-300 bg-white font-bold text-stone-800 focus:outline-none"
-                              required
-                            >
-                              <option value="faculty">Faculty Mentor (Academic Advisory)</option>
-                              <option value="industry">Industry Mentor (Corporate / Technical)</option>
-                            </select>
+                          {/* Compulsory Mentor Role Display */}
+                          <div className="pt-2 border-t border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-black text-stone-800 uppercase tracking-wider">
+                                Mentor Role:
+                              </span>
+                              <span className="px-3 py-1 rounded-xl bg-[#1B4332]/10 text-[#1B4332] border border-[#1B4332]/25 text-xs font-black flex items-center gap-1.5">
+                                <GraduationCap className="w-3.5 h-3.5" />
+                                <span>Faculty Mentor (Academic Advisory)</span>
+                              </span>
+                            </div>
 
                             <button
                               type="button"
                               onClick={handleAddMentor}
-                              className="px-4 py-2 rounded-xl bg-[#1B4332] text-white text-xs font-black uppercase tracking-wider hover:bg-[#2D6A4F] cursor-pointer shrink-0 flex items-center gap-1.5"
+                              className="px-4 py-2 rounded-xl bg-[#1B4332] text-white text-xs font-black uppercase tracking-wider hover:bg-[#2D6A4F] cursor-pointer shrink-0 flex items-center gap-1.5 shadow-xs"
                             >
                               <Plus className="w-3.5 h-3.5" />
-                              <span>Add Mentor</span>
+                              <span>Add Faculty Mentor</span>
                             </button>
                           </div>
                         </div>

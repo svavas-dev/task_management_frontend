@@ -390,22 +390,22 @@ export const SubmissionsFeedbackTab: React.FC<SubmissionsFeedbackTabProps> = ({
       return (
         <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-900 border border-emerald-300 flex items-center gap-1">
           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
-          <span>Accepted by Mentor</span>
+          <span>Reviewed & Endorsed</span>
         </span>
       );
     }
     if (sub.status === 'revision_requested') {
       return (
-        <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300 flex items-center gap-1 animate-pulse">
+        <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300 flex items-center gap-1">
           <AlertCircle className="w-3.5 h-3.5 text-amber-700" />
-          <span>Revision Requested</span>
+          <span>Revision Recommended</span>
         </span>
       );
     }
     return (
       <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-100 text-blue-900 border border-blue-300 flex items-center gap-1">
         <Clock className="w-3.5 h-3.5 text-blue-700" />
-        <span>Under Review</span>
+        <span>Submitted & Active</span>
       </span>
     );
   };
@@ -446,7 +446,7 @@ export const SubmissionsFeedbackTab: React.FC<SubmissionsFeedbackTabProps> = ({
               )}
               {isMentor && (
                 <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[10px] font-black uppercase">
-                  Mentor: Review & Evaluation Gateway
+                  Mentor: Advisory Review Active
                 </span>
               )}
             </div>
@@ -454,9 +454,7 @@ export const SubmissionsFeedbackTab: React.FC<SubmissionsFeedbackTabProps> = ({
               Project Deliverables, Version Control & Mentor Review
             </h2>
             <p className="text-xs text-stone-600 font-medium max-w-3xl mt-1 leading-relaxed">
-              Upload your hackathon deliverables across the 3 mandatory channels. Faculty & Industry Mentors review
-              submissions, provide targeted feedback, or recommend revisions. Only mentor-accepted presentation decks are
-              forwarded to the official judging evaluators.
+              Upload your hackathon deliverables across the 3 mandatory channels. Once the team leader submits, your presentation is immediately active for evaluation. Mentors provide advisory feedback; when the leader uploads a new version, that version immediately becomes the active submission for evaluation.
             </p>
           </div>
         </div>
@@ -666,34 +664,37 @@ export const SubmissionsFeedbackTab: React.FC<SubmissionsFeedbackTabProps> = ({
                       <Upload className="w-4 h-4" />
                       <span>Upload Deliverable</span>
                     </button>
-                  ) : isAccepted ? (
-                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-center text-xs font-bold text-emerald-800 flex items-center justify-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                      <span>Accepted by Mentor. Version Locked.</span>
-                    </div>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveUploadCategory(catKey);
-                        setUploadTitle(sub.title || config.title);
-                        setSelectedFile(null);
-                        setFileError(null);
-                        setRevisionNotes('');
-                      }}
-                      className={`w-full py-3 rounded-xl text-xs font-black uppercase tracking-wider shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                        isRevisionRequested
-                          ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                          : 'bg-stone-900 hover:bg-stone-800 text-white'
-                      }`}
-                    >
-                      <Upload className="w-4 h-4" />
-                      <span>
-                        {isRevisionRequested
-                          ? `Upload Requested Revision (v${sub.current_version + 1})`
-                          : `Upload New Version (v${sub.current_version + 1})`}
-                      </span>
-                    </button>
+                    <div className="space-y-2">
+                      {isAccepted && (
+                        <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-center text-xs font-bold text-emerald-800 flex items-center justify-center gap-2">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                          <span>v{sub.current_version} Endorsed by Mentor. Leader can still upload newer version if desired.</span>
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveUploadCategory(catKey);
+                          setUploadTitle(sub.title || config.title);
+                          setSelectedFile(null);
+                          setFileError(null);
+                          setRevisionNotes('');
+                        }}
+                        className={`w-full py-3 rounded-xl text-xs font-black uppercase tracking-wider shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                          isRevisionRequested
+                            ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                            : 'bg-stone-900 hover:bg-stone-800 text-white'
+                        }`}
+                      >
+                        <Upload className="w-4 h-4" />
+                        <span>
+                          {isRevisionRequested
+                            ? `Upload Requested Revision (v${sub.current_version + 1})`
+                            : `Upload New Version (v${sub.current_version + 1})`}
+                        </span>
+                      </button>
+                    </div>
                   )}
                 </div>
               )}
@@ -751,7 +752,7 @@ export const SubmissionsFeedbackTab: React.FC<SubmissionsFeedbackTabProps> = ({
                           href={sub.file_url}
                           target="_blank"
                           rel="noreferrer"
-                          className="p-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-700 border border-stone-200 transition-all"
+                          className="p-1.5 rounded-lg bg-white hover:bg-stone-100 text-[#1B4332] border border-stone-200 transition-all"
                           title="Download File"
                         >
                           <Download className="w-3.5 h-3.5" />
@@ -759,25 +760,22 @@ export const SubmissionsFeedbackTab: React.FC<SubmissionsFeedbackTabProps> = ({
                       </div>
                     </div>
 
-                    {/* Historical Prior Versions */}
-                    {sub.versions.map((ver: any) => (
+                    {/* Historical Revisions */}
+                    {sub.versions.map((ver: any, idx: number) => (
                       <div
-                        key={ver.version}
-                        className="p-3 rounded-xl bg-[#FAF8F5] border border-stone-200 flex items-center justify-between gap-3 text-xs"
+                        key={idx}
+                        className="p-3 rounded-xl bg-stone-50 border border-stone-200 flex items-center justify-between gap-3 text-xs"
                       >
-                        <div className="space-y-0.5 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded-md bg-stone-200 text-stone-800 font-mono font-black text-[10px] shrink-0">
-                              v{ver.version}
-                            </span>
-                            <span className="text-stone-700 font-bold truncate" title={ver.file_name}>
-                              {ver.file_name}
-                            </span>
-                          </div>
-                          <div className="text-[10px] text-stone-400 font-medium pl-0.5">
-                            Archived on {new Date(ver.submitted_at).toLocaleDateString()}
-                            {ver.notes && <span className="italic ml-1 font-normal text-stone-500">"{ver.notes}"</span>}
-                          </div>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="px-2 py-0.5 rounded-md bg-stone-200 text-stone-700 font-mono font-bold text-[10px] shrink-0">
+                            v{ver.version}
+                          </span>
+                          <span className="text-stone-700 truncate font-medium" title={ver.file_name}>
+                            {ver.file_name}
+                          </span>
+                          <span className="text-[9px] text-stone-400 shrink-0 font-medium">
+                            {new Date(ver.created_at).toLocaleDateString()}
+                          </span>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           <button
@@ -789,7 +787,7 @@ export const SubmissionsFeedbackTab: React.FC<SubmissionsFeedbackTabProps> = ({
                                 version: ver.version,
                               })
                             }
-                            className="p-1.5 rounded-lg bg-white hover:bg-stone-100 text-[#1B4332] border border-stone-200 transition-all cursor-pointer"
+                            className="p-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-700 border border-stone-200 transition-all cursor-pointer"
                             title="View Historical Version"
                           >
                             <Eye className="w-3.5 h-3.5" />
@@ -840,10 +838,10 @@ export const SubmissionsFeedbackTab: React.FC<SubmissionsFeedbackTabProps> = ({
               </div>
 
               {/* Mentor Review Controls (Visible to Mentor Only) */}
-              {isMentor && sub && !isAccepted && (
+              {isMentor && sub && (
                 <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3">
                   <span className="text-xs font-black uppercase tracking-wider text-emerald-900 block">
-                    Mentor Evaluation Actions (v{sub.current_version})
+                    Mentor Advisory Review (v{sub.current_version})
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button
@@ -862,12 +860,12 @@ export const SubmissionsFeedbackTab: React.FC<SubmissionsFeedbackTabProps> = ({
                       type="button"
                       onClick={() => {
                         setMentorReviewModal({ submission: sub, action: 'accept' });
-                        setMentorFeedbackText('Submission accepted as valid deliverable.');
+                        setMentorFeedbackText('Submission reviewed and endorsed.');
                       }}
                       className="py-2.5 px-4 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black uppercase tracking-wider transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>Accept Deliverable</span>
+                      <span>Endorse Deliverable</span>
                     </button>
                   </div>
                 </div>
@@ -1165,8 +1163,7 @@ export const SubmissionsFeedbackTab: React.FC<SubmissionsFeedbackTabProps> = ({
                 <div className="p-3 rounded-2xl bg-purple-50 border border-purple-200 text-purple-900 flex items-start gap-2">
                   <Award className="w-4 h-4 text-purple-700 shrink-0 mt-0.5" />
                   <p className="text-[11px] leading-relaxed">
-                    <strong>Evaluator Promotion:</strong> Accepting this Idea PPT will immediately forward it to the
-                    evaluation panel for hackathon scoring.
+                    <strong>Advisory Endorsement:</strong> This presentation is already active in the evaluation queue. Your review and endorsement will be recorded for the team and event management.
                   </p>
                 </div>
               )}
@@ -1175,9 +1172,7 @@ export const SubmissionsFeedbackTab: React.FC<SubmissionsFeedbackTabProps> = ({
                 <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-2">
                   <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                   <p className="text-[11px] leading-relaxed">
-                    <strong>Version Control:</strong> Recommending revision will update the status to "Revision
-                    Requested". When the leader re-uploads, version tracking will automatically increment to v
-                    {mentorReviewModal.submission.current_version + 1}.
+                    <strong>Advisory Revision Recommendation:</strong> The team will be notified of your feedback. When the leader uploads a revised version, version tracking will automatically increment to v{mentorReviewModal.submission.current_version + 1} and become the active evaluation submission.
                   </p>
                 </div>
               )}
@@ -1207,7 +1202,7 @@ export const SubmissionsFeedbackTab: React.FC<SubmissionsFeedbackTabProps> = ({
                   ) : (
                     <>
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>Confirm {mentorReviewModal.action === 'accept' ? 'Acceptance' : 'Revision Request'}</span>
+                      <span>Confirm {mentorReviewModal.action === 'accept' ? 'Endorsement' : 'Revision Recommendation'}</span>
                     </>
                   )}
                 </button>

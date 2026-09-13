@@ -110,7 +110,7 @@ const FooterSection: React.FC = () => {
             <ul className="space-y-2 text-sm font-medium text-[#FAF9F6]/80">
               <li className="flex items-center gap-2">
                 <Mail size={12} className="text-[#BFB09C]" />
-                <span>services@sthitih.com.com</span>
+                <span>services@sthitih.com</span>
               </li>
               <li className="flex items-center gap-2">
                 <MapPin size={12} className="text-[#BFB09C]" />

@@ -27,6 +27,7 @@ import { useMentorProjects } from '@/hooks/useMentorProjects';
 import { EventService } from '@/services/event.service';
 import { StudentProfileService } from '@/services/studentProfile.service';
 import LeaderTasksTab from '@/pages/ProjectLeader/Dashboard/TasksTab/index';
+import { formatFriendlyDateRange } from '@/utils/dateFormatter';
 
 const GeneralMentorDashboard: React.FC<{
   projects: any[];
@@ -340,46 +341,57 @@ const GeneralMentorDashboard: React.FC<{
                   <p className="text-xs text-gray-400">This institution has no active events at the moment.</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-5">
-                  {instituteTeamsData.events.map((ev: any) => (
-                    <div
-                      key={ev.id}
-                      onClick={() => navigate(`/events/${ev.id}`)}
-                      className="bg-white rounded-2xl p-5 border border-[#E5DEC9] shadow-xs hover:shadow-md hover:border-[#2D6A4F] transition-all cursor-pointer flex flex-col justify-between min-h-[160px] text-left group"
-                    >
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-md bg-emerald-50 text-[#2D6A4F] border border-emerald-200">
-                            {ev.event_type || ev.type || 'HACKATHON'}
-                          </span>
-                          <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-stone-100 text-stone-600">
-                            {ev.status || 'ACTIVE'}
-                          </span>
-                        </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                  {instituteTeamsData.events.map((ev: any) => {
+                    const hostCollege =
+                      selectedInstitute?.client?.name ||
+                      ev.client?.name ||
+                      ev.host_college ||
+                      ev.organizer_name ||
+                      "Campus Institution";
+                    const formattedDate = formatFriendlyDateRange(ev.start_date, ev.end_date);
 
-                        <h3 className="text-base font-black text-[#2C1810] group-hover:text-[#2D6A4F] transition-colors leading-snug line-clamp-2">
-                          {ev.name}
-                        </h3>
-
-                        {(ev.start_date || ev.end_date) && (
-                          <div className="flex items-center gap-1.5 text-xs text-gray-400 font-bold">
-                            <Clock className="w-3.5 h-3.5 text-gray-400" />
-                            <span>
-                              {[
-                                ev.start_date ? new Date(ev.start_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : null,
-                                ev.end_date ? new Date(ev.end_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : null
-                              ].filter(Boolean).join(' - ')}
+                    return (
+                      <div
+                        key={ev.id}
+                        onClick={() => navigate(`/events/${ev.id}`)}
+                        className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E5DEC9] shadow-xs hover:shadow-md hover:border-[#2D6A4F] transition-all cursor-pointer flex flex-col justify-between min-h-[220px] text-left group"
+                      >
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-md bg-emerald-50 text-[#2D6A4F] border border-emerald-200">
+                              {ev.event_type || ev.type || "HACKATHON"}
+                            </span>
+                            <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-md bg-stone-100 text-stone-600">
+                              {ev.status || "ACTIVE"}
                             </span>
                           </div>
-                        )}
-                      </div>
 
-                      <div className="pt-3 border-t border-[#E5DEC9]/60 flex items-center justify-between mt-3">
-                        <span className="text-xs font-black text-[#2D6A4F]">View Event Hub &amp; Notices</span>
-                        <ChevronRight className="w-4 h-4 text-[#2D6A4F] group-hover:translate-x-0.5 transition-transform" />
+                          <div>
+                            <h3 className="text-base font-black text-[#2C1810] group-hover:text-[#2D6A4F] transition-colors leading-snug line-clamp-2">
+                              {ev.name}
+                            </h3>
+                            <p className="text-xs text-[#2D6A4F] font-bold mt-1 flex items-center gap-1.5">
+                              <Building2 className="w-3.5 h-3.5 text-[#2D6A4F] shrink-0" />
+                              <span className="truncate">{hostCollege}</span>
+                            </p>
+                          </div>
+
+                          {formattedDate && (
+                            <div className="flex items-center gap-1.5 text-xs text-stone-600 font-bold pt-1">
+                              <Clock className="w-3.5 h-3.5 text-stone-500 shrink-0" />
+                              <span>{formattedDate}</span>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="pt-4 border-t border-[#E5DEC9]/60 flex items-center justify-between mt-4">
+                          <span className="text-xs font-black text-[#2D6A4F]">View Event Hub &amp; Notices</span>
+                          <ChevronRight className="w-4 h-4 text-[#2D6A4F] group-hover:translate-x-0.5 transition-transform" />
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -413,57 +425,63 @@ const GeneralMentorDashboard: React.FC<{
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                 {sthitihInstitutes.map((inst: any) => {
                   const client = inst.client || {};
+                  const locationString = [client.city, client.state, client.country].filter(Boolean).join(", ");
+                  const institutionType = client.institution_type || client.type || "Higher Education & Technical Institute";
+
                   return (
                     <div
                       key={inst.client_id}
                       onClick={() => {
                         const next = new URLSearchParams(searchParams);
-                        next.set('institution', inst.client_id);
+                        next.set("institution", inst.client_id);
                         setSearchParams(next);
                       }}
-                      className="bg-white rounded-2xl p-5 shadow-xs border border-[#E5DEC9] border-l-[5px] border-l-[#C66B3D] flex flex-col justify-between min-h-[170px] cursor-pointer hover:shadow-md hover:border-[#C66B3D] transition-all duration-200 group text-left"
+                      className="bg-white rounded-3xl p-6 sm:p-7 shadow-xs border border-[#E5DEC9] border-l-[6px] border-l-[#C66B3D] flex flex-col justify-between min-h-[210px] cursor-pointer hover:shadow-md hover:border-[#C66B3D] transition-all duration-200 group text-left"
                     >
                       <div>
                         <div className="flex justify-between items-start mb-3">
                           <span className="text-[10px] font-mono font-black tracking-widest text-[#C66B3D] uppercase bg-[#FAF5EE] px-2 py-0.5 rounded border border-[#E5DEC9]">
-                            {client.code || 'CLIENT'}
+                            {client.code || "CLIENT"}
                           </span>
                           <span className="text-[9px] font-black px-2 py-0.5 rounded uppercase bg-emerald-50 text-emerald-800 border border-emerald-200">
                             Access Active
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-start gap-3.5">
                           {client.logo_url ? (
                             <img
                               src={client.logo_url}
                               alt={client.name}
-                              className="w-11 h-11 rounded-xl object-contain border border-[#E5DEC9] bg-white p-1 shrink-0"
+                              className="w-12 h-12 rounded-2xl object-contain border border-[#E5DEC9] bg-white p-1 shrink-0"
                             />
                           ) : (
-                            <div className="w-11 h-11 rounded-xl bg-[#C66B3D]/10 text-[#C66B3D] font-black flex items-center justify-center border border-[#C66B3D]/20 shrink-0">
-                              <Building2 className="w-5 h-5" />
+                            <div className="w-12 h-12 rounded-2xl bg-[#C66B3D]/10 text-[#C66B3D] font-black flex items-center justify-center border border-[#C66B3D]/20 shrink-0">
+                              <Building2 className="w-6 h-6" />
                             </div>
                           )}
-                          <div>
-                            <h3 className="text-base font-black text-[#2C1810] group-hover:text-[#2D6A4F] transition-colors leading-snug">
+                          <div className="min-w-0">
+                            <h3 className="text-base font-black text-[#2C1810] group-hover:text-[#2D6A4F] transition-colors leading-snug line-clamp-2">
                               {client.name}
                             </h3>
-                            {(client.city || client.state) && (
-                              <p className="text-[11px] text-gray-500 font-semibold mt-0.5">
-                                {[client.city, client.state].filter(Boolean).join(', ')}
+                            {locationString && (
+                              <p className="text-[11px] text-stone-500 font-bold mt-0.5 truncate">
+                                {locationString}
                               </p>
                             )}
+                            <span className="inline-block mt-1 text-[10px] font-bold text-[#8C5E48] bg-[#FDF8F5] px-2 py-0.5 rounded-md border border-[#F3E7DF] truncate max-w-full">
+                              {institutionType}
+                            </span>
                           </div>
                         </div>
                       </div>
 
-                      <div className="pt-3 border-t border-[#E5DEC9]/80 flex items-center justify-between mt-4">
-                        <span className="text-xs font-bold text-gray-500">
-                          {inst.events_count || (inst.events || []).length || 0} Events
+                      <div className="pt-4 border-t border-[#E5DEC9]/80 flex items-center justify-between mt-4">
+                        <span className="text-xs font-black text-stone-600">
+                          {inst.events_count || (inst.events || []).length || 0} Active Events
                         </span>
                         <span className="text-xs font-black text-[#C66B3D] group-hover:text-[#2D6A4F] group-hover:translate-x-0.5 transition-all flex items-center gap-1 uppercase tracking-wider">
                           <span>Open Workspace &gt;</span>
@@ -498,26 +516,33 @@ const GeneralMentorDashboard: React.FC<{
                     </div>
                   </div>
                 ))}
-                {directProjects.map((project: any) => (
-                  <div
-                    key={`proj-${project.id}`}
-                    onClick={() => handleCardClick(project)}
-                    className="bg-white rounded-2xl p-5 shadow-xs border border-[#E5DEC9] border-l-[5px] border-l-[#2D6A4F] flex flex-col justify-between min-h-[170px] cursor-pointer hover:shadow-md transition-all text-left group"
-                  >
-                    <div>
-                      <span className="text-[10px] font-black text-[#C66B3D] uppercase block mb-1">
-                        {project.category || "PROJECT"}
-                      </span>
-                      <h3 className="text-base font-black text-[#2C1810] group-hover:text-[#2D6A4F] transition-colors">
-                        {project.title}
-                      </h3>
+                {directProjects.map((project: any) => {
+                  const menteeCount = Array.isArray(project.members)
+                    ? project.members.length
+                    : (typeof project.memberCount === 'number'
+                      ? project.memberCount
+                      : (typeof project.members === 'number' ? project.members : 1));
+                  return (
+                    <div
+                      key={`proj-${project.id}`}
+                      onClick={() => handleCardClick(project)}
+                      className="bg-white rounded-2xl p-5 shadow-xs border border-[#E5DEC9] border-l-[5px] border-l-[#2D6A4F] flex flex-col justify-between min-h-[170px] cursor-pointer hover:shadow-md transition-all text-left group"
+                    >
+                      <div>
+                        <span className="text-[10px] font-black text-[#C66B3D] uppercase block mb-1">
+                          {project.category || project.projectCategory || "PROJECT"}
+                        </span>
+                        <h3 className="text-base font-black text-[#2C1810] group-hover:text-[#2D6A4F] transition-colors">
+                          {project.title || project.projectTitle || project.Teamname || "Project"}
+                        </h3>
+                      </div>
+                      <div className="pt-3 border-t border-[#E5DEC9] flex justify-between items-center mt-4">
+                        <span className="text-xs text-gray-400 font-bold">{menteeCount} Mentees</span>
+                        <span className="font-black text-xs text-[#2D6A4F]">ENTER &gt;</span>
+                      </div>
                     </div>
-                    <div className="pt-3 border-t border-[#E5DEC9] flex justify-between items-center mt-4">
-                      <span className="text-xs text-gray-400 font-bold">{project.members || 1} Mentees</span>
-                      <span className="font-black text-xs text-[#2D6A4F]">ENTER &gt;</span>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

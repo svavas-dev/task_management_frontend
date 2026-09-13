@@ -140,8 +140,20 @@ export const updateMyProfile = async (payload: any) => {
  * GET /profile/:userId
  */
 export const getProfileByUserId = async (userId: string) => {
-  const { data } = await apiClient.get(`/iam/teamsprofile/profile/${userId}`);
-  return data;
+  try {
+    const { data } = await apiClient.get(`/iam/teamsprofile/profile/${userId}`);
+    return data;
+  } catch (err: any) {
+    if (err?.response?.status === 404) {
+      try {
+        const { data } = await apiClient.get(`/iam/mentorsprofile/profile/${userId}`);
+        return data;
+      } catch {
+        return null;
+      }
+    }
+    throw err;
+  }
 };
 
 /**

@@ -6,7 +6,6 @@ import {
   Search,
   UserCheck,
   GraduationCap,
-  Briefcase,
   Mail,
   Building,
   CheckCircle,
@@ -71,8 +70,20 @@ export const FacultyMentorsSelectPage: React.FC = () => {
             EventService.getMyTeamForEvent(eventId).catch(() => null),
           ]);
           const filteredMentors = (Array.isArray(mentors) ? mentors : []).filter(
-            (m: any) => (m.role === 'mentor' || m.role === 'faculty' || m.role === 'industry_expert' || Boolean(m.mentor_type)) &&
-              m.role !== 'participant' && m.role !== 'student' && m.role !== 'faculty_coordinator' && m.role !== 'organization_admin' && m.role !== 'coordinator'
+            (m: any) =>
+              (m.role === 'mentor' || m.role === 'faculty') &&
+              m.role !== 'industry_expert' &&
+              m.role !== 'industry_mentor' &&
+              m.mentor_type !== 'industry' &&
+              m.mentor_type !== 'industry_mentor' &&
+              m.mentor_type !== 'sthitih' &&
+              !m.company_name &&
+              !m.company &&
+              m.role !== 'participant' &&
+              m.role !== 'student' &&
+              m.role !== 'faculty_coordinator' &&
+              m.role !== 'organization_admin' &&
+              m.role !== 'coordinator'
           );
           setMentorsList(filteredMentors);
           if (teamData) setUserTeam(teamData);
@@ -111,22 +122,14 @@ export const FacultyMentorsSelectPage: React.FC = () => {
         setVerifiedFaculty(faculty);
         toast.success(`Verified: ${faculty.name} (${faculty.department || 'Faculty Advisor'})`);
       } else {
-        // Allow onboarding as custom faculty mentor
-        setVerifiedFaculty({
-          name: trimmed.split('@')[0].replace('.', ' ').toUpperCase(),
-          email: trimmed,
-          department: 'Institutional Advisor',
-          title: 'Faculty Mentor',
-        });
-        toast.success('Faculty email confirmed.');
+        const errMsg = 'This email is not registered as a faculty mentor for this event. Only faculty mentors uploaded by your event organizer can be invited.';
+        setVerificationError(errMsg);
+        toast.error(errMsg);
       }
-    } catch {
-      setVerifiedFaculty({
-        name: trimmed.split('@')[0].replace('.', ' ').toUpperCase(),
-        email: trimmed,
-        department: 'Institutional Advisor',
-        title: 'Faculty Mentor',
-      });
+    } catch (err: any) {
+      const errMsg = err?.response?.data?.message || 'Faculty verification failed. Only faculty mentors uploaded by your event organizer can be invited.';
+      setVerificationError(errMsg);
+      toast.error(errMsg);
     } finally {
       setIsVerifying(false);
     }
@@ -187,8 +190,6 @@ export const FacultyMentorsSelectPage: React.FC = () => {
   // Extract Departments for Filter
   const departments = [
     'ALL',
-    'Faculty Mentors',
-    'Industry Mentors',
     'Computer Science & Engineering',
     'Information Technology',
     'Artificial Intelligence & Data Science',
@@ -201,7 +202,6 @@ export const FacultyMentorsSelectPage: React.FC = () => {
     const name = (m.name || m.display_name || '').toLowerCase();
     const dept = (m.department || '').toLowerCase();
     const inst = (m.institution || m.college_institution || '').toLowerCase();
-    const comp = (m.company_name || '').toLowerCase();
     const desig = (m.designation || m.title || '').toLowerCase();
     const email = (m.email || '').toLowerCase();
     const specs = [
@@ -216,15 +216,12 @@ export const FacultyMentorsSelectPage: React.FC = () => {
       name.includes(q) ||
       dept.includes(q) ||
       inst.includes(q) ||
-      comp.includes(q) ||
       desig.includes(q) ||
       email.includes(q) ||
       specs.some((s: string) => s.includes(q));
 
     const matchDept =
       selectedDept === 'ALL' ||
-      (selectedDept === 'Faculty Mentors' && (m.mentor_type === 'faculty' || (!m.mentor_type && !m.company_name))) ||
-      (selectedDept === 'Industry Mentors' && (m.mentor_type === 'industry' || Boolean(m.company_name))) ||
       m.department === selectedDept;
 
     return matchSearch && matchDept;
@@ -313,7 +310,6 @@ export const FacultyMentorsSelectPage: React.FC = () => {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {filteredMentors.map((mentor) => {
-                  const isIndustry = mentor.mentor_type === 'industry' || Boolean(mentor.company_name);
                   const expertiseList = Array.isArray(mentor.areas_of_expertise) && mentor.areas_of_expertise.length > 0
                     ? mentor.areas_of_expertise
                     : (Array.isArray(mentor.mentorship_areas) && mentor.mentorship_areas.length > 0
@@ -351,7 +347,7 @@ export const FacultyMentorsSelectPage: React.FC = () => {
                                 {mentor.display_name || mentor.name}
                               </h3>
                               <p className="text-[11.5px] font-bold text-stone-700 mt-0.5">
-                                {mentor.designation || (isIndustry ? 'Industry Expert & Technical Advisor' : 'Professor & Research Faculty')}
+                                {mentor.designation || 'Professor & Research Faculty'}
                               </p>
                             </div>
                           </div>
@@ -361,13 +357,9 @@ export const FacultyMentorsSelectPage: React.FC = () => {
                               <CheckCircle2 className="w-2.5 h-2.5 text-emerald-700" />
                               <span>{mentor.verification_status || 'VERIFIED'}</span>
                             </span>
-                            <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase flex items-center gap-1 border ${
-                              isIndustry
-                                ? 'bg-amber-50 text-[#C66B3D] border-[#C66B3D]/30'
-                                : 'bg-emerald-50 text-[#2D6A4F] border-[#2D6A4F]/30'
-                            }`}>
-                              {isIndustry ? <Briefcase className="w-2.5 h-2.5" /> : <GraduationCap className="w-2.5 h-2.5" />}
-                              <span>{isIndustry ? 'Industry Mentor' : 'Faculty Mentor'}</span>
+                            <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase flex items-center gap-1 border bg-emerald-50 text-[#2D6A4F] border-[#2D6A4F]/30">
+                              <GraduationCap className="w-2.5 h-2.5" />
+                              <span>Faculty Mentor</span>
                             </span>
                           </div>
                         </div>
@@ -393,27 +385,16 @@ export const FacultyMentorsSelectPage: React.FC = () => {
                           </div>
                         )}
 
-                        {/* INSTITUTION / COMPANY & DEPARTMENT / SECTOR */}
+                        {/* INSTITUTION & DEPARTMENT */}
                         <div className="space-y-1.5 text-xs">
-                          {isIndustry ? (
-                            <div className="flex items-center gap-1.5 text-stone-700 font-semibold">
-                              <Building className="w-3.5 h-3.5 text-[#C66B3D] shrink-0" />
-                              <span className="truncate">
-                                {mentor.company_name || 'Enterprise Technology'}
-                                {mentor.industry_sector ? ` • ${mentor.industry_sector}` : ''}
-                                {mentor.company_location ? ` (${mentor.company_location})` : ''}
-                              </span>
-                            </div>
-                          ) : (
-                            <div className="flex items-center gap-1.5 text-stone-700 font-semibold">
-                              <Building className="w-3.5 h-3.5 text-[#2D6A4F] shrink-0" />
-                              <span className="truncate">
-                                {mentor.college_institution || mentor.institution || 'Academic Institution'}
-                                {mentor.department ? ` • ${mentor.department}` : ''}
-                                {mentor.institution_location ? ` (${mentor.institution_location})` : ''}
-                              </span>
-                            </div>
-                          )}
+                          <div className="flex items-center gap-1.5 text-stone-700 font-semibold">
+                            <Building className="w-3.5 h-3.5 text-[#2D6A4F] shrink-0" />
+                            <span className="truncate">
+                              {mentor.college_institution || mentor.institution || 'Academic Institution'}
+                              {mentor.department ? ` • ${mentor.department}` : ''}
+                              {mentor.institution_location ? ` (${mentor.institution_location})` : ''}
+                            </span>
+                          </div>
 
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-1.5 text-stone-500 font-mono text-[11px] truncate">
@@ -439,7 +420,7 @@ export const FacultyMentorsSelectPage: React.FC = () => {
                         {expertiseList && expertiseList.length > 0 && (
                           <div className="pt-2 border-t border-stone-100 space-y-1.5">
                             <span className="text-[9.5px] font-black text-stone-400 uppercase tracking-wider block">
-                              {isIndustry ? 'Industry Expertise & Advisory Areas' : 'Research & Mentorship Areas'}
+                              Research & Mentorship Areas
                             </span>
                             <div className="flex flex-wrap gap-1">
                               {expertiseList.slice(0, 4).map((spec: string) => (
@@ -588,7 +569,7 @@ export const FacultyMentorsSelectPage: React.FC = () => {
                     className="w-full py-3 rounded-xl bg-[#1B4332] hover:bg-[#123124] text-white text-xs font-black shadow-md transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>Send Formal Mentorship Invitation</span>
+                    <span>Send Invite</span>
                   </button>
                 ) : (
                   <div className="w-full py-2.5 rounded-xl bg-[#FAF6F0] text-stone-500 text-xs font-bold text-center border border-[#E8DFD1]">

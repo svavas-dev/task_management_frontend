@@ -100,7 +100,7 @@ const MentorAdvisorProfileCompletion: React.FC<MentorAdvisorProfileCompletionPro
       await updateMyMentorProfile({
         ...payload,
         mentor_type: "industry",
-        role: "industry_expert",
+        role: "mentor",
       }).catch((e) => console.warn("Failed to sync mentor table:", e));
 
       toast.success("Profile initialized successfully!");

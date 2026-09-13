@@ -89,7 +89,15 @@ export const EventTeamCreationModal: React.FC<EventTeamCreationModalProps> = ({
     if (isOpen && eventId) {
       fetchPublishedPS();
       StudentProfileService.getFacultyMentors(eventId)
-        .then((facs) => setFacultyList(facs || []))
+        .then((facs) => {
+          const onlyFaculty = (facs || []).filter((f: any) =>
+            (f.role === 'mentor' || f.role === 'faculty') &&
+            f.role !== 'industry_expert' &&
+            f.mentor_type !== 'industry' &&
+            !f.company_name
+          );
+          setFacultyList(onlyFaculty);
+        })
         .catch(() => setFacultyList([]));
     }
   }, [isOpen, eventId]);
