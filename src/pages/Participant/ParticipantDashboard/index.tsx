@@ -2396,17 +2396,20 @@ const ParticipantDashboard: React.FC = () => {
   }, [mentoredProjects.length, isMentorUser, auth.isMentorOrAdvisor, auth.activeView]);
 
   const userCanEvaluateAny = useMemo(() => {
-    const allocatedCount = (mentorAllocatedData?.teams || []).length;
     const role = (user?.role || "").toLowerCase();
     const eventRole = ((selectedEvent as any)?.role || "").toLowerCase();
-    return Boolean(
-      allocatedCount > 0 ||
-      (mentorAllocatedData?.total_allocated ?? 0) > 0 ||
+    const isExplicitEvaluator =
       role.includes("evaluator") ||
       role.includes("judge") ||
       eventRole.includes("evaluator") ||
-      eventRole.includes("judge")
+      eventRole.includes("judge");
+
+    const hasEvaluationAllocations = Boolean(
+      mentorAllocatedData?.is_evaluator ||
+      (mentorAllocatedData?.teams || []).some((t: any) => t.can_evaluate)
     );
+
+    return Boolean(isExplicitEvaluator || hasEvaluationAllocations);
   }, [mentorAllocatedData, user?.role, (selectedEvent as any)?.role]);
 
   const userEventRoles = useMemo(() => {
@@ -2453,37 +2456,57 @@ const ParticipantDashboard: React.FC = () => {
         is_evaluated: false,
         evaluation: null,
         total_score: 0,
+        mentored_by_names: proj.mentored_by_names || ["You"],
+        mentored_by_text: proj.mentored_by_text || "Mentored by You",
       });
     });
 
-    // 2. Ingest evaluation allocated teams
+    // 2. Ingest allocated teams
     const allocatedList = mentorAllocatedData?.teams || [];
     allocatedList.forEach((alloc: any) => {
+      const canMentor = alloc.can_mentor !== undefined ? Boolean(alloc.can_mentor) : Boolean(isMentorUser);
+      const canEvaluate = alloc.can_evaluate !== undefined ? Boolean(alloc.can_evaluate) : false;
+
+      const mentoredByText = alloc.mentored_by_text || (canMentor ? "Mentored by You" : null);
+      const evaluatedByText = alloc.evaluated_by_text || (alloc.is_evaluated ? "Evaluated by You" : null);
+
       if (map.has(alloc.id)) {
         const existing = map.get(alloc.id);
         map.set(alloc.id, {
           ...existing,
           ...alloc,
-          canMentor: true,
-          canEvaluate: true,
-          is_evaluated: Boolean(alloc.is_evaluated || alloc.evaluation),
-          evaluation: alloc.evaluation || null,
-          total_score: alloc.total_score || alloc.evaluation?.total_score || 0,
+          canMentor: existing.canMentor || canMentor,
+          canEvaluate: existing.canEvaluate || canEvaluate,
+          is_evaluated: Boolean(alloc.is_evaluated || alloc.evaluation || existing.is_evaluated),
+          evaluation: alloc.evaluation || existing.evaluation || null,
+          total_score: alloc.total_score || alloc.evaluation?.total_score || existing.total_score || 0,
+          mentors: alloc.mentors || existing.mentors || [],
+          mentored_by_names: alloc.mentored_by_names || existing.mentored_by_names || ["You"],
+          mentored_by_text: alloc.mentored_by_text || existing.mentored_by_text || mentoredByText,
+          evaluators: alloc.evaluators || existing.evaluators || [],
+          evaluated_by_names: alloc.evaluated_by_names || existing.evaluated_by_names || [],
+          evaluated_by_text: alloc.evaluated_by_text || existing.evaluated_by_text || evaluatedByText,
         });
       } else {
         map.set(alloc.id, {
           ...alloc,
-          canMentor: false,
-          canEvaluate: true,
+          canMentor: canMentor,
+          canEvaluate: canEvaluate,
           is_evaluated: Boolean(alloc.is_evaluated || alloc.evaluation),
           evaluation: alloc.evaluation || null,
           total_score: alloc.total_score || alloc.evaluation?.total_score || 0,
+          mentors: alloc.mentors || [],
+          mentored_by_names: alloc.mentored_by_names || (canMentor ? ["You"] : []),
+          mentored_by_text: alloc.mentored_by_text || mentoredByText,
+          evaluators: alloc.evaluators || [],
+          evaluated_by_names: alloc.evaluated_by_names || [],
+          evaluated_by_text: alloc.evaluated_by_text || evaluatedByText,
         });
       }
     });
 
     return Array.from(map.values());
-  }, [mentoredProjects, mentorAllocatedData]);
+  }, [mentoredProjects, mentorAllocatedData, isMentorUser]);
 
   // Permission-Gated Role & Activity Filter Chips
   const availableRoleFilters = useMemo(() => {
@@ -3639,6 +3662,39 @@ const ParticipantDashboard: React.FC = () => {
               )}
             </div>
           </div>
+
+          {/* MENTOR & EVALUATOR ATTRIBUTION STRIP */}
+          {(teamItem.mentored_by_text || teamItem.evaluated_by_text || (teamItem.canEvaluate && !isEvaluated)) && (
+            <div className="pt-2 border-t border-stone-100 space-y-1.5">
+              {teamItem.mentored_by_text && (
+                <div className="flex items-center gap-1.5 text-[11px] text-[#1B4332] bg-[#E8F5E9]/70 border border-[#C8E6C9] px-2.5 py-1 rounded-xl font-bold shadow-2xs">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#1B4332] shrink-0" />
+                  <span className="truncate">{teamItem.mentored_by_text}</span>
+                </div>
+              )}
+
+              {teamItem.evaluated_by_text && (
+                <div className="flex items-center justify-between gap-1.5 text-[11px] text-purple-900 bg-purple-50/80 border border-purple-200 px-2.5 py-1 rounded-xl font-bold shadow-2xs">
+                  <div className="flex items-center gap-1.5 truncate">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-purple-700 shrink-0" />
+                    <span className="truncate">{teamItem.evaluated_by_text}</span>
+                  </div>
+                  {evalScore > 0 && (
+                    <span className="shrink-0 text-[10px] font-black text-purple-800 bg-purple-100/90 px-1.5 py-0.2 rounded-md">
+                      {evalScore} pts
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {teamItem.canEvaluate && !isEvaluated && !teamItem.evaluated_by_text && (
+                <div className="flex items-center gap-1.5 text-[11px] text-amber-900 bg-amber-50/70 border border-amber-200 px-2.5 py-1 rounded-xl font-bold shadow-2xs">
+                  <Clock className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                  <span className="truncate">Pending your evaluation</span>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* FOOTER BUTTON */}
