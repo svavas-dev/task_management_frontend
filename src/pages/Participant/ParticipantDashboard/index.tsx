@@ -123,12 +123,17 @@ const ParticipantDashboard: React.FC = () => {
       role === "organizer_admin" ||
       role === "org_admin" ||
       role === "industry_expert" ||
+      role.includes("judge") ||
+      role.includes("evaluator") ||
       Boolean(user?.mentor_type) ||
       auth.isMentorOrAdvisor ||
       auth.activeView === "mentor" ||
       eventRole.includes("mentor") ||
       eventRole.includes("faculty") ||
       eventRole.includes("advisor") ||
+      eventRole.includes("expert") ||
+      eventRole.includes("judge") ||
+      eventRole.includes("evaluator") ||
       localStorage.getItem("activeView") === "mentor",
     );
   }, [

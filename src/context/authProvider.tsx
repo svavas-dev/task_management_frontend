@@ -158,7 +158,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       let hasEventMentor = false;
       for (const ev of allEvents) {
         const roleStr = ((ev as any).role || '').toLowerCase().trim();
-        if (roleStr.includes('mentor') || roleStr.includes('faculty') || roleStr.includes('advisor') || roleStr === 'industry_expert') {
+        if (roleStr.includes('mentor') || roleStr.includes('faculty') || roleStr.includes('advisor') || roleStr === 'industry_expert' || roleStr.includes('judge') || roleStr.includes('evaluator')) {
           hasEventMentor = true;
           break;
         }
@@ -209,7 +209,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       for (const p of projectsWithRoles) {
         const roleStr = p.userRole?.toLowerCase().trim() || "";
-        if (roleStr.includes("mentor") || roleStr.includes("advisor") || roleStr === "industry_expert") {
+        if (roleStr.includes("mentor") || roleStr.includes("advisor") || roleStr === "industry_expert" || roleStr.includes("judge") || roleStr.includes("evaluator")) {
           hasMentorOrAdvisor = true;
           detectedMentorPath = "/mentor-dashboard";
         } else {

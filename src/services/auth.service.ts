@@ -179,19 +179,35 @@ export const getAllUsers = async () => {
 
 /**
  * Get my mentor profile
- * GET /mentor/me
+ * GET /mentorsprofile/me (with /mentor/me fallback)
  */
 export const getMyMentorProfile = async () => {
-  const res = await apiClient.get("/iam/mentor/me");
-  return res.data;
+  try {
+    const res = await apiClient.get("/iam/mentorsprofile/me");
+    return res.data;
+  } catch (err: any) {
+    if (err?.response?.status === 404) {
+      const res = await apiClient.get("/iam/mentor/me");
+      return res.data;
+    }
+    throw err;
+  }
 };
 
 /**
  * Update my mentor profile
- * PUT /mentor/me
+ * PUT /mentorsprofile/me (with /mentor/me fallback)
  */
 export const updateMyMentorProfile = async (payload: any) => {
-  const { data } = await apiClient.put("/iam/mentor/me", payload);
-  return data;
+  try {
+    const { data } = await apiClient.put("/iam/mentorsprofile/me", payload);
+    return data;
+  } catch (err: any) {
+    if (err?.response?.status === 404) {
+      const { data } = await apiClient.put("/iam/mentor/me", payload);
+      return data;
+    }
+    throw err;
+  }
 };
 
