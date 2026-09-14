@@ -2459,7 +2459,6 @@ const ParticipantDashboard: React.FC = () => {
     // 2. Ingest evaluation allocated teams
     const allocatedList = mentorAllocatedData?.teams || [];
     allocatedList.forEach((alloc: any) => {
-      if (!isTeamFullyOnboarded(alloc)) return;
       if (map.has(alloc.id)) {
         const existing = map.get(alloc.id);
         map.set(alloc.id, {
